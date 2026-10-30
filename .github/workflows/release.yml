@@ -50,8 +50,8 @@ jobs:
           body: |
             **Which file do I need?**
             - **Windows 10/11 PC:** `TRMWO-Service-App-Setup-${{ inputs.version }}.exe`. Run it; if "Windows protected your PC" appears, click *More info* → *Run anyway*.
-            - **Intel Mac** (e.g. MacBook Air 2017 on macOS Monterey): the `.dmg` with **x64** in its name.
-            - **Apple-chip Mac** (M1 and newer): the `.dmg` with **arm64** in its name.
+            - **Intel Mac** (e.g. MacBook Air 2017 on macOS Monterey): the `.dmg` with **mac-intel** in its name.
+            - **Apple-chip Mac** (M1 and newer): the `.dmg` with **mac-apple-silicon** in its name.
               Open the .dmg, drag the app to Applications. The first time, right-click the app → *Open* → *Open*.
             - **Browser version** (Chrome/Edge, any computer): the `-browser.zip`. Unzip and read *SETUP GUIDE.txt*.
 

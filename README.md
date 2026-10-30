@@ -4,8 +4,8 @@ This repository holds every version of the app and builds the installers.
 
 **Download:** open the **Releases** page (on the right side of the repository's main page, or add `/releases` to its address) and pick the newest version:
 - `TRMWO-Service-App-Setup-<version>.exe` for Windows 10/11
-- `TRMWO-Service-App-<version>-mac-x64.dmg` for Intel Macs (MacBook Air 2017 on Monterey)
-- `TRMWO-Service-App-<version>-mac-arm64.dmg` for M1 and newer Macs
+- `TRMWO-Service-App-<version>-mac-intel.dmg` for Intel Macs (MacBook Air 2017 on Monterey)
+- `TRMWO-Service-App-<version>-mac-apple-silicon.dmg` for M1 and newer Macs
 - `TRMWO-Service-App-<version>-browser.zip` for the browser version (folder `browser/`)
 
 **Make a new version:** change the files, then open **Actions** → **Release (all downloads)** → **Run workflow**, type a higher version number (e.g. `1.1.1`) and press **Run workflow**. In about 10 minutes all four files appear on a new Release.
