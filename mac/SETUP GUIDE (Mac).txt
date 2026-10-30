@@ -130,6 +130,10 @@ SERVICE TIMER
    facing the preacher. It shows the section, a big countdown, what's next,
    the time of day and an optional message ("Please wrap up").
    Timer panel → preview shows exactly what that screen shows.
+5. The stage screen can show the countdown, the current time only, or
+   both. Choose in Timer → Settings, or press the 🕒 button in the timer
+   row to switch while the service runs. Time format: 1:45 PM, 1:45:30 PM,
+   13:45 or 13:45:30. The countdown keeps running whichever is shown.
 Keys: G starts or pauses the timer, K opens or closes the timer screen.
 
 CAMERAS AND SCREENS

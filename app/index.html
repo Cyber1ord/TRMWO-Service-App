@@ -616,7 +616,13 @@ Finish what God started in you</textarea></div>
       <div class="sub">Settings</div>
       <div class="line"><label class="field" style="width:120px"><span>Warn at (min left)</span><input id="tmWarn" type="number" min="0" max="60" value="2"></label>
         <label class="check"><input type="checkbox" id="tmAuto"> Start the next section automatically when time is up</label></div>
-      <label class="check"><input type="checkbox" id="tmStageClock" checked> Show the time of day on the stage timer</label>
+      <div class="line wrap">
+        <label class="field" style="flex:1;min-width:180px"><span>Stage screen shows</span><select class="inp" id="tmStageMode">
+          <option value="countdown">Countdown</option><option value="clock">Current time only</option><option value="both">Current time and countdown</option></select></label>
+        <label class="field" style="flex:1;min-width:180px"><span>Time format</span><select class="inp" id="tmClockFmt">
+          <option value="12">1:45 PM (hours and minutes)</option><option value="12s">1:45:30 PM (with seconds)</option><option value="24">13:45 (24-hour)</option><option value="24s">13:45:30 (24-hour, seconds)</option></select></label>
+      </div>
+      <label class="check"><input type="checkbox" id="tmStageClock" checked> With the countdown, also show the time of day in the corner</label>
       <div class="field"><span>Message on the stage timer (for the preacher)</span><input id="tmMsg" placeholder="e.g. Please wrap up"></div>
       <div class="line"><button class="btn sm" id="tmResetAll">Back to the first section</button></div>
     </div>
@@ -745,6 +751,7 @@ Finish what God started in you</textarea></div>
           <button class="btn sm" id="tmPlus" title="Add one minute">+1 min</button>
           <span class="tmset"><input class="inp" id="tmSet" placeholder="mm:ss" aria-label="Set time left (minutes:seconds)" inputmode="numeric"><button class="btn sm" id="tmSetOk">Set</button></span>
           <span class="tmsep"></span>
+          <button class="btn sm" id="btnStageClock" type="button" aria-pressed="false" title="Stage screen: switch between countdown, current time, or both">🕒 Countdown</button>
           <button class="btn sm" id="btnStageOut" type="button" aria-pressed="false" title="Show the timer on its own screen, as set in Outputs (K)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="4" width="13" height="9" rx="1.5"/><rect x="9.5" y="9" width="13" height="9" rx="1.5"/><path d="M5 17h5M16 21h3"/></svg> Stage screen <kbd>K</kbd></button>
           <button class="btn sm" type="button" data-open="outputs" title="Choose which screen the timer goes to">Choose screen</button>
         </div>
@@ -2269,7 +2276,7 @@ $("#stFont").addEventListener("change",()=>fitCache.clear());
 const PERSIST=["ltName","ltTitle","tpLabel","tpText","tpProj","ptText","ptMode","ptProj","tkText",
   "stBg","stFg","stAccent","stAccFg","stOpacity","stFont","sbCustom","sbBg","sbFg","sbRef","sbOpacity",
   "theme","projIdle","idleText","optProj","optBar","optAuto","txType","txDur","lang","afv",
-  "streamRes","streamFps","streamQ","streamKbps","streamEnc","relayUrl","dYtOn","dYtUrl","dFbOn","dFbUrl","dCuOn","dCuUrl","lyLines","lyProj","tmWarn","tmAuto","tmStageClock","tmMsg","idleLogo"];
+  "streamRes","streamFps","streamQ","streamKbps","streamEnc","relayUrl","dYtOn","dYtUrl","dFbOn","dFbUrl","dCuOn","dCuUrl","lyLines","lyProj","tmWarn","tmAuto","tmStageClock","tmStageMode","tmClockFmt","tmMsg","idleLogo"];
 const SECRETS=["dYtKey","dFbKey","dCuKey"];   // stream keys: this computer only, never in templates
 function readField(el){return el.type==="checkbox"?el.checked:el.value;}
 function writeField(el,v){if(!el)return;if(el.type==="checkbox")el.checked=!!v;else el.value=v;el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));}
@@ -3194,24 +3201,48 @@ setInterval(()=>{if(TM.running)tmPersist();},2000);
 /* stage timer output (for the preacher) */
 const stg=document.createElement("canvas");stg.width=1920;stg.height=1080;const sgx=stg.getContext("2d",{alpha:false});
 const TM_COL={run:"#2fbf71",ready:"#e7ebf1",warn:"#f2b134",over:"#e5484d",idle:"#5d6878"};
+// time of day in the chosen format: 1:45 PM · 1:45:30 PM · 13:45 · 13:45:30
+function fmtClock(d,fmt){
+  const two=n=>String(n).padStart(2,"0"),sec=fmt==="12s"||fmt==="24s";
+  if(fmt==="24"||fmt==="24s")return two(d.getHours())+":"+two(d.getMinutes())+(sec?":"+two(d.getSeconds()):"");
+  const h=d.getHours()%12||12;return h+":"+two(d.getMinutes())+(sec?":"+two(d.getSeconds()):"")+(d.getHours()<12?" AM":" PM");
+}
+const stageMode=()=>$("#tmStageMode").value||"countdown";
+function fitMono(txt,size,maxW,min){sgx.font=`600 ${size}px "JetBrains Mono", ui-monospace, monospace`;while(sgx.measureText(txt).width>maxW&&size>min){size-=10;sgx.font=`600 ${size}px "JetBrains Mono", ui-monospace, monospace`;}return size;}
 function drawStage(){
-  const W=1920,H=1080,c=tmCur(),st=tmState(),col=TM_COL[st];
-  const flash=st==="over"&&Math.floor(now()/600)%2===0;
+  const W=1920,H=1080,c=tmCur(),st=tmState(),col=TM_COL[st],mode=stageMode(),fmt=$("#tmClockFmt").value||"12",d=new Date();
+  const flash=mode!=="clock"&&st==="over"&&Math.floor(now()/600)%2===0;
   sgx.fillStyle=flash?"#2a0a0c":"#000";sgx.fillRect(0,0,W,H);
   sgx.textAlign="center";sgx.textBaseline="middle";
   sgx.font=ftpl("stage",'700 {s}px "Barlow Condensed", Arial Narrow, sans-serif').replace("{s}",76);sgx.fillStyle="#f2b134";
-  sgx.fillText((c?c.name:"No section").toUpperCase(),W/2,150);
-  const txt=c?tmFmt(TM.remain):"--:--";
-  let size=430;sgx.font=`600 ${size}px "JetBrains Mono", ui-monospace, monospace`;while(sgx.measureText(txt).width>W*.92&&size>120){size-=20;sgx.font=`600 ${size}px "JetBrains Mono", ui-monospace, monospace`;}
-  sgx.fillStyle=col;sgx.fillText(txt,W/2,H*.5);
-  if(c){const tot=c.mins*60000,f=Math.max(0,Math.min(1,1-TM.remain/tot));sgx.fillStyle="#1a212b";sgx.fillRect(160,H*.5+size*.42,W-320,18);sgx.fillStyle=col;sgx.fillRect(160,H*.5+size*.42,(W-320)*f,18);}
+  sgx.fillText((mode==="clock"?(c?c.name:"Current time"):(c?c.name:"No section")).toUpperCase(),W/2,150);
+  const cd=c?tmFmt(TM.remain):"--:--";
+  if(mode==="clock"){
+    const t=fmtClock(d,fmt),size=fitMono(t,fmt.endsWith("s")?330:420,W*.92,120);
+    sgx.fillStyle="#e7ebf1";sgx.fillText(t,W/2,H*.48);
+    sgx.font=ftpl("stage",'600 {s}px "Barlow", system-ui, sans-serif').replace("{s}",50);sgx.fillStyle="#8c96a6";
+    sgx.fillText(d.toLocaleDateString([], {weekday:"long",day:"numeric",month:"long"}),W/2,H*.48+size*.55);
+  }else if(mode==="both"){
+    const t=fmtClock(d,fmt),size=fitMono(t,fmt.endsWith("s")?260:320,W*.9,110);
+    sgx.fillStyle="#e7ebf1";sgx.fillText(t,W/2,H*.37);
+    const s2=fitMono(cd,230,W*.8,90);sgx.fillStyle=col;sgx.fillText(cd,W/2,H*.37+size*.5+s2*.55);
+    if(c){const tot=c.mins*60000,f=Math.max(0,Math.min(1,1-TM.remain/tot)),y=H*.37+size*.5+s2*.55+s2*.45;sgx.fillStyle="#1a212b";sgx.fillRect(260,y,W-520,14);sgx.fillStyle=col;sgx.fillRect(260,y,(W-520)*f,14);}
+  }else{
+    const size=fitMono(cd,430,W*.92,120);
+    sgx.fillStyle=col;sgx.fillText(cd,W/2,H*.5);
+    if(c){const tot=c.mins*60000,f=Math.max(0,Math.min(1,1-TM.remain/tot));sgx.fillStyle="#1a212b";sgx.fillRect(160,H*.5+size*.42,W-320,18);sgx.fillStyle=col;sgx.fillRect(160,H*.5+size*.42,(W-320)*f,18);}
+  }
   sgx.font=ftpl("stage",'600 {s}px "Barlow", system-ui, sans-serif').replace("{s}",50);sgx.fillStyle="#8c96a6";
   const msg=$("#tmMsg").value.trim();
   if(msg){sgx.fillStyle="#f2b134";sgx.fillRect(0,H-210,W,110);sgx.fillStyle="#1a1200";sgx.font=ftpl("stage",'700 {s}px "Barlow", system-ui, sans-serif').replace("{s}",60);sgx.fillText(msg,W/2,H-155);}
-  else{const nx=tmSections[TM.idx+1];sgx.fillText(st==="over"?"Time is up":nx?`Next: ${nx.name}`:"Last section",W/2,H-150);}
-  if($("#tmStageClock").checked){sgx.font='500 44px "JetBrains Mono", monospace';sgx.fillStyle="#5d6878";sgx.textAlign="right";sgx.fillText(new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}),W-50,60);}
-  if(!TM.running&&c){sgx.textAlign="left";sgx.font='700 44px "Barlow Condensed", sans-serif';sgx.fillStyle="#8c96a6";sgx.fillText("PAUSED",50,60);}
+  else if(mode!=="clock"){const nx=tmSections[TM.idx+1];sgx.fillText(st==="over"?"Time is up":nx?`Next: ${nx.name}`:"Last section",W/2,H-150);}
+  if(mode==="countdown"&&$("#tmStageClock").checked){sgx.font='500 44px "JetBrains Mono", monospace';sgx.fillStyle="#5d6878";sgx.textAlign="right";sgx.fillText(fmtClock(d,fmt),W-50,60);}
+  if(mode!=="clock"&&!TM.running&&c){sgx.textAlign="left";sgx.font='700 44px "Barlow Condensed", sans-serif';sgx.fillStyle="#8c96a6";sgx.fillText("PAUSED",50,60);}
 }
+const STAGE_MODES=["countdown","clock","both"],STAGE_LABEL={countdown:"🕒 Countdown",clock:"🕒 Clock",both:"🕒 Clock + countdown"};
+function stageModeUi(){const m=stageMode(),b=$("#btnStageClock");if(!b)return;b.textContent=STAGE_LABEL[m];b.setAttribute("aria-pressed",String(m!=="countdown"));b.classList.toggle("on",m!=="countdown");}
+$("#btnStageClock").onclick=()=>{const sel=$("#tmStageMode");sel.value=STAGE_MODES[(STAGE_MODES.indexOf(stageMode())+1)%3];sel.dispatchEvent(new Event("change",{bubbles:true}));stageModeUi();toast("Stage screen: "+sel.selectedOptions[0].textContent,1800);};
+$("#tmStageMode").addEventListener("change",stageModeUi);setTimeout(stageModeUi,0);
 /* small timer on the program (top right) */
 function drawTimerBug(ctx,W,k,a,s){
   const c=tmCur();if(!c)return;const st=tmState(),txt=tmFmt(TM.remain);
