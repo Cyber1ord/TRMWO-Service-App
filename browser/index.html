@@ -373,6 +373,24 @@ svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 .tile .au.on{background:#2fbf71;border-color:#2fbf71;color:#04110a}
 .tile .au.na{opacity:.55}
 
+
+/* input picture options and multi-view */
+.tile .cfg{flex:0 0 auto;background:#000;border:1px solid var(--line-2);border-radius:5px;color:var(--muted);font-size:11px;line-height:1;padding:2px 5px;cursor:pointer}
+.tile .cfg.on{color:var(--gold);border-color:#f2b13488}
+.tile .cfg:hover,.tile .au:hover{color:var(--fg);border-color:var(--muted)}
+.orlist{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.orbtn{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px;border:2px solid var(--line-2);border-radius:8px;background:var(--panel-2);color:var(--fg);font-size:13px;font-weight:600}
+.orbtn small{color:var(--muted);font-weight:400;font-size:11.5px;text-align:center}
+.orbtn .orf{font:700 30px/1 var(--ui);display:inline-block;color:var(--gold)}
+.orbtn.cur{border-color:var(--gold);box-shadow:0 0 0 2px #f2b13444}
+dialog.wide{width:min(640px,calc(100vw - 32px))}
+.mvlays{display:flex;flex-wrap:wrap;gap:6px}
+.mvlay{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px;border:2px solid var(--line-2);border-radius:7px;background:var(--panel-2);color:var(--muted);font-size:11px;width:84px}
+.mvlay svg{width:64px;height:36px;display:block}
+.mvlay.cur{border-color:var(--gold);color:var(--fg)}
+.mvslots{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.mvprev{width:100%;aspect-ratio:16/9;height:auto;background:#000;border:1px solid var(--line-2);border-radius:6px;display:block}
+.line.wrap{flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -695,6 +713,7 @@ Finish what God started in you</textarea></div>
             <button class="btn sm" id="addVideo">Video file</button>
             <button class="btn sm" id="addImage">Image</button>
             <button class="btn sm" id="addColor">Colour</button>
+            <button class="btn sm" id="addMulti" title="Picture-in-picture, side by side or a grid of several inputs">Picture-in-picture / side by side</button>
             <span class="popsep" id="addBuiltinSep">Built-in</span>
             <button class="btn sm" id="addPattern" data-builtin="pattern">Test pattern</button>
             <button class="btn sm" id="addScripture" data-builtin="scripture">Scripture (full screen)</button>
@@ -778,9 +797,40 @@ Finish what God started in you</textarea></div>
   <div class="ph">Add cameras</div>
   <div class="pb">
     <div class="field"><span>Tick every camera you want. USB cameras and HDMI capture cards both show here.</span><div class="camlist" id="camList"></div></div>
+    <div class="field"><span>Picture</span><select id="camOrient"><option value="normal">Direct (as the camera sees it)</option><option value="mirror">Mirror (swap left and right)</option><option value="flip">Upside down</option><option value="rot180">Rotate 180° (upside down and swapped)</option></select></div>
     <div class="field"><span>Resolution</span><select id="camRes"><option value="1280x720">720p</option><option value="1920x1080">1080p</option><option value="640x480">480p</option></select></div>
     <div class="hint" id="camMsg"></div>
     <div class="line" style="justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn primary" id="camAddOk">Add selected</button></div>
+  </div>
+</dialog>
+
+<dialog id="dlgOrient">
+  <div class="ph" id="orTitle">Picture</div>
+  <div class="pb">
+    <div class="hint">How this input appears on preview, program, projector, stream and recording. Text on a banner or shirt reads correctly with Direct.</div>
+    <div class="orlist" id="orList"></div>
+    <div class="line" style="justify-content:flex-end"><button class="btn primary" data-close>Done</button></div>
+  </div>
+</dialog>
+
+<dialog id="dlgMulti" class="wide">
+  <div class="ph" id="mvTitle">Picture-in-picture / side by side</div>
+  <div class="pb">
+    <div class="field"><span>Name</span><input class="inp" id="mvName" value="Multi-view 1"></div>
+    <div class="field"><span>Layout</span><div class="mvlays" id="mvLays"></div></div>
+    <div class="mvslots" id="mvSlots"></div>
+    <div class="line wrap" id="mvPipOpts">
+      <label class="field" style="flex:1"><span>Small picture position</span><select class="inp" id="mvPos"><option value="br">Bottom right</option><option value="bl">Bottom left</option><option value="tr">Top right</option><option value="tl">Top left</option></select></label>
+      <label class="field" style="flex:1"><span>Small picture size <output id="mvSizeV">30%</output></span><input type="range" id="mvSize" min="15" max="50" value="30"></label>
+    </div>
+    <div class="line wrap">
+      <label class="field" style="flex:1"><span>Pictures</span><select class="inp" id="mvFit"><option value="cover">Fill each box (trim the edges)</option><option value="contain">Show the whole picture</option></select></label>
+      <label class="field" style="flex:1"><span>Space between</span><select class="inp" id="mvGap"><option value="0">None</option><option value="8">Small</option><option value="20">Medium</option><option value="40">Large</option></select></label>
+      <label class="field" style="flex:1"><span>Background</span><input type="color" id="mvBg" value="#000000" style="height:34px;width:100%;padding:2px"></label>
+    </div>
+    <label class="check"><input type="checkbox" id="mvBorder" checked> Thin white border around the boxes</label>
+    <canvas id="mvPrev" class="mvprev" width="640" height="360" aria-label="Live preview of this layout"></canvas>
+    <div class="line" style="justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn primary" id="mvOk">Add</button></div>
   </div>
 </dialog>
 
@@ -1346,6 +1396,7 @@ function addInput(def){
       }
     }catch(e){console.warn(e);}
   }
+  if(inp.el){const o=orientMem[orientKey(inp)]||def.orient||"normal";inp.orient=o;inp.el.style.transform=ORIENT_CSS[o]||"";}
   inputs.push(inp);
   if(previewId==null)previewId=inp.id;
   renderInputs();updateAudioRouting();renderMixerSoon();
@@ -1380,7 +1431,7 @@ function renderInputs(){
     let tile=old.get(inp.id);
     if(!tile){
       tile=document.createElement("div");tile.className="tile";tile.dataset.id=inp.id;tile.tabIndex=0;
-      tile.innerHTML=`<div class="thumb"><span class="num"></span></div><div class="meta"><span class="name"></span>${inp.akey?'<button class="au" type="button"></button>':""}<button class="x" title="Close this input" aria-label="Close input">✕</button></div><div class="acts"><button class="btn pv">Preview</button><button class="btn red ct">Cut</button>${inp.type==="video"?'<button class="btn pl">❚❚</button>':""}</div>`;
+      tile.innerHTML=`<div class="thumb"><span class="num"></span></div><div class="meta"><span class="name"></span>${inp.el||inp.type==="multi"?'<button class="cfg" type="button"></button>':""}${inp.akey?'<button class="au" type="button"></button>':""}<button class="x" title="Close this input" aria-label="Close input">✕</button></div><div class="acts"><button class="btn pv">Preview</button><button class="btn red ct">Cut</button>${inp.type==="video"?'<button class="btn pl">❚❚</button>':""}</div>`;
       const th=tile.querySelector(".thumb");
       if(inp.el){th.appendChild(inp.el);}else{const c=document.createElement("canvas");c.width=320;c.height=180;inp.thumb=c;th.appendChild(c);}
       tile.addEventListener("click",e=>{if(e.target.closest("button"))return;setPreview(inp.id);});
@@ -1394,9 +1445,14 @@ function renderInputs(){
         removeInput(inp.id);
       };
       const au=tile.querySelector(".au");if(au)au.onclick=()=>inputAudioToggle(inp);
+      const cfg=tile.querySelector(".cfg");if(cfg)cfg.onclick=()=>inp.type==="multi"?openMulti(inp):openOrient(inp);
       const pl=tile.querySelector(".pl");if(pl)pl.onclick=()=>{if(inp.el.paused){inp.el.play();pl.textContent="❚❚";}else{inp.el.pause();pl.textContent="▶";}};
     }
     tile.querySelector(".num").textContent=idx+1;
+    const cfg=tile.querySelector(".cfg");
+    if(cfg){if(inp.type==="multi"){cfg.textContent="⚙";cfg.title="Change the layout and which inputs it shows";}
+      else{const o=inp.orient||"normal";cfg.textContent="⇆";cfg.classList.toggle("on",o!=="normal");cfg.title=`Picture: ${ORIENTS[o][0]}. Click for direct, mirror or upside down`;}
+      cfg.setAttribute("aria-label",cfg.title);}
     const au=tile.querySelector(".au");
     if(au){const on=inputAudioOn(inp);au.textContent=on?"🔊":"🔇";au.classList.toggle("on",on);
       au.title=inp.type==="camera"?(on?"Camera sound is on: click to switch it off":"Camera sound is off: click to use this camera's sound"):(on?"Sound on: click to mute":"Muted: click to turn the sound on");
@@ -1412,9 +1468,11 @@ function renderInputs(){
 }
 function setPreview(id){previewId=id;renderInputs();}
 function updateAudioRouting(){
-  const afv=$("#afv").checked;
+  const afv=$("#afv").checked,live=new Set();
+  const addLive=id=>{const i=byId(id);if(!i)return;live.add(id);if(i.type==="multi"&&i.mv)i.mv.slots.forEach(x=>x!=null&&live.add(x));};
+  addLive(programId);if(tx.active)addLive(tx.to);
   inputs.forEach(i=>{if(!i.gain)return;
-    let on=afv?(i.id===programId||(tx.active&&i.id===tx.to)):true;
+    let on=afv?live.has(i.id):true;
     i.gain.gain.setTargetAtTime(on?1:0,audio.ctx.currentTime,0.08);
   });
 }
@@ -1453,6 +1511,7 @@ $("#camAddOk").onclick=async()=>{
       const v=mkVideo();v.srcObject=s;v.play().catch(()=>{});
       const label=(s.getVideoTracks()[0].label||dev?.label||"Camera").replace(/\s*\(.*\)$/,"").slice(0,28);
       const inp=addInput({type:"camera",name:label,el:v,stream:s,deviceId:id,groupId:dev?.groupId||""});
+      if($("#camOrient").value!=="normal")setOrient(inp,$("#camOrient").value);
       if(inp.akey&&mixCfg(inp.akey).a)camAudioSet(inp,true);
       s.getVideoTracks()[0].onended=()=>{inp.ended=true;renderInputs();};
     }catch(e){failed.push((dev?.label||"A camera").replace(/\s*\(.*\)$/,""));}
@@ -1477,6 +1536,72 @@ $("#fileImage").onchange=e=>{const f=e.target.files[0];if(!f)return;const url=UR
 $("#addColor").onclick=()=>$("#dlgColor").showModal();
 $$("[data-builtin]").forEach(b=>b.onclick=()=>{const inp=addBuiltin(b.dataset.builtin);if(inp)setPreview(inp.id);});
 $("#colOk").onclick=()=>{addInput({type:"color",name:$("#colName").value||"Colour",color:$("#colVal").value});$("#dlgColor").close();};
+/* ---------- picture orientation per input (remembered by input name) ---------- */
+const ORIENTS={normal:["Direct","As the camera sees it","F"],mirror:["Mirror","Swap left and right","F"],flip:["Upside down","Turn top to bottom","F"],rot180:["Rotate 180°","Upside down and swapped","F"]};
+const ORIENT_CSS={normal:"",mirror:"scaleX(-1)",flip:"scaleY(-1)",rot180:"scale(-1,-1)"};
+const orientMem=store.get("orient",{});
+const orientKey=inp=>inp.type+":"+inp.name;
+function setOrient(inp,o,remember=true){
+  inp.orient=ORIENTS[o]?o:"normal";if(inp.el)inp.el.style.transform=ORIENT_CSS[inp.orient];
+  if(remember){orientMem[orientKey(inp)]=inp.orient;store.set("orient",orientMem);}
+  if(inp.thumb)inp._drawn=0;renderInputs();
+}
+function openOrient(inp){
+  $("#orTitle").textContent=`${inp.name}: picture`;const box=$("#orList");box.innerHTML="";
+  for(const [k,[name,sub]] of Object.entries(ORIENTS)){
+    const b=document.createElement("button");b.type="button";b.className="orbtn"+((inp.orient||"normal")===k?" cur":"");
+    b.innerHTML=`<span class="orf" style="transform:${ORIENT_CSS[k]||"none"}">F</span><span></span><small></small>`;
+    b.children[1].textContent=name;b.children[2].textContent=sub;
+    b.onclick=()=>{setOrient(inp,k);openOrient(inp);};box.appendChild(b);
+  }
+  if(!$("#dlgOrient").open)$("#dlgOrient").showModal();
+}
+
+/* ---------- multi-view dialog ---------- */
+let mvEdit=null,mvDraft=null,mvRaf=0;
+const mvDefault=()=>({layout:"pip",slots:[],pos:"br",size:30,fit:"cover",gap:8,border:true,bg:"#000000"});
+function mvIcon(layout){
+  const mv={...mvDefault(),layout,gap:layout.startsWith("pip")?0:40,size:34},rs=mvRects(mv,64,36);
+  return `<svg viewBox="0 0 64 36" aria-hidden="true"><rect width="64" height="36" rx="2" fill="#0a0d12" stroke="#3a4554"/>${rs.map((r,k)=>`<rect x="${r.x+.8}" y="${r.y+.8}" width="${Math.max(1,r.w-1.6)}" height="${Math.max(1,r.h-1.6)}" rx="1.5" fill="${k?"#f2b134":"#5d6878"}" opacity="${r.full?.6:.95}"/>`).join("")}</svg>`;
+}
+function mvSources(){return inputs.filter(i=>i.type!=="multi"&&(!mvEdit||i.id!==mvEdit.id));}
+function mvRender(){
+  const d=mvDraft,L=MV_LAYOUTS[d.layout];
+  const lays=$("#mvLays");lays.innerHTML="";
+  for(const [k,v] of Object.entries(MV_LAYOUTS)){const b=document.createElement("button");b.type="button";b.className="mvlay"+(d.layout===k?" cur":"");b.innerHTML=mvIcon(k)+`<span>${v.name}</span>`;b.setAttribute("aria-pressed",String(d.layout===k));b.onclick=()=>{d.layout=k;mvRender();};lays.appendChild(b);}
+  const src=mvSources(),box=$("#mvSlots");box.innerHTML="";
+  for(let k=0;k<L.n;k++){
+    const f=document.createElement("label");f.className="field";f.innerHTML=`<span></span><select class="inp"></select>`;f.firstChild.textContent=L.labels[k];
+    const sel=f.querySelector("select");sel.innerHTML='<option value="">(empty)</option>'+src.map(i=>`<option value="${i.id}">${inputs.indexOf(i)+1}. ${i.name.replace(/[<&]/g,"")}</option>`).join("");
+    sel.value=d.slots[k]!=null&&src.some(i=>i.id===d.slots[k])?String(d.slots[k]):"";sel.onchange=()=>{d.slots[k]=sel.value?+sel.value:null;};box.appendChild(f);
+  }
+  $("#mvPipOpts").hidden=!d.layout.startsWith("pip");
+  $("#mvPos").value=d.pos;$("#mvSize").value=d.size;$("#mvSizeV").textContent=d.size+"%";$("#mvFit").value=d.fit;$("#mvGap").value=String(d.gap);$("#mvBorder").checked=d.border;$("#mvBg").value=d.bg;
+}
+function openMulti(inp){
+  mvEdit=inp||null;
+  if(inp){mvDraft=JSON.parse(JSON.stringify(inp.mv));$("#mvName").value=inp.name;$("#mvTitle").textContent="Edit "+inp.name;$("#mvOk").textContent="Save";}
+  else{mvDraft=mvDefault();const src=mvSources().filter(i=>i.type==="camera"||i.type==="video"||i.type==="screen"||i.type==="image");const pool=src.length?src:mvSources();
+    mvDraft.slots=pool.slice(0,4).map(i=>i.id);
+    $("#mvName").value="Multi-view "+(inputs.filter(i=>i.type==="multi").length+1);$("#mvTitle").textContent="Picture-in-picture / side by side";$("#mvOk").textContent="Add";}
+  mvRender();$("#dlgMulti").showModal();
+  const c=$("#mvPrev"),x=c.getContext("2d",{alpha:false});cancelAnimationFrame(mvRaf);
+  const loop=()=>{if(!$("#dlgMulti").open)return;drawMulti(x,mvDraft,c.width,c.height,now());mvRaf=requestAnimationFrame(loop);};loop();
+}
+$("#mvPos").onchange=e=>{mvDraft.pos=e.target.value;};
+$("#mvSize").oninput=e=>{mvDraft.size=+e.target.value;$("#mvSizeV").textContent=e.target.value+"%";};
+$("#mvFit").onchange=e=>{mvDraft.fit=e.target.value;};
+$("#mvGap").onchange=e=>{mvDraft.gap=+e.target.value;};
+$("#mvBorder").onchange=e=>{mvDraft.border=e.target.checked;};
+$("#mvBg").oninput=e=>{mvDraft.bg=e.target.value;};
+$("#addMulti").onclick=()=>{$("#addPop").hidden=true;$("#btnAddInput").setAttribute("aria-expanded","false");openMulti(null);};
+$("#mvOk").onclick=()=>{
+  const name=($("#mvName").value.trim()||"Multi-view").slice(0,28);mvDraft.slots=mvDraft.slots.slice(0,MV_LAYOUTS[mvDraft.layout].n);
+  if(mvEdit){mvEdit.mv=mvDraft;mvEdit.name=name;mvEdit._drawn=0;renderInputs();updateAudioRouting();}
+  else{const inp=addInput({type:"multi",name});inp.mv=mvDraft;setPreview(inp.id);toast(`“${name}” is on preview. Press Cut or Auto to put it on the program.`,3000);}
+  store.set("mvLast",mvDraft);$("#dlgMulti").close();
+};
+
 
 /* ---------- transitions ---------- */
 const tx={active:false,from:null,to:null,p:0,start:0,dur:700,type:"fade",manual:false};
@@ -1502,10 +1627,13 @@ $("#tbar").addEventListener("input",e=>{
 $("#tbar").addEventListener("change",e=>{if(tx.active&&tx.manual&&+e.target.value===0){tx.active=false;updateAudioRouting();}});
 
 /* ---------- drawing ---------- */
-function drawMedia(ctx,el,w,h){
+// orient: normal | mirror (left↔right) | flip (upside down) | rot180;  fit: contain (whole picture) | cover (fill, trim edges)
+function drawMedia(ctx,el,w,h,orient,fit){
   const iw=el.videoWidth||el.naturalWidth,ih=el.videoHeight||el.naturalHeight;
   if(!iw||!ih)return false;if(el.readyState!==undefined&&el.tagName==="VIDEO"&&el.readyState<2)return false;
-  const s=Math.min(w/iw,h/ih),dw=iw*s,dh=ih*s;ctx.drawImage(el,(w-dw)/2,(h-dh)/2,dw,dh);return true;
+  const s=fit==="cover"?Math.max(w/iw,h/ih):Math.min(w/iw,h/ih),dw=iw*s,dh=ih*s;
+  if(!orient||orient==="normal"){ctx.drawImage(el,(w-dw)/2,(h-dh)/2,dw,dh);return true;}
+  ctx.save();ctx.translate(w/2,h/2);ctx.scale(orient==="flip"?1:-1,orient==="mirror"?1:-1);ctx.drawImage(el,-dw/2,-dh/2,dw,dh);ctx.restore();return true;
 }
 function drawPattern(ctx,w,h,t){
   const cols=["#c0c0c0","#c0c000","#00c0c0","#00c000","#c000c0","#c00000","#0000c0"];
@@ -1515,16 +1643,53 @@ function drawPattern(ctx,w,h,t){
   ctx.fillStyle="#fff";ctx.font=`600 ${h*0.07}px JetBrains Mono, monospace`;ctx.textAlign="right";ctx.textBaseline="middle";
   ctx.fillText(new Date().toLocaleTimeString([], {hour12:false}),w*0.96,h*0.84);ctx.textAlign="left";
 }
-function drawInput(ctx,inp,w,h,t){
+function drawInput(ctx,inp,w,h,t,fit,depth){
   ctx.fillStyle="#000";ctx.fillRect(0,0,w,h);
   if(!inp)return;
   switch(inp.type){
+    case "multi":if(!depth)drawMulti(ctx,inp.mv,w,h,t);break;
     case "color":ctx.fillStyle=inp.color;ctx.fillRect(0,0,w,h);break;
     case "pattern":drawPattern(ctx,w,h,t);break;
     case "scripture":drawScripture(ctx,w,h,t,true);break;
     case "black":break;
-    default:if(inp.el)drawMedia(ctx,inp.el,w,h);
+    default:if(inp.el)drawMedia(ctx,inp.el,w,h,inp.orient,fit);
   }
+}
+/* ---------- multi-view: picture-in-picture, side by side, grids ---------- */
+const MV_LAYOUTS={
+  pip:{name:"Picture-in-picture",n:2,labels:["Big picture","Small picture"]},
+  pip2:{name:"Two small pictures",n:3,labels:["Big picture","Small picture 1","Small picture 2"]},
+  sbs:{name:"Side by side (halves)",n:2,labels:["Left","Right"]},
+  sbs169:{name:"Side by side (16:9)",n:2,labels:["Left","Right"]},
+  main2:{name:"Big + 2",n:3,labels:["Big (left)","Right top","Right bottom"]},
+  three:{name:"Three across",n:3,labels:["Left","Middle","Right"]},
+  grid4:{name:"Four (2 × 2)",n:4,labels:["Top left","Top right","Bottom left","Bottom right"]}
+};
+function mvRects(mv,W,H){
+  const g=(+mv.gap||0)*W/1920,L=mv.layout,out=[];
+  if(L==="pip"||L==="pip2"){
+    out.push({x:0,y:0,w:W,h:H,full:true});
+    const sc=(+mv.size||30)/100,w=W*sc,h=H*sc,m=W*.03,right=mv.pos!=="tl"&&mv.pos!=="bl",x=right?W-w-m:m;
+    if(L==="pip"){const y=mv.pos==="tl"||mv.pos==="tr"?m:H-h-m;out.push({x,y,w,h});}
+    else{const gg=Math.max(g,m/2);out.push({x,y:H/2-h-gg/2,w,h},{x,y:H/2+gg/2,w,h});}
+  }else if(L==="sbs"){const w=(W-g)/2;out.push({x:0,y:0,w,h:H},{x:w+g,y:0,w,h:H});}
+  else if(L==="sbs169"){const w=(W-3*Math.max(g,W*.012))/2,gg=(W-2*w)/3,h=w*9/16,y=(H-h)/2;out.push({x:gg,y,w,h},{x:2*gg+w,y,w,h});}
+  else if(L==="three"){const w=(W-2*g)/3;for(let i=0;i<3;i++)out.push({x:i*(w+g),y:0,w,h:H});}
+  else if(L==="main2"){const bw=(W-g)*2/3,sw=W-bw-g,sh=(H-g)/2;out.push({x:0,y:0,w:bw,h:H},{x:bw+g,y:0,w:sw,h:sh},{x:bw+g,y:sh+g,w:sw,h:sh});}
+  else{const w=(W-g)/2,h=(H-g)/2;out.push({x:0,y:0,w,h},{x:w+g,y:0,w,h},{x:0,y:h+g,w,h},{x:w+g,y:h+g,w,h});}
+  return out;
+}
+function drawMulti(ctx,mv,W,H,t){
+  if(!mv)return;ctx.fillStyle=mv.bg||"#000";ctx.fillRect(0,0,W,H);
+  const rs=mvRects(mv,W,H),lw=Math.max(1,3*W/1920);
+  rs.forEach((r,k)=>{
+    const src=byId(mv.slots[k]);
+    ctx.save();ctx.beginPath();ctx.rect(r.x,r.y,r.w,r.h);ctx.clip();ctx.translate(r.x,r.y);
+    if(src&&src.type!=="multi")drawInput(ctx,src,r.w,r.h,t,mv.fit,1);
+    else{ctx.fillStyle="#10151c";ctx.fillRect(0,0,r.w,r.h);ctx.fillStyle="#5d6878";ctx.font=`600 ${Math.max(10,r.h*.08)}px system-ui,sans-serif`;ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(src?"":"Empty",r.w/2,r.h/2);}
+    ctx.restore();
+    if(mv.border&&!r.full){ctx.strokeStyle="rgba(255,255,255,.9)";ctx.lineWidth=lw;ctx.strokeRect(r.x+lw/2,r.y+lw/2,r.w-lw,r.h-lw);}
+  });
 }
 const ease=p=>p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;
 function drawProgramBase(t){

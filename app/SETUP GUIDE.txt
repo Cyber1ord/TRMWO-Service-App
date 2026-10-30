@@ -136,6 +136,36 @@ PROGRAM TO PROJECTOR
 projector and covers whatever the projector was showing. Press it again
 to go back. The projector monitor shows "Showing program" while it's on.
 
+CAMERA PICTURE: DIRECT, MIRROR OR UPSIDE DOWN
+---------------------------------------------
+Some cameras send a mirrored picture (writing reads backwards). Click ⇆
+on the camera's input and choose:
+  Direct ......... as the camera sees it (writing reads correctly)
+  Mirror ......... swap left and right
+  Upside down .... for a camera mounted upside down on the ceiling
+  Rotate 180° .... upside down and swapped
+The choice applies to preview, program, projector, stream and recording,
+and the app remembers it for that camera. ⇆ turns gold when it isn't
+Direct. You can also choose it when adding the camera (Picture box).
+Videos, images and screens have the same ⇆ button.
+
+PICTURE-IN-PICTURE AND SIDE BY SIDE
+-----------------------------------
+Add input → "Picture-in-picture / side by side" makes a new input that
+shows several inputs together:
+  Picture-in-picture ... one big picture with a small one in a corner
+  Two small pictures ... one big picture with two small ones on a side
+  Side by side ......... two halves, or two 16:9 boxes
+  Big + 2, Three across, Four (2 × 2)
+Choose which input goes in each box, the corner and size of the small
+picture, "Fill each box" (trims the edges) or "Show the whole picture",
+the space between the boxes, a background colour and a thin border.
+The preview at the bottom of the window shows the result live.
+The new input goes on Preview: press Cut or Auto like any other input.
+Click ⚙ on it to change the layout later. Make as many as you like, e.g.
+"Preacher + slides" and "Two cameras". With "Video and camera sound
+follows the program" ticked, the sound of every input in the boxes plays.
+
 AUDIO MIXER
 -----------
 Click the Master audio meter at the top, or the Audio icon on the left.
