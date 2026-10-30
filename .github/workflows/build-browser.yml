@@ -33,6 +33,7 @@ jobs:
           V="${INPUT_VERSION:-${GITHUB_REF_NAME#v}}"
           mkdir -p dist
           cp -r browser "TRMWO-Service-App"
+          bash scripts/get-offline-speech.sh "TRMWO-Service-App/speech"
           chmod +x "TRMWO-Service-App/Start TRMWO (Mac).command"
           zip -qr "dist/TRMWO-Service-App-$V-browser.zip" "TRMWO-Service-App"
 

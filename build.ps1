@@ -169,6 +169,29 @@ Copy-Item (Join-Path $Root "installer\icon.ico") $App -Force
 if ($LASTEXITCODE -ne 0) { throw "stream-helper.js has a problem." }
 Get-ChildItem $App -Recurse -File | ForEach-Object { "    {0,-34} {1,8:N1} MB" -f $_.FullName.Substring($App.Length + 1), ($_.Length / 1MB) }
 
+# ---------------------------------------------------------------- offline speech
+Step "Offline speech engine (Vosk, about 40 MB)"
+$Sp = Join-Path $App "speech"; New-Item -ItemType Directory $Sp -Force | Out-Null
+$vmeta = Invoke-RestMethod "https://registry.npmjs.org/vosk-browser/latest" -Headers $UA -UseBasicParsing
+$vtgz = Join-Path $Cache "vosk-browser-$($vmeta.version).tgz"
+Get-File $vmeta.dist.tarball $vtgz
+if ((Get-FileHash $vtgz -Algorithm SHA1).Hash.ToLower() -ne $vmeta.dist.shasum) { Remove-Item $vtgz -Force; throw "The vosk-browser download was damaged (checksum didn't match). Run the build again." }
+$vx = Join-Path $Cache "vosk-browser"; Remove-Item $vx -Recurse -Force -ErrorAction SilentlyContinue; New-Item -ItemType Directory $vx | Out-Null
+tar -xzf $vtgz -C $vx; if ($LASTEXITCODE -ne 0) { throw "Couldn't unpack vosk-browser." }
+$vjs = Get-ChildItem $vx -Recurse -Filter vosk.js | Select-Object -First 1
+if (-not $vjs) { throw "vosk.js wasn't found in the vosk-browser package." }
+Copy-Item $vjs.FullName (Join-Path $Sp "vosk.js") -Force
+$vlic = Join-Path $vx "package\LICENSE"; if (Test-Path $vlic) { Copy-Item $vlic (Join-Path $Sp "LICENSE-vosk-browser.txt") -Force }
+$model = "vosk-model-small-en-us-0.15"
+$mzip = Join-Path $Cache "$model.zip"
+Get-File "https://alphacephei.com/vosk/models/$model.zip" $mzip
+$mx = Join-Path $Cache "vosk-model"; Remove-Item $mx -Recurse -Force -ErrorAction SilentlyContinue
+try { Expand-Archive $mzip $mx -Force } catch { Remove-Item $mzip -Force; throw "The speech model download was damaged. Run the build again." }
+if (-not (Test-Path (Join-Path $mx $model))) { throw "Unexpected speech model layout." }
+tar -czf (Join-Path $Sp "model-en.tar.gz") -C $mx $model; if ($LASTEXITCODE -ne 0) { throw "Couldn't pack the speech model." }
+Set-Content (Join-Path $Sp "README.txt") "Offline speech recognition for TRMWO Service App`r`n`r`nvosk.js: vosk-browser (https://github.com/ccoreilly/vosk-browser), Apache License 2.0`r`nmodel-en.tar.gz: $model from https://alphacephei.com/vosk/models (Alpha Cephei), Apache License 2.0"
+Write-Host ("    engine {0:N1} MB, model {1:N1} MB" -f ((Get-Item (Join-Path $Sp "vosk.js")).Length / 1MB), ((Get-Item (Join-Path $Sp "model-en.tar.gz")).Length / 1MB))
+
 # ---------------------------------------------------------------- installer
 Step "Installer"
 $iscc = Find-Iscc

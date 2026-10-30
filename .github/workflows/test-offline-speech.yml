@@ -1,0 +1,35 @@
+name: Test offline speech
+
+# Plays a recorded sentence into a real Chrome as its microphone and checks that the
+# offline speech engine writes the transcript and detects the verses, with the internet off.
+on:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Offline speech files
+        run: bash scripts/get-offline-speech.sh browser/speech
+      - name: Make a test recording
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng >/dev/null
+          espeak-ng -v en-us -s 125 -g 12 -w speech.wav "Please turn with me to John chapter three verse sixteen. For God so loved the world. Now turn to Romans chapter eight verse twenty eight."
+      - name: Browser
+        run: |
+          npm init -y >/dev/null && npm i playwright@1 >/dev/null
+          npx playwright install --with-deps chromium >/dev/null
+      - name: Run the test
+        run: |
+          cp tests/offline-speech.js . && mkdir -p shots
+          node offline-speech.js browser "$PWD/speech.wav" shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: offline-speech-screenshots
+          path: shots/*.png

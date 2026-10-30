@@ -89,6 +89,8 @@ NODE_DIR=$(dirname "$(dirname "$NODE_BIN")")
 cp "$FF_BIN" "$R/app/ffmpeg/ffmpeg"
 for f in "$ROOT"/app/*; do case "$(basename "$f")" in "SETUP GUIDE.txt") ;; *) cp -R "$f" "$R/app/";; esac; done
 cp "$ROOT/mac/SETUP GUIDE (Mac).txt" "$R/app/SETUP GUIDE.txt"
+step "Offline speech engine"
+bash "$ROOT/scripts/get-offline-speech.sh" "$R/app/speech" "$CACHE/speech" || fail "Couldn't get the offline speech engine. Check the internet connection and run the build again."
 cp "$ROOT/mac/icon.icns" "$R/icon.icns"
 cat > "$R/app/ffmpeg/ABOUT.txt" <<'EOF'
 ffmpeg is free software licensed under the GPL. Source code: https://ffmpeg.org
