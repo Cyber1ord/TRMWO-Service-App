@@ -35,7 +35,8 @@ jobs:
         run: |
           $v = $env:INPUT_VERSION
           if (-not $v) { $v = "${{ github.ref_name }}".TrimStart("v") }
-          ./build.ps1 -Version $v
+          try { ./build.ps1 -Version $v }
+          catch { Write-Host "::error title=Windows build failed::$($_.Exception.Message) (at $($_.InvocationInfo.ScriptLineNumber): $($_.InvocationInfo.Line.Trim()))"; throw }
 
       - name: Keep the installer (download it from this run's Artifacts)
         uses: actions/upload-artifact@v4
