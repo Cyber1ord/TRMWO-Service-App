@@ -7,8 +7,8 @@ echo "  TRMWO Service App – build for this Mac"
 echo "  This needs the internet the first time (about 120 MB) and takes a few minutes."
 echo ""
 if [ "$(uname -m)" = "arm64" ]; then export TRMWO_ARCH=arm64; else export TRMWO_ARCH=x64; fi
-read -r -p "  Version number (press Enter for 1.5.0): " V
-V="${V:-1.5.0}"
+read -r -p "  Version number (press Enter for 1.5.1): " V
+V="${V:-1.5.1}"
 chmod +x ./build-mac.sh
 if ./build-mac.sh "$V"; then
   APP="build/mac/TRMWO Service App.app"

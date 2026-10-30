@@ -171,6 +171,17 @@ PROGRAM TO PROJECTOR
 projector and covers whatever the projector was showing. Press it again
 to go back. The projector monitor shows "Showing program" while it's on.
 
+FONTS FOR EVERY KIND OF TEXT
+----------------------------
+Overlays → Fonts. Pick a font, a weight (light to black) and italic for:
+Bible verse text, Bible reference, song lyrics, preacher name and title,
+topic and points, ticker, welcome screen and stage timer words. Each row
+shows a sample. "Theme font" keeps the projector theme's or overlay
+style's font. "Show every font on this computer" adds all installed fonts
+to the lists (Chrome and Edge ask once). The included web fonts
+(Montserrat, Poppins, Playfair Display…) download the first time they are
+used and then also work offline. Fonts are saved in templates.
+
 CAMERA SETTINGS
 ---------------
 Click ⚙ on a camera input. Like vMix, it has: Camera (switch device without
