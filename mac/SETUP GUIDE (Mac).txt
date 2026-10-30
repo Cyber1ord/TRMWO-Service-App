@@ -241,20 +241,34 @@ mixer.
 LISTENING (VERSE DETECTION)
 ---------------------------
 Press Start listening. It works with or without internet:
-  Speech: automatic ... online while there is internet (most accurate,
-                        best with the Nigerian English setting), and the
-                        offline engine on this computer when the internet
-                        drops. It switches back and forth by itself.
-  Speech: online ...... always the online service (needs internet)
-  Speech: offline ..... always on this computer (no internet needed)
-The small label in the meter shows ONLINE or OFFLINE. The offline engine
-is built into the installed app and the browser download (the "speech"
-folder); it takes a few seconds to start the first time. Offline is less
-accurate on general words, but it has a second listener made just for
-Bible references, so "John chapter three verse sixteen" is still found.
+  Speech: automatic ........ the usual choice. The offline engine on this
+                             computer writes the transcript, and while
+                             there is internet the online service listens
+                             too, as a second pair of ears for references
+                             and quoted verses.
+  Speech: offline only ..... no internet used at all
+  Speech: offline, accurate  a larger, more accurate model for fast
+                             computers. If the transcript falls behind the
+                             preacher, go back to "offline only".
+  Speech: online only ...... only the online service (needs internet)
+The small label in the meter shows OFFLINE, ONLINE or OFFLINE + ONLINE.
+The offline engine is built into the app (the "speech" folder) and gets
+ready in the background a few seconds after the app opens. It has a
+second listener made just for Bible references, and common mishearings
+are corrected ("John capture free verse sixteen" → John 3:16).
 Speak clearly into the mic and keep the mic level up in the Audio mixer.
 "Clear" on the transcript empties it; "Clear all" also empties the
 Detected list.
+
+QUOTED VERSES, RELATED VERSES AND THE WHOLE CHAPTER
+When the preacher quotes a verse without saying where it is ("for God so
+loved the world…"), the app finds it and lists it as Quoted. The King
+James Bible comes with the app, so this works offline from the first
+start. Under the Live verse buttons:
+  Related verses ... cross-references for the verse that was heard,
+                     quoted or shown (from OpenBible.info)
+  Whole chapter .... every verse of that chapter, the current one marked
+Each line has Show and + Queue.
 
 The box after the language chooses which mic the verse detection
 listens to:
