@@ -2,24 +2,23 @@
 
 This repository holds every version of the app and builds the installers.
 
-**Download:** open the **Releases** page (right side of the repository page) and pick the newest version:
+**Download:** open the **Releases** page (on the right side of the repository's main page, or add `/releases` to its address) and pick the newest version:
 - `TRMWO-Service-App-Setup-<version>.exe` for Windows 10/11
-- `TRMWO-Service-App-<version>-mac-intel.dmg` for Intel Macs (MacBook Air 2017 on Monterey)
-- `TRMWO-Service-App-<version>-mac-apple-silicon.dmg` for M1/M2/M3 Macs
+- `TRMWO-Service-App-<version>-mac-x64.dmg` for Intel Macs (MacBook Air 2017 on Monterey)
+- `TRMWO-Service-App-<version>-mac-arm64.dmg` for M1 and newer Macs
 - `TRMWO-Service-App-<version>-browser.zip` for the browser version (folder `browser/`)
 
-**Make a new version:** change the files, then create a tag such as `v1.0.1` (Releases → *Draft a new release* → *Choose a tag* → type `v1.0.1` → *Publish*). GitHub builds all four files in about 10 minutes and adds them to that Release.
-
+**Make a new version:** change the files, then open **Actions** → **Release (all downloads)** → **Run workflow**, type a higher version number (e.g. `1.1.1`) and press **Run workflow**. In about 10 minutes all four files appear on a new Release.
 
 - **Mac** (Intel Macs such as the MacBook Air 2017 on macOS Monterey, and Apple silicon): see *Mac* below.
-- **Windows** builds **TRMWO-Service-App-Setup-1.0.0.exe**: one installer that puts the app on a Windows 10 or 11 PC with a desktop icon, a Start menu entry and streaming (ffmpeg) built in. Nothing else needs installing on the church PC.
+- **Windows** builds **TRMWO-Service-App-Setup-<version>.exe**: one installer that puts the app on a Windows 10 or 11 PC with a desktop icon, a Start menu entry and streaming (ffmpeg) built in. Nothing else needs installing on the church PC.
 
 ## Mac
 
 ### Easiest: build it on the Mac itself (no GitHub needed)
 1. Unzip this folder on the Mac.
 2. Right-click **Build Mac app.command** → **Open** → **Open** (macOS asks because the file came from the internet).
-3. Press Enter for version 1.0.0 and wait a few minutes (about 120 MB of downloads the first time).
+3. Press Enter for version 1.1.0 and wait a few minutes (about 120 MB of downloads the first time).
 4. Press Enter again to install it in **Applications**. It opens straight away. Drag it to the Dock to keep it handy.
 
 It builds for the kind of Mac it runs on: Intel for a MacBook Air 2017, Apple silicon for newer Macs. An app built on your own Mac opens without the "unidentified developer" warning.

@@ -189,7 +189,7 @@ svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 .sub{display:flex;align-items:center;gap:8px;font:600 12px var(--cond);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding-top:6px;border-top:1px dashed var(--line)}
 
 /* header meter */
-.vu{flex:1;min-width:220px;background:#06080b;border:1px solid var(--line-2);border-radius:6px;padding:3px 6px 3px 8px;display:flex;align-items:center;gap:8px;cursor:pointer}
+.vu{flex:1;min-width:150px;background:#06080b;border:1px solid var(--line-2);border-radius:6px;padding:3px 6px 3px 8px;display:flex;align-items:center;gap:8px;cursor:pointer}
 .vu canvas{flex:1;min-width:0;width:100%;height:24px;display:block}
 .vulbl{font:700 10px/1.05 var(--cond);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-align:left;white-space:nowrap}
 .vu:hover .vulbl{color:var(--fg)}
@@ -292,7 +292,7 @@ svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 .gslot .gopts{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px 10px;align-items:end}
 .gslot .gopts .field input[type=range]{accent-color:var(--gold)}
 .gslot output{color:var(--fg);font-variant-numeric:tabular-nums}
-.gslot.flash{animation:gflash 1.2s}
+.gslot.flash,.mx.flash,.sslot.flash{animation:gflash 1.2s}
 @keyframes gflash{0%,40%{box-shadow:0 0 0 3px var(--gold)}100%{box-shadow:none}}
 @media (prefers-reduced-motion:reduce){.gslot.flash{animation:none}}
 
@@ -332,6 +332,47 @@ svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke
   .drawer{left:0;width:100%;top:calc(var(--hdr,52px) + var(--railh,64px))}
   .vu{flex-basis:100%;order:9}
 }
+
+/* mixer */
+.mvol{display:flex;align-items:center;gap:5px;font:700 10px var(--cond);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);background:#06080b;border:1px solid var(--line-2);border-radius:6px;padding:3px 7px;flex:0 0 auto}
+.mvol input{width:64px;accent-color:var(--gold)}
+.mvol output{font:600 10px var(--mono);color:var(--fg);min-width:30px;text-align:right;letter-spacing:0}
+.mvol.muted output{color:var(--pgm)}
+.mixlist{display:flex;flex-direction:column;gap:6px}
+.mx{background:var(--panel-2);border:1px solid var(--line-2);border-radius:8px;padding:7px 8px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:5px 8px;align-items:center}
+.mx.master{border-color:#f2b13466}
+.mx.off{opacity:.62}
+.mx .mxn{grid-column:1/3;display:flex;align-items:center;gap:6px;min-width:0;font-weight:600;font-size:13px}
+.mx .mxn b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.mx .mxn select{flex:1;min-width:0;max-width:220px;font-size:12px;padding:3px 6px}
+.mx .mxb{grid-column:3;grid-row:1;display:flex;gap:4px}
+.mx .mxm{grid-column:1/4;height:6px;border-radius:3px;background:#151b23;overflow:hidden}
+.mx .mxm i{display:block;height:100%;width:100%;transform-origin:left;transform:scaleX(0);background:linear-gradient(90deg,#2fbf71 0 65%,#f2b134 65% 86%,#e5484d 86%)}
+.mx label{display:contents}
+.mx .k{font:600 11px var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.mx input[type=range]{width:100%;min-width:0;accent-color:var(--gold)}
+.mx output{font:600 11px var(--mono);color:var(--fg);min-width:48px;text-align:right}
+.mx .bal{accent-color:#6ea8fe}
+.btn.muted{background:#e5484d;border-color:#e5484d;color:#fff}
+.sndchips{display:flex;gap:6px;flex-wrap:wrap;flex:1;min-width:0}
+.schip{display:flex;align-items:center;gap:6px;max-width:190px;min-width:0;border:2px solid var(--line-2);border-radius:6px;background:#0a0d12;padding:3px 8px 3px 6px;font-size:12px;color:var(--fg);position:relative;overflow:hidden}
+.schip .si{font-size:13px;width:14px;text-align:center}
+.schip .sn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.schip .st{font:600 10px var(--mono);color:var(--muted)}
+.schip .sp{position:absolute;left:0;bottom:0;height:2px;background:var(--pgm);width:0}
+.schip.empty{border-style:dashed;color:var(--faint);justify-content:center;min-width:58px}
+.schip.onair{border-color:var(--pgm);box-shadow:0 0 0 2px #e5484d55}
+.schip:hover{border-color:var(--muted)}
+.sndslots{display:flex;flex-direction:column;gap:8px}
+.sslot{background:var(--panel-2);border:1px solid var(--line-2);border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:6px}
+.sslot.onair{border-color:var(--pgm)}
+.sslot .line{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.sslot .sfn{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}
+.sslot .field{flex:1;min-width:110px}
+.tile .au{flex:0 0 auto;background:#000;border:1px solid var(--line-2);border-radius:5px;color:var(--muted);font-size:11px;line-height:1;padding:2px 5px;cursor:pointer}
+.tile .au.on{background:#2fbf71;border-color:#2fbf71;color:#04110a}
+.tile .au.na{opacity:.55}
+
 </style>
 </head>
 <body>
@@ -343,6 +384,7 @@ svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke
   <span class="pill" id="recPill">REC 00:00:00</span>
   <span class="pill" id="bibleStatus">Bible: sample</span>
   <button class="vu" id="vuTop" type="button" title="Master audio: what goes to the stream and recording. Click for audio settings." aria-label="Master audio level"><span class="vulbl">Master<br>audio</span><canvas id="vuCanvas" width="400" height="48"></canvas></button>
+  <label class="mvol" title="Master volume: what goes to the stream and recording. Double-click for 100%."><span>Vol</span><input type="range" id="mVolTop" min="0" max="200" value="100" aria-label="Master volume"><output id="mVolTopV">100%</output></label>
   <button class="pill rmpill" id="rmPill" type="button" data-open="remote" hidden title="Phones connected to the remote">📱 0</button>
   <span class="pill" id="perfPill" title="How smoothly the app is running">-- fps</span>
   <button class="btn" id="btnInstall" type="button" hidden title="Install TRMWO Service App on this computer, with its own icon">⤓ Install app</button>
@@ -472,13 +514,15 @@ Finish what God started in you</textarea></div>
   <section data-drawer="audio" hidden>
     <div class="pb">
       <canvas id="vuBig" class="vubig" width="800" height="96" aria-label="Program audio level"></canvas>
-      <div class="field"><span>Microphone / mixer input</span>
-        <select id="micSel"><option value="">Off</option></select></div>
-      <div class="line"><span class="hint" style="width:52px">Mic</span><input class="grow" id="micGain" type="range" min="0" max="200" value="100" aria-label="Mic level"><button class="btn sm" id="micMute">Mute</button></div>
-      <div class="line"><span class="hint" style="width:52px">Mic in</span><div class="meter"><i id="meter"></i></div></div>
-      <label class="check"><input type="checkbox" id="afv" checked> Video audio follows program</label>
+      <div class="sub">Mixer</div>
+      <div class="mixlist" id="mixList"></div>
+      <span class="hint">Volume: drag the slider, double-click it for 100%. Balance: left ◀ ▶ right, double-click it for the centre. Camera sound is off until you switch it on (🔈 on the input or here).</span>
+      <label class="check"><input type="checkbox" id="afv" checked> Video and camera sound follows the program</label>
       <label class="check"><input type="checkbox" id="monitor"> Monitor through speakers (use headphones)</label>
-      <span class="hint">The meter shows what goes to the stream and recording. Keep loud parts in the yellow, out of the red.</span>
+      <div class="sub" id="sndSetup">Sound overlays</div>
+      <div class="sndslots" id="sndSlots"></div>
+      <input type="file" id="sndFile" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac" hidden>
+      <span class="hint">Background music or sound for a flyer, an announcement or a countdown. It plays into the stream and recording. Link a sound to a graphic and it starts when you show that graphic and fades out when you hide it.</span>
     </div>
   </section>
 
@@ -619,6 +663,11 @@ Finish what God started in you</textarea></div>
         <div class="gfxchips" id="gfxChips"></div>
         <button class="btn sm" type="button" data-open="graphics">Set up</button>
       </div>
+      <div class="gfxrow sndrow">
+        <span class="gfxlbl">Sounds</span>
+        <div class="sndchips" id="sndChips"></div>
+        <button class="btn sm" type="button" id="sndSetupBtn">Set up</button>
+      </div>
       <div class="tmrow" id="tmRow">
         <button class="tmclock" id="tmClock" type="button" data-open="timer" title="Edit the order of service"><span class="tmsec" id="tmSec">No sections</span><b id="tmTime">00:00</b><span class="tmnext" id="tmNext"></span></button>
         <div class="tmctl">
@@ -697,6 +746,7 @@ Finish what God started in you</textarea></div>
           <select class="inp" id="lang" style="width:auto" aria-label="Speech language">
             <option value="en-NG">English (Nigeria)</option><option value="en-GB">English (UK)</option><option value="en-US">English (US)</option><option value="en-GH">English (Ghana)</option><option value="en-KE">English (Kenya)</option><option value="en-ZA">English (South Africa)</option>
           </select>
+          <select class="inp" id="lMic" style="width:auto;max-width:170px" aria-label="Listening microphone" title="Which microphone the verse detection listens to"><option value="prog">Mic: same as program</option><option value="default">Mic: computer default</option></select>
           <div class="lmeter" id="lMeter" role="status" aria-live="polite" title="Shows whether the listening microphone hears anything"><canvas id="lCanvas" width="240" height="36" aria-hidden="true"></canvas><span id="lState">Not listening</span></div>
         </div>
         <div class="transcript" id="transcript"><span class="hint">The sermon transcript shows here. When the preacher says a reference like “John chapter three verse sixteen”, “Romans 8:28” or “verse 17”, it is detected and put on screen.</span></div>
@@ -1111,62 +1161,194 @@ const layA=document.createElement("canvas"),layB=document.createElement("canvas"
 const lax=layA.getContext("2d",{alpha:false}),lbx=layB.getContext("2d",{alpha:false});
 
 /* ---------- audio ---------- */
-const audio={ctx:null,master:null,dest:null,analyser:null,monitor:null,mic:null,micGain:null,micStream:null,muted:false};
+// Signal path: each source → its mixer channel (volume, balance, mute) → [follows-program gate] → master bus
+// → master balance → master volume → stream / recording / meters / speakers
+const audio={ctx:null,master:null,mPan:null,mFader:null,dest:null,analyser:null,monitor:null,mic:null,micStream:null,micDev:""};
 function ensureAudio(){
   if(audio.ctx)return audio.ctx;
   try{
     const ctx=new (window.AudioContext||window.webkitAudioContext)();
-    audio.ctx=ctx;audio.master=ctx.createGain();audio.dest=ctx.createMediaStreamDestination();
+    audio.ctx=ctx;audio.master=ctx.createGain();
+    audio.master.channelCount=2;audio.master.channelCountMode="explicit";audio.master.channelInterpretation="speakers";
+    audio.mPan=ctx.createStereoPanner();audio.mFader=ctx.createGain();audio.master.connect(audio.mPan);audio.mPan.connect(audio.mFader);
+    audio.dest=ctx.createMediaStreamDestination();
     audio.analyser=ctx.createAnalyser();audio.analyser.fftSize=1024;
     audio.monitor=ctx.createGain();audio.monitor.gain.value=$("#monitor").checked?1:0;
-    audio.master.channelCount=2;audio.master.channelCountMode="explicit";audio.master.channelInterpretation="speakers";
-    audio.master.connect(audio.dest);audio.master.connect(audio.analyser);audio.master.connect(audio.monitor);audio.monitor.connect(ctx.destination);
-    audio.split=ctx.createChannelSplitter(2);audio.master.connect(audio.split);
+    const out=audio.mFader;out.connect(audio.dest);out.connect(audio.analyser);out.connect(audio.monitor);audio.monitor.connect(ctx.destination);
+    audio.split=ctx.createChannelSplitter(2);out.connect(audio.split);
     audio.anL=ctx.createAnalyser();audio.anR=ctx.createAnalyser();audio.anL.fftSize=audio.anR.fftSize=1024;
     audio.split.connect(audio.anL,0);audio.split.connect(audio.anR,1);
-    audio.micGain=ctx.createGain();audio.micGain.gain.value=$("#micGain").value/100;audio.micGain.connect(audio.master);
-    audio.micAn=ctx.createAnalyser();audio.micAn.fftSize=1024;audio.micGain.connect(audio.micAn);
+    applyMaster();
+    mkStrip("mic","Microphone",{kind:"mic"});
   }catch(e){console.warn(e);}
   return audio.ctx;
 }
 document.addEventListener("pointerdown",()=>{ensureAudio();audio.ctx&&audio.ctx.state==="suspended"&&audio.ctx.resume();},{once:false});
 
-async function listMics(){
-  try{const devs=await navigator.mediaDevices.enumerateDevices();const sel=$("#micSel");const cur=sel.value;
-    sel.innerHTML='<option value="">Off</option>'+devs.filter(d=>d.kind==="audioinput").map((d,i)=>`<option value="${d.deviceId}">${d.label||"Microphone "+(i+1)}</option>`).join("")+'<option value="__ask">Allow microphone access…</option>';
-    sel.value=cur;}catch{}
+/* mixer settings, remembered: key → {v: volume %, p: balance −100…100, m: muted, a: camera sound on, dev: sound device} */
+const MIX=store.get("mix",{});
+const mixCfg=k=>MIX[k]||(MIX[k]={v:100,p:0,m:false});
+let mixSaveT;const mixSave=()=>{clearTimeout(mixSaveT);mixSaveT=setTimeout(()=>store.set("mix",MIX),300);};
+const strips=new Map();
+function mkStrip(key,name,o={}){
+  const ctx=audio.ctx;if(!ctx)return null;
+  if(strips.has(key)){const st=strips.get(key);st.name=name;renderMixerSoon();return st;}
+  const st={key,name,kind:o.kind||"input",inp:o.inp||null,in:ctx.createGain(),pan:ctx.createStereoPanner(),fader:ctx.createGain(),an:ctx.createAnalyser(),lvl:-90,bar:null};
+  st.an.fftSize=1024;st.in.connect(st.pan);st.pan.connect(st.fader);st.fader.connect(st.an);st.fader.connect(o.out||audio.master);
+  strips.set(key,st);applyStrip(st,true);renderMixerSoon();return st;
 }
-$("#micSel").addEventListener("change",async e=>{
-  const id=e.target.value;ensureAudio();
+function dropStrip(key){const st=strips.get(key);if(!st)return;try{st.fader.disconnect();st.in.disconnect();}catch{}strips.delete(key);renderMixerSoon();}
+function applyStrip(st,now0){
+  if(!st||!audio.ctx)return;const cf=mixCfg(st.key),t=audio.ctx.currentTime,v=cf.m?0:cf.v/100;
+  if(now0){st.fader.gain.value=v;st.pan.pan.value=cf.p/100;}else{st.fader.gain.setTargetAtTime(v,t,.03);st.pan.pan.setTargetAtTime(cf.p/100,t,.03);}
+}
+function applyMaster(){
+  const cf=mixCfg("master");
+  if(audio.ctx){const t=audio.ctx.currentTime;audio.mFader.gain.setTargetAtTime(cf.m?0:cf.v/100,t,.03);audio.mPan.pan.setTargetAtTime(cf.p/100,t,.03);}
+  const r=$("#mVolTop");if(r&&+r.value!==cf.v)r.value=cf.v;setTxt($("#mVolTopV"),cf.m?"MUTE":cf.v+"%");
+  $(".mvol")?.classList.toggle("muted",!!cf.m);
+}
+function mixSet(key,field,val){
+  const cf=mixCfg(key);cf[field]=val;mixSave();
+  if(key==="master")applyMaster();else applyStrip(strips.get(key));
+}
+function mixToggleMute(key){mixSet(key,"m",!mixCfg(key).m);renderMixer();renderInputs();}
+const balTxt=p=>p===0?"Centre":p<0?`L ${-p}`:`R ${p}`;
+$("#mVolTop").addEventListener("input",e=>{mixSet("master","v",+e.target.value);syncMixRow("master");});
+$("#mVolTop").addEventListener("dblclick",e=>{e.target.value=100;mixSet("master","v",100);syncMixRow("master");});
+applyMaster();
+
+/* microphones and other sound inputs on this computer */
+let audioDevs=[];
+async function listMics(){
+  try{const devs=await navigator.mediaDevices.enumerateDevices();audioDevs=devs.filter(d=>d.kind==="audioinput");
+    const opts=audioDevs.map((d,i)=>`<option value="${d.deviceId}">${(d.label||"Microphone "+(i+1)).replace(/[<&]/g,"")}</option>`).join("");
+    const sel=$("#micSel");const cur=audio.micDev||sel.value;
+    sel.innerHTML='<option value="">Off</option>'+opts+'<option value="__ask">Allow microphone access…</option>';sel.value=audioDevs.some(d=>d.deviceId===cur)?cur:"";
+    const lm=$("#lMic"),lcur=store.get("lMic","prog");
+    lm.innerHTML='<option value="prog">Mic: same as program</option><option value="default">Mic: computer default</option>'+audioDevs.filter(d=>d.deviceId&&d.deviceId!=="default"&&d.deviceId!=="communications").map((d,i)=>`<option value="${d.deviceId}">Mic: ${(d.label||"Microphone "+(i+1)).replace(/[<&]/g,"")}</option>`).join("");
+    const lopt=[...lm.options].find(o=>o.value===lcur)||[...lm.options].find(o=>o.textContent==="Mic: "+store.get("lMicLabel","#"));
+    lm.value=lopt?lopt.value:"prog";
+    renderMixerSoon();
+  }catch{}
+}
+const micSel=document.createElement("select");micSel.id="micSel";micSel.className="inp";micSel.setAttribute("aria-label","Microphone or mixer input");micSel.innerHTML='<option value="">Off</option>';
+async function connectMic(id,quiet){
+  ensureAudio();
   if(audio.micStream){audio.micStream.getTracks().forEach(t=>t.stop());audio.micStream=null;}
   if(audio.mic){try{audio.mic.disconnect();}catch{}audio.mic=null;}
-  if(!id)return;
+  audio.micDev="";
+  if(!id){store.set("micDev","");renderMixerSoon();return;}
   try{
-    const s=await navigator.mediaDevices.getUserMedia({audio:id==="__ask"?{echoCancellation:false,noiseSuppression:false}:{deviceId:{exact:id},echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
-    audio.micStream=s;audio.mic=audio.ctx.createMediaStreamSource(s);audio.mic.connect(audio.micGain);
-    await listMics();if(id==="__ask"){const t=s.getAudioTracks()[0];const opt=[...$("#micSel").options].find(o=>o.textContent===t.label);$("#micSel").value=opt?opt.value:"";}
-  }catch(err){toast("Microphone blocked. Allow microphone access in the browser's address bar.");e.target.value="";}
-});
-$("#micGain").addEventListener("input",e=>{if(audio.micGain)audio.micGain.gain.value=audio.muted?0:e.target.value/100;});
-$("#micMute").addEventListener("click",e=>{audio.muted=!audio.muted;e.target.classList.toggle("on",audio.muted);e.target.textContent=audio.muted?"Muted":"Mute";if(audio.micGain)audio.micGain.gain.value=audio.muted?0:$("#micGain").value/100;});
+    const s=await navigator.mediaDevices.getUserMedia({audio:id==="__ask"?{echoCancellation:false,noiseSuppression:false,autoGainControl:false}:{deviceId:{exact:id},echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    audio.micStream=s;audio.mic=audio.ctx.createMediaStreamSource(s);audio.mic.connect(strips.get("mic").in);
+    const t=s.getAudioTracks()[0];audio.micDev=t.getSettings?.().deviceId||(id==="__ask"?"":id);
+    t.onended=()=>{toast("The microphone was unplugged or switched off.",4000);audio.mic=null;renderMixerSoon();};
+    store.set("micDev",audio.micDev);store.set("micLabel",t.label||"");
+    await listMics();micSel.value=audio.micDev;
+  }catch(err){if(!quiet)toast("Microphone blocked. Allow microphone access in the browser's address bar.");micSel.value="";}
+  renderMixerSoon();
+}
+micSel.addEventListener("change",e=>connectMic(e.target.value));
+// reconnect the microphone used last time, when the browser already allows it
+(async()=>{const id=store.get("micDev",""),lb=store.get("micLabel","");if(!id)return;await listMics();
+  const d=audioDevs.find(d=>d.deviceId===id&&d.label)||(lb&&audioDevs.find(d=>d.label===lb));if(d)connectMic(d.deviceId,true);})();
+try{navigator.mediaDevices.addEventListener("devicechange",()=>listMics());}catch{}
 $("#monitor").addEventListener("change",e=>{ensureAudio();if(audio.monitor)audio.monitor.gain.value=e.target.checked?1:0;});
 $("#afv").addEventListener("change",updateAudioRouting);
+
+/* camera sound: off unless switched on; uses the sound input that belongs to the camera (same USB device) */
+async function camAudioSet(inp,on){
+  const key=inp.akey,st=strips.get(key),cf=mixCfg(key);if(!st)return;
+  if(inp.aStream){inp.aStream.getTracks().forEach(t=>t.stop());inp.aStream=null;}
+  if(inp.aSrc){try{inp.aSrc.disconnect();}catch{}inp.aSrc=null;}
+  cf.a=false;
+  if(on){
+    try{
+      if(!audioDevs.some(d=>d.label)){const p=await navigator.mediaDevices.getUserMedia({audio:true});p.getTracks().forEach(t=>t.stop());await listMics();}
+      const real=audioDevs.filter(d=>d.deviceId&&d.deviceId!=="default"&&d.deviceId!=="communications");
+      let dev=cf.dev&&(real.find(d=>d.deviceId===cf.dev)||(cf.devLabel&&real.find(d=>d.label===cf.devLabel)));
+      if(!dev&&inp.groupId)dev=real.find(d=>d.groupId===inp.groupId);
+      if(!dev){const w=inp.name.toLowerCase().split(/\W+/).filter(x=>x.length>2);dev=real.find(d=>w.some(x=>d.label.toLowerCase().includes(x)));}
+      if(!dev){mixSave();renderMixer();openDrawer("audio");toast(`Choose which sound input belongs to “${inp.name}” in the Audio panel.`,4500);mixFlash(key);return;}
+      const s=await navigator.mediaDevices.getUserMedia({audio:{deviceId:{exact:dev.deviceId},echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+      if(!inputs.includes(inp)){s.getTracks().forEach(t=>t.stop());return;}
+      inp.aStream=s;inp.aSrc=audio.ctx.createMediaStreamSource(s);inp.aSrc.connect(st.in);cf.dev=dev.deviceId;cf.devLabel=dev.label;cf.a=true;
+    }catch(e){toast("Couldn't open this camera's sound. Allow the microphone for this app, or choose another sound input in the Audio panel.",5000);}
+  }
+  mixSave();renderInputs();renderMixer();
+}
+// on/off button on an input: camera sound on/off; video and screen sound mute
+function inputAudioToggle(inp){if(!inp.akey)return;if(inp.type==="camera")camAudioSet(inp,!mixCfg(inp.akey).a);else mixToggleMute(inp.akey);}
+function inputAudioOn(inp){if(!inp.akey)return false;const cf=mixCfg(inp.akey);return inp.type==="camera"?!!(cf.a&&inp.aSrc)&&!cf.m:!cf.m;}
+
+/* the mixer panel */
+let mixT=0;function renderMixerSoon(){if(mixT)return;mixT=requestAnimationFrame(()=>{mixT=0;renderMixer();});}
+function mixFlash(key){setTimeout(()=>{const el=$(`.mx[data-k="${CSS.escape(key)}"]`);if(el){el.scrollIntoView({block:"center"});el.classList.remove("flash");void el.offsetWidth;el.classList.add("flash");}},80);}
+function syncMixRow(key){const el=$(`.mx[data-k="${CSS.escape(key)}"]`);if(!el)return;const cf=mixCfg(key);
+  const v=el.querySelector(".vol"),b=el.querySelector(".bal");if(+v.value!==cf.v)v.value=cf.v;if(+b.value!==cf.p)b.value=cf.p;
+  setTxt(v.nextElementSibling,cf.v+"%");setTxt(b.nextElementSibling,balTxt(cf.p));}
+function renderMixer(){
+  const box=$("#mixList");if(!box)return;
+  if(micSel.parentNode)micSel.remove();
+  box.innerHTML="";
+  const rows=[["master","Master (stream and recording)",{kind:"master"}]];
+  if(strips.has("mic"))rows.push(["mic","Microphone",strips.get("mic")]);
+  inputs.forEach(i=>{if(i.akey&&strips.has(i.akey))rows.push([i.akey,i.name,strips.get(i.akey)]);});
+  [...strips.values()].filter(s=>s.kind==="snd").forEach(s=>rows.push([s.key,s.name,s]));
+  for(const [key,name,st] of rows){
+    const cf=mixCfg(key),kind=st.kind,inp=st.inp;
+    const camOff=kind==="cam"&&!(cf.a&&inp&&inp.aSrc);
+    const el=document.createElement("div");el.className="mx"+(kind==="master"?" master":"")+(cf.m||camOff?" off":"");el.dataset.k=key;
+    el.innerHTML=`<div class="mxn"><b></b></div><div class="mxb"></div><div class="mxm"><i></i></div>
+      <span class="k">Vol</span><input type="range" class="vol" min="0" max="200" value="${cf.v}"><output>${cf.v}%</output>
+      <span class="k">Bal</span><input type="range" class="bal" min="-100" max="100" step="5" value="${cf.p}"><output>${balTxt(cf.p)}</output>`;
+    el.querySelector("b").textContent=name;
+    const vol=el.querySelector(".vol"),bal=el.querySelector(".bal");
+    vol.setAttribute("aria-label",name+" volume");bal.setAttribute("aria-label",name+" balance, left to right");
+    vol.oninput=()=>{mixSet(key,"v",+vol.value);setTxt(vol.nextElementSibling,vol.value+"%");};
+    vol.ondblclick=()=>{vol.value=100;vol.oninput();};
+    bal.oninput=()=>{mixSet(key,"p",+bal.value);setTxt(bal.nextElementSibling,balTxt(+bal.value));};
+    bal.ondblclick=()=>{bal.value=0;bal.oninput();};
+    const bx=el.querySelector(".mxb"),nm=el.querySelector(".mxn");
+    if(kind==="mic"){nm.appendChild(micSel);}
+    if(kind==="cam"&&inp){
+      const sel=document.createElement("select");sel.className="inp";sel.setAttribute("aria-label",name+" sound input");
+      sel.innerHTML='<option value="">Sound input: automatic</option>'+audioDevs.filter(d=>d.deviceId&&d.deviceId!=="default"&&d.deviceId!=="communications").map((d,i)=>`<option value="${d.deviceId}">${(d.label||"Sound input "+(i+1)).replace(/[<&]/g,"")}</option>`).join("");
+      sel.value=cf.dev&&[...sel.options].some(o=>o.value===cf.dev)?cf.dev:"";
+      sel.onchange=()=>{cf.dev=sel.value;cf.devLabel=audioDevs.find(d=>d.deviceId===sel.value)?.label||"";mixSave();camAudioSet(inp,true);};nm.appendChild(sel);
+      const on=document.createElement("button");on.className="btn sm "+(camOff?"":"green");on.textContent=camOff?"Sound off":"Sound on";
+      on.title="Use this camera's own sound in the mix";on.onclick=()=>camAudioSet(inp,camOff);bx.appendChild(on);
+    }
+    if(kind==="snd"){const i=+key.split(":")[1];const pb=document.createElement("button");pb.className="btn sm "+(sndRt[i].on?"red":"");pb.textContent=sndRt[i].on?"■ Stop":"▶ Play";pb.onclick=()=>sndToggle(i);bx.appendChild(pb);}
+    const mu=document.createElement("button");mu.className="btn sm"+(cf.m?" muted":"");mu.textContent=cf.m?"Muted":"Mute";mu.setAttribute("aria-pressed",String(!!cf.m));mu.onclick=()=>mixToggleMute(key);bx.appendChild(mu);
+    if(st.an)st.bar=el.querySelector(".mxm i");else if(kind==="master")MIXBAR.master=el.querySelector(".mxm i");
+    box.appendChild(el);
+  }
+  if(!strips.has("mic")){const h=document.createElement("div");h.className="hint";h.textContent="Click anywhere in the app to start the sound engine.";box.prepend(h);}
+}
+const MIXBAR={master:null};
 
 /* ---------- inputs ---------- */
 let inputs=[];let nextId=1;let previewId=null,programId=null;
 function addInput(def){
   const inp={id:nextId++,name:def.name,type:def.type,color:def.color,el:def.el||null,stream:def.stream||null,url:def.url||null,gain:null,thumb:null,ended:false,fixed:!!def.fixed};
-  if(inp.el&&(inp.type==="video"||inp.type==="screen")){
+  if(inp.type==="video"||inp.type==="screen"||inp.type==="camera"){
     try{ensureAudio();
-      if(audio.ctx){
-        if(inp.type==="video"){const src=audio.ctx.createMediaElementSource(inp.el);inp.gain=audio.ctx.createGain();inp.gain.gain.value=0;src.connect(inp.gain);inp.gain.connect(audio.master);inp.el.muted=false;}
-        else if(inp.stream&&inp.stream.getAudioTracks().length){const src=audio.ctx.createMediaStreamSource(inp.stream);inp.gain=audio.ctx.createGain();inp.gain.gain.value=0;src.connect(inp.gain);inp.gain.connect(audio.master);}
+      const hasA=inp.type!=="screen"||(inp.stream&&inp.stream.getAudioTracks().length);
+      if(audio.ctx&&hasA){
+        inp.deviceId=def.deviceId||"";inp.groupId=def.groupId||"";
+        let k=(inp.type==="camera"?"cam:":inp.type==="video"?"vid:":"scr:")+inp.name,n=2;while(strips.has(k))k=k.replace(/ #\d+$/,"")+" #"+n++;inp.akey=k;
+        inp.gain=audio.ctx.createGain();inp.gain.gain.value=0;inp.gain.connect(audio.master);   // follows-program gate
+        const st=mkStrip(inp.akey,inp.name,{out:inp.gain,inp,kind:inp.type==="camera"?"cam":"input"});
+        if(inp.type==="video"){const src=audio.ctx.createMediaElementSource(inp.el);src.connect(st.in);inp.el.muted=false;}
+        else if(inp.type==="screen"){const src=audio.ctx.createMediaStreamSource(inp.stream);src.connect(st.in);}
       }
     }catch(e){console.warn(e);}
   }
   inputs.push(inp);
   if(previewId==null)previewId=inp.id;
-  renderInputs();updateAudioRouting();
+  renderInputs();updateAudioRouting();renderMixerSoon();
   return inp;
 }
 const BUILTINS={pattern:"Test pattern",scripture:"Scripture (full screen)",black:"Black"};
@@ -1178,6 +1360,9 @@ function removeInput(id){
   if(inp.stream)inp.stream.getTracks().forEach(t=>t.stop());
   if(inp.url)URL.revokeObjectURL(inp.url);
   if(inp.gain)try{inp.gain.disconnect();}catch{}
+  if(inp.aStream)inp.aStream.getTracks().forEach(t=>t.stop());
+  if(inp.aSrc)try{inp.aSrc.disconnect();}catch{}
+  if(inp.akey)dropStrip(inp.akey);
   inputs=inputs.filter(i=>i.id!==id);
   if(programId===id)programId=null;                       // the program goes to black rather than jumping to another source
   if(previewId===id)previewId=inputs.find(i=>i.id!==programId)?.id??null;
@@ -1195,7 +1380,7 @@ function renderInputs(){
     let tile=old.get(inp.id);
     if(!tile){
       tile=document.createElement("div");tile.className="tile";tile.dataset.id=inp.id;tile.tabIndex=0;
-      tile.innerHTML=`<div class="thumb"><span class="num"></span></div><div class="meta"><span class="name"></span><button class="x" title="Close this input" aria-label="Close input">✕</button></div><div class="acts"><button class="btn pv">Preview</button><button class="btn red ct">Cut</button>${inp.type==="video"?'<button class="btn pl">❚❚</button>':""}</div>`;
+      tile.innerHTML=`<div class="thumb"><span class="num"></span></div><div class="meta"><span class="name"></span>${inp.akey?'<button class="au" type="button"></button>':""}<button class="x" title="Close this input" aria-label="Close input">✕</button></div><div class="acts"><button class="btn pv">Preview</button><button class="btn red ct">Cut</button>${inp.type==="video"?'<button class="btn pl">❚❚</button>':""}</div>`;
       const th=tile.querySelector(".thumb");
       if(inp.el){th.appendChild(inp.el);}else{const c=document.createElement("canvas");c.width=320;c.height=180;inp.thumb=c;th.appendChild(c);}
       tile.addEventListener("click",e=>{if(e.target.closest("button"))return;setPreview(inp.id);});
@@ -1208,9 +1393,14 @@ function renderInputs(){
         if(live&&!x.dataset.armed){x.dataset.armed=1;x.textContent="Close live input?";x.classList.add("armed");setTimeout(()=>{if(x.isConnected){delete x.dataset.armed;x.textContent="✕";x.classList.remove("armed");}},3000);return;}
         removeInput(inp.id);
       };
+      const au=tile.querySelector(".au");if(au)au.onclick=()=>inputAudioToggle(inp);
       const pl=tile.querySelector(".pl");if(pl)pl.onclick=()=>{if(inp.el.paused){inp.el.play();pl.textContent="❚❚";}else{inp.el.pause();pl.textContent="▶";}};
     }
     tile.querySelector(".num").textContent=idx+1;
+    const au=tile.querySelector(".au");
+    if(au){const on=inputAudioOn(inp);au.textContent=on?"🔊":"🔇";au.classList.toggle("on",on);
+      au.title=inp.type==="camera"?(on?"Camera sound is on: click to switch it off":"Camera sound is off: click to use this camera's sound"):(on?"Sound on: click to mute":"Muted: click to turn the sound on");
+      au.setAttribute("aria-label",au.title);}
     tile.querySelector(".name").textContent=inp.name+(inp.ended?" (ended)":"");
     tile.classList.toggle("is-pvw",inp.id===previewId);
     tile.classList.toggle("is-pgm",inp.id===programId);
@@ -1262,7 +1452,8 @@ $("#camAddOk").onclick=async()=>{
       const s=await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:id},width:{ideal:w},height:{ideal:h},frameRate:{ideal:30}},audio:false});
       const v=mkVideo();v.srcObject=s;v.play().catch(()=>{});
       const label=(s.getVideoTracks()[0].label||dev?.label||"Camera").replace(/\s*\(.*\)$/,"").slice(0,28);
-      const inp=addInput({type:"camera",name:label,el:v,stream:s});inp.deviceId=id;
+      const inp=addInput({type:"camera",name:label,el:v,stream:s,deviceId:id,groupId:dev?.groupId||""});
+      if(inp.akey&&mixCfg(inp.akey).a)camAudioSet(inp,true);
       s.getVideoTracks()[0].onended=()=>{inp.ended=true;renderInputs();};
     }catch(e){failed.push((dev?.label||"A camera").replace(/\s*\(.*\)$/,""));}
   }
@@ -1790,9 +1981,14 @@ function updateMeters(){
       if(r.pk>=ch.peak||t-ch.pt>1500){ch.peak=r.pk;ch.pt=t;}
       if(r.pk>-0.5)VU.clip=t;
     }
-    if(audio.micAn){const r=readDb(audio.micAn);$("#meter").style.width=Math.max(0,Math.min(100,(r.pk+60)/60*100))+"%";}
   }
-  drawVU(vuTop,false);if(!$("#drawer").hidden&&!$('[data-drawer="audio"]').hidden)drawVU(vuBig,true);
+  drawVU(vuTop,false);
+  if(!$("#drawer").hidden&&!$('[data-drawer="audio"]').hidden){
+    drawVU(vuBig,true);
+    const sc=db=>Math.max(0,Math.min(1,(db+60)/60)).toFixed(3);
+    for(const st of strips.values()){if(!st.bar||!st.bar.isConnected)continue;const r=readDb(st.an);st.lvl=r.pk>st.lvl?r.pk:Math.max(r.pk,st.lvl-1.6);const v=sc(st.lvl);if(st.bar._v!==v){st.bar._v=v;st.bar.style.transform=`scaleX(${v})`;}}
+    const mb=MIXBAR.master;if(mb&&mb.isConnected){const v=sc(Math.max(VU.L.lvl,VU.R.lvl));if(mb._v!==v){mb._v=v;mb.style.transform=`scaleX(${v})`;}}
+  }
 }
 const dbx=(db,w0,w)=>w0+Math.max(0,Math.min(1,(db+60)/60))*w;
 function drawVU(cv,big){
@@ -2083,6 +2279,7 @@ $$(".tabs button").forEach(b=>b.onclick=()=>{
 /* ---------- speech ---------- */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const lang=$("#lang");lang.value=store.get("lang","en-NG");lang.onchange=()=>{store.set("lang",lang.value);if(listen.on){listen.rec.stop();}};
+$("#lMic").onchange=e=>{store.set("lMic",e.target.value);store.set("lMicLabel",e.target.selectedOptions[0].textContent.replace(/^Mic: /,""));if(listen.on){stopListening();startListening();}};
 const listen={on:false,rec:null,finals:[],interim:""};
 function renderTranscript(){
   const box=$("#transcript");box.innerHTML="";
@@ -2112,13 +2309,16 @@ function startListening(){
     if(listen.finals.length>200)listen.finals=listen.finals.slice(-100);
     renderTranscript();
   };
-  rec.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed"){stopListening();toast("Microphone access was blocked, so listening stopped.",5000);}else if(e.error==="network"){toast("Speech recognition needs an internet connection.",5000);}};
-  rec.onend=()=>{if(listen.on)setTimeout(()=>{try{rec.lang=lang.value;rec.start();}catch{}},200);};
-  listen.rec=rec;listen.on=true;try{rec.start();}catch{}
-  startListenMeter();
+  rec.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed"){stopListening();toast("Microphone access was blocked, so listening stopped.",5000);}else if(e.error==="network"){toast("Speech recognition needs an internet connection.",5000);}else if(e.error==="audio-capture"){toast("No microphone was found for listening. Plug one in, or choose it in the box next to the language.",6000);}};
+  rec.onend=()=>{if(listen.on&&listen.rec===rec)setTimeout(()=>{if(listen.on&&listen.rec===rec){rec.lang=lang.value;recStart(rec);}},200);};
+  listen.rec=rec;listen.on=true;listen.t0=now();listen.hinted=0;
+  startListenMeter().then(()=>{if(listen.on&&listen.rec===rec)recStart(rec);});
   $("#btnListen").innerHTML='<span class="listen-dot on"></span> Stop listening';$("#btnListen").classList.remove("green");
   if(!listen.finals.length)$("#transcript").innerHTML='<span class="hint">Listening…</span>';
 }
+// newer Chrome and Edge can listen to a chosen microphone; older ones use the computer's default microphone
+function recStart(rec){const tr=LM.stream&&LM.stream.getAudioTracks()[0];
+  try{if(tr&&tr.readyState==="live")rec.start(tr);else rec.start();}catch(e){try{rec.start();}catch{}}}
 function stopListening(){listen.on=false;stopListenMeter();try{listen.rec&&listen.rec.stop();}catch{}listen.interim="";$("#btnListen").innerHTML='<span class="listen-dot"></span> Start listening';$("#btnListen").classList.add("green");}
 $("#btnListen").onclick=()=>listen.on?stopListening():startListening();
 $("#btnSim").onclick=()=>{const t=$("#simText").value.trim();if(!t)return;listen.finals.push(t);renderTranscript();handleText(t,true);};
@@ -2281,7 +2481,7 @@ $("#lyFile").onchange=async e=>{
 };
 
 /* ---------- slide-out setup panels ---------- */
-const DRAWER_TITLES={overlays:"Overlays",lyrics:"Lyrics",audio:"Audio",display:"Projector",bible:"Bible",timer:"Service timer",outputs:"Outputs & screens",graphics:"Graphics",remote:"Phone remote"};
+const DRAWER_TITLES={overlays:"Overlays",lyrics:"Lyrics",audio:"Audio mixer and sounds",display:"Projector",bible:"Bible",timer:"Service timer",outputs:"Outputs & screens",graphics:"Graphics",remote:"Phone remote"};
 let drawerKey=null;
 function openDrawer(key,{toggle=false}={}){
   const d=$("#drawer");
@@ -2292,7 +2492,7 @@ function openDrawer(key,{toggle=false}={}){
   $$(".rail [data-open]").forEach(b=>b.setAttribute("aria-expanded",String(b.dataset.open===key)));
   d.scrollTop=0;
   if(key==="lyrics")renderLyrics();
-  if(key==="audio"){ensureAudio();listMics();}
+  if(key==="audio"){ensureAudio();listMics();renderMixer();renderSndDrawer();}
   if(key==="timer")renderTmList();
   if(key==="outputs"){findScreens(false);outStatus();}
   if(key==="graphics")renderGfxDrawer();
@@ -2438,6 +2638,7 @@ function gfxToggle(i){
   const g=gfx[i],rt=gfxRt[i];
   if(!g.has||!rt.img){openDrawer("graphics");gfxFocus(i);return;}
   rt.on=!rt.on;rt.t=now();renderGfx();
+  snd.forEach((s,k)=>{if(s.has&&s.link===i&&sndRt[k].on!==rt.on)sndPlay(k,rt.on);});
 }
 function gfxFocus(i){setTimeout(()=>{const el=$(`.gslot[data-i="${i}"]`);if(el){el.scrollIntoView({block:"center"});el.classList.remove("flash");void el.offsetWidth;el.classList.add("flash");}},60);}
 function gfxAlpha(rt){const d=Math.min(1,(now()-rt.t)/350);return rt.on?d:1-d;}
@@ -2529,6 +2730,105 @@ async function gfxApply(snap){
   gfxRt.forEach(r=>{r.on=false;});gfxSave();gfx.forEach((_,i)=>gfxLoadImage(i));
 }
 
+/* ---------- sound overlays: up to 3 sounds played into the program ---------- */
+const SND_N=3;
+const sndDefault=()=>({name:"",has:false,file:"",loop:true,link:-1,fade:1.5});
+let snd=store.get("snd",null);
+if(!Array.isArray(snd)||snd.length!==SND_N)snd=Array.from({length:SND_N},sndDefault);
+snd=snd.map(g=>({...sndDefault(),...g}));
+const sndRt=Array.from({length:SND_N},()=>({el:null,url:"",strip:null,src:null,on:false,stopT:0}));
+const sndSave=()=>store.set("snd",snd);
+const sndName=i=>snd[i].name||"Sound "+(i+1);
+const mmss=t=>{t=Math.max(0,Math.floor(t||0));return Math.floor(t/60)+":"+String(t%60).padStart(2,"0");};
+function sndLoad(i){
+  const g=snd[i],rt=sndRt[i];
+  if(!g.has){renderSnd();return;}
+  idb.get("snd:"+i).then(b=>{
+    if(!(b instanceof Blob)){g.has=false;sndSave();renderSnd();return;}
+    if(rt.url)URL.revokeObjectURL(rt.url);rt.url=URL.createObjectURL(b);
+    if(!rt.el){rt.el=new Audio();rt.el.preload="auto";
+      rt.el.addEventListener("ended",()=>{rt.on=false;renderSnd();});
+      rt.el.addEventListener("loadedmetadata",renderSnd);}
+    rt.el.loop=g.loop;rt.el.src=rt.url;
+    if(ensureAudio()&&!rt.src){rt.strip=mkStrip("snd:"+i,sndName(i),{kind:"snd"});rt.src=audio.ctx.createMediaElementSource(rt.el);rt.src.connect(rt.strip.in);rt.strip.in.gain.value=0;}
+    renderSnd();
+  }).catch(()=>{g.has=false;renderSnd();});
+}
+function sndPlay(i,on){
+  const g=snd[i],rt=sndRt[i];
+  if(!g.has||!rt.el||!rt.strip){if(on){openDrawer("audio");sndFocus(i);}return;}
+  const ctx=audio.ctx;if(ctx.state==="suspended")ctx.resume();
+  const gi=rt.strip.in.gain,t=ctx.currentTime,f=Math.max(.05,+g.fade||0);
+  clearTimeout(rt.stopT);const cur=gi.value;gi.cancelScheduledValues(t);gi.setValueAtTime(cur,t);
+  if(on){
+    if(rt.el.paused){rt.el.currentTime=0;gi.setValueAtTime(0,t);}
+    gi.linearRampToValueAtTime(1,t+f);rt.el.loop=g.loop;
+    rt.el.play().catch(()=>toast("This sound file can't be played. Try an MP3 or WAV file.",4000));rt.on=true;
+  }else{
+    gi.linearRampToValueAtTime(0,t+f);rt.on=false;rt.stopT=setTimeout(()=>{if(!rt.on)rt.el.pause();},f*1000+80);
+  }
+  renderSnd();
+}
+const sndToggle=i=>sndPlay(i,!sndRt[i].on);
+function sndStopAll(){let any=false;sndRt.forEach((r,i)=>{if(r.on){sndPlay(i,false);any=true;}});return any;}
+function sndFocus(i){setTimeout(()=>{const el=$(`.sslot[data-i="${i}"]`);if(el){el.scrollIntoView({block:"center"});el.classList.remove("flash");void el.offsetWidth;el.classList.add("flash");}},80);}
+function renderSnd(){
+  const box=$("#sndChips");box.innerHTML="";
+  snd.forEach((g,i)=>{
+    const rt=sndRt[i],ready=g.has&&rt.el,b=document.createElement("button");b.type="button";
+    b.className="schip"+(ready?"":" empty")+(rt.on?" onair":"");b.dataset.i=i;b.setAttribute("aria-pressed",String(rt.on));
+    if(ready){b.innerHTML='<span class="si"></span><span class="sn"></span><span class="st"></span><span class="sp"></span>';
+      b.querySelector(".si").textContent=rt.on?"■":"▶";b.querySelector(".sn").textContent=sndName(i);
+      b.title=`${sndName(i)}: ${rt.on?"playing, click to fade out":"click to play"}${g.link>=0?` (plays with graphic ${g.link+1})`:""}`;}
+    else{b.textContent="+ 🎵";b.title=`Sound ${i+1} is empty: click to add a sound file`;}
+    b.onclick=()=>ready?sndToggle(i):(openDrawer("audio"),sndFocus(i));box.appendChild(b);
+  });
+  sndProgress();
+  if(!$("#drawer").hidden&&drawerKey==="audio"){renderSndDrawer();renderMixerSoon();}
+}
+function sndProgress(){
+  snd.forEach((g,i)=>{const rt=sndRt[i];if(!rt.el)return;const b=$(`.schip[data-i="${i}"]`);if(!b)return;
+    const d=rt.el.duration,c=rt.el.currentTime;const st=b.querySelector(".st"),sp=b.querySelector(".sp");if(!st)return;
+    setTxt(st,isFinite(d)?(rt.on||c>0&&!rt.el.paused?"-"+mmss(d-c):mmss(d)):"");
+    if(sp)sp.style.width=(isFinite(d)&&d>0&&!rt.el.paused?c/d*100:0)+"%";});
+}
+setInterval(()=>{if(sndRt.some(r=>r.on||(r.el&&!r.el.paused)))sndProgress();},500);
+let sndPick=-1;
+function renderSndDrawer(){
+  const box=$("#sndSlots");if(!box)return;const fid=document.activeElement?.id;box.innerHTML="";
+  snd.forEach((g,i)=>{
+    const rt=sndRt[i],ready=g.has&&rt.el;
+    const el=document.createElement("div");el.className="sslot"+(rt.on?" onair":"");el.dataset.i=i;
+    el.innerHTML=`<div class="line"><input class="inp" id="s${i}name" style="flex:1;min-width:120px" placeholder="Sound ${i+1} name, e.g. Offering music" aria-label="Sound ${i+1} name">
+        <button class="btn sm" data-a="pick">${ready?"Change file":"Choose sound file"}</button>${ready?'<button class="btn sm" data-a="rm">Remove</button>':""}</div>
+      ${ready?`<div class="line"><span class="sfn"></span><button class="btn sm ${rt.on?"red":"primary"}" data-a="play">${rt.on?"■ Stop":"▶ Play"}</button></div>`:""}
+      <div class="line">
+        <label class="check"><input type="checkbox" id="s${i}loop"> Repeat</label>
+        <label class="field"><span>Fade in / out</span><select class="inp" id="s${i}fade"><option value="0">None</option><option value="0.5">0.5 s</option><option value="1.5">1.5 s</option><option value="3">3 s</option><option value="5">5 s</option></select></label>
+        <label class="field"><span>Play with graphic</span><select class="inp" id="s${i}link"><option value="-1">No, on its own</option>${gfx.map((x,k)=>`<option value="${k}">${k+1}. ${(x.name||(x.has?"Graphic "+(k+1):"(empty)")).replace(/[<&]/g,"")}</option>`).join("")}</select></label>
+      </div>`;
+    const nm=el.querySelector(`#s${i}name`);nm.value=g.name;nm.oninput=()=>{g.name=nm.value;sndSave();const st=strips.get("snd:"+i);if(st){st.name=sndName(i);}};nm.onchange=()=>{renderSnd();};
+    if(ready){const f=el.querySelector(".sfn");f.textContent=(g.file||"")+(isFinite(rt.el.duration)?" · "+mmss(rt.el.duration):"");el.querySelector('[data-a="play"]').onclick=()=>sndToggle(i);
+      el.querySelector('[data-a="rm"]').onclick=()=>{sndPlay(i,false);if(rt.el){rt.el.pause();rt.el.removeAttribute("src");rt.el.load();}if(rt.url)URL.revokeObjectURL(rt.url);rt.url="";
+        snd[i]={...sndDefault()};sndSave();idb.put("snd:"+i,"").catch(()=>{});renderSnd();renderSndDrawer();};}
+    const lp=el.querySelector(`#s${i}loop`);lp.checked=g.loop;lp.onchange=()=>{g.loop=lp.checked;if(rt.el)rt.el.loop=g.loop;sndSave();};
+    const fd=el.querySelector(`#s${i}fade`);fd.value=String(g.fade);if(fd.value!==String(g.fade))fd.value="1.5";fd.onchange=()=>{g.fade=+fd.value;sndSave();};
+    const lk=el.querySelector(`#s${i}link`);lk.value=String(g.link);lk.onchange=()=>{g.link=+lk.value;sndSave();renderSnd();};
+    el.querySelector('[data-a="pick"]').onclick=()=>{sndPick=i;$("#sndFile").click();};
+    box.appendChild(el);
+  });
+  if(fid){const f=document.getElementById(fid);f&&f.focus();}
+}
+$("#sndFile").onchange=async e=>{
+  const f=e.target.files[0];e.target.value="";if(!f||sndPick<0)return;const i=sndPick;
+  if(f.size>80e6){toast("That file is over 80 MB. Use a shorter or compressed (MP3) version.",5000);return;}
+  try{sndPlay(i,false);await idb.put("snd:"+i,f);const g=snd[i];g.has=true;g.file=f.name;if(!g.name)g.name=f.name.replace(/\.[^.]+$/,"").slice(0,30);
+    sndSave();sndLoad(i);toast(`Sound ${i+1} is ready. Click it in the Sounds row on the On air card to play it.`,3200);}
+  catch(err){toast("Couldn't keep that sound file: "+err.message,5000);}
+};
+$("#sndSetupBtn").onclick=()=>{openDrawer("audio");setTimeout(()=>$("#sndSetup").scrollIntoView({block:"start"}),60);};
+snd.forEach((_,i)=>sndLoad(i));renderSnd();
+
 /* ---------- program feed to projector ---------- */
 let pgmToProj=false;
 function togglePgmProj(){pgmToProj=!pgmToProj;const b=$("#btnPgmProj");b.classList.toggle("onair",pgmToProj);b.setAttribute("aria-pressed",String(pgmToProj));$("#projPgmBadge").hidden=!pgmToProj;
@@ -2537,15 +2837,20 @@ $("#btnPgmProj").onclick=togglePgmProj;
 
 /* ---------- listening level meter ---------- */
 const LM={stream:null,an:null,lvl:-90,sound:false,speech:false,words:0,err:"",state:""};
+function listenDeviceId(){const v=$("#lMic").value;return v==="prog"?(audio.micDev||""):v==="default"?"":v;}
 async function startListenMeter(){
-  LM.err="";
+  LM.err="";LM.label="";
   try{
     const ctx=ensureAudio();if(!ctx)throw new Error("audio");if(ctx.state==="suspended")ctx.resume();
-    // the browser's speech recognition listens on the default microphone, so measure that one
-    const s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true}});
+    const id=listenDeviceId(),base={echoCancellation:false,noiseSuppression:false,autoGainControl:true};
+    let s;try{s=await navigator.mediaDevices.getUserMedia({audio:id?{...base,deviceId:{exact:id}}:base});}
+    catch(e){if(!id||e.name==="NotAllowedError")throw e;s=await navigator.mediaDevices.getUserMedia({audio:base});}
     if(!listen.on){s.getTracks().forEach(t=>t.stop());return;}
-    LM.stream=s;const src=ctx.createMediaStreamSource(s);LM.an=ctx.createAnalyser();LM.an.fftSize=1024;src.connect(LM.an);   // measured only, never mixed into the stream
-  }catch(e){LM.err="Level unavailable";}
+    LM.stream=s;LM.label=s.getAudioTracks()[0]?.label||"";$("#lMeter").title="Listening to: "+(LM.label||"the default microphone");
+    const src=ctx.createMediaStreamSource(s);LM.an=ctx.createAnalyser();LM.an.fftSize=1024;src.connect(LM.an);   // measured only, never mixed into the stream
+    LM.loud=0;LM.quiet=now();
+    if(!audioDevs.some(d=>d.label))listMics();
+  }catch(e){LM.err="Level unavailable";if(e&&e.name==="NotAllowedError")toast("The microphone is blocked for this app. Allow it from the icon in the address bar (or Windows Settings → Privacy → Microphone), then press Start listening again.",7000);}
 }
 function stopListenMeter(){LM.stream&&LM.stream.getTracks().forEach(t=>t.stop());LM.stream=null;LM.an=null;LM.lvl=-90;LM.sound=LM.speech=false;}
 const lcv=$("#lCanvas");
@@ -2562,6 +2867,13 @@ function drawListenMeter(){
   else if(LM.lvl>-48){st=LM.speech?"Hearing speech":"Hearing sound";cls=LM.speech?"words":"sound";}
   else{st="No sound";cls="quiet";}
   if(st!==LM.state){LM.state=st;$("#lState").textContent=st;$("#lMeter").className="lmeter "+cls;}
+  if(listen.on&&!LM.err){const t=now();
+    if(LM.lvl>-48)LM.loud=LM.loud||t;
+    if(st==="No sound"&&t-listen.t0>9000&&!(listen.hinted&1)){listen.hinted|=1;
+      toast(`The listening mic (${LM.label||"default microphone"}) hears nothing. Choose the right mic in the box next to the language, or check that it is switched on and not muted.`,8000);}
+    if(LM.loud&&t-LM.loud>20000&&t-LM.words>20000&&!(listen.hinted&2)){listen.hinted|=2;
+      toast("Sound is coming in but no words are understood. Check the internet connection and the language. If you chose a mic other than the computer default, update Chrome or Edge, or set that mic as the default in Windows sound settings.",9000);}
+  }
 }
 
 
@@ -2639,6 +2951,7 @@ $$(".subtabs button").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.ov
 $("#btnFadeAll").onclick=()=>{
   let any=false;for(const k of ["lt","tp","pt","tk","ly"]){if(OV[k].on){OV[k].on=false;OV[k].t=now();any=true;}}
   gfxRt.forEach(r=>{if(r.on){r.on=false;r.t=now();any=true;}});
+  if(sndStopAll())any=true;
   ovButtons();renderGfx();toast(any?"Fading everything off the program. Verses stay until you clear them (Esc).":"Nothing is on the program right now.",2400);
 };
 layFix();
@@ -2772,7 +3085,7 @@ function rmState(){
     points:{n:pts.length,pos:Math.min(OV.pt.idx+1,pts.length),text:pts[OV.pt.idx]||""},
     timer:c?{sec:c.name,time:tmFmt(TM.remain),state:tmState(),running:TM.running,next:nx?nx.name:"",idx:TM.idx+1,total:tmSections.length}:null,
     live:{state:live.state,time:live.state==="live"?fmtTime((now()-live.start)/1000):""},rec:{on:!!rec.mr,time:rec.mr?fmtTime((now()-rec.start)/1000):""},
-    pgmToProj,fps:PERF.fps,mic:{on:!!audio.mic,muted:audio.muted},vu:[Math.round(VU.L.lvl),Math.round(VU.R.lvl)]};
+    pgmToProj,fps:PERF.fps,mic:{on:!!audio.mic,muted:!!mixCfg("mic").m},snd:snd.map((g,i)=>({i,name:g.name||"Sound "+(i+1),on:sndRt[i].on,ok:!!(g.has&&sndRt[i].el)})).filter(g=>g.ok),vu:[Math.round(VU.L.lvl),Math.round(VU.R.lvl)]};
 }
 const rmThumbC=document.createElement("canvas"),rmThumbX=rmThumbC.getContext("2d",{alpha:false});
 function rmThumb(src,w,h){rmThumbC.width=w;rmThumbC.height=h;rmThumbX.drawImage(src,0,0,w,h);return rmThumbC.toDataURL("image/jpeg",.6);}
@@ -2798,6 +3111,7 @@ function rmCommand(a,arg){
     case "ov":if(["lt","tp","pt","tk","ly"].includes(arg))toggleOv(arg);break;
     case "fadeAll":$("#btnFadeAll").click();break;
     case "gfx":if(gfx[id]&&gfxRt[id].img)gfxToggle(id);break;
+    case "snd":if(snd[id]&&snd[id].has)sndToggle(id);break;
     case "verseNext":stepVerse(1);break;
     case "versePrev":stepVerse(-1);break;
     case "verseClear":clearLive();break;
@@ -2816,7 +3130,7 @@ function rmCommand(a,arg){
     case "tmPlus":tmAdjust(60000);break;
     case "tmMinus":tmAdjust(-60000);break;
     case "pgmProj":togglePgmProj();break;
-    case "mic":if(audio.mic)$("#micMute").click();else rmNote("No microphone is chosen on the computer (Audio panel).");break;
+    case "mic":if(audio.mic)mixToggleMute("mic");else rmNote("No microphone is chosen on the computer (Audio panel).");break;
     case "goLive":if(live.state==="off")goLive();break;
     case "endLive":if(live.state==="live")endLive();break;
     case "rec":$("#btnRec").click();break;

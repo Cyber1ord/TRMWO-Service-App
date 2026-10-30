@@ -107,7 +107,7 @@ SONG LYRICS (CHOIR MINISTRATION)
 
 THE SCREEN
 ----------
-The icons on the left open the setup panels (overlays, lyrics, audio,
+The icons on the left open the setup panels (overlays, lyrics, audio mixer,
 projector, Bible, stream, templates). Click the icon again, press Esc or
 press Close to put a panel away. The main screen keeps only what you
 need during the service.
@@ -171,16 +171,58 @@ PROGRAM TO PROJECTOR
 projector and covers whatever the projector was showing. Press it again
 to go back. The projector monitor shows "Showing program" while it's on.
 
-LISTENING METER
----------------
-When you press Start listening, the meter next to the language box shows
-whether the microphone hears anything:
-  No sound      → check the mic and System Preferences → Sound
+AUDIO MIXER
+-----------
+Click the Master audio meter at the top, or the Audio icon on the left.
+Every sound source has its own row:
+  Master ........ everything that goes to the stream and the recording
+  Microphone .... choose your mic or sound desk (the app remembers it)
+  each video, screen and camera that has sound
+  each sound overlay
+On each row: Vol sets the level (100% is normal, up to 200%), Bal moves
+the sound between the left and right speaker, Mute silences it.
+Double-click a slider to put it back to 100% or the centre. The small bar
+on each row shows its level. The Vol slider at the top of the app is a
+quick master volume.
+
+CAMERA SOUND
+Cameras start without sound so the mic doesn't echo. To use a camera's
+own sound (or an HDMI capture card's sound), click 🔇 on the camera's
+input, or press "Sound off" on its row in the mixer. The app picks the
+sound input that belongs to that camera. If it can't tell which one,
+choose it in the box on the camera's row. Click 🔊 again to switch the
+camera's sound off. With "Video and camera sound follows the program"
+ticked, a camera is only heard while it is on the program.
+
+SOUND OVERLAYS (MUSIC UNDER A FLYER)
+------------------------------------
+1. Audio panel → Sound overlays → "Choose sound file" (MP3 or WAV).
+   There are 3 slots. Give each a name, e.g. "Offering music".
+2. Repeat plays it again and again. Fade sets how gently it starts
+   and stops.
+3. "Play with graphic": pick a flyer from Graphics and the sound starts
+   when you show the flyer and fades out when you hide it.
+4. On the main screen, the Sounds row in the On air card has a button for
+   each sound. Click to play, click again to fade out. Red means playing.
+   "Fade all out" also stops the sounds. The phone remote has them too.
+Sounds go into the stream and the recording. Set their volume in the
+mixer.
+
+LISTENING (VERSE DETECTION)
+---------------------------
+Press Start listening. The box after the language chooses which mic the
+verse detection listens to:
+  Mic: same as program ... the mic chosen in the Audio mixer (usual)
+  Mic: computer default ... System Preferences → Sound → Input
+  or any other microphone by name
+The meter next to it shows what that mic hears:
+  No sound      → wrong mic chosen, or the mic is off or muted
   Hearing sound → sound is coming in
   Hearing words → the app is understanding speech
-Listening always uses the computer's default microphone. Choose it in
-System Preferences → Sound → Input.
-
+If it says "No sound" for a while, the app tells you. If there is sound
+but no words, check the internet. Older Chrome or Edge versions can only
+listen to the computer's default microphone, so update the browser or
+set your mic as the default (System Preferences → Sound → Input).
 
 MOVING AND RESIZING OVERLAYS
 ----------------------------

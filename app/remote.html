@@ -147,6 +147,8 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;user-
     <div class="muted" id="ptInfo" style="margin-top:6px"></div>
     <div class="sech" style="margin-top:12px">Graphics</div>
     <div class="grid2" id="gfxGrid"></div>
+    <div class="sech" style="margin-top:12px">Sounds</div>
+    <div class="grid2" id="sndGrid"></div>
   </div>
 
   <div class="sec" data-tab="bible" hidden>
@@ -282,6 +284,10 @@ function render(s){
   if(gg.dataset.sig!==gsig){gg.dataset.sig=gsig;gg.innerHTML="";s.gfx.forEach(g=>{const b=document.createElement("button");b.type="button";b.className="tog";b.dataset.i=g.i;b.onclick=()=>send("gfx",g.i);gg.appendChild(b);});
     if(!s.gfx.length)gg.innerHTML='<div class="empty">No graphics set up in the app.</div>';}
   s.gfx.forEach(g=>{const b=gg.querySelector(`[data-i="${g.i}"]`);b&&tog(b,g.on,g.name,null);});
+  const sn=s.snd||[],sgr=$("#sndGrid"),ssig=sn.map(g=>g.i+g.name).join("|");
+  if(sgr.dataset.sig!==ssig){sgr.dataset.sig=ssig;sgr.innerHTML="";sn.forEach(g=>{const b=document.createElement("button");b.type="button";b.className="tog";b.dataset.i=g.i;b.onclick=()=>send("snd",g.i);sgr.appendChild(b);});
+    if(!sn.length)sgr.innerHTML='<div class="empty">No sounds set up in the app.</div>';}
+  sn.forEach(g=>{const b=sgr.querySelector(`[data-i="${g.i}"]`);b&&tog(b,g.on,"♪ "+g.name,g.on?"Playing":null);});
   $("#bPP").classList.toggle("autob",!!s.pgmToProj);$("#bPP").textContent=s.pgmToProj?"PGM on projector":"PGM → Projector";
   // bible
   $("#verse").innerHTML=s.verse?`<div class="ref">${esc(s.verse.label)} · ${esc(s.verse.ver)}${s.verse.slides>1?` <span class="muted">(${s.verse.slide}/${s.verse.slides})</span>`:""}</div><div class="vtext">${esc(s.verse.text)}</div>`:'<div class="empty">No verse on screen.</div>';

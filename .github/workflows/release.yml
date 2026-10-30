@@ -1,0 +1,62 @@
+name: Release (all downloads)
+
+# The one to use: Actions tab → "Release (all downloads)" → Run workflow → type a version.
+# It builds the Windows installer, both Mac apps and the browser zip, then puts them all
+# on the repository's Releases page with a permanent download link.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version number, e.g. 1.1.0"
+        required: true
+        default: "1.1.0"
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    uses: ./.github/workflows/build-windows.yml
+    with:
+      version: ${{ inputs.version }}
+  mac:
+    uses: ./.github/workflows/build-mac.yml
+    with:
+      version: ${{ inputs.version }}
+  browser:
+    uses: ./.github/workflows/build-browser.yml
+    with:
+      version: ${{ inputs.version }}
+
+  publish:
+    needs: [windows, mac, browser]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: List the files
+        run: ls -la dist
+
+      - name: Publish the Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ inputs.version }}
+          target_commitish: ${{ github.sha }}
+          name: TRMWO Service App ${{ inputs.version }}
+          make_latest: true
+          body: |
+            **Which file do I need?**
+            - **Windows 10/11 PC:** `TRMWO-Service-App-Setup-${{ inputs.version }}.exe`. Run it; if "Windows protected your PC" appears, click *More info* → *Run anyway*.
+            - **Intel Mac** (e.g. MacBook Air 2017 on macOS Monterey): the `.dmg` with **x64** in its name.
+            - **Apple-chip Mac** (M1 and newer): the `.dmg` with **arm64** in its name.
+              Open the .dmg, drag the app to Applications. The first time, right-click the app → *Open* → *Open*.
+            - **Browser version** (Chrome/Edge, any computer): the `-browser.zip`. Unzip and read *SETUP GUIDE.txt*.
+
+            Installing a new version over an old one keeps your songs, templates, sounds and settings.
+          files: |
+            dist/*.exe
+            dist/*.dmg
+            dist/*-browser.zip
