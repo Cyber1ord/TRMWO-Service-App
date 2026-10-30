@@ -138,63 +138,70 @@ function encArgs(name, kb, fps, hh, o) {
     }
   }
 }
-function buildArgs(o) {
+/* One encoder, then one small sender per destination, so each destination can start and stop on its own:
+ *   browser ──► encoder ffmpeg (copy or encode, H.264 + AAC) ──► MPEG-TS ──► helper ──┬─► sender ffmpeg ─► YouTube
+ *                                                                                        ├─► sender ffmpeg ─► Facebook (scaled to 1080p if needed)
+ *                                                                                        └─► …
+ * Senders copy the video (almost no work) unless that destination needs a smaller picture. A sender that loses
+ * its connection tries again by itself. */
+function streamPlan(o) {
   const vb = Math.max(800, Math.min(60000, +o.videoKbps || 6000));
   const fps = [24, 25, 30, 50, 60].includes(+o.fps) ? +o.fps : 30;
   const h = +o.height || 1080;
   const mode = ["auto", "browser", "hardware", "software"].includes(o.encoder) ? o.encoder : "auto";
-  const canCopy = !!o.inputH264 && (mode === "auto" || mode === "browser");
+  const copy = !!o.inputH264 && (mode === "auto" || mode === "browser");
   const encoder = mode === "software" ? "libx264" : (hwEncoder || "libx264");
-  const groups = new Map();                       // target height -> urls
-  for (const out of o.outputs) {
-    const th = out.maxH && out.maxH < h ? out.maxH : h;
-    if (!groups.has(th)) groups.set(th, []);
-    groups.get(th).push(out.url);
-  }
-  const heights = [...groups.keys()].sort((a, b) => b - a);
-  const plan = heights.map(hh => ({ hh, copy: canCopy && hh === h, urls: groups.get(hh) }));
-  const enc = plan.filter(g => !g.copy);
+  return { vb, fps, h, copy, encoder, o };
+}
+function buildArgs(o) {
+  const P = streamPlan(o);
+  const v = P.copy ? ["-c:v", "copy"] : encArgs(P.encoder, P.vb, P.fps, P.h, o);
   const args = ["-hide_banner", "-loglevel", "info", "-stats_period", "1",
-    "-fflags", "+genpts", "-thread_queue_size", "1024", "-i", "pipe:0"];
-  // filters only for the copies that are re-encoded
-  if (enc.length > 1 || (enc.length === 1 && enc[0].hh !== h)) {
-    const parts = [];const src = enc.length > 1 ? (parts.push(`[0:v]split=${enc.length}${enc.map((_, i) => `[s${i}]`).join("")}`), i => `[s${i}]`) : () => "[0:v]";
-    enc.forEach((g, i) => { if (g.hh === h) { g.label = src(i); } else { parts.push(`${src(i)}scale=-2:${g.hh}[v${i}]`); g.label = `[v${i}]`; } });
-    args.push("-filter_complex", parts.join(";"));
-  }
-  const info = [];
-  for (const g of plan) {
-    const kb = g.hh === h ? vb : Math.min(vb, g.hh >= 1080 ? 6000 : 4000);
-    const outs = g.urls.map(u => `[f=flv:onfail=ignore:flvflags=no_duration_filesize]${teeEscape(u)}`).join("|");
-    const v = g.copy ? ["-c:v", "copy"] : encArgs(encoder, kb, fps, g.hh, o);
-    args.push("-map", g.label || "0:v:0", "-map", "0:a:0?", ...v,
-      "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-ac", "2",
-      "-flags:v", "+global_header", "-flags:a", "+global_header",
-      "-f", "tee", outs);
-    info.push(`${g.hh}p: ${g.copy ? "passed through from the browser" : (HW_NAMES[encoder] || "processor (x264)")}`);
-  }
-  args.info = info.join(" · ");
+    "-fflags", "+genpts", "-thread_queue_size", "1024", "-i", "pipe:0",
+    "-map", "0:v:0", "-map", "0:a:0?", ...v,
+    "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-ac", "2",
+    "-f", "mpegts", "-mpegts_flags", "+resend_headers", "-muxdelay", "0", "-flush_packets", "1", "pipe:1"];
+  args.info = `${P.h}p: ${P.copy ? "passed through from the browser" : (HW_NAMES[P.encoder] || "processor (x264)")}`;
   return args;
 }
-function normOutput(u) { return typeof u === "string" ? { url: u, maxH: 0 } : (u && typeof u === "object" ? { url: u.url, maxH: +u.maxH || 0 } : null); }
+function senderArgs(P, out) {
+  const scale = out.maxH && out.maxH < P.h;
+  const v = scale ? ["-vf", `scale=-2:${out.maxH}`, ...encArgs(P.encoder === "libx264" || !hwEncoder ? "libx264" : P.encoder, Math.min(P.vb, out.maxH >= 1080 ? 6000 : 4000), P.fps, out.maxH, P.o)] : ["-c:v", "copy"];
+  return ["-hide_banner", "-loglevel", "info", "-stats_period", "1",
+    "-fflags", "+genpts+discardcorrupt", "-f", "mpegts", "-i", "pipe:0",
+    "-map", "0:v:0", "-map", "0:a:0?", ...v, "-c:a", "copy",
+    "-f", "flv", "-flvflags", "no_duration_filesize", out.url];
+}
+function normOutput(u) { return typeof u === "string" ? { id: u, url: u, maxH: 0 } : (u && typeof u === "object" ? { id: String(u.id || u.url), name: String(u.name || ""), url: u.url, maxH: +u.maxH || 0 } : null); }
 function validOutput(o) { const u = o && o.url; return typeof u === "string" && (/^rtmps?:\/\/[^\s]+$/i.test(u) || (process.env.ALLOW_FILE_OUTPUT && /^[\w./-]+\.flv$/.test(u))); }
+const maskUrl = u => u.replace(/\/[^/]*$/, "/****");
 
 async function startSession(ws, o) {
   if (session) { ws.json({ type: "error", message: "A stream is already running from another window. End it there first." }); return; }
   const outputs = (o.outputs || []).map(normOutput).filter(validOutput);
-  if (!outputs.length) { ws.json({ type: "error", message: "No valid destination. Check the server address and stream key." }); return; }
   if (o.encoder !== "software" && o.encoder !== "browser") await detectHw();
   if (o.encoder === "hardware" && !hwEncoder) ws.json({ type: "log", level: "warn", message: "No graphics-card encoder was found, so the processor is encoding instead." });
-  const args = buildArgs({ ...o, outputs });
+  const P = streamPlan(o), args = buildArgs(o);
   ws.json({ type: "info", message: args.info });
   let ff;
-  try { ff = spawn(FFMPEG, args, { stdio: ["pipe", "ignore", "pipe"], ...NOWIN }); }
+  try { ff = spawn(FFMPEG, args, { stdio: ["pipe", "pipe", "pipe"], ...NOWIN }); }
   catch (e) { ws.json({ type: "error", message: "Could not start ffmpeg: " + e.message }); return; }
-  const s = session = { ws, ff, tail: [], started: Date.now(), ended: false };
+  const s = session = { ws, ff, P, tail: [], started: Date.now(), ended: false, dests: new Map(), carry: Buffer.alloc(0) };
   ff.on("error", e => {
     ws.json({ type: "error", message: e.code === "ENOENT" ? "ffmpeg is not installed. Install it, or put ffmpeg.exe in the same folder as this helper." : "ffmpeg error: " + e.message });
   });
   ff.stdin.on("error", () => {});
+  // hand every finished MPEG-TS packet (188 bytes) to each sender that is running
+  ff.stdout.on("data", chunk => {
+    const b = s.carry.length ? Buffer.concat([s.carry, chunk]) : chunk, n = b.length - (b.length % 188);
+    s.carry = b.subarray(n); if (!n) return;
+    const pk = b.subarray(0, n);
+    for (const d of s.dests.values()) {
+      if (!d.proc || d.closed) continue;
+      if (d.proc.stdin.writableLength > 12e6) { if (!d.lagged) { d.lagged = true; destMsg(s, d, { warn: "This destination's internet is too slow; some video is being skipped." }); } continue; }
+      d.lagged = false; d.proc.stdin.write(pk);
+    }
+  });
   let lastStats = 0;
   ff.stderr.setEncoding("utf8");
   ff.stderr.on("data", chunk => {
@@ -204,22 +211,71 @@ async function startSession(ws, o) {
       if (m) { const t = Date.now(); if (t - lastStats > 900) { lastStats = t; const f = line.match(/frame=\s*(\d+).*?fps=\s*([\d.]+)/), b = line.match(/bitrate=\s*([\d.]+)/); ws.json({ type: "stats", frame: f ? +f[1] : null, fps: f ? +f[2] : null, time: m[1], kbps: b ? +b[1] : 0, speed: m[2] }); } continue; }
       if (/^\s*(frame=|size=)/.test(line)) continue;
       s.tail.push(line); if (s.tail.length > 30) s.tail.shift();
-      if (/Connection refused|Input\/output error|Server returned|error|failed|Unable/i.test(line) && !/non monotonic/i.test(line)) ws.json({ type: "log", level: "warn", message: line.slice(0, 300) });
+      if (/error|failed|Unable/i.test(line) && !/non monotonic/i.test(line)) ws.json({ type: "log", level: "warn", message: line.slice(0, 300) });
     }
   });
   ff.on("close", code => {
     s.ended = true; if (session === s) session = null;
+    for (const d of s.dests.values()) stopDest(s, d.id, true);
     const why = code === 0 || s.stopping ? "" : s.tail.filter(l => /error|refused|failed|denied|invalid|unable/i.test(l)).slice(-3).join(" · ") || ("ffmpeg stopped (code " + code + ")");
     ws.json({ type: "ended", code, message: why });
     log(`Stream ended${why ? ": " + why : ""}`);
   });
   log(`Quality: ${o.width || "?"}x${o.height || "?"} @ ${o.fps || 30} fps, ${o.videoKbps} kbps`);
-  log(`Going live to ${outputs.length} destination(s): ${outputs.map(u => u.url.replace(/\/[^/]*$/, "/****") + (u.maxH && u.maxH < (+o.height || 1080) ? ` (${u.maxH}p)` : "")).join(", ")}`);
   ws.json({ type: "ready" });
+  for (const out of outputs) startDest(s, out);
+}
+function destMsg(s, d, extra) { s.ws.json({ type: "dest", id: d.id, state: d.state, ...extra }); }
+function startDest(s, out) {
+  if (!s || s.ended) return;
+  out = normOutput(out);
+  if (!validOutput(out)) { s.ws.json({ type: "dest", id: out && out.id, state: "error", message: "The server address should start with rtmp:// or rtmps://." }); return; }
+  let d = s.dests.get(out.id);
+  if (d && d.proc && !d.closed) return;                       // already running
+  d = { ...out, tries: d ? d.tries : 0, state: "connecting", stopping: false, tail: [], closed: false, live: false };
+  s.dests.set(d.id, d);
+  let p;
+  try { p = spawn(FFMPEG, senderArgs(s.P, d), { stdio: ["pipe", "ignore", "pipe"], ...NOWIN }); }
+  catch (e) { d.state = "error"; destMsg(s, d, { message: "Could not start: " + e.message }); return; }
+  d.proc = p; destMsg(s, d, {});
+  log(`Starting ${d.name || "destination"}: ${maskUrl(d.url)}${d.maxH && d.maxH < s.P.h ? ` (${d.maxH}p)` : ""}`);
+  p.stdin.on("error", () => {});
+  p.on("error", () => {});
+  let last = 0;
+  p.stderr.setEncoding("utf8");
+  p.stderr.on("data", chunk => {
+    for (const line of chunk.split(/\r|\n/)) {
+      if (!line.trim()) continue;
+      const m = line.match(/time=\s*(-?[\d:.]+).*?bitrate=\s*([\d.]+|N\/A)/);
+      if (m) { const t = Date.now(); if (!d.live && /^\d/.test(m[1])) { d.live = true; d.state = "live"; d.tries = 0; d.since = t; destMsg(s, d, {}); }
+        if (t - last > 900) { last = t; destMsg(s, d, { time: m[1], kbps: parseFloat(m[2]) || 0 }); } continue; }
+      if (/^\s*(frame=|size=)/.test(line)) continue;
+      d.tail.push(line); if (d.tail.length > 20) d.tail.shift();
+    }
+  });
+  p.on("close", code => {
+    d.closed = true;
+    if (d.stopping || s.ended) { d.state = "stopped"; destMsg(s, d, {}); log(`Stopped ${d.name || "destination"}`); return; }
+    const why = d.tail.filter(l => /error|refused|failed|denied|invalid|unable|forbidden|timed out/i.test(l)).slice(-2).join(" · ") || `stopped (code ${code})`;
+    // lost connection: try again by itself, waiting a little longer each time
+    if (d.tries < 20) {
+      d.tries++; d.state = "retrying"; const wait = Math.min(30, 3 * d.tries);
+      destMsg(s, d, { message: `${why} — trying again in ${wait} s (attempt ${d.tries})` });
+      log(`${d.name || "Destination"} failed: ${why}; retrying in ${wait} s`);
+      d.retry = setTimeout(() => { if (!s.ended && s.dests.get(d.id) === d && !d.stopping) startDest(s, d); }, wait * 1000);
+    } else { d.state = "error"; destMsg(s, d, { message: why }); }
+  });
+}
+function stopDest(s, id, quiet) {
+  const d = s && s.dests.get(id); if (!d) return;
+  d.stopping = true; clearTimeout(d.retry);
+  if (d.proc && !d.closed) { try { d.proc.stdin.end(); } catch {} setTimeout(() => { if (!d.closed) try { d.proc.kill("SIGKILL"); } catch {} }, 4000); }
+  else if (!quiet) { d.state = "stopped"; destMsg(s, d, {}); }
 }
 function stopSession(s, kill) {
   if (!s || s.ended) return;
   s.stopping = true;
+  for (const d of s.dests.values()) stopDest(s, d.id, true);
   try { s.ff.stdin.end(); } catch {}
   setTimeout(() => { if (!s.ended) try { s.ff.kill("SIGKILL"); } catch {} }, kill ? 1500 : 6000);
 }
@@ -373,6 +429,7 @@ server.on("upgrade", (req, socket) => {
       if (msg.type === "hello") ws.json({ type: "hello", version: 1, busy: !!session });
       else if (msg.type === "start") { startSession(ws, msg).then(() => { mine = session && session.ws === ws ? session : null; }); }
       else if (msg.type === "stop") { stopSession(mine); }
+      else if (msg.type === "dest" && mine && !mine.ended) { if (msg.action === "start") startDest(mine, msg); else if (msg.action === "stop") stopDest(mine, String(msg.id)); }
       return;
     }
     if (mine && !mine.ended) { const ok = mine.ff.stdin.write(data); if (!ok) ws.json({ type: "log", level: "warn", message: "The computer is falling behind. Lower the stream quality." }); }
@@ -499,4 +556,4 @@ server.listen(PORT, HOST, () => {
   chk.on("error", () => console.log("  WARNING: ffmpeg was not found. Streaming will not work until ffmpeg is installed.\n"));
   chk.on("close", c => { if (c === 0) detectHw().then(n => console.log(n ? `  Video encoding: ${HW_NAMES[n]} (light on the processor)\n` : "  Video encoding: processor (no graphics-card encoder found)\n")); });
 });
-module.exports = { buildArgs, teeEscape };
+module.exports = { buildArgs, senderArgs, streamPlan, teeEscape };

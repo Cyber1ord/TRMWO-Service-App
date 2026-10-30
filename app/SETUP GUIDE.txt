@@ -136,6 +136,37 @@ PROGRAM TO PROJECTOR
 projector and covers whatever the projector was showing. Press it again
 to go back. The projector monitor shows "Showing program" while it's on.
 
+CAMERA SETTINGS
+---------------
+Click ⚙ on a camera input. Like vMix, it has: Camera (switch device without
+removing the input), Resolution (480p to 4K), Frame rate (24p, PAL 25p,
+30p, PAL 50p, 60p), Picture (direct, mirror, upside down), Audio device
+(every sound input on the computer, or none) and Audio input (stereo,
+left only, right only, mono). It shows what the camera really sends; if a
+camera can't do a setting it picks the closest and tells you. Settings
+are remembered for each camera.
+
+STARTING AND STOPPING EACH STREAM
+---------------------------------
+Tick YouTube, Facebook and/or another RTMP server in Stream setup. The top
+bar then shows a button for each: ▶ YouTube, ▶ Facebook, ▶ RTMP.
+  • Click one to start only that stream; it turns red (●) while live.
+    Click it again to stop just that one; the others carry on.
+  • Go live starts all ticked streams at once. End all stops everything.
+  • In Stream setup each destination shows its status and has its own
+    Start/Stop button; "Start the others" starts the ones not running yet.
+If one destination's internet drops, it reconnects by itself; the others
+are not affected.
+
+OUTPUT SCREENS: FRAME RATE, SIZE AND PICTURE
+--------------------------------------------
+In Outputs, each output (Program, Projector, Stage timer) has its own
+Frame rate (24–60 fps), Output size (720p, 1080p, 1440p, 4K) and Picture
+(whole picture, fill the screen, or stretch). Changes apply at once, even
+while the output is open. After an output window opens, click once inside
+it: it fills the screen chosen for it, even if the window first appeared
+on another screen.
+
 CAMERA PICTURE: DIRECT, MIRROR OR UPSIDE DOWN
 ---------------------------------------------
 Some cameras send a mirrored picture (writing reads backwards). Click ⇆
@@ -221,7 +252,10 @@ The offline engine is built into the app (the "speech" folder) and gets
 ready in the background a few seconds after the app opens. It has a
 second listener made just for Bible references, and common mishearings
 are corrected ("John capture free verse sixteen" → John 3:16).
-Speak clearly into the mic and keep the mic level up in the Audio mixer.
+"Automatic listening level" (on by default) lifts a quiet or distant
+microphone up to 8× and pulls back a loud one, only for verse detection;
+the number next to it shows the boost. The listening microphone also has
+noise and echo clean-up on. The stream and recording are not affected.
 "Clear" on the transcript empties it; "Clear all" also empties the
 Detected list.
 
