@@ -560,6 +560,7 @@ Finish what God started in you</textarea></div>
 
   <section data-drawer="display" hidden>
     <div class="pb">
+      <div class="proj"><div class="sub" style="border:0;padding:0">Projector preview <span class="pill live" id="projPgmBadge" hidden>Showing program</span></div><canvas id="projCanvas" width="1920" height="1080" aria-label="What the projector shows"></canvas></div>
       <div class="field"><span>When nothing is on the projector</span>
         <select class="inp" id="projIdle">
           <option value="welcome">Show the welcome screen</option>
@@ -570,7 +571,7 @@ Finish what God started in you</textarea></div>
       <label class="check"><input type="checkbox" id="idleLogo" checked> Show the church logo on the welcome screen</label>
       <div class="field"><span>Theme for verses, lyrics and points</span>
         <select id="theme"><option value="midnight">Midnight</option><option value="stage">Stage</option><option value="parchment">Parchment</option><option value="clean">Clean</option></select></div>
-      <span class="hint">Open “Projector out” in the top bar, drag that window to the projector and double-click it for full screen.</span>
+      <span class="hint">To show it on the projector: Outputs (left menu or top bar) → choose the projector screen for “Projector” → Open. Any input can also go to its own screen there.</span>
     </div>
   </section>
 
@@ -742,34 +743,6 @@ Finish what God started in you</textarea></div>
   </div>
 
   <div class="col">
-    <section class="panel proj">
-      <div class="ph">Projector <span class="pill live" id="projPgmBadge" hidden>Showing program</span><span class="spacer"></span><button class="btn sm" data-open="display" type="button" title="Projector settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg> Settings</button></div>
-      <div class="pb"><canvas id="projCanvas" width="1920" height="1080"></canvas></div>
-    </section>
-
-    <section class="panel">
-      <div class="ph">Live verse <span class="spacer"></span><span class="tm" id="slideCount"></span>
-        <select class="inp" id="verSel" style="width:auto" aria-label="Bible version shown on screen"></select></div>
-      <div class="pb">
-        <div id="liveBox"><div class="live-empty">No verse on screen. Verses appear here when heard, searched or picked from the queue.</div></div>
-        <div class="line">
-          <button class="btn" id="btnPrev">◀ Prev</button>
-          <button class="btn" id="btnNext">Next ▶</button>
-          <button class="btn red" id="btnClear">Clear <kbd>Esc</kbd></button>
-          <button class="btn" id="btnQueueLive">+ Queue</button>
-        </div>
-        <div class="line">
-          <label class="check"><input type="checkbox" id="optProj" checked> On projector</label>
-          <label class="check"><input type="checkbox" id="optBar" checked> Bar on program</label>
-          <label class="check"><input type="checkbox" id="optAuto" checked> Auto-show heard verses</label>
-        </div>
-        <div class="relbox">
-          <div class="reltabs" role="tablist"><button type="button" role="tab" data-rel="xref" aria-selected="true">Related verses</button><button type="button" role="tab" data-rel="chapter" aria-selected="false">Whole chapter</button><span class="relfor" id="relFor"></span></div>
-          <div class="list rellist" id="relList"></div>
-        </div>
-      </div>
-    </section>
-
     <section class="panel">
       <div class="tabs" role="tablist">
         <button role="tab" aria-selected="true" data-tab="listen">Listen</button>
@@ -783,6 +756,7 @@ Finish what God started in you</textarea></div>
           <select class="inp" id="lang" style="width:auto" aria-label="Speech language">
             <option value="en-NG">English (Nigeria)</option><option value="en-GB">English (UK)</option><option value="en-US">English (US)</option><option value="en-GH">English (Ghana)</option><option value="en-KE">English (Kenya)</option><option value="en-ZA">English (South Africa)</option>
           </select>
+          <select class="inp" id="verSel" style="width:auto;max-width:200px" aria-label="Bible version shown on screen"></select>
           <select class="inp" id="lEngine" style="width:auto;max-width:190px" aria-label="Speech engine" title="Automatic listens on this computer and, when there is internet, also uses the online service to catch more references."><option value="auto">Speech: automatic (offline + online)</option><option value="offline">Speech: offline only</option><option value="accurate">Speech: offline, accurate (fast computers)</option><option value="online">Speech: online only</option></select>
           <select class="inp" id="lMic" style="width:auto;max-width:170px" aria-label="Listening microphone" title="Which microphone the verse detection listens to"><option value="prog">Mic: same as program</option><option value="default">Mic: computer default</option></select>
           <div class="lmeter" id="lMeter" role="status" aria-live="polite" title="Shows whether the listening microphone hears anything"><canvas id="lCanvas" width="240" height="36" aria-hidden="true"></canvas><span id="lState">Not listening</span><span class="lengine" id="lEngineBadge" hidden></span></div>
@@ -806,6 +780,28 @@ Finish what God started in you</textarea></div>
       <div class="tabpanel" data-panel="queue" hidden>
         <div class="hint">Prepare verses for the service. Click Show when the preacher gets there.</div>
         <div class="list" id="queueList"></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="ph">Live verse <span class="spacer"></span><span class="tm" id="slideCount"></span></div>
+      <div class="pb">
+        <div id="liveBox"><div class="live-empty">No verse on screen. Verses appear here when heard, searched or picked from the queue.</div></div>
+        <div class="line">
+          <button class="btn" id="btnPrev">◀ Prev</button>
+          <button class="btn" id="btnNext">Next ▶</button>
+          <button class="btn red" id="btnClear">Clear <kbd>Esc</kbd></button>
+          <button class="btn" id="btnQueueLive">+ Queue</button>
+        </div>
+        <div class="line">
+          <label class="check"><input type="checkbox" id="optProj" checked> On projector</label>
+          <label class="check"><input type="checkbox" id="optBar" checked> Bar on program</label>
+          <label class="check"><input type="checkbox" id="optAuto" checked> Auto-show heard verses</label>
+        </div>
+        <div class="relbox">
+          <div class="reltabs" role="tablist"><button type="button" role="tab" data-rel="xref" aria-selected="true">Related verses</button><button type="button" role="tab" data-rel="chapter" aria-selected="false">Whole chapter</button><span class="relfor" id="relFor"></span></div>
+          <div class="list rellist" id="relList"></div>
+        </div>
       </div>
     </section>
   </div>
