@@ -2411,7 +2411,7 @@ function renderDetected(){
   detected.forEach(r=>box.appendChild(refRow(r)));
 }
 $("#btnClearDet").onclick=()=>{detected=[];store.set("detected",detected);renderDetected();};
-$("#btnClearAll").onclick=()=>{$("#btnClearDet").click();clearTranscript();toast("Transcript and detected list cleared.",1500);};
+$("#btnClearAll").onclick=()=>{$("#btnClearDet").click();seen.clear();clearTranscript();toast("Transcript and detected list cleared.",1500);};
 function addQueue(r){queue.push({bi:r.bi,c:r.c,vs:r.vs,ve:r.ve});store.set("queue",queue);renderQueue();toast(Bible.label(r.bi,r.c,r.vs,r.ve)+" added to the queue.",1800);}
 function renderQueue(){
   const box=$("#queueList");box.innerHTML="";$("#qCount").textContent=queue.length?`(${queue.length})`:"";
@@ -2558,19 +2558,35 @@ async function offStart(){
   if(!listen.on||listen.engine!=="offline")return;
   const ctx=ensureAudio();if(ctx.state==="suspended")await ctx.resume().catch(()=>{});
   if(!LM.stream)throw new Error("no microphone");
+  // 1. free speech: the transcript and quoted verses
   const rec=new m.KaldiRecognizer(ctx.sampleRate);
   rec.on("result",msg=>{if(OFF.rec===rec)onSpeech(msg.result&&msg.result.text,true);});
   rec.on("partialresult",msg=>{if(OFF.rec===rec){const t=msg.result&&msg.result.partial;if(t!==listen.interim)onSpeech(t,false);}});
+  // 2. a second listener that only knows Bible book names, numbers and "chapter/verse": far fewer
+  //    mistakes on references ("John chapter three" instead of "jog chapter free")
+  let ref=null;
+  try{ref=new m.KaldiRecognizer(ctx.sampleRate,JSON.stringify(refGrammar()));
+    const take=(t,final)=>{if(OFF.rec!==rec)return;t=String(t||"").replace(/\[unk\]/g," ").replace(/\s+/g," ").trim();if(t&&/\d|one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|forty|fifty|hundred|chapter|verse/.test(t)){const refs=detectRefs(t,{final,last:S.last});if(refs.length){LM.words=now();onRefs(refs);}}};
+    ref.on("result",msg=>take(msg.result&&msg.result.text,true));
+    ref.on("partialresult",msg=>take(msg.result&&msg.result.partial,false));
+  }catch(e){console.warn("reference listener",e);ref=null;}
   const src=ctx.createMediaStreamSource(LM.stream),node=ctx.createScriptProcessor(4096,1,1),sink=ctx.createGain();sink.gain.value=0;
-  node.onaudioprocess=e=>{if(OFF.rec===rec)try{rec.acceptWaveform(e.inputBuffer);}catch{}};
-  src.connect(node);node.connect(sink);sink.connect(ctx.destination);   // silent: only feeds the recogniser
-  Object.assign(OFF,{rec,node,src,sink});
+  node.onaudioprocess=e=>{if(OFF.rec!==rec)return;try{rec.acceptWaveform(e.inputBuffer);}catch{}if(ref)try{ref.acceptWaveform(e.inputBuffer);}catch{}};
+  src.connect(node);node.connect(sink);sink.connect(ctx.destination);   // silent: only feeds the recognisers
+  Object.assign(OFF,{rec,ref,node,src,sink});
+}
+let REF_GRAMMAR=null;
+function refGrammar(){
+  if(REF_GRAMMAR)return REF_GRAMMAR;
+  const w=new Set("chapter chapters verse verses to through and the book of first second third saint st colon one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred psalm psalms song songs solomon revelation revelations acts apostles".split(" "));
+  BOOKS.forEach(b=>String(b[0]).toLowerCase().replace(/[^a-z ]/g," ").split(/\s+/).forEach(x=>{if(x.length>1)w.add(x);}));
+  return REF_GRAMMAR=[...w,"[unk]"];
 }
 function offStop(){
   const {rec,node,src,sink}=OFF;OFF.rec=null;
   try{node&&(node.onaudioprocess=null,node.disconnect());src&&src.disconnect();sink&&sink.disconnect();}catch{}
-  try{rec&&rec.remove();}catch{}
-  OFF.node=OFF.src=OFF.sink=null;
+  try{rec&&rec.remove();}catch{}try{OFF.ref&&OFF.ref.remove();}catch{}
+  OFF.node=OFF.src=OFF.sink=OFF.ref=null;
 }
 // newer Chrome and Edge can listen to a chosen microphone; older ones use the computer's default microphone
 function recStart(rec){const tr=LM.stream&&LM.stream.getAudioTracks()[0];
