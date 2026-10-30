@@ -199,6 +199,22 @@ tar -czf (Join-Path $Sp "model-en-large.tar.gz") -C $bx $big; if ($LASTEXITCODE 
 Set-Content (Join-Path $Sp "README.txt") "Offline speech recognition for TRMWO Service App`r`n`r`nvosk.js: vosk-browser (https://github.com/ccoreilly/vosk-browser), Apache License 2.0`r`nmodel-en.tar.gz: $model, model-en-large.tar.gz: $big, from https://alphacephei.com/vosk/models (Alpha Cephei), Apache License 2.0"
 Write-Host ("    engine {0:N1} MB, light model {1:N1} MB, accurate model {2:N1} MB" -f ((Get-Item (Join-Path $Sp "vosk.js")).Length / 1MB), ((Get-Item (Join-Path $Sp "model-en.tar.gz")).Length / 1MB), ((Get-Item (Join-Path $Sp "model-en-large.tar.gz")).Length / 1MB))
 
+# ---------------------------------------------------------------- Bible data
+Step "Bible text (KJV) and cross-references"
+$Dd = Join-Path $App "data"; New-Item -ItemType Directory $Dd -Force | Out-Null
+$kjv = Join-Path $Cache "kjv.json"
+Get-File "https://cdn.jsdelivr.net/gh/thiagobodruk/bible@master/json/en_kjv.json" $kjv
+Copy-Item $kjv (Join-Path $Dd "kjv.json") -Force
+$xz = Join-Path $Cache "cross-references.zip"
+Get-File "https://a.openbible.info/data/cross-references.zip" $xz
+$xd = Join-Path $Cache "xr"; Remove-Item $xd -Recurse -Force -ErrorAction SilentlyContinue
+Expand-Archive $xz $xd -Force
+$xt = Get-ChildItem $xd -Recurse -Filter *.txt | Select-Object -First 1
+if (-not $xt) { throw "cross_references.txt wasn't found." }
+& $nodeExe.FullName (Join-Path $Root "scripts\make-xrefs.js") $xt.FullName (Join-Path $Dd "xrefs.json")
+if ($LASTEXITCODE -ne 0) { throw "The cross-references couldn't be prepared." }
+Set-Content (Join-Path $Dd "README.txt") "Bible data for TRMWO Service App`r`n`r`nkjv.json: King James Version (public domain), from github.com/thiagobodruk/bible`r`nxrefs.json: Cross references from OpenBible.info (https://www.openbible.info/labs/cross-references/), licensed CC BY"
+
 # ---------------------------------------------------------------- installer
 Step "Installer"
 $iscc = Find-Iscc

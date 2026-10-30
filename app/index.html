@@ -397,6 +397,14 @@ dialog.wide{width:min(640px,calc(100vw - 32px))}
 .trwrap .trclear:hover{opacity:1}
 .lengine{font:600 10px var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border:1px solid var(--line-2);border-radius:4px;padding:1px 5px;margin-left:6px;white-space:nowrap}
 .lengine.off{color:var(--gold);border-color:#f2b13466}
+
+.relbox{margin-top:8px;border-top:1px dashed var(--line);padding-top:6px}
+.reltabs{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.reltabs button{background:none;border:1px solid transparent;border-radius:6px;color:var(--muted);font:600 12px var(--cond);letter-spacing:.08em;text-transform:uppercase;padding:4px 8px}
+.reltabs button[aria-selected="true"]{color:var(--fg);border-color:var(--line-2);background:var(--panel-2)}
+.relfor{margin-left:auto;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:50%}
+.rellist{max-height:260px;overflow-y:auto;margin-top:6px}
+.rellist .item.cur{border-color:var(--gold)}
 </style>
 </head>
 <body>
@@ -755,6 +763,10 @@ Finish what God started in you</textarea></div>
           <label class="check"><input type="checkbox" id="optBar" checked> Bar on program</label>
           <label class="check"><input type="checkbox" id="optAuto" checked> Auto-show heard verses</label>
         </div>
+        <div class="relbox">
+          <div class="reltabs" role="tablist"><button type="button" role="tab" data-rel="xref" aria-selected="true">Related verses</button><button type="button" role="tab" data-rel="chapter" aria-selected="false">Whole chapter</button><span class="relfor" id="relFor"></span></div>
+          <div class="list rellist" id="relList"></div>
+        </div>
       </div>
     </section>
 
@@ -771,7 +783,7 @@ Finish what God started in you</textarea></div>
           <select class="inp" id="lang" style="width:auto" aria-label="Speech language">
             <option value="en-NG">English (Nigeria)</option><option value="en-GB">English (UK)</option><option value="en-US">English (US)</option><option value="en-GH">English (Ghana)</option><option value="en-KE">English (Kenya)</option><option value="en-ZA">English (South Africa)</option>
           </select>
-          <select class="inp" id="lEngine" style="width:auto;max-width:190px" aria-label="Speech engine" title="Automatic listens on this computer and, when there is internet, also uses the online service to catch more references."><option value="auto">Speech: automatic (offline + online)</option><option value="offline">Speech: offline only</option><option value="light">Speech: offline, light (older computers)</option><option value="online">Speech: online only</option></select>
+          <select class="inp" id="lEngine" style="width:auto;max-width:190px" aria-label="Speech engine" title="Automatic listens on this computer and, when there is internet, also uses the online service to catch more references."><option value="auto">Speech: automatic (offline + online)</option><option value="offline">Speech: offline only</option><option value="accurate">Speech: offline, accurate (fast computers)</option><option value="online">Speech: online only</option></select>
           <select class="inp" id="lMic" style="width:auto;max-width:170px" aria-label="Listening microphone" title="Which microphone the verse detection listens to"><option value="prog">Mic: same as program</option><option value="default">Mic: computer default</option></select>
           <div class="lmeter" id="lMeter" role="status" aria-live="polite" title="Shows whether the listening microphone hears anything"><canvas id="lCanvas" width="240" height="36" aria-hidden="true"></canvas><span id="lState">Not listening</span><span class="lengine" id="lEngineBadge" hidden></span></div>
         </div>
@@ -1824,7 +1836,7 @@ function stepVerse(d){
   if(d>0){let v=S.live.ve+1,cc=c;const nv=Bible.verses(bi,cc);if(nv!=null&&v>nv){cc++;v=1;if(cc>Bible.chapters(bi))return;}showRef({bi,c:cc,vs:v,ve:v});}
   else{let v=S.live.vs-1,cc=c;if(v<1){cc--;if(cc<1)return;v=Bible.verses(bi,cc)||1;}showRef({bi,c:cc,vs:v,ve:v});}
 }
-function renderLive(){
+function renderLive(){renderRelatedSoon();
   const box=$("#liveBox");
   if(!S.live){box.innerHTML='<div class="live-empty">No verse on screen. Verses appear here when heard, searched or picked from the queue.</div>';$("#slideCount").textContent="";return;}
   const sl=S.slides[S.slide];
@@ -2418,7 +2430,7 @@ function refRow(r,{showBtn=true,queueBtn=true,extra=""}={}){
   if(extra)b.insertAdjacentHTML("beforeend",extra);
   return el;
 }
-function renderDetected(){
+function renderDetected(){renderRelatedSoon();
   const box=$("#detList");box.innerHTML="";
   if(!detected.length){box.innerHTML='<div class="hint">Nothing detected yet. Press Test above to try a sentence.</div>';return;}
   detected.forEach(r=>box.appendChild(refRow(r)));
@@ -2493,9 +2505,9 @@ function quoteCheck(text,wider){
    Automatic runs the offline engine for the transcript and, while there is internet, the online service
    alongside it as a second pair of ears for references and quoted verses. */
 const lEngine=$("#lEngine");
-{const v=store.get("lEngine","auto");lEngine.value=[...lEngine.options].some(o=>o.value===v)?v:"auto";}
+{let v=store.get("lEngine","auto");if(v==="light")v="offline";lEngine.value=[...lEngine.options].some(o=>o.value===v)?v:"auto";}
 lEngine.onchange=()=>{store.set("lEngine",lEngine.value);if(listen.on){stopListening();startListening();}};
-const engineMode=()=>!SR&&lEngine.value==="online"?"offline":lEngine.value;   // auto | offline | light | online
+const engineMode=()=>!SR&&lEngine.value==="online"?"offline":lEngine.value;   // auto | offline | accurate | online
 function onSpeech(text,final){
   LM.words=now();text=(text||"").trim();
   if(final){if(text){listen.finals.push(text);handleText(text,true);}listen.interim="";}
@@ -2524,7 +2536,7 @@ async function startEngines(){
   stopEngine();if(!listen.on)return;const mode=engineMode();
   if(mode==="online"){startOnline(false);return;}
   let offOk=true;
-  try{await offStart(mode==="light"?"small":"best");}
+  try{await offStart(mode==="accurate"?"large":"small");}
   catch(e){offOk=false;
     if(!listen.on)return;
     if(SR&&navigator.onLine&&mode==="auto"){toast("The offline speech engine couldn't start ("+e.message+"). Using online speech.",6000);startOnline(false);return;}
@@ -2578,9 +2590,9 @@ function offLoad(kind,quiet){
   })().catch(e=>{delete OFF.loading[kind];throw e;});
   return OFF.loading[kind];
 }
-// "best": the large model when it's installed and loads; otherwise the small one
+// "large" is more accurate but needs a fast computer to keep up; "small" keeps up everywhere
 async function offModel(pref,quiet){
-  if(pref!=="small"&&(OFF.models.large||await offHas("large"))){
+  if(pref==="large"&&(OFF.models.large||await offHas("large"))){
     try{return [await offLoad("large",quiet),"large"];}
     catch(e){console.warn("large speech model",e);toast("The accurate speech model couldn't load on this computer, so the light one is used.",5000);}
   }
@@ -2608,10 +2620,10 @@ async function offStart(pref){
   node.onaudioprocess=e=>{if(OFF.rec!==rec)return;try{rec.acceptWaveform(e.inputBuffer);}catch{}if(ref)try{ref.acceptWaveform(e.inputBuffer);}catch{}};
   src.connect(node);node.connect(sink);sink.connect(ctx.destination);   // silent: only feeds the recognisers
   Object.assign(OFF,{rec,ref,node,src,sink,kind});
-  $("#lMeter").title=`Listening on this computer (${kind==="large"?"accurate":"light"} model) to: ${LM.label||"the default microphone"}`;
+  $("#lMeter").title=`Listening on this computer (${kind==="large"?"accurate":"standard"} model) to: ${LM.label||"the default microphone"}`;
 }
 // get the offline engine ready in the background, so Start listening is instant
-setTimeout(()=>{if(location.protocol!=="file:"&&engineMode()!=="online")offModel(engineMode()==="light"?"small":"best",true).catch(()=>{});},8000);
+setTimeout(()=>{if(location.protocol!=="file:"&&engineMode()!=="online")offModel(engineMode()==="accurate"?"large":"small",true).catch(()=>{});},8000);
 let REF_GRAMMAR=null;
 function refGrammar(){
   if(REF_GRAMMAR)return REF_GRAMMAR;
@@ -2634,6 +2646,53 @@ $("#btnClearTr").onclick=clearTranscript;
 $("#btnListen").onclick=()=>listen.on?stopListening():startListening();
 $("#btnSim").onclick=()=>{const t=$("#simText").value.trim();if(!t)return;listen.finals.push(t);renderTranscript();handleText(t,true);};
 $("#simText").addEventListener("keydown",e=>{if(e.key==="Enter")$("#btnSim").click();});
+
+
+/* ---------- related verses (cross-references) and the whole chapter ---------- */
+// data/xrefs.json: cross-references from OpenBible.info (CC BY), most-voted first; data/kjv.json: the KJV text
+const REL={tab:store.get("relTab","xref"),xr:null,xrLoading:null,xrFailed:false,key:""};
+function relTarget(){if(S.live)return {bi:S.live.bi,c:S.live.c,vs:S.live.vs,ve:S.live.ve};const d=detected[0];return d?{bi:d.bi,c:d.c,vs:d.vs||1,ve:d.ve||d.vs||1}:null;}
+function loadXrefs(){
+  if(REL.xr||REL.xrFailed)return Promise.resolve(REL.xr);
+  if(!REL.xrLoading)REL.xrLoading=fetch("data/xrefs.json").then(r=>{if(!r.ok)throw new Error(r.status);return r.json();}).then(j=>{REL.xr=j;return j;}).catch(()=>{REL.xrFailed=true;return null;});
+  return REL.xrLoading;
+}
+function parseX(x){const m=/^(\d+)\.(\d+)\.(\d+)(?:-(\d+))?$/.exec(x);return m?{bi:+m[1],c:+m[2],vs:+m[3],ve:m[4]?+m[4]:+m[3]}:null;}
+let relT=0;function renderRelatedSoon(){clearTimeout(relT);relT=setTimeout(renderRelated,60);}
+async function renderRelated(){
+  const box=$("#relList");if(!box)return;const t=relTarget();
+  $$(".reltabs [data-rel]").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.rel===REL.tab)));
+  if(!t){$("#relFor").textContent="";box.innerHTML='<div class="hint">When a verse is heard, quoted or shown, related verses and its chapter appear here.</div>';REL.key="";return;}
+  const key=REL.tab+":"+t.bi+":"+t.c+":"+t.vs+":"+t.ve+":"+(Bible.code||"")+":"+(S.live?S.live.vs:"");
+  if(key===REL.key)return;REL.key=key;
+  if(REL.tab==="chapter"){
+    $("#relFor").textContent=`${Bible.label(t.bi,t.c)} · ${Bible.name||"Bible"}`;
+    const n=Bible.verses(t.bi,t.c);box.innerHTML="";
+    if(!n){box.innerHTML='<div class="hint">Download the Bible (Bible panel) to see the whole chapter.</div>';return;}
+    const frag=document.createDocumentFragment();let cur=null;
+    for(let v=1;v<=n;v++){const el=refRow({bi:t.bi,c:t.c,vs:v,ve:v});if(v>=t.vs&&v<=t.ve){el.classList.add("cur");cur=cur||el;}frag.appendChild(el);}
+    box.appendChild(frag);if(cur)box.scrollTop=Math.max(0,cur.offsetTop-box.offsetTop-40);
+    return;
+  }
+  $("#relFor").textContent="Related to "+Bible.label(t.bi,t.c,t.vs,t.ve);
+  box.innerHTML='<div class="hint">Looking up related verses…</div>';
+  const xr=await loadXrefs();if(REL.key!==key)return;
+  if(!xr){box.innerHTML='<div class="hint">Related verses come with the installed app and the full browser download (data folder).</div>';return;}
+  const seenX=new Set(),list=[];
+  for(let v=t.vs;v<=t.ve&&list.length<20;v++)for(const x of xr[`${t.bi}.${t.c}.${v}`]||[]){if(!seenX.has(x)){seenX.add(x);const r=parseX(x);if(r)list.push(r);}}
+  box.innerHTML="";
+  if(!list.length){box.innerHTML='<div class="hint">No related verses listed for this verse.</div>';return;}
+  list.slice(0,20).forEach(r=>box.appendChild(refRow(r)));
+}
+$$(".reltabs [data-rel]").forEach(b=>b.onclick=()=>{REL.tab=b.dataset.rel;store.set("relTab",REL.tab);REL.key="";renderRelated();});
+// the full KJV ships with the app: use it straight away when no Bible has been downloaded yet
+async function useBundledKjv(){
+  if(Bible.code||location.protocol==="file:")return false;
+  try{const r=await fetch("data/kjv.json");if(!r.ok)return false;
+    const books=toBookArray(JSON.parse((await r.text()).replace(/^﻿/,"")));
+    await idb.put("kjv",JSON.stringify(books)).catch(()=>{});await refreshTrans();useBooks("kjv",books,{show:false});
+    toast("The King James Bible is ready, also offline.",3000);return true;}catch(e){console.warn("bundled KJV",e);return false;}
+}
 
 /* ---------- song lyrics library ---------- */
 const SECTION_RE=/^\[?\s*(verse|chorus|refrain|bridge|pre[- ]?chorus|tag|intro|outro|ending|vamp)(\s*\d+)?(\s*\(?x\s*\d+\)?)?\s*\]?\s*:?$/i;
@@ -3691,7 +3750,8 @@ if(navigator.mediaDevices?.enumerateDevices)listMics();
 refreshTrans().then(async()=>{
   const base=store.get("trans","kjv");
   if(!(await loadCached(base,{show:false}))&&base!=="kjv")await loadCached("kjv",{show:false});
-  renderVerSel();
+  if(!Bible.code)await useBundledKjv();
+  renderVerSel();renderRelatedSoon();
   if(Bible.code&&translation!==Bible.code&&!ONLINE[translation])await setVersion(translation);   // nothing to switch to before a Bible is downloaded
   setBibleStatus();
 });

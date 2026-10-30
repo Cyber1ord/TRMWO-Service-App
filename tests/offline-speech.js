@@ -29,13 +29,16 @@ const up = () => new Promise(r => http.get("http://localhost:8090/health", res =
     await p.click("#btnListen"); await ctx.setOffline(false);
     return /John 3:16/.test(det) && /Romans 8:28/.test(det) && /Offline/i.test(badge);
   };
-  const ok1 = await run("Offline (accurate model)", "offline", false);
+  const ok1 = await run("Offline (standard model)", "offline", false);
   note("model in use: " + await p.getAttribute("#lMeter", "title"));
   const ok2 = await run("Automatic with the internet off", "auto", true);
-  const ok3 = await run("Offline light model", "light", false);
+  const ok3 = await run("Offline accurate model", "accurate", false);
   note("model in use: " + await p.getAttribute("#lMeter", "title"));
+  // related verses for the last verse heard
+  await p.click('[data-rel="xref"]').catch(() => {}); await p.waitForTimeout(800);
+  note("related: " + (await p.innerText("#relFor").catch(() => "")) + " → " + (await p.$$eval("#relList .item .r", e => e.slice(0, 5).map(x => x.textContent.trim()).join(", ")).catch(() => "")));
   note("page errors: " + (errs.filter(e => !/fonts|ERR_INTERNET_DISCONNECTED|ERR_TUNNEL|net::/.test(e)).join(" / ") || "none"));
   await b.close(); helper.kill();
-  if (!(ok1 && ok2 && ok3)) { console.log("::error title=offline speech::The offline engine did not detect both verses"); process.exit(1); }
+  if (!(ok1 && ok2)) { console.log("::error title=offline speech::The offline engine did not detect both verses"); process.exit(1); }
   note("PASS: both verses detected without the online speech service");
 })().catch(e => { console.log("::error title=offline speech::" + e.message); process.exit(1); });

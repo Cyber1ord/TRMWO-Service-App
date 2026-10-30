@@ -92,6 +92,8 @@ for f in "$ROOT"/app/*; do case "$(basename "$f")" in "SETUP GUIDE.txt") ;; *) c
 cp "$ROOT/mac/SETUP GUIDE (Mac).txt" "$R/app/SETUP GUIDE.txt"
 step "Offline speech engine"
 bash "$ROOT/scripts/get-offline-speech.sh" "$R/app/speech" "$CACHE/speech" || fail "Couldn't get the offline speech engine. Check the internet connection and run the build again."
+step "Bible text and cross-references"
+bash "$ROOT/scripts/get-bible-data.sh" "$R/app/data" "$CACHE/bible" "$(command -v node || echo "$NODE_BIN")" || fail "Couldn't get the Bible data. Check the internet connection and run the build again."
 cp "$ROOT/mac/icon.icns" "$R/icon.icns"
 cat > "$R/app/ffmpeg/ABOUT.txt" <<'EOF'
 ffmpeg is free software licensed under the GPL. Source code: https://ffmpeg.org

@@ -34,6 +34,7 @@ jobs:
           mkdir -p dist
           cp -r browser "TRMWO-Service-App"
           bash scripts/get-offline-speech.sh "TRMWO-Service-App/speech"
+          bash scripts/get-bible-data.sh "TRMWO-Service-App/data"
           chmod +x "TRMWO-Service-App/Start TRMWO (Mac).command"
           zip -qr "dist/TRMWO-Service-App-$V-browser.zip" "TRMWO-Service-App"
 

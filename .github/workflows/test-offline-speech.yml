@@ -15,7 +15,9 @@ jobs:
         with:
           node-version: 22
       - name: Offline speech files
-        run: bash scripts/get-offline-speech.sh browser/speech
+        run: |
+          bash scripts/get-offline-speech.sh browser/speech
+          bash scripts/get-bible-data.sh browser/data
       - name: Make a test recording
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng >/dev/null
