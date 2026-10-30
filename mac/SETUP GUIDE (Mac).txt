@@ -240,8 +240,24 @@ mixer.
 
 LISTENING (VERSE DETECTION)
 ---------------------------
-Press Start listening. The box after the language chooses which mic the
-verse detection listens to:
+Press Start listening. It works with or without internet:
+  Speech: automatic ... online while there is internet (most accurate,
+                        best with the Nigerian English setting), and the
+                        offline engine on this computer when the internet
+                        drops. It switches back and forth by itself.
+  Speech: online ...... always the online service (needs internet)
+  Speech: offline ..... always on this computer (no internet needed)
+The small label in the meter shows ONLINE or OFFLINE. The offline engine
+is built into the installed app and the browser download (the "speech"
+folder); it takes a few seconds to start the first time. Offline is less
+accurate on general words, but it has a second listener made just for
+Bible references, so "John chapter three verse sixteen" is still found.
+Speak clearly into the mic and keep the mic level up in the Audio mixer.
+"Clear" on the transcript empties it; "Clear all" also empties the
+Detected list.
+
+The box after the language chooses which mic the verse detection
+listens to:
   Mic: same as program ... the mic chosen in the Audio mixer (usual)
   Mic: computer default ... System Preferences → Sound → Input
   or any other microphone by name
@@ -250,7 +266,7 @@ The meter next to it shows what that mic hears:
   Hearing sound → sound is coming in
   Hearing words → the app is understanding speech
 If it says "No sound" for a while, the app tells you. If there is sound
-but no words, check the internet. Older Chrome or Edge versions can only
+but no words with online speech, check the internet. Older Chrome or Edge versions can only
 listen to the computer's default microphone, so update the browser or
 set your mic as the default (System Preferences → Sound → Input).
 

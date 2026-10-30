@@ -8,6 +8,8 @@ This repository holds every version of the app and builds the installers.
 - `TRMWO-Service-App-<version>-mac-apple-silicon.dmg` for M1 and newer Macs
 - `TRMWO-Service-App-<version>-browser.zip` for the browser version (folder `browser/`)
 
+**Offline speech:** every build downloads the Vosk offline speech engine (`scripts/get-offline-speech.sh`, or the "Offline speech" step in `build.ps1`) into the app's `speech` folder, so verse detection works without internet. Actions → **Test offline speech** plays a recorded sentence into Chrome with the internet off and checks the verses are found.
+
 **Make a new version:** change the files, then open **Actions** → **Release (all downloads)** → **Run workflow**, type a higher version number (e.g. `1.1.1`) and press **Run workflow**. In about 10 minutes all four files appear on a new Release.
 
 - **Mac** (Intel Macs such as the MacBook Air 2017 on macOS Monterey, and Apple silicon): see *Mac* below.
@@ -18,7 +20,7 @@ This repository holds every version of the app and builds the installers.
 ### Easiest: build it on the Mac itself (no GitHub needed)
 1. Unzip this folder on the Mac.
 2. Right-click **Build Mac app.command** → **Open** → **Open** (macOS asks because the file came from the internet).
-3. Press Enter for version 1.2.0 and wait a few minutes (about 120 MB of downloads the first time).
+3. Press Enter for version 1.3.0 and wait a few minutes (about 120 MB of downloads the first time).
 4. Press Enter again to install it in **Applications**. It opens straight away. Drag it to the Dock to keep it handy.
 
 It builds for the kind of Mac it runs on: Intel for a MacBook Air 2017, Apple silicon for newer Macs. An app built on your own Mac opens without the "unidentified developer" warning.
