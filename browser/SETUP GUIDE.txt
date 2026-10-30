@@ -1,0 +1,229 @@
+TRMWO SERVICE APP – SETUP GUIDE
+================================
+
+WHAT IS IN THIS FOLDER
+  index.html ..................... the app
+  stream-helper.js ............... sends your stream to YouTube and Facebook
+  Start TRMWO (Windows).bat ...... starts everything on Windows
+  Start TRMWO (Mac).command ...... starts everything on a Mac
+  manifest.webmanifest, sw.js, icon-*.png ... let Chrome/Edge install it as an app
+  remote.html .................... the phone remote page
+
+
+ONE-TIME SETUP (about 10 minutes)
+---------------------------------
+1. Install Node.js (the LTS version) from https://nodejs.org
+
+2. Install ffmpeg. It turns the app's video into a live stream.
+   Windows:
+     a. Download a "release essentials" build from https://www.gyan.dev/ffmpeg/builds/
+     b. Open the zip, go into its "bin" folder, and copy ffmpeg.exe
+        into THIS folder (next to stream-helper.js). That's all.
+   Mac:
+     Install Homebrew from https://brew.sh, then run:  brew install ffmpeg
+
+3. Use Google Chrome or Microsoft Edge.
+
+
+EVERY SERVICE
+-------------
+1. Double-click "Start TRMWO (Windows).bat" (or the Mac file).
+   A black window opens. Keep it open for the whole service.
+   The app opens in your browser at http://localhost:8090
+   (Always open the app at this address. Cameras, microphones and
+   streaming all work from here.)
+
+2. Allow the camera and microphone when the browser asks.
+
+3. Bible: the first time, open the Bible tab and press Download.
+   After that it works offline.
+
+4. Templates → load your saved setup (preacher, topic, colours, verse queue).
+
+
+GOING LIVE ON YOUTUBE AND FACEBOOK
+----------------------------------
+1. Press "Stream setup".
+2. YouTube: in YouTube Studio choose Go live → Stream, copy the stream key,
+   tick YouTube Live and paste the key.
+3. Facebook: on your Page choose Live video → Streaming software, copy the
+   stream key, tick Facebook Live and paste the key.
+   (Facebook keys usually work for one broadcast only, so paste a new one
+   each service.)
+4. Pick a quality. If the church uses mobile data or a MiFi, choose 2.5 Mbps.
+5. Press "Go live". Whatever is on Program is what viewers see and hear.
+   It takes 10–20 seconds to appear on YouTube and Facebook.
+6. Press "End stream" when the service is over.
+
+You can tick both YouTube and Facebook to stream to both at the same time.
+Stream keys stay on this computer. They are never saved into templates.
+
+
+BIBLE VERSIONS
+--------------
+Offline (download once): King James Version, Bible in Basic English.
+Online (each chapter fetched once, then kept): World English Bible,
+American Standard Version, Young's Literal, Darby, Douay-Rheims.
+
+NIV, AMP, NKJV, ESV and other modern versions are copyrighted, so the app
+cannot download them. If your church has a licensed copy in JSON format,
+use "Import Bible file" in the Bible tab. Name the file NIV.json, AMP.json
+and so on, and it will show with that name.
+
+
+INSTALL AS AN APP (BROWSER VERSION)
+-----------------------------------
+In Chrome or Edge, open the app from the stream helper (http://localhost:8090)
+or from your church website. Press "⤓ Install app" in the top bar (or the
+install icon in the address bar). The app then gets its own window and an
+icon on the desktop / Start menu (Windows) or Dock / Launchpad (Mac), and
+opens even without internet. For live streaming the stream helper must
+still be running.
+
+
+SONG LYRICS (CHOIR MINISTRATION)
+--------------------------------
+1. Click the Lyrics icon on the left, then "+ New song".
+2. Type or paste the lyrics. Leave a blank line between verses.
+   A line like [Chorus] or Verse 2 becomes the label for that part.
+3. Save. Search finds songs by title, choir name or any words.
+4. Press Load on a song, then the Lyrics button (or the Y key).
+   Use the arrow keys up and down (or the ▲ ▼ buttons) to move line by line.
+5. "Lines on screen" sets how many lines show at once.
+6. Export songs to a file to keep a backup or copy them to another computer.
+
+THE SCREEN
+----------
+The icons on the left open the setup panels (overlays, lyrics, audio,
+projector, Bible, stream, templates). Click the icon again, press Esc or
+press Close to put a panel away. The main screen keeps only what you
+need during the service.
+The meter at the top shows the sound going to the stream and recording.
+Keep loud parts in the yellow. If CLIP lights up red, turn the mic down.
+
+
+SERVICE TIMER
+-------------
+1. Click the Timer icon and set the order of service: each part and how
+   many minutes it should take (Opening prayer 5, Sermon 45, and so on).
+2. On the main screen: Start / Pause, Reset, previous ⏮ and next ⏭ section.
+   −1 min and +1 min change the time while it runs. To set an exact time,
+   type it in the mm:ss box (for example 12:30) and press Set.
+3. The clock turns yellow near the end and red when time is up. It then
+   counts the extra time, for example +02:15.
+4. The timer shows only on its own screen, never on the program or the
+   projector. Press the timer-screen button in the timer row (or key K) to
+   open it on the screen chosen in Outputs → Stage timer, for example a TV
+   facing the preacher. It shows the section, a big countdown, what's next,
+   the time of day and an optional message ("Please wrap up").
+   Timer panel → preview shows exactly what that screen shows.
+Keys: G starts or pauses the timer, K opens or closes the timer screen.
+
+CAMERAS AND SCREENS
+-------------------
+Add input → Camera lists every camera and HDMI capture card. Tick as many
+as you want and press "Add selected". If one won't start, plug it into
+another USB port; several cameras on one USB hub can run out of bandwidth.
+
+Outputs (icon on the left or in the top bar):
+1. Connect the projector or TV and set Windows display to "Extend".
+2. Press "Find connected screens" and allow it.
+3. Choose a screen for Program, Projector and Stage timer (the service
+   timer), then press Open.
+4. Click once inside each window to make it fill its screen.
+
+STREAM QUALITY
+--------------
+Stream setup → Quality: HD 720p, Full HD 1080p, 2K 1440p or 4K 2160p,
+30 or 60 fps, and a bitrate (or Custom). Your upload speed must be higher
+than the bitrate. Facebook only accepts up to 1080p, so when you stream in
+2K or 4K, Facebook automatically gets its own 1080p copy.
+
+
+GRAPHICS (LOGO, FRAMES, QR CODES)
+---------------------------------
+1. Click the Graphics icon. There are 8 slots; slot 1 already has the
+   church logo.
+2. In an empty slot press "Choose image". PNG files with a transparent
+   background work best (logo, frame, theme border, QR code for giving).
+3. Pick the position (a corner, centre, or Full screen for frames and
+   themes), the size and the opacity. Tick "Also on projector" if needed.
+4. On the main screen, the Graphics row in the On air card shows a button
+   for each image. Click it to show or hide that image. Red means on air.
+
+PROGRAM TO PROJECTOR
+--------------------
+"PGM → Projector" (key X), next to Auto, sends the program to the
+projector and covers whatever the projector was showing. Press it again
+to go back. The projector monitor shows "Showing program" while it's on.
+
+LISTENING METER
+---------------
+When you press Start listening, the meter next to the language box shows
+whether the microphone hears anything:
+  No sound      → check the mic and Windows sound settings
+  Hearing sound → sound is coming in
+  Hearing words → the app is understanding speech
+Listening always uses the computer's default microphone. Choose it in
+Windows: Settings → System → Sound → Input.
+
+
+MOVING AND RESIZING OVERLAYS
+----------------------------
+Every overlay (preacher, topic, points, lyrics, scripture bar, timer,
+ticker and graphics) starts in its usual place. To change it:
+  • Press "Move & resize" on the On air card. Boxes appear on the program
+    monitor. Drag a box to move it, scroll the mouse wheel over it to
+    resize, double-click it to put it back. Press the button again to finish.
+  • Or open Overlays → Position for exact sliders: left/right, up/down,
+    size, opacity and fade time (how slowly it appears and disappears).
+"Fade all out" on the On air card fades every overlay and graphic off the
+program at once. A verse stays until you clear it (Esc).
+Positions are saved in templates.
+
+RUNNING SMOOTHLY
+----------------
+The "fps" box next to the Master audio meter shows how smoothly the app runs.
+Green is fine. Yellow or red means the computer is struggling: close other
+programs, choose 1080p or 720p and 30 fps, or remove inputs you don't use.
+
+Streaming uses the least power with Stream setup → Video encoding →
+"Automatic". The browser encodes the video and the helper passes it on
+almost without any work. If the computer has an NVIDIA, Intel or AMD
+graphics card, the helper uses it whenever it needs to encode (for example
+Facebook's 1080p copy when you stream in 4K). Choose "Processor only"
+only if a platform has problems with the stream.
+
+
+PHONE REMOTE
+------------
+Control the app from a phone or tablet on the same Wi-Fi as the computer.
+1. In the app, click the Remote icon on the left and tick
+   "Allow phone remote". A QR code and a pairing code appear.
+2. On the phone, scan the QR code with the camera, or type the address
+   shown into the phone's browser and enter the pairing code.
+3. The first time, Windows or macOS may ask whether Node.js can use the
+   network. Choose "Allow" (private networks). The stream helper must be
+   running and the app opened at http://localhost:8090.
+4. To keep it on the phone: share menu → "Add to Home Screen".
+The phone shows the program and preview, and has Cut, Auto, inputs,
+overlays, graphics, verses (detected and queue), lyrics, the timer,
+going live, recording and the microphone. "Tap cuts straight to program"
+switches inputs live with one tap; otherwise a tap puts it on preview.
+Ending the stream or a recording needs a second tap, to avoid accidents.
+Security: only phones with the pairing code can connect. After 8 wrong
+codes a phone is locked out for 5 minutes. "New code" disconnects every
+phone at once. Untick "Allow phone remote" when you don't need it.
+The 📱 box at the top of the app shows how many phones are connected.
+
+
+IF SOMETHING GOES WRONG
+-----------------------
+"Stream helper not found"  → the black window isn't open. Start it again.
+"ffmpeg is not installed"  → put ffmpeg.exe in this folder (step 2 above).
+Stream stops by itself     → check the internet, then choose a lower quality.
+"Port 8090 is busy"        → the helper is already running in another window.
+fps box is yellow or red  → see RUNNING SMOOTHLY above.
+Phone can't connect       → same Wi-Fi as the computer? Remote ticked?
+                             Allow the network question on the computer.
+Camera won't show          → close Zoom, Teams or other apps using the camera.

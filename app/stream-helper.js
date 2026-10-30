@@ -1,0 +1,502 @@
+#!/usr/bin/env node
+/*
+ * TRMWO Service App – stream helper
+ * ---------------------------------
+ * Browsers cannot send video straight to YouTube or Facebook (they need RTMP).
+ * This small program runs on the same computer as the app. It:
+ *   1. serves the app at http://localhost:8090 (so camera and microphone are allowed), and
+ *   2. receives the program video from the app and sends it to YouTube, Facebook
+ *      or any RTMP server at the same time, using ffmpeg.
+ *
+ * Needs: Node.js 18 or newer, and ffmpeg installed (or ffmpeg.exe next to this file).
+ * No other packages. Start it with:  node stream-helper.js
+ *
+ * Desktop mode (used by the Windows installer):  TRMWO.exe stream-helper.js --desktop
+ *   starts the server quietly, opens the app in its own Edge window (no browser bars,
+ *   separate profile so settings, songs and the Bible stay put), and quits when that
+ *   window is closed. Only one copy runs at a time.
+ */
+"use strict";
+const http = require("http");
+const fs = require("fs");
+const path = require("path");
+const crypto = require("crypto");
+const { spawn } = require("child_process");
+
+const PORT = +(process.env.PORT || 8090);
+const HOST = process.env.HOST || "127.0.0.1";   // only this computer can connect
+const ROOT = __dirname;
+const DESKTOP = process.argv.includes("--desktop");
+const os = require("os");
+const DATA_DIR = path.join(
+  process.env.LOCALAPPDATA || (process.platform === "darwin" ? path.join(os.homedir(), "Library", "Application Support") : path.join(os.homedir(), ".local", "share")),
+  "TRMWO Service App");
+const NOWIN = { windowsHide: true };            // never flash console windows for ffmpeg on Windows
+
+function findFfmpeg() {
+  if (process.env.FFMPEG) return process.env.FFMPEG;
+  const exe = process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg";
+  for (const p of [path.join(ROOT, "ffmpeg", exe), path.join(ROOT, exe)]) if (fs.existsSync(p)) return p;   // bundled copy first
+  return "ffmpeg";
+}
+const FFMPEG = findFfmpeg();
+
+/* ---------------- static files ---------------- */
+const TYPES = { ".html": "text/html; charset=utf-8", ".webmanifest": "application/manifest+json", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".ico": "image/x-icon" };
+const server = http.createServer((req, res) => {
+  let p = decodeURIComponent(new URL(req.url, "http://x").pathname);
+  if (p === "/") p = "/index.html";
+  if (p === "/alive") { lastAlive = Date.now(); res.writeHead(204, { "cache-control": "no-store" }); return res.end(); }
+  if (p === "/health") { res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ ok: true, ffmpeg: FFMPEG, live: !!session, desktop: DESKTOP, aliveAgo: lastAlive ? Date.now() - lastAlive : null, hw: hwEncoder === undefined ? "checking" : hwEncoder ? HW_NAMES[hwEncoder] : "" })); }
+  const file = path.normalize(path.join(ROOT, p));
+  if (!file.startsWith(ROOT) || path.basename(file).startsWith(".") || /stream-helper/.test(file)) { res.writeHead(404); return res.end("Not found"); }
+  fs.readFile(file, (err, data) => {
+    if (err) { res.writeHead(404); return res.end("Not found"); }
+    res.writeHead(200, { "content-type": TYPES[path.extname(file).toLowerCase()] || "application/octet-stream", "cache-control": "no-cache" });
+    res.end(data);
+  });
+});
+
+/* ---------------- minimal WebSocket (RFC 6455) ---------------- */
+function wsAccept(key) { return crypto.createHash("sha1").update(key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").digest("base64"); }
+function wsFrame(payload, opcode) {
+  const len = payload.length; let head;
+  if (len < 126) { head = Buffer.alloc(2); head[1] = len; }
+  else if (len < 65536) { head = Buffer.alloc(4); head[1] = 126; head.writeUInt16BE(len, 2); }
+  else { head = Buffer.alloc(10); head[1] = 127; head.writeBigUInt64BE(BigInt(len), 2); }
+  head[0] = 0x80 | opcode;
+  return Buffer.concat([head, payload]);
+}
+class WsConn {
+  constructor(socket, onMessage, onClose) {
+    this.s = socket; this.buf = Buffer.alloc(0); this.frag = null; this.fragOp = 0; this.closed = false;
+    this.onMessage = onMessage; this.onClose = onClose;
+    socket.on("data", d => { this.buf = this.buf.length ? Buffer.concat([this.buf, d]) : d; this.parse(); });
+    socket.on("close", () => this.finish());
+    socket.on("error", () => this.finish());
+  }
+  finish() { if (this.closed) return; this.closed = true; this.onClose && this.onClose(); }
+  parse() {
+    for (;;) {
+      const b = this.buf; if (b.length < 2) return;
+      const fin = (b[0] & 0x80) !== 0, op = b[0] & 0x0f, masked = (b[1] & 0x80) !== 0;
+      let len = b[1] & 0x7f, off = 2;
+      if (len === 126) { if (b.length < 4) return; len = b.readUInt16BE(2); off = 4; }
+      else if (len === 127) { if (b.length < 10) return; len = Number(b.readBigUInt64BE(2)); off = 10; }
+      const need = off + (masked ? 4 : 0) + len; if (b.length < need) return;
+      let data = b.subarray(off + (masked ? 4 : 0), need);
+      if (masked) { const m = b.subarray(off, off + 4); data = Buffer.from(data); for (let i = 0; i < data.length; i++) data[i] ^= m[i & 3]; }
+      this.buf = b.subarray(need);
+      if (op === 0x8) { this.send(Buffer.alloc(0), 0x8); this.s.end(); this.finish(); return; }
+      if (op === 0x9) { this.send(data, 0xA); continue; }
+      if (op === 0xA) continue;
+      if (op === 0x0) { this.frag.push(data); if (fin) { const all = Buffer.concat(this.frag); this.frag = null; this.onMessage(all, this.fragOp === 0x1); } continue; }
+      if (!fin) { this.frag = [data]; this.fragOp = op; continue; }
+      this.onMessage(data, op === 0x1);
+    }
+  }
+  send(data, op) { if (!this.closed && !this.s.destroyed) this.s.write(wsFrame(Buffer.isBuffer(data) ? data : Buffer.from(data), op)); }
+  json(o) { this.send(Buffer.from(JSON.stringify(o)), 0x1); }
+}
+
+/* ---------------- ffmpeg session ---------------- */
+let session = null;
+function teeEscape(u) { return u.replace(/([\\|\[\]])/g, "\\$1"); }
+/* Video encoding is the heaviest job on the computer, so the helper picks the lightest way that works:
+ *   copy     - the browser already made H.264 (often on the graphics card): just pass it on, almost no work
+ *   hardware - the graphics card's video encoder (NVIDIA NVENC, Intel Quick Sync, AMD AMF, Apple VideoToolbox)
+ *   software - x264 on the processor (works everywhere, uses the most power)
+ * Outputs arrive as { url, maxH }. Destinations that can't take the full picture (Facebook: 1080p)
+ * get their own scaled copy from the same input. */
+const HW_CANDIDATES = process.platform === "darwin" ? ["h264_videotoolbox"] : ["h264_nvenc", "h264_qsv", "h264_amf"];
+const HW_NAMES = { h264_nvenc: "NVIDIA graphics card", h264_qsv: "Intel Quick Sync", h264_amf: "AMD graphics card", h264_videotoolbox: "Mac hardware encoder" };
+let hwEncoder;                                     // undefined = not checked yet, null = none
+function probeEncoder(name) {
+  return new Promise(res => {
+    let p; try { p = spawn(FFMPEG, ["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "color=black:s=640x360:r=30:d=0.5", "-pix_fmt", "nv12", "-c:v", name, "-f", "null", "-"], { stdio: "ignore", ...NOWIN }); }
+    catch { return res(false); }
+    const tm = setTimeout(() => { try { p.kill(); } catch {} res(false); }, 10000);
+    p.on("error", () => { clearTimeout(tm); res(false); });
+    p.on("close", c => { clearTimeout(tm); res(c === 0); });
+  });
+}
+let hwChecking = null;
+function detectHw() {
+  if (hwEncoder !== undefined) return Promise.resolve(hwEncoder);
+  return hwChecking ??= (async () => { for (const n of HW_CANDIDATES) if (await probeEncoder(n)) return (hwEncoder = n); return (hwEncoder = null); })();
+}
+function encArgs(name, kb, fps, hh, o) {
+  const rate = ["-b:v", kb + "k", "-maxrate", kb + "k", "-bufsize", kb * 2 + "k", "-r", String(fps), "-g", String(fps * 2)];
+  switch (name) {
+    case "h264_nvenc": return ["-c:v", "h264_nvenc", "-preset", "p4", "-tune", "ll", "-rc", "cbr", "-profile:v", "high", "-pix_fmt", "yuv420p", "-bf", "2", ...rate];
+    case "h264_qsv": return ["-c:v", "h264_qsv", "-preset", "veryfast", "-look_ahead", "0", "-profile:v", "high", "-pix_fmt", "nv12", ...rate];
+    case "h264_amf": return ["-c:v", "h264_amf", "-usage", "lowlatency", "-quality", "speed", "-rc", "cbr", "-profile:v", "high", "-pix_fmt", "nv12", ...rate];
+    case "h264_videotoolbox": return ["-c:v", "h264_videotoolbox", "-realtime", "1", "-profile:v", "high", "-pix_fmt", "yuv420p", ...rate];
+    default: {
+      const preset = o.preset || (hh >= 2160 ? "ultrafast" : hh >= 1440 ? "superfast" : fps > 30 ? "faster" : "veryfast");
+      return ["-c:v", "libx264", "-preset", preset, "-tune", "zerolatency", "-profile:v", "high", "-pix_fmt", "yuv420p", "-keyint_min", String(fps * 2), "-sc_threshold", "0", ...rate];
+    }
+  }
+}
+function buildArgs(o) {
+  const vb = Math.max(800, Math.min(60000, +o.videoKbps || 6000));
+  const fps = [24, 25, 30, 50, 60].includes(+o.fps) ? +o.fps : 30;
+  const h = +o.height || 1080;
+  const mode = ["auto", "browser", "hardware", "software"].includes(o.encoder) ? o.encoder : "auto";
+  const canCopy = !!o.inputH264 && (mode === "auto" || mode === "browser");
+  const encoder = mode === "software" ? "libx264" : (hwEncoder || "libx264");
+  const groups = new Map();                       // target height -> urls
+  for (const out of o.outputs) {
+    const th = out.maxH && out.maxH < h ? out.maxH : h;
+    if (!groups.has(th)) groups.set(th, []);
+    groups.get(th).push(out.url);
+  }
+  const heights = [...groups.keys()].sort((a, b) => b - a);
+  const plan = heights.map(hh => ({ hh, copy: canCopy && hh === h, urls: groups.get(hh) }));
+  const enc = plan.filter(g => !g.copy);
+  const args = ["-hide_banner", "-loglevel", "info", "-stats_period", "1",
+    "-fflags", "+genpts", "-thread_queue_size", "1024", "-i", "pipe:0"];
+  // filters only for the copies that are re-encoded
+  if (enc.length > 1 || (enc.length === 1 && enc[0].hh !== h)) {
+    const parts = [];const src = enc.length > 1 ? (parts.push(`[0:v]split=${enc.length}${enc.map((_, i) => `[s${i}]`).join("")}`), i => `[s${i}]`) : () => "[0:v]";
+    enc.forEach((g, i) => { if (g.hh === h) { g.label = src(i); } else { parts.push(`${src(i)}scale=-2:${g.hh}[v${i}]`); g.label = `[v${i}]`; } });
+    args.push("-filter_complex", parts.join(";"));
+  }
+  const info = [];
+  for (const g of plan) {
+    const kb = g.hh === h ? vb : Math.min(vb, g.hh >= 1080 ? 6000 : 4000);
+    const outs = g.urls.map(u => `[f=flv:onfail=ignore:flvflags=no_duration_filesize]${teeEscape(u)}`).join("|");
+    const v = g.copy ? ["-c:v", "copy"] : encArgs(encoder, kb, fps, g.hh, o);
+    args.push("-map", g.label || "0:v:0", "-map", "0:a:0?", ...v,
+      "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-ac", "2",
+      "-flags:v", "+global_header", "-flags:a", "+global_header",
+      "-f", "tee", outs);
+    info.push(`${g.hh}p: ${g.copy ? "passed through from the browser" : (HW_NAMES[encoder] || "processor (x264)")}`);
+  }
+  args.info = info.join(" · ");
+  return args;
+}
+function normOutput(u) { return typeof u === "string" ? { url: u, maxH: 0 } : (u && typeof u === "object" ? { url: u.url, maxH: +u.maxH || 0 } : null); }
+function validOutput(o) { const u = o && o.url; return typeof u === "string" && (/^rtmps?:\/\/[^\s]+$/i.test(u) || (process.env.ALLOW_FILE_OUTPUT && /^[\w./-]+\.flv$/.test(u))); }
+
+async function startSession(ws, o) {
+  if (session) { ws.json({ type: "error", message: "A stream is already running from another window. End it there first." }); return; }
+  const outputs = (o.outputs || []).map(normOutput).filter(validOutput);
+  if (!outputs.length) { ws.json({ type: "error", message: "No valid destination. Check the server address and stream key." }); return; }
+  if (o.encoder !== "software" && o.encoder !== "browser") await detectHw();
+  if (o.encoder === "hardware" && !hwEncoder) ws.json({ type: "log", level: "warn", message: "No graphics-card encoder was found, so the processor is encoding instead." });
+  const args = buildArgs({ ...o, outputs });
+  ws.json({ type: "info", message: args.info });
+  let ff;
+  try { ff = spawn(FFMPEG, args, { stdio: ["pipe", "ignore", "pipe"], ...NOWIN }); }
+  catch (e) { ws.json({ type: "error", message: "Could not start ffmpeg: " + e.message }); return; }
+  const s = session = { ws, ff, tail: [], started: Date.now(), ended: false };
+  ff.on("error", e => {
+    ws.json({ type: "error", message: e.code === "ENOENT" ? "ffmpeg is not installed. Install it, or put ffmpeg.exe in the same folder as this helper." : "ffmpeg error: " + e.message });
+  });
+  ff.stdin.on("error", () => {});
+  let lastStats = 0;
+  ff.stderr.setEncoding("utf8");
+  ff.stderr.on("data", chunk => {
+    for (const line of chunk.split(/\r|\n/)) {
+      if (!line.trim()) continue;
+      const m = line.match(/time=\s*(-?[\d:.]+).*?speed=\s*([\d.]+)/);   // "frame=/fps=" only appear when ffmpeg encodes video itself
+      if (m) { const t = Date.now(); if (t - lastStats > 900) { lastStats = t; const f = line.match(/frame=\s*(\d+).*?fps=\s*([\d.]+)/), b = line.match(/bitrate=\s*([\d.]+)/); ws.json({ type: "stats", frame: f ? +f[1] : null, fps: f ? +f[2] : null, time: m[1], kbps: b ? +b[1] : 0, speed: m[2] }); } continue; }
+      if (/^\s*(frame=|size=)/.test(line)) continue;
+      s.tail.push(line); if (s.tail.length > 30) s.tail.shift();
+      if (/Connection refused|Input\/output error|Server returned|error|failed|Unable/i.test(line) && !/non monotonic/i.test(line)) ws.json({ type: "log", level: "warn", message: line.slice(0, 300) });
+    }
+  });
+  ff.on("close", code => {
+    s.ended = true; if (session === s) session = null;
+    const why = code === 0 || s.stopping ? "" : s.tail.filter(l => /error|refused|failed|denied|invalid|unable/i.test(l)).slice(-3).join(" · ") || ("ffmpeg stopped (code " + code + ")");
+    ws.json({ type: "ended", code, message: why });
+    log(`Stream ended${why ? ": " + why : ""}`);
+  });
+  log(`Quality: ${o.width || "?"}x${o.height || "?"} @ ${o.fps || 30} fps, ${o.videoKbps} kbps`);
+  log(`Going live to ${outputs.length} destination(s): ${outputs.map(u => u.url.replace(/\/[^/]*$/, "/****") + (u.maxH && u.maxH < (+o.height || 1080) ? ` (${u.maxH}p)` : "")).join(", ")}`);
+  ws.json({ type: "ready" });
+}
+function stopSession(s, kill) {
+  if (!s || s.ended) return;
+  s.stopping = true;
+  try { s.ff.stdin.end(); } catch {}
+  setTimeout(() => { if (!s.ended) try { s.ff.kill("SIGKILL"); } catch {} }, kill ? 1500 : 6000);
+}
+
+/* ---------------- phone remote ----------------
+ * The main server only listens on this computer (127.0.0.1). When the operator turns on "Phone remote",
+ * a second, separate server listens on the church Wi-Fi. It serves ONLY the remote page and a control
+ * link that needs the pairing code; the app, the stream and everything else stay private to this computer.
+ * Wrong codes are counted per phone and lock that phone out for a while. "New code" disconnects all phones. */
+const REMOTE_FILE = path.join(DATA_DIR, "remote.json");
+const CODE_ABC = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+function newCode() { const b = crypto.randomBytes(8); let s = ""; for (let i = 0; i < 8; i++) s += CODE_ABC[b[i] % CODE_ABC.length]; return s.slice(0, 4) + "-" + s.slice(4); }
+let remoteCode = null;
+function loadCode() {
+  if (remoteCode) return remoteCode;
+  try { const j = JSON.parse(fs.readFileSync(REMOTE_FILE, "utf8")); if (/^[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(j.code)) remoteCode = j.code; } catch {}
+  if (!remoteCode) saveCode(newCode());
+  return remoteCode;
+}
+function saveCode(c) { remoteCode = c; try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(REMOTE_FILE, JSON.stringify({ code: c })); } catch {} }
+const sameCode = (a, b) => { const x = Buffer.from(String(a || "").toUpperCase()), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+function lanIps() {
+  const out = [];
+  for (const [name, list] of Object.entries(os.networkInterfaces())) for (const a of list || []) {
+    if (a.family !== "IPv4" && a.family !== 4) continue; if (a.internal || a.address.startsWith("169.254.")) continue;
+    const priv = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a.address);
+    out.push({ ip: a.address, name, priv });
+  }
+  return out.sort((a, b) => b.priv - a.priv).map(a => a.ip);
+}
+let hostWs = null, lan = null, lanPort = 0;
+const remotes = new Set();
+const fails = new Map();             // ip -> { n, until }
+function remoteInfo(extra) {
+  return { type: "remote-info", on: !!lan, port: lanPort, ips: lan ? lanIps() : [], code: loadCode(), count: remotes.size, ...extra };
+}
+function tellHost(o) { if (hostWs && !hostWs.closed) hostWs.json(o); }
+const REMOTE_FILES = { "/": "remote.html", "/remote.html": "remote.html", "/remote.webmanifest": "remote.webmanifest",
+  "/icon-192.png": "icon-192.png", "/icon-512.png": "icon-512.png", "/apple-touch-icon.png": "apple-touch-icon.png" };
+function lanHandler(req, res) {
+  const p = new URL(req.url, "http://x").pathname, f = REMOTE_FILES[p];
+  if (!f) { res.writeHead(404, { "content-type": "text/plain" }); return res.end("Not found"); }
+  fs.readFile(path.join(ROOT, f), (err, data) => {
+    if (err) { res.writeHead(404); return res.end("Not found"); }
+    res.writeHead(200, { "content-type": TYPES[path.extname(f)] || "application/octet-stream", "cache-control": "no-cache", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer" });
+    res.end(data);
+  });
+}
+function startLan(cb) {
+  if (lan) return cb(null);
+  loadCode();
+  const srv = http.createServer(lanHandler);
+  srv.on("upgrade", (req, socket) => {
+    const u = new URL(req.url, "http://x"), ip = (socket.remoteAddress || "").replace(/^::ffff:/, "");
+    if (u.pathname !== "/ctl") { socket.destroy(); return; }
+    let f = fails.get(ip);
+    if (f && f.until && f.until <= Date.now()) { fails.delete(ip); f = null; }   // lockout over: start counting again
+    if (f && f.until > Date.now()) { acceptWs(req, socket, ws => { ws.json({ type: "denied", reason: "locked", wait: Math.ceil((f.until - Date.now()) / 1000) }); setTimeout(() => socket.end(), 300); }); return; }
+    if (!sameCode(u.searchParams.get("key"), loadCode())) {
+      // 8 wrong codes within 10 minutes lock that phone out for 5 minutes
+      const now = Date.now(), rec = f && now - f.t < 600000 ? f : { n: 0, t: now, until: 0 };
+      const n = ++rec.n; rec.t = now; if (n >= 8) rec.until = now + 300000; fails.set(ip, rec);
+      log(`Phone remote: wrong code from ${ip} (${n})`);
+      acceptWs(req, socket, ws => { ws.json({ type: "denied", reason: n >= 8 ? "locked" : "code", wait: n >= 8 ? 300 : 0 }); setTimeout(() => socket.end(), 300); });
+      return;
+    }
+    fails.delete(ip);
+    acceptWs(req, socket, ws => {
+      const r = { ws, ip, id: crypto.randomBytes(4).toString("hex"), name: (u.searchParams.get("name") || "").slice(0, 40) };
+      remotes.add(r);
+      log(`Phone remote connected from ${ip}`);
+      ws.json({ type: "hello", app: "TRMWO Service App", hostOnline: !!(hostWs && !hostWs.closed) });
+      tellHost({ type: "remote-info", ...remoteInfo(), joined: r.name || ip });
+      ws.onMessage = (data, isText) => {
+        if (!isText) return;
+        let msg; try { msg = JSON.parse(data.toString("utf8")); } catch { return; }
+        if (msg.type === "cmd" && typeof msg.action === "string") {
+          if (hostWs && !hostWs.closed) hostWs.json({ type: "cmd", action: msg.action.slice(0, 40), arg: msg.arg, from: r.id });
+          else ws.json({ type: "nohost" });
+        } else if (msg.type === "ping") ws.json({ type: "pong" });
+      };
+      ws.onClose = () => { remotes.delete(r); tellHost(remoteInfo()); };
+    });
+  });
+  let port = 8091;
+  const tryListen = () => {
+    srv.once("error", e => { if (e.code === "EADDRINUSE" && port < 8099) { port++; tryListen(); } else { log("Phone remote couldn't start: " + e.message); cb(e); } });
+    srv.listen(port, "0.0.0.0", () => { lan = srv; lanPort = port; log(`Phone remote on, port ${port}: ${lanIps().join(", ") || "no network found"}`); cb(null); });
+  };
+  tryListen();
+}
+function stopLan() {
+  for (const r of remotes) { try { r.ws.json({ type: "bye", reason: "off" }); r.ws.s.end(); } catch {} }
+  remotes.clear();
+  if (lan) { try { lan.close(); } catch {} lan = null; lanPort = 0; log("Phone remote off"); }
+}
+function broadcast(text) { const buf = Buffer.from(text); for (const r of remotes) if (!r.ws.closed && r.ws.s.writableLength < 2e6) r.ws.send(buf, 0x1); }
+
+// accept a WebSocket upgrade and hand back the connection
+function acceptWs(req, socket, ready) {
+  const key = req.headers["sec-websocket-key"];
+  if (!key || (req.headers.upgrade || "").toLowerCase() !== "websocket") { socket.destroy(); return; }
+  socket.setNoDelay(true);
+  socket.write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + wsAccept(key) + "\r\n\r\n");
+  const ws = new WsConn(socket, (d, t) => ws.onMessage && ws.onMessage(d, t), () => ws.onClose && ws.onClose());
+  ready(ws);
+}
+// Only the app itself may use the local control and stream links, not other websites open in the browser.
+function trustedOrigin(req) {
+  const o = req.headers.origin;
+  if (!o || o === "null") return true;                       // the app opened from a file, or a local tool
+  try { const u = new URL(o); return (u.hostname === "localhost" || u.hostname === "127.0.0.1") && String(u.port || 80) === String(PORT); } catch { return false; }
+}
+
+server.on("upgrade", (req, socket) => {
+  if (!trustedOrigin(req)) { log("Refused a connection from " + req.headers.origin); socket.destroy(); return; }
+  const u = new URL(req.url, "http://x");
+  if (u.pathname === "/ctl") {
+    acceptWs(req, socket, ws => {
+      if (hostWs && !hostWs.closed) { try { hostWs.json({ type: "replaced" }); hostWs.s.end(); } catch {} }
+      hostWs = ws;
+      ws.json(remoteInfo());
+      for (const r of remotes) r.ws.json({ type: "hello", app: "TRMWO Service App", hostOnline: true });
+      ws.onMessage = (data, isText) => {
+        if (!isText) return;
+        const text = data.toString("utf8");
+        let msg; try { msg = JSON.parse(text); } catch { return; }
+        if (msg.type === "state" || msg.type === "thumb" || msg.type === "note") broadcast(text);
+        else if (msg.type === "remote") {
+          if (msg.on) startLan(err => ws.json(remoteInfo(err ? { error: err.code === "EADDRINUSE" ? "The remote's network ports (8091–8099) are all in use." : err.message } : {})));
+          else { stopLan(); ws.json(remoteInfo()); }
+        } else if (msg.type === "newcode") {
+          saveCode(newCode());
+          for (const r of remotes) { try { r.ws.json({ type: "bye", reason: "code" }); r.ws.s.end(); } catch {} }
+          remotes.clear(); log("Phone remote: new code, all phones disconnected");
+          ws.json(remoteInfo());
+        } else if (msg.type === "info") ws.json(remoteInfo());
+      };
+      ws.onClose = () => { if (hostWs === ws) { hostWs = null; for (const r of remotes) r.ws.json({ type: "hello", app: "TRMWO Service App", hostOnline: false }); } };
+    });
+    return;
+  }
+  const key = req.headers["sec-websocket-key"];
+  if (!key || (req.headers.upgrade || "").toLowerCase() !== "websocket") { socket.destroy(); return; }
+  socket.setNoDelay(true);
+  socket.write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + wsAccept(key) + "\r\n\r\n");
+  let mine = null;
+  const ws = new WsConn(socket, (data, isText) => {
+    if (isText) {
+      let msg; try { msg = JSON.parse(data.toString("utf8")); } catch { return; }
+      if (msg.type === "hello") ws.json({ type: "hello", version: 1, busy: !!session });
+      else if (msg.type === "start") { startSession(ws, msg).then(() => { mine = session && session.ws === ws ? session : null; }); }
+      else if (msg.type === "stop") { stopSession(mine); }
+      return;
+    }
+    if (mine && !mine.ended) { const ok = mine.ff.stdin.write(data); if (!ok) ws.json({ type: "log", level: "warn", message: "The computer is falling behind. Lower the stream quality." }); }
+  }, () => { if (mine) stopSession(mine, true); });
+});
+
+let logFile = null;
+if (DESKTOP) {
+  try { fs.mkdirSync(DATA_DIR, { recursive: true }); logFile = path.join(DATA_DIR, "helper.log");
+    if (fs.existsSync(logFile) && fs.statSync(logFile).size > 1e6) fs.renameSync(logFile, logFile + ".old"); } catch { logFile = null; }
+}
+function log(m) {
+  const line = new Date().toLocaleString() + "  " + m;
+  if (logFile) { try { fs.appendFileSync(logFile, line + os.EOL); } catch {} } else console.log(line);
+}
+process.on("uncaughtException", e => { log("Unexpected error: " + (e && e.stack || e)); if (DESKTOP) alertBox("Something went wrong in TRMWO Service App:\n" + (e && e.message || e)); });
+/* ---------------- desktop window ---------------- */
+let lastAlive = 0;
+function alertBox(msg) {
+  log("Message: " + msg.replace(/\n/g, " "));
+  if (process.platform === "darwin") {
+    const s = String(msg).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+    try { spawn("/usr/bin/osascript", ["-e", `display dialog "${s}" buttons {"OK"} default button "OK" with title "TRMWO Service App" with icon note`], { stdio: "ignore", detached: true }).unref(); } catch {}
+    return;
+  }
+  if (process.platform !== "win32") { console.error(msg); return; }
+  const ps = "Add-Type -AssemblyName PresentationFramework;[System.Windows.MessageBox]::Show('" + String(msg).replace(/'/g, "''") + "','TRMWO Service App') | Out-Null";
+  try { spawn("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps], { stdio: "ignore", ...NOWIN }); } catch {}
+}
+function findBrowser() {
+  if (process.env.TRMWO_BROWSER) return process.env.TRMWO_BROWSER;
+  const c = [];
+  if (process.platform === "win32") {
+    const pf = [process.env["ProgramFiles(x86)"], process.env.ProgramFiles, process.env.LOCALAPPDATA].filter(Boolean);
+    for (const b of pf) c.push(path.join(b, "Microsoft", "Edge", "Application", "msedge.exe"));
+    for (const b of pf) c.push(path.join(b, "Google", "Chrome", "Application", "chrome.exe"));
+  } else if (process.platform === "darwin") {
+    // Chrome first on a Mac (Edge and Brave also work); each may live in /Applications or ~/Applications
+    const apps = [["Google Chrome", "Google Chrome"], ["Microsoft Edge", "Microsoft Edge"], ["Brave Browser", "Brave Browser"], ["Chromium", "Chromium"]];
+    for (const base of ["/Applications", path.join(os.homedir(), "Applications")]) for (const [a, b] of apps) c.push(`${base}/${a}.app/Contents/MacOS/${b}`);
+  } else {
+    c.push("/usr/bin/microsoft-edge", "/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser");
+  }
+  return c.find(p => { try { return fs.existsSync(p); } catch { return false; } }) || null;
+}
+let browserGone = false, browserStarted = 0;
+function openAppWindow(url) {
+  const exe = findBrowser();
+  browserStarted = Date.now();
+  if (!exe) {
+    log("Edge or Chrome not found; opening the default browser instead");
+    alertBox(process.platform === "darwin"
+      ? "Google Chrome was not found, so the app opens in Safari. Everything works, but outputs must be dragged to their screens by hand. Google Chrome gives the best results."
+      : "Microsoft Edge or Google Chrome was not found, so the app opens in your default browser. For cameras, screens and live listening, please install Edge or Chrome.");
+    const cmd = process.platform === "win32" ? ["cmd.exe", ["/c", "start", "", url]] : process.platform === "darwin" ? ["/usr/bin/open", ["-a", "Safari", url]] : ["xdg-open", [url]];
+    try { spawn(cmd[0], cmd[1], { stdio: "ignore", detached: true, ...NOWIN }).unref(); } catch {}
+    browserGone = true; return;
+  }
+  const profile = path.join(DATA_DIR, "Browser");
+  try { fs.mkdirSync(profile, { recursive: true }); } catch {}
+  const args = [`--app=${url}`, `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check",
+    "--start-maximized", "--autoplay-policy=no-user-gesture-required", "--disable-features=msEdgeSidebarV2,msUndersideButton"];
+  if (process.env.TRMWO_BROWSER_ARGS) args.push(...process.env.TRMWO_BROWSER_ARGS.split(" ").filter(Boolean));
+  log(`Opening the app window with ${exe}`);
+  const b = appBrowser = spawn(exe, args, { stdio: "ignore" });
+  b.on("error", e => { log("Couldn't open the app window: " + e.message); browserGone = true; });
+  b.on("exit", () => { browserGone = true; log("App window closed"); });
+}
+// Quit when the app page has stopped checking in (its window was closed) and nothing is streaming.
+// The page checks in every 5 s from a background worker, so a minimised window still counts as open.
+// On a Mac the browser keeps running after its last window closes, so our private browser is closed too.
+let appBrowser = null;
+function watchForExit() {
+  setInterval(() => {
+    if (session) return;
+    const t = Date.now();
+    const neverOpened = !lastAlive && browserGone && t - browserStarted > 60000;
+    const closed = lastAlive && t - lastAlive > 45000;
+    if (neverOpened || closed) {
+      log("Closing");
+      if (appBrowser && !browserGone) { try { appBrowser.kill(); } catch {} }
+      setTimeout(() => process.exit(0), 300);
+    }
+  }, 5000);
+}
+function getJson(url) {
+  return new Promise(res => {
+    const r = http.get(url, { timeout: 2500 }, rs => { let d = ""; rs.on("data", c => d += c); rs.on("end", () => { try { res(JSON.parse(d)); } catch { res(null); } }); });
+    r.on("error", () => res(null)); r.on("timeout", () => { r.destroy(); res(null); });
+  });
+}
+
+server.on("error", async e => {
+  if (e.code === "EADDRINUSE") {
+    if (DESKTOP) {
+      const h = await getJson(`http://127.0.0.1:${PORT}/health`);
+      if (h && h.ok) {
+        if (h.aliveAgo != null && h.aliveAgo < 12000) alertBox("TRMWO Service App is already open. Look for its window on the taskbar.");
+        else openAppWindow(`http://localhost:${PORT}/`);
+        setTimeout(() => process.exit(0), 1500); return;
+      }
+      alertBox(`Another program is using port ${PORT}, which TRMWO Service App needs. Close that program, or restart the computer, then try again.`);
+      setTimeout(() => process.exit(1), 1500); return;
+    }
+    console.error(`Port ${PORT} is busy. The helper may already be running, or set another port: PORT=8091 node stream-helper.js`);
+  }
+  else console.error(e);
+  process.exit(1);
+});
+server.listen(PORT, HOST, () => {
+  if (DESKTOP) {
+    log(`TRMWO Service App started (${process.platform}), serving ${ROOT} on http://localhost:${PORT}, ffmpeg: ${FFMPEG}`);
+    openAppWindow(`http://localhost:${PORT}/`);
+    watchForExit();
+    detectHw().then(n => log(n ? `Video encoding: ${HW_NAMES[n]}` : "Video encoding: browser pass-through or processor (no graphics-card encoder found)"));
+    return;
+  }
+  console.log("");
+  console.log("  TRMWO Service App – stream helper is running");
+  console.log(`  Open the app here:  http://localhost:${PORT}`);
+  console.log("  Keep this window open while you stream. Press Ctrl+C to stop.");
+  console.log("");
+  const chk = spawn(FFMPEG, ["-hide_banner", "-version"], { stdio: "ignore", ...NOWIN });
+  chk.on("error", () => console.log("  WARNING: ffmpeg was not found. Streaming will not work until ffmpeg is installed.\n"));
+  chk.on("close", c => { if (c === 0) detectHw().then(n => console.log(n ? `  Video encoding: ${HW_NAMES[n]} (light on the processor)\n` : "  Video encoding: processor (no graphics-card encoder found)\n")); });
+});
+module.exports = { buildArgs, teeEscape };

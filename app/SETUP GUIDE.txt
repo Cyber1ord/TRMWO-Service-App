@@ -1,0 +1,215 @@
+TRMWO SERVICE APP – GUIDE (Windows desktop version)
+===================================================
+
+INSTALLING
+----------
+1. Run TRMWO-Service-App-Setup-<version>.exe.
+   If Windows shows "Windows protected your PC", click "More info", then
+   "Run anyway". This appears because the installer isn't signed with a paid
+   certificate. It is safe.
+2. Keep "Create a desktop icon" ticked and press Install.
+Nothing else is needed. Streaming (ffmpeg) is built in, and the app opens
+in Microsoft Edge, which every Windows 10 and 11 PC already has.
+
+MOVING FROM THE BROWSER VERSION
+-------------------------------
+The desktop app keeps its own copy of songs, templates and settings.
+In the old browser version: Lyrics → "Export songs to a file" and
+Templates → "Export all to a file". In the desktop app: import both files.
+Download the Bible once more from the Bible panel.
+
+
+EVERY SERVICE
+-------------
+1. Double-click "TRMWO Service App" on the desktop. The app opens in its
+   own window.
+2. The first time, allow the camera, microphone and screens when asked.
+3. Bible: the first time, open the Bible panel and press Download.
+   After that it works offline.
+4. Templates → load your saved setup (preacher, topic, colours, verse queue).
+Closing the window closes the app. End the live stream and recording first.
+
+
+GOING LIVE ON YOUTUBE AND FACEBOOK
+----------------------------------
+1. Click the Stream icon.
+2. YouTube: in YouTube Studio choose Go live → Stream, copy the stream key,
+   tick YouTube Live and paste the key.
+3. Facebook: on your Page choose Live video → Streaming software, copy the
+   stream key, tick Facebook Live and paste the key.
+   (Facebook keys usually work for one broadcast only, so paste a new one
+   each service.)
+4. Pick a quality. If the church uses mobile data or a MiFi, choose 2.5 Mbps.
+5. Press "Go live". Whatever is on Program is what viewers see and hear.
+   It takes 10–20 seconds to appear on YouTube and Facebook.
+6. Press "End stream" when the service is over.
+
+You can tick both YouTube and Facebook to stream to both at the same time.
+Stream keys stay on this computer. They are never saved into templates.
+
+
+BIBLE VERSIONS
+--------------
+Offline (download once): King James Version, Bible in Basic English.
+Online (each chapter fetched once, then kept): World English Bible,
+American Standard Version, Young's Literal, Darby, Douay-Rheims.
+
+NIV, AMP, NKJV, ESV and other modern versions are copyrighted, so the app
+cannot download them. If your church has a licensed copy in JSON format,
+use "Import Bible file" in the Bible tab. Name the file NIV.json, AMP.json
+and so on, and it will show with that name.
+
+
+SONG LYRICS (CHOIR MINISTRATION)
+--------------------------------
+1. Click the Lyrics icon on the left, then "+ New song".
+2. Type or paste the lyrics. Leave a blank line between verses.
+   A line like [Chorus] or Verse 2 becomes the label for that part.
+3. Save. Search finds songs by title, choir name or any words.
+4. Press Load on a song, then the Lyrics button (or the Y key).
+   Use the arrow keys up and down (or the ▲ ▼ buttons) to move line by line.
+5. "Lines on screen" sets how many lines show at once.
+6. Export songs to a file to keep a backup or copy them to another computer.
+
+THE SCREEN
+----------
+The icons on the left open the setup panels (overlays, lyrics, audio,
+projector, Bible, stream, templates). Click the icon again, press Esc or
+press Close to put a panel away. The main screen keeps only what you
+need during the service.
+The meter at the top shows the sound going to the stream and recording.
+Keep loud parts in the yellow. If CLIP lights up red, turn the mic down.
+
+
+SERVICE TIMER
+-------------
+1. Click the Timer icon and set the order of service: each part and how
+   many minutes it should take (Opening prayer 5, Sermon 45, and so on).
+2. On the main screen: Start / Pause, Reset, previous ⏮ and next ⏭ section.
+   −1 min and +1 min change the time while it runs. To set an exact time,
+   type it in the mm:ss box (for example 12:30) and press Set.
+3. The clock turns yellow near the end and red when time is up. It then
+   counts the extra time, for example +02:15.
+4. The timer shows only on its own screen, never on the program or the
+   projector. Press the timer-screen button in the timer row (or key K) to
+   open it on the screen chosen in Outputs → Stage timer, for example a TV
+   facing the preacher. It shows the section, a big countdown, what's next,
+   the time of day and an optional message ("Please wrap up").
+   Timer panel → preview shows exactly what that screen shows.
+Keys: G starts or pauses the timer, K opens or closes the timer screen.
+
+CAMERAS AND SCREENS
+-------------------
+Add input → Camera lists every camera and HDMI capture card. Tick as many
+as you want and press "Add selected". If one won't start, plug it into
+another USB port; several cameras on one USB hub can run out of bandwidth.
+
+Outputs (icon on the left or in the top bar):
+1. Connect the projector or TV and set Windows display to "Extend".
+2. Press "Find connected screens" and allow it.
+3. Choose a screen for Program, Projector and Stage timer (the service
+   timer), then press Open.
+4. Click once inside each window to make it fill its screen.
+
+STREAM QUALITY
+--------------
+Stream setup → Quality: HD 720p, Full HD 1080p, 2K 1440p or 4K 2160p,
+30 or 60 fps, and a bitrate (or Custom). Your upload speed must be higher
+than the bitrate. Facebook only accepts up to 1080p, so when you stream in
+2K or 4K, Facebook automatically gets its own 1080p copy.
+
+
+GRAPHICS (LOGO, FRAMES, QR CODES)
+---------------------------------
+1. Click the Graphics icon. There are 8 slots; slot 1 already has the
+   church logo.
+2. In an empty slot press "Choose image". PNG files with a transparent
+   background work best (logo, frame, theme border, QR code for giving).
+3. Pick the position (a corner, centre, or Full screen for frames and
+   themes), the size and the opacity. Tick "Also on projector" if needed.
+4. On the main screen, the Graphics row in the On air card shows a button
+   for each image. Click it to show or hide that image. Red means on air.
+
+PROGRAM TO PROJECTOR
+--------------------
+"PGM → Projector" (key X), next to Auto, sends the program to the
+projector and covers whatever the projector was showing. Press it again
+to go back. The projector monitor shows "Showing program" while it's on.
+
+LISTENING METER
+---------------
+When you press Start listening, the meter next to the language box shows
+whether the microphone hears anything:
+  No sound      → check the mic and Windows sound settings
+  Hearing sound → sound is coming in
+  Hearing words → the app is understanding speech
+Listening always uses the computer's default microphone. Choose it in
+Windows: Settings → System → Sound → Input.
+
+
+MOVING AND RESIZING OVERLAYS
+----------------------------
+Every overlay (preacher, topic, points, lyrics, scripture bar, timer,
+ticker and graphics) starts in its usual place. To change it:
+  • Press "Move & resize" on the On air card. Boxes appear on the program
+    monitor. Drag a box to move it, scroll the mouse wheel over it to
+    resize, double-click it to put it back. Press the button again to finish.
+  • Or open Overlays → Position for exact sliders: left/right, up/down,
+    size, opacity and fade time (how slowly it appears and disappears).
+"Fade all out" on the On air card fades every overlay and graphic off the
+program at once. A verse stays until you clear it (Esc).
+Positions are saved in templates.
+
+RUNNING SMOOTHLY
+----------------
+The "fps" box next to the Master audio meter shows how smoothly the app runs.
+Green is fine. Yellow or red means the computer is struggling: close other
+programs, choose 1080p or 720p and 30 fps, or remove inputs you don't use.
+
+Streaming uses the least power with Stream setup → Video encoding →
+"Automatic". The browser encodes the video and the helper passes it on
+almost without any work. If the computer has an NVIDIA, Intel or AMD
+graphics card, the helper uses it whenever it needs to encode (for example
+Facebook's 1080p copy when you stream in 4K). Choose "Processor only"
+only if a platform has problems with the stream.
+
+
+PHONE REMOTE
+------------
+Control the app from a phone or tablet on the same Wi-Fi as the computer.
+1. In the app, click the Remote icon on the left and tick
+   "Allow phone remote". A QR code and a pairing code appear.
+2. On the phone, scan the QR code with the camera, or type the address
+   shown into the phone's browser and enter the pairing code.
+3. The first time, Windows may ask whether TRMWO can use the network. Choose
+   "Allow" for private networks.
+4. To keep it on the phone: share menu → "Add to Home Screen".
+The phone shows the program and preview, and has Cut, Auto, inputs,
+overlays, graphics, verses (detected and queue), lyrics, the timer,
+going live, recording and the microphone. "Tap cuts straight to program"
+switches inputs live with one tap; otherwise a tap puts it on preview.
+Ending the stream or a recording needs a second tap, to avoid accidents.
+Security: only phones with the pairing code can connect. After 8 wrong
+codes a phone is locked out for 5 minutes. "New code" disconnects every
+phone at once. Untick "Allow phone remote" when you don't need it.
+The 📱 box at the top of the app shows how many phones are connected.
+
+
+IF SOMETHING GOES WRONG
+-----------------------
+App says it's already open → look for its window on the taskbar.
+Stream stops by itself     → check the internet, then choose a lower quality.
+fps box is yellow or red   → see RUNNING SMOOTHLY above.
+Phone can't connect       → same Wi-Fi as the computer? Remote ticked?
+                             Allow the network question on the computer.
+Camera won't show          → close Zoom, Teams or other apps using the camera.
+"Port 8090" message        → another program uses the app's port. Restart
+                             the computer and open the app again.
+Anything else              → the app keeps a log at
+                             %LOCALAPPDATA%\TRMWO Service App\helper.log
+
+UNINSTALLING
+------------
+Windows Settings → Apps → TRMWO Service App → Uninstall.
+Your songs, templates and Bible stay in %LOCALAPPDATA%\TRMWO Service App,
+so a reinstall or a new version keeps them. Delete that folder to remove them.

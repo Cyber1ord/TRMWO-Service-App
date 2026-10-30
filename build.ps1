@@ -1,0 +1,172 @@
+<#
+  Builds the TRMWO Service App Windows installer.
+
+  Three ways to run it:
+    • GitHub: the "Build Windows installer" action runs it for you (see README.md)
+    • Double-click "Build installer (Windows).bat"
+    • PowerShell:  .\build.ps1 -Version 1.0.0
+
+  What it does:
+    1. downloads the Node.js runtime and ffmpeg (checksums verified)
+    2. turns Node into TRMWO.exe, which runs without a black console window
+    3. gathers the app files into build\app
+    4. builds dist\TRMWO-Service-App-Setup-<version>.exe with Inno Setup
+       (Inno Setup is installed for the current user if it isn't there)
+  Downloads are cached in build\downloads, so the next build is quicker.
+#>
+param([string]$Version = "1.0.0")
+
+$ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"   # makes Invoke-WebRequest much faster
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+
+if ($Version -notmatch '^\d+(\.\d+){1,3}$') { throw "The version must look like 1.0.0 (you gave '$Version')." }
+
+$Root  = $PSScriptRoot
+$Work  = Join-Path $Root "build"
+$Cache = Join-Path $Work "downloads"
+$App   = Join-Path $Work "app"
+$Dist  = Join-Path $Root "dist"
+$UA    = @{ "User-Agent" = "trmwo-build" }
+
+function Step($m) { Write-Host ""; Write-Host "==> $m" -ForegroundColor Cyan }
+function Get-File($url, $dest) {
+  if (Test-Path $dest) { Write-Host "    using cached $(Split-Path $dest -Leaf)"; return }
+  Write-Host "    downloading $url"
+  Invoke-WebRequest -Uri $url -OutFile "$dest.part" -Headers $UA -UseBasicParsing
+  Move-Item "$dest.part" $dest -Force
+}
+function Test-Sha256($file, $expected) {
+  $got = (Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
+  if ($got -ne $expected.Trim().ToLower()) {
+    Remove-Item $file -Force
+    throw "The download $(Split-Path $file -Leaf) was damaged (checksum didn't match). Run the build again."
+  }
+  Write-Host "    checksum OK"
+}
+function Find-Iscc {
+  $c = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe", "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe")
+  foreach ($p in $c) { if ($p -and (Test-Path $p)) { return $p } }
+  $cmd = Get-Command iscc.exe -ErrorAction SilentlyContinue
+  if ($cmd) { return $cmd.Source }
+  return $null
+}
+
+Remove-Item $App -Recurse -Force -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force -Path $App, $Cache, $Dist, (Join-Path $App "ffmpeg") | Out-Null
+
+# ---------------------------------------------------------------- Node.js
+Step "Node.js runtime (runs the app's built-in server)"
+$nodeVer = $null
+try {
+  $idx = Invoke-RestMethod "https://nodejs.org/dist/index.json" -Headers $UA -UseBasicParsing
+  $nodeVer = ($idx | Where-Object { $_.lts -and $_.version -like "v22.*" } | Select-Object -First 1).version
+} catch { Write-Warning "Couldn't read the Node.js release list; using a fixed version." }
+if (-not $nodeVer) { $nodeVer = "v22.12.0" }
+Write-Host "    Node.js $nodeVer"
+$nodeZipName = "node-$nodeVer-win-x64.zip"
+$nodeZip = Join-Path $Cache $nodeZipName
+Get-File "https://nodejs.org/dist/$nodeVer/$nodeZipName" $nodeZip
+$sumFile = Join-Path $Cache "node-$nodeVer-SHASUMS256.txt"
+Get-File "https://nodejs.org/dist/$nodeVer/SHASUMS256.txt" $sumFile
+$line = Get-Content $sumFile | Where-Object { $_ -match ("\s" + [regex]::Escape($nodeZipName) + "$") } | Select-Object -First 1
+if ($line) { Test-Sha256 $nodeZip (($line -split '\s+')[0]) } else { Write-Warning "No checksum listed for $nodeZipName" }
+$nodeDir = Join-Path $Cache "node"
+Remove-Item $nodeDir -Recurse -Force -ErrorAction SilentlyContinue
+Expand-Archive $nodeZip $nodeDir -Force
+$nodeExe = Get-ChildItem $nodeDir -Recurse -Filter node.exe | Select-Object -First 1
+if (-not $nodeExe) { throw "node.exe wasn't found in the Node.js download." }
+$exe = Join-Path $App "TRMWO.exe"
+Copy-Item $nodeExe.FullName $exe
+$nodeLicense = Join-Path $nodeExe.DirectoryName "LICENSE"
+if (Test-Path $nodeLicense) { Copy-Item $nodeLicense (Join-Path $App "LICENSE-nodejs.txt") }
+
+# ---------------------------------------------------------------- icon + name on TRMWO.exe (optional)
+Step "Logo and name on TRMWO.exe"
+try {
+  $rc = Join-Path $Cache "rcedit-x64.exe"
+  Get-File "https://github.com/electron/rcedit/releases/download/v2.0.0/rcedit-x64.exe" $rc
+  & $rc $exe --set-icon (Join-Path $Root "installer\icon.ico") `
+    --set-version-string "FileDescription" "TRMWO Service App" `
+    --set-version-string "ProductName" "TRMWO Service App" `
+    --set-version-string "CompanyName" "The Revivalist Ministries World Outreach" `
+    --set-version-string "OriginalFilename" "TRMWO.exe" `
+    --set-file-version $Version --set-product-version $Version
+  if ($LASTEXITCODE -ne 0) { throw "rcedit exit code $LASTEXITCODE" }
+  Write-Host "    done"
+} catch { Write-Warning "Couldn't put the logo on TRMWO.exe ($($_.Exception.Message)). Shortcuts still show the logo." }
+
+# ---------------------------------------------------------------- no console window
+Step "Make TRMWO.exe run without a console window"
+# A Windows program says in its header whether it needs a console. Node is a console program (3);
+# switching it to a window program (2) stops the black window from appearing. Node handles this mode.
+$b = [IO.File]::ReadAllBytes($exe)
+$pe = [BitConverter]::ToInt32($b, 0x3C)
+if ($b[$pe] -ne 0x50 -or $b[$pe + 1] -ne 0x45) { throw "TRMWO.exe doesn't look like a Windows program." }
+$off = $pe + 24 + 68          # Optional header -> Subsystem (same place for 32- and 64-bit)
+$b[$off] = 2; $b[$off + 1] = 0
+[IO.File]::WriteAllBytes($exe, $b)
+Write-Host "    done"
+
+# ---------------------------------------------------------------- ffmpeg
+Step "ffmpeg (streaming engine, with NVIDIA / Intel / AMD hardware encoding)"
+$gh = @{ "User-Agent" = "trmwo-build" }
+if ($env:GITHUB_TOKEN) { $gh["Authorization"] = "Bearer $env:GITHUB_TOKEN" }
+$rel = $null
+foreach ($u in @("https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/latest", "https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/tags/latest")) {
+  try { $rel = Invoke-RestMethod $u -Headers $gh -UseBasicParsing; if ($rel.assets) { break } } catch {}
+}
+if (-not $rel) { throw "Couldn't reach the ffmpeg download page on GitHub. Check the internet connection and try again." }
+function VerOf($name) { $v = $name -replace '^ffmpeg-n([\d.]+)-.*$', '$1'; if ($v -notmatch '\.') { $v += ".0" }; try { [version]$v } catch { [version]"0.0" } }
+# prefer the newest stable release build; fall back to the daily build
+$asset = $rel.assets | Where-Object { $_.name -match '^ffmpeg-n[\d.]+-latest-win64-gpl-[\d.]+\.zip$' } | Sort-Object { VerOf $_.name } -Descending | Select-Object -First 1
+if (-not $asset) { $asset = $rel.assets | Where-Object { $_.name -eq "ffmpeg-master-latest-win64-gpl.zip" } | Select-Object -First 1 }
+if (-not $asset) { throw "No Windows ffmpeg build was found in the latest release." }
+Write-Host "    $($asset.name)"
+$ffZip = Join-Path $Cache $asset.name
+Get-File $asset.browser_download_url $ffZip
+$sumAsset = $rel.assets | Where-Object { $_.name -eq "checksums.sha256" } | Select-Object -First 1
+if ($sumAsset) {
+  $sf = Join-Path $Cache "ffmpeg-checksums.sha256"
+  Remove-Item $sf -ErrorAction SilentlyContinue
+  Get-File $sumAsset.browser_download_url $sf
+  $l = Get-Content $sf | Where-Object { $_ -match ("\s\*?" + [regex]::Escape($asset.name) + "$") } | Select-Object -First 1
+  if ($l) { Test-Sha256 $ffZip (($l -split '\s+')[0]) } else { Write-Warning "No checksum listed for $($asset.name)" }
+}
+$ffDir = Join-Path $Cache "ffmpeg"
+Remove-Item $ffDir -Recurse -Force -ErrorAction SilentlyContinue
+Expand-Archive $ffZip $ffDir -Force
+$ffExe = Get-ChildItem $ffDir -Recurse -Filter ffmpeg.exe | Select-Object -First 1
+if (-not $ffExe) { throw "ffmpeg.exe wasn't found in the ffmpeg download." }
+Copy-Item $ffExe.FullName (Join-Path $App "ffmpeg\ffmpeg.exe")
+$ffLicense = Get-ChildItem $ffDir -Recurse -Filter "LICENSE*" | Select-Object -First 1
+if ($ffLicense) { Copy-Item $ffLicense.FullName (Join-Path $App "ffmpeg\LICENSE.txt") }
+$ffOut = & (Join-Path $App "ffmpeg\ffmpeg.exe") -hide_banner -version
+if ($LASTEXITCODE -ne 0) { throw "The bundled ffmpeg didn't start." }
+Write-Host "    $(@($ffOut)[0])"
+
+# ---------------------------------------------------------------- app files
+Step "App files"
+Copy-Item (Join-Path $Root "app\*") $App -Recurse -Force
+Copy-Item (Join-Path $Root "installer\icon.ico") $App -Force
+& $nodeExe.FullName --check (Join-Path $App "stream-helper.js")
+if ($LASTEXITCODE -ne 0) { throw "stream-helper.js has a problem." }
+Get-ChildItem $App -Recurse -File | ForEach-Object { "    {0,-34} {1,8:N1} MB" -f $_.FullName.Substring($App.Length + 1), ($_.Length / 1MB) }
+
+# ---------------------------------------------------------------- installer
+Step "Installer"
+$iscc = Find-Iscc
+if (-not $iscc) {
+  Write-Host "    Inno Setup isn't installed; installing it for this user"
+  $is = Join-Path $Cache "innosetup.exe"
+  Get-File "https://jrsoftware.org/download.php/is.exe" $is
+  Start-Process $is -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", "/SP-" -Wait
+  $iscc = Find-Iscc
+  if (-not $iscc) { throw "Inno Setup couldn't be installed. Install it from https://jrsoftware.org/isdl.php and run the build again." }
+}
+& $iscc "/DAppVer=$Version" (Join-Path $Root "installer\setup.iss")
+if ($LASTEXITCODE -ne 0) { throw "Building the installer failed (Inno Setup exit code $LASTEXITCODE)." }
+
+$out = Join-Path $Dist "TRMWO-Service-App-Setup-$Version.exe"
+Write-Host ""
+Write-Host ("Done: {0}  ({1:N1} MB)" -f $out, ((Get-Item $out).Length / 1MB)) -ForegroundColor Green
