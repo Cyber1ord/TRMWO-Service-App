@@ -112,26 +112,42 @@ Write-Host "    done"
 Step "ffmpeg (streaming engine, with NVIDIA / Intel / AMD hardware encoding)"
 $gh = @{ "User-Agent" = "trmwo-build" }
 if ($env:GITHUB_TOKEN) { $gh["Authorization"] = "Bearer $env:GITHUB_TOKEN" }
-$rel = $null
-foreach ($u in @("https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/latest", "https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/tags/latest")) {
-  try { $rel = Invoke-RestMethod $u -Headers $gh -UseBasicParsing; if ($rel.assets) { break } } catch {}
-}
-if (-not $rel) { throw "Couldn't reach the ffmpeg download page on GitHub. Check the internet connection and try again." }
+$rel = $null; $asset = $null
 function VerOf($name) { $v = $name -replace '^ffmpeg-n([\d.]+)-.*$', '$1'; if ($v -notmatch '\.') { $v += ".0" }; try { [version]$v } catch { [version]"0.0" } }
-# prefer the newest stable release build; fall back to the daily build
-$asset = $rel.assets | Where-Object { $_.name -match '^ffmpeg-n[\d.]+-latest-win64-gpl-[\d.]+\.zip$' } | Sort-Object { VerOf $_.name } -Descending | Select-Object -First 1
-if (-not $asset) { $asset = $rel.assets | Where-Object { $_.name -eq "ffmpeg-master-latest-win64-gpl.zip" } | Select-Object -First 1 }
-if (-not $asset) { throw "No Windows ffmpeg build was found in the latest release." }
-Write-Host "    $($asset.name)"
-$ffZip = Join-Path $Cache $asset.name
-Get-File $asset.browser_download_url $ffZip
-$sumAsset = $rel.assets | Where-Object { $_.name -eq "checksums.sha256" } | Select-Object -First 1
-if ($sumAsset) {
-  $sf = Join-Path $Cache "ffmpeg-checksums.sha256"
+function PickAsset($r) {
+  # prefer the newest stable release build; fall back to the daily build
+  $a = $r.assets | Where-Object { $_.name -match '^ffmpeg-n[\d.]+-latest-win64-gpl-[\d.]+\.zip$' } | Sort-Object { VerOf $_.name } -Descending | Select-Object -First 1
+  if (-not $a) { $a = $r.assets | Where-Object { $_.name -eq "ffmpeg-master-latest-win64-gpl.zip" } | Select-Object -First 1 }
+  if (-not $a) { $a = $r.assets | Where-Object { $_.name -match 'win64-gpl(-[\d.]+)?\.zip$' -and $_.name -notmatch 'shared' } | Select-Object -First 1 }
+  return $a
+}
+# BtbN rebuilds its "latest" release every day; while that runs the files can be missing, so also look at the previous releases
+$cands = @()
+foreach ($u in @("https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/latest", "https://api.github.com/repos/BtbN/FFmpeg-Builds/releases?per_page=8")) {
+  try { $r = Invoke-RestMethod $u -Headers $gh -UseBasicParsing; $cands += @($r) } catch { Write-Host "    ($u didn't answer: $($_.Exception.Message))" }
+}
+foreach ($r in $cands) { if ($r.assets) { $a = PickAsset $r; if ($a) { $rel = $r; $asset = $a; break } } }
+if ($asset) {
+  Write-Host "    $($asset.name) (BtbN, $($rel.tag_name))"
+  $ffZip = Join-Path $Cache $asset.name
+  Get-File $asset.browser_download_url $ffZip
+  $sumAsset = $rel.assets | Where-Object { $_.name -eq "checksums.sha256" } | Select-Object -First 1
+  if ($sumAsset) {
+    $sf = Join-Path $Cache "ffmpeg-checksums.sha256"
+    Remove-Item $sf -ErrorAction SilentlyContinue
+    Get-File $sumAsset.browser_download_url $sf
+    $l = Get-Content $sf | Where-Object { $_ -match ("\s\*?" + [regex]::Escape($asset.name) + "$") } | Select-Object -First 1
+    if ($l) { Test-Sha256 $ffZip (($l -split '\s+')[0]) } else { Write-Warning "No checksum listed for $($asset.name)" }
+  }
+} else {
+  # second source: gyan.dev release build (GPL, includes NVIDIA / Intel / AMD encoders)
+  Write-Host "    BtbN builds unavailable right now; using the gyan.dev release build"
+  $ffZip = Join-Path $Cache "ffmpeg-release-essentials.zip"
+  Get-File "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" $ffZip
+  $sf = Join-Path $Cache "ffmpeg-release-essentials.zip.sha256"
   Remove-Item $sf -ErrorAction SilentlyContinue
-  Get-File $sumAsset.browser_download_url $sf
-  $l = Get-Content $sf | Where-Object { $_ -match ("\s\*?" + [regex]::Escape($asset.name) + "$") } | Select-Object -First 1
-  if ($l) { Test-Sha256 $ffZip (($l -split '\s+')[0]) } else { Write-Warning "No checksum listed for $($asset.name)" }
+  try { Get-File "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip.sha256" $sf; $want = ((Get-Content $sf -Raw).Trim() -split '\s+')[0]; Test-Sha256 $ffZip $want }
+  catch { if ($_.Exception.Message -match 'damaged') { throw } ; Write-Warning "No checksum available for the gyan.dev build" }
 }
 $ffDir = Join-Path $Cache "ffmpeg"
 Remove-Item $ffDir -Recurse -Force -ErrorAction SilentlyContinue
