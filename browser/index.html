@@ -771,7 +771,7 @@ Finish what God started in you</textarea></div>
           <select class="inp" id="lang" style="width:auto" aria-label="Speech language">
             <option value="en-NG">English (Nigeria)</option><option value="en-GB">English (UK)</option><option value="en-US">English (US)</option><option value="en-GH">English (Ghana)</option><option value="en-KE">English (Kenya)</option><option value="en-ZA">English (South Africa)</option>
           </select>
-          <select class="inp" id="lEngine" style="width:auto;max-width:190px" aria-label="Speech engine" title="Online is the most accurate. Offline works without internet, on this computer."><option value="auto">Speech: automatic</option><option value="online">Speech: online</option><option value="offline">Speech: offline (this computer)</option></select>
+          <select class="inp" id="lEngine" style="width:auto;max-width:190px" aria-label="Speech engine" title="Automatic listens on this computer and, when there is internet, also uses the online service to catch more references."><option value="auto">Speech: automatic (offline + online)</option><option value="offline">Speech: offline only</option><option value="light">Speech: offline, light (older computers)</option><option value="online">Speech: online only</option></select>
           <select class="inp" id="lMic" style="width:auto;max-width:170px" aria-label="Listening microphone" title="Which microphone the verse detection listens to"><option value="prog">Mic: same as program</option><option value="default">Mic: computer default</option></select>
           <div class="lmeter" id="lMeter" role="status" aria-live="polite" title="Shows whether the listening microphone hears anything"><canvas id="lCanvas" width="240" height="36" aria-hidden="true"></canvas><span id="lState">Not listening</span><span class="lengine" id="lEngineBadge" hidden></span></div>
         </div>
@@ -1008,6 +1008,18 @@ function wordsToDigits(s){
   return out.join(" ");
 }
 const NUMBOOK="(?=(?:samuel|sam|kings|kgs|chronicles|chron|corinthians|cor|thessalonians|thess|timothy|tim|peter|pet|john|jn)\\b)";
+// common mishearings by speech engines, fixed only next to "chapter"/"verse" so normal speech is untouched
+const HEARD_NUM={free:"three",tree:"three",tri:"three",trie:"three",for:"four",fore:"four",foe:"four",to:"two",too:"two",won:"one",wan:"one",ate:"eight",eat:"eight",fife:"five",sex:"six",sicks:"six",sven:"seven",tin:"ten",nein:"nine",tirty:"thirty",tree:"three",fourty:"forty",fiftin:"fifteen",sixtin:"sixteen",twenny:"twenty",tweny:"twenty"};
+const NUMW="(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|"+Object.keys(HEARD_NUM).join("|")+")";
+function fixHeard(t){
+  // "capture three", "chapta 3", "chapters 3" → chapter
+  t=t.replace(new RegExp("\\b(?:capture|captor|chapta|chaptah|chapel|shafter|chapters|chapte)\\s+(?="+NUMW+"\\b)","g"),"chapter ");
+  // numbers straight after chapter / verse / and / to
+  t=t.replace(/\b(chapter|verse|verses|vs|and|to|through)\s+([a-z]+)\b/g,(m,k,w)=>HEARD_NUM[w]&&!(k==="to"&&w==="to")&&(k==="chapter"||k==="verse"||k==="verses"||k==="vs")?k+" "+HEARD_NUM[w]:m);
+  // "verse sixteen to seventeen" style ranges keep working; "chapter three verse" with a misheard number in the middle
+  t=t.replace(/\b(chapter\s+\S+\s+)(?:vest|vas|vass|vers|verso)\b/g,"$1verse");
+  return t;
+}
 function normalize(text){
   let t=" "+String(text).toLowerCase()+" ";
   t=t.replace(/[‘’'"“”]/g,"").replace(/[–—]/g,"-");
@@ -1017,6 +1029,7 @@ function normalize(text){
   t=t.replace(/[,;!?()\[\]]|\.(?!\d)/g," ");
   t=t.replace(/\b([123])([a-z]{2,})/g,"$1 $2");       // 1cor -> 1 cor
   t=t.replace(/\s+/g," ");
+  t=fixHeard(t);
   t=wordsToDigits(t);
   t=t.replace(new RegExp("\\b(?:first|1st)\\s+"+NUMBOOK,"g"),"1 ")
      .replace(new RegExp("\\b(?:second|2nd|ii)\\s+"+NUMBOOK,"g"),"2 ")
@@ -2465,18 +2478,24 @@ function handleText(text,final){
   const prevTail=listen.finals.length?listen.finals[listen.finals.length-1].split(" ").slice(-6).join(" "):"";
   const refs=detectRefs((final?"":prevTail+" ")+text,{final,last:S.last});
   if(refs.length)onRefs(refs);
-  else if(final&&Index.ready&&Bible.loaded()){
-    const q=Index.matchQuote(text.split(" ").slice(-30).join(" "));
-    if(q&&!(S.live&&S.live.bi===q.bi&&S.live.c===q.c&&S.live.vs===q.vs))onRefs([q]);
-  }
+  else if(final)quoteCheck(text,listen.finals.slice(-3).join(" "));
 }
-/* Two speech engines:
-   online  – the browser's speech service (Google in Chrome, Microsoft in Edge): most accurate, needs internet
-   offline – Vosk, running on this computer from the files in the "speech" folder: works without internet
-   Automatic uses online while there is internet and switches to offline (and back) by itself. */
-const lEngine=$("#lEngine");lEngine.value=store.get("lEngine","auto");
+// a verse being quoted without its reference: try the latest sentence, then the last few together
+function quoteCheck(text,wider){
+  if(!(Index.ready&&Bible.loaded()))return;
+  const last=(t,n)=>String(t||"").split(" ").slice(-n).join(" ");
+  const q=Index.matchQuote(last(text,30))||(wider&&wider!==text?Index.matchQuote(last(wider,30)):null);
+  if(q&&!(S.live&&S.live.bi===q.bi&&S.live.c===q.c&&S.live.vs===q.vs))onRefs([q]);
+}
+/* Speech engines:
+   offline – Vosk, running on this computer from the "speech" folder: works without internet
+   online  – the browser's speech service (Google in Chrome, Microsoft in Edge): needs internet
+   Automatic runs the offline engine for the transcript and, while there is internet, the online service
+   alongside it as a second pair of ears for references and quoted verses. */
+const lEngine=$("#lEngine");
+{const v=store.get("lEngine","auto");lEngine.value=[...lEngine.options].some(o=>o.value===v)?v:"auto";}
 lEngine.onchange=()=>{store.set("lEngine",lEngine.value);if(listen.on){stopListening();startListening();}};
-function wantEngine(){const m=lEngine.value;if(m==="offline"||!SR)return "offline";if(m==="online")return "online";return navigator.onLine?"online":"offline";}
+const engineMode=()=>!SR&&lEngine.value==="online"?"offline":lEngine.value;   // auto | offline | light | online
 function onSpeech(text,final){
   LM.words=now();text=(text||"").trim();
   if(final){if(text){listen.finals.push(text);handleText(text,true);}listen.interim="";}
@@ -2484,80 +2503,95 @@ function onSpeech(text,final){
   if(listen.finals.length>200)listen.finals=listen.finals.slice(-100);
   renderTranscript();
 }
-function engineBadge(){const b=$("#lEngineBadge");if(!b)return;b.hidden=!listen.on||!listen.engine;b.textContent=listen.engine==="offline"?"Offline":"Online";b.classList.toggle("off",listen.engine==="offline");}
+// online text while the offline engine writes the transcript: used only to find references and quotes
+function onHelperSpeech(text,final){
+  text=(text||"").trim();if(!text)return;LM.words=now();
+  const refs=detectRefs(text,{final,last:S.last});if(refs.length){onRefs(refs);return;}
+  if(final){listen.onTail=(listen.onTail+" "+text).split(" ").slice(-40).join(" ");quoteCheck(text,listen.onTail);}
+}
+function engineBadge(){const b=$("#lEngineBadge");if(!b)return;
+  const off=!!OFF.rec,on=!!listen.rec;b.hidden=!listen.on||!(off||on);
+  b.textContent=off&&on?"Offline + online":off?"Offline":"Online";b.classList.toggle("off",off);}
 async function startListening(){
-  listen.on=true;listen.t0=now();listen.hinted=0;listen.engine="";
+  listen.on=true;listen.t0=now();listen.hinted=0;listen.onTail="";
   $("#btnListen").innerHTML='<span class="listen-dot on"></span> Stop listening';$("#btnListen").classList.remove("green");
   if(!listen.finals.length)$("#transcript").innerHTML='<span class="hint">Listening…</span>';
   await startListenMeter();
   if(!listen.on)return;
-  await startEngine(wantEngine());
+  await startEngines();
 }
-async function startEngine(kind){
-  stopEngine();if(!listen.on)return;
-  if(kind==="offline"){
-    listen.engine="offline";engineBadge();
-    try{await offStart();}
-    catch(e){
-      if(!listen.on||listen.engine!=="offline")return;
-      if(SR&&navigator.onLine&&lEngine.value!=="offline"){toast("The offline speech engine couldn't start ("+e.message+"). Using online speech.",6000);startEngine("online");}
-      else{toast("The offline speech engine couldn't start: "+e.message,8000);stopListening();}
-    }
-    return;
-  }
-  listen.engine="online";engineBadge();
-  const rec=new SR();rec.lang=lang.value;rec.continuous=true;rec.interimResults=true;
-  rec.onsoundstart=()=>{LM.sound=true;};rec.onsoundend=()=>{LM.sound=false;};
-  rec.onspeechstart=()=>{LM.speech=true;};rec.onspeechend=()=>{LM.speech=false;};
+async function startEngines(){
+  stopEngine();if(!listen.on)return;const mode=engineMode();
+  if(mode==="online"){startOnline(false);return;}
+  let offOk=true;
+  try{await offStart(mode==="light"?"small":"best");}
+  catch(e){offOk=false;
+    if(!listen.on)return;
+    if(SR&&navigator.onLine&&mode==="auto"){toast("The offline speech engine couldn't start ("+e.message+"). Using online speech.",6000);startOnline(false);return;}
+    toast("The offline speech engine couldn't start: "+e.message,8000);stopListening();return;}
+  if(offOk&&mode==="auto"&&SR&&navigator.onLine&&listen.on)startOnline(true);
+  engineBadge();
+}
+function startOnline(helper){
+  if(listen.rec){try{listen.rec.onend=null;listen.rec.abort();}catch{}listen.rec=null;}
+  const rec=new SR();rec.lang=lang.value;rec.continuous=true;rec.interimResults=true;rec._helper=helper;
+  if(!helper){rec.onsoundstart=()=>{LM.sound=true;};rec.onsoundend=()=>{LM.sound=false;};rec.onspeechstart=()=>{LM.speech=true;};rec.onspeechend=()=>{LM.speech=false;};}
   rec.onresult=e=>{
     let interim="";
     for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];const txt=r[0].transcript.trim();
-      if(r.isFinal){if(txt)onSpeech(txt,true);}else interim+=" "+txt;}
-    onSpeech(interim,false);
+      if(r.isFinal){if(txt)(helper?onHelperSpeech:onSpeech)(txt,true);}else interim+=" "+txt;}
+    if(helper){if(interim.trim())onHelperSpeech(interim,false);}else onSpeech(interim,false);
   };
   rec.onerror=e=>{
     if(listen.rec!==rec)return;
-    if(e.error==="not-allowed"||e.error==="service-not-allowed"){
-      if(lEngine.value==="auto"){toast("Online speech isn't allowed here, so the offline engine is listening instead.",5000);startEngine("offline");}
-      else{stopListening();toast("Microphone or speech access was blocked, so listening stopped.",5000);}}
-    else if(e.error==="network"){
-      if(lEngine.value!=="online"){toast("No internet: switched to the offline speech engine.",4000);startEngine("offline");}
-      else toast("Online speech needs the internet. Choose “Speech: automatic” or “offline” to keep listening without it.",6000);}
-    else if(e.error==="audio-capture"){toast("No microphone was found for listening. Plug one in, or choose it in the box next to the language.",6000);}
+    if(helper){if(["network","not-allowed","service-not-allowed","audio-capture"].includes(e.error)){listen.rec=null;rec.onend=null;engineBadge();}return;}
+    if(e.error==="not-allowed"||e.error==="service-not-allowed"){stopListening();toast("Microphone or online speech access was blocked. Choose “Speech: automatic” or “offline” to listen on this computer.",6000);}
+    else if(e.error==="network")toast("Online speech needs the internet. Choose “Speech: automatic” or “offline” to keep listening without it.",6000);
+    else if(e.error==="audio-capture")toast("No microphone was found for listening. Plug one in, or choose it in the box next to the language.",6000);
   };
   rec.onend=()=>{if(listen.on&&listen.rec===rec)setTimeout(()=>{if(listen.on&&listen.rec===rec){rec.lang=lang.value;recStart(rec);}},200);};
-  listen.rec=rec;recStart(rec);
+  listen.rec=rec;recStart(rec);engineBadge();
 }
 function stopEngine(){
   const r=listen.rec;listen.rec=null;if(r){try{r.onend=null;r.abort?r.abort():r.stop();}catch{}}
   offStop();listen.interim="";
 }
-window.addEventListener("offline",()=>{if(listen.on&&lEngine.value==="auto"&&listen.engine==="online"){toast("Internet lost: switched to the offline speech engine.",4000);startEngine("offline");}});
-window.addEventListener("online",()=>{if(listen.on&&lEngine.value==="auto"&&listen.engine==="offline"&&SR){toast("Internet is back: switched to online speech.",3000);startEngine("online");}});
+window.addEventListener("offline",()=>{if(listen.on&&listen.rec){
+  if(listen.rec._helper){const r=listen.rec;listen.rec=null;try{r.onend=null;r.abort();}catch{}engineBadge();}
+  else if(engineMode()!=="online"){toast("Internet lost: switched to the offline speech engine.",4000);startEngines();}}});
+window.addEventListener("online",()=>{if(listen.on&&engineMode()==="auto"&&SR&&OFF.rec&&!listen.rec)startOnline(true);});
 
-/* offline engine (Vosk) */
-const OFF={model:null,loading:null,rec:null,node:null,src:null,sink:null};
+/* offline engine (Vosk). Two English models: "large" (more accurate, about 130 MB) and "small" (light) */
+const OFF={models:{},loading:{},rec:null,ref:null,node:null,src:null,sink:null,kind:""};
+const OFF_FILES={large:"speech/model-en-large.tar.gz",small:"speech/model-en.tar.gz"};
 function loadScript(src){return new Promise((res,rej)=>{const el=document.createElement("script");el.src=src;el.onload=res;el.onerror=()=>rej(new Error("the speech files are missing"));document.head.appendChild(el);});}
-function offLoad(){
-  if(OFF.model)return Promise.resolve(OFF.model);
-  if(!OFF.loading)OFF.loading=(async()=>{
+async function offHas(kind){try{const r=await fetch(new URL(OFF_FILES[kind],location.href).href,{method:"HEAD"});return r.ok;}catch{return false;}}
+function offLoad(kind,quiet){
+  if(OFF.models[kind])return Promise.resolve(OFF.models[kind]);
+  if(!OFF.loading[kind])OFF.loading[kind]=(async()=>{
     if(location.protocol==="file:")throw new Error("open the app at http://localhost:8090");
-    const url=new URL("speech/model-en.tar.gz",location.href).href;
-    const head=await fetch(url,{method:"HEAD"}).catch(()=>null);
-    if(!head||!head.ok)throw new Error("the speech files are missing. Install the full version from the Releases page");
+    if(!(await offHas(kind)))throw new Error("the speech files are missing. Install the full version from the Releases page");
     if(!window.Vosk)await loadScript("speech/vosk.js");
-    setTxt($("#lState"),"Loading offline speech…");
-    const t=toast("Loading the offline speech engine (a few seconds the first time)…",4000);
-    const m=await Vosk.createModel(url);
-    OFF.model=m;return m;
-  })().catch(e=>{OFF.loading=null;throw e;});
-  return OFF.loading;
+    if(!quiet){setTxt($("#lState"),"Loading offline speech…");toast(kind==="large"?"Loading the accurate offline speech engine (up to half a minute the first time)…":"Loading the offline speech engine…",5000);}
+    const m=await Vosk.createModel(new URL(OFF_FILES[kind],location.href).href);
+    OFF.models[kind]=m;return m;
+  })().catch(e=>{delete OFF.loading[kind];throw e;});
+  return OFF.loading[kind];
 }
-async function offStart(){
-  const m=await offLoad();
-  if(!listen.on||listen.engine!=="offline")return;
+// "best": the large model when it's installed and loads; otherwise the small one
+async function offModel(pref,quiet){
+  if(pref!=="small"&&(OFF.models.large||await offHas("large"))){
+    try{return [await offLoad("large",quiet),"large"];}
+    catch(e){console.warn("large speech model",e);toast("The accurate speech model couldn't load on this computer, so the light one is used.",5000);}
+  }
+  return [await offLoad("small",quiet),"small"];
+}
+async function offStart(pref){
+  const [m,kind]=await offModel(pref);
+  if(!listen.on)return;
   const ctx=ensureAudio();if(ctx.state==="suspended")await ctx.resume().catch(()=>{});
   if(!LM.stream)throw new Error("no microphone");
+  offStop();
   // 1. free speech: the transcript and quoted verses
   const rec=new m.KaldiRecognizer(ctx.sampleRate);
   rec.on("result",msg=>{if(OFF.rec===rec)onSpeech(msg.result&&msg.result.text,true);});
@@ -2573,8 +2607,11 @@ async function offStart(){
   const src=ctx.createMediaStreamSource(LM.stream),node=ctx.createScriptProcessor(4096,1,1),sink=ctx.createGain();sink.gain.value=0;
   node.onaudioprocess=e=>{if(OFF.rec!==rec)return;try{rec.acceptWaveform(e.inputBuffer);}catch{}if(ref)try{ref.acceptWaveform(e.inputBuffer);}catch{}};
   src.connect(node);node.connect(sink);sink.connect(ctx.destination);   // silent: only feeds the recognisers
-  Object.assign(OFF,{rec,ref,node,src,sink});
+  Object.assign(OFF,{rec,ref,node,src,sink,kind});
+  $("#lMeter").title=`Listening on this computer (${kind==="large"?"accurate":"light"} model) to: ${LM.label||"the default microphone"}`;
 }
+// get the offline engine ready in the background, so Start listening is instant
+setTimeout(()=>{if(location.protocol!=="file:"&&engineMode()!=="online")offModel(engineMode()==="light"?"small":"best",true).catch(()=>{});},8000);
 let REF_GRAMMAR=null;
 function refGrammar(){
   if(REF_GRAMMAR)return REF_GRAMMAR;
@@ -2585,13 +2622,13 @@ function refGrammar(){
 function offStop(){
   const {rec,node,src,sink}=OFF;OFF.rec=null;
   try{node&&(node.onaudioprocess=null,node.disconnect());src&&src.disconnect();sink&&sink.disconnect();}catch{}
-  try{rec&&rec.remove();}catch{}try{OFF.ref&&OFF.ref.remove();}catch{}
+  try{rec&&rec.remove();}catch{}try{OFF.ref&&OFF.ref.remove();}catch{}OFF.kind="";
   OFF.node=OFF.src=OFF.sink=OFF.ref=null;
 }
 // newer Chrome and Edge can listen to a chosen microphone; older ones use the computer's default microphone
 function recStart(rec){const tr=LM.stream&&LM.stream.getAudioTracks()[0];
   try{if(tr&&tr.readyState==="live")rec.start(tr);else rec.start();}catch(e){try{rec.start();}catch{}}}
-function stopListening(){listen.on=false;stopEngine();listen.engine="";engineBadge();stopListenMeter();$("#btnListen").innerHTML='<span class="listen-dot"></span> Start listening';$("#btnListen").classList.add("green");}
+function stopListening(){listen.on=false;stopEngine();engineBadge();stopListenMeter();$("#btnListen").innerHTML='<span class="listen-dot"></span> Start listening';$("#btnListen").classList.add("green");}
 function clearTranscript(){listen.finals=[];listen.interim="";$("#transcript").innerHTML=listen.on?'<span class="hint">Listening…</span>':'';}
 $("#btnClearTr").onclick=clearTranscript;
 $("#btnListen").onclick=()=>listen.on?stopListening():startListening();
@@ -3146,7 +3183,7 @@ function drawListenMeter(){
     if(st==="No sound"&&t-listen.t0>9000&&!(listen.hinted&1)){listen.hinted|=1;
       toast(`The listening mic (${LM.label||"default microphone"}) hears nothing. Choose the right mic in the box next to the language, or check that it is switched on and not muted.`,8000);}
     if(LM.loud&&t-LM.loud>20000&&t-LM.words>20000&&!(listen.hinted&2)){listen.hinted|=2;
-      toast(listen.engine==="offline"?"Sound is coming in but the offline engine understands no words. Speak closer to the mic or turn the mic level up in the Audio mixer. With internet, “Speech: automatic” uses the more accurate online engine.":"Sound is coming in but no words are understood. Check the internet connection and the language. If you chose a mic other than the computer default, update Chrome or Edge, or set that mic as the default in Windows sound settings.",9000);}
+      toast(OFF.rec?"Sound is coming in but the offline engine understands no words. Speak closer to the mic or turn the mic level up in the Audio mixer. With internet, “Speech: automatic” uses the more accurate online engine.":"Sound is coming in but no words are understood. Check the internet connection and the language. If you chose a mic other than the computer default, update Chrome or Edge, or set that mic as the default in Windows sound settings.",9000);}
   }
 }
 

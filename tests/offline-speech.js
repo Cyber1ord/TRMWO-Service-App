@@ -29,10 +29,13 @@ const up = () => new Promise(r => http.get("http://localhost:8090/health", res =
     await p.click("#btnListen"); await ctx.setOffline(false);
     return /John 3:16/.test(det) && /Romans 8:28/.test(det) && /Offline/i.test(badge);
   };
-  const ok1 = await run("Offline engine chosen", "offline", false);
+  const ok1 = await run("Offline (accurate model)", "offline", false);
+  note("model in use: " + await p.getAttribute("#lMeter", "title"));
   const ok2 = await run("Automatic with the internet off", "auto", true);
+  const ok3 = await run("Offline light model", "light", false);
+  note("model in use: " + await p.getAttribute("#lMeter", "title"));
   note("page errors: " + (errs.filter(e => !/fonts|ERR_INTERNET_DISCONNECTED|ERR_TUNNEL|net::/.test(e)).join(" / ") || "none"));
   await b.close(); helper.kill();
-  if (!(ok1 && ok2)) { console.log("::error title=offline speech::The offline engine did not detect both verses"); process.exit(1); }
+  if (!(ok1 && ok2 && ok3)) { console.log("::error title=offline speech::The offline engine did not detect both verses"); process.exit(1); }
   note("PASS: both verses detected without the online speech service");
 })().catch(e => { console.log("::error title=offline speech::" + e.message); process.exit(1); });

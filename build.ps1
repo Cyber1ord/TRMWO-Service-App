@@ -170,7 +170,7 @@ if ($LASTEXITCODE -ne 0) { throw "stream-helper.js has a problem." }
 Get-ChildItem $App -Recurse -File | ForEach-Object { "    {0,-34} {1,8:N1} MB" -f $_.FullName.Substring($App.Length + 1), ($_.Length / 1MB) }
 
 # ---------------------------------------------------------------- offline speech
-Step "Offline speech engine (Vosk, about 40 MB)"
+Step "Offline speech engine (Vosk: light and accurate English models)"
 $Sp = Join-Path $App "speech"; New-Item -ItemType Directory $Sp -Force | Out-Null
 $vmeta = Invoke-RestMethod "https://registry.npmjs.org/vosk-browser/latest" -Headers $UA -UseBasicParsing
 $vtgz = Join-Path $Cache "vosk-browser-$($vmeta.version).tgz"
@@ -189,8 +189,15 @@ $mx = Join-Path $Cache "vosk-model"; Remove-Item $mx -Recurse -Force -ErrorActio
 try { Expand-Archive $mzip $mx -Force } catch { Remove-Item $mzip -Force; throw "The speech model download was damaged. Run the build again." }
 if (-not (Test-Path (Join-Path $mx $model))) { throw "Unexpected speech model layout." }
 tar -czf (Join-Path $Sp "model-en.tar.gz") -C $mx $model; if ($LASTEXITCODE -ne 0) { throw "Couldn't pack the speech model." }
-Set-Content (Join-Path $Sp "README.txt") "Offline speech recognition for TRMWO Service App`r`n`r`nvosk.js: vosk-browser (https://github.com/ccoreilly/vosk-browser), Apache License 2.0`r`nmodel-en.tar.gz: $model from https://alphacephei.com/vosk/models (Alpha Cephei), Apache License 2.0"
-Write-Host ("    engine {0:N1} MB, model {1:N1} MB" -f ((Get-Item (Join-Path $Sp "vosk.js")).Length / 1MB), ((Get-Item (Join-Path $Sp "model-en.tar.gz")).Length / 1MB))
+$big = "vosk-model-en-us-0.22-lgraph"
+$bzip = Join-Path $Cache "$big.zip"
+Get-File "https://alphacephei.com/vosk/models/$big.zip" $bzip
+$bx = Join-Path $Cache "vosk-model-large"; Remove-Item $bx -Recurse -Force -ErrorAction SilentlyContinue
+try { Expand-Archive $bzip $bx -Force } catch { Remove-Item $bzip -Force; throw "The large speech model download was damaged. Run the build again." }
+if (-not (Test-Path (Join-Path $bx $big))) { throw "Unexpected large speech model layout." }
+tar -czf (Join-Path $Sp "model-en-large.tar.gz") -C $bx $big; if ($LASTEXITCODE -ne 0) { throw "Couldn't pack the large speech model." }
+Set-Content (Join-Path $Sp "README.txt") "Offline speech recognition for TRMWO Service App`r`n`r`nvosk.js: vosk-browser (https://github.com/ccoreilly/vosk-browser), Apache License 2.0`r`nmodel-en.tar.gz: $model, model-en-large.tar.gz: $big, from https://alphacephei.com/vosk/models (Alpha Cephei), Apache License 2.0"
+Write-Host ("    engine {0:N1} MB, light model {1:N1} MB, accurate model {2:N1} MB" -f ((Get-Item (Join-Path $Sp "vosk.js")).Length / 1MB), ((Get-Item (Join-Path $Sp "model-en.tar.gz")).Length / 1MB), ((Get-Item (Join-Path $Sp "model-en-large.tar.gz")).Length / 1MB))
 
 # ---------------------------------------------------------------- installer
 Step "Installer"

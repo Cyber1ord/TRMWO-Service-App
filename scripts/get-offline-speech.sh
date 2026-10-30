@@ -7,7 +7,7 @@ set -euo pipefail
 DEST="${1:?give the speech folder}"; CACHE="${2:-${TMPDIR:-/tmp}/trmwo-speech-cache}"
 MODEL="vosk-model-small-en-us-0.15"
 mkdir -p "$DEST" "$CACHE"
-if [ -s "$DEST/vosk.js" ] && [ -s "$DEST/model-en.tar.gz" ]; then echo "    offline speech already in place"; exit 0; fi
+if [ -s "$DEST/vosk.js" ] && [ -s "$DEST/model-en.tar.gz" ] && [ -s "$DEST/model-en-large.tar.gz" ]; then echo "    offline speech already in place"; exit 0; fi
 fetch() { curl -fL --retry 3 --retry-delay 3 -o "$2.part" "$1" && mv "$2.part" "$2"; }
 
 # 1. the engine, from the npm registry (checked against the registry's checksum)
@@ -31,5 +31,14 @@ M="$CACHE/model"; rm -rf "$M"; mkdir -p "$M"
 unzip -q "$ZIP" -d "$M" || { rm -f "$ZIP"; echo "The speech model download was damaged. Run the build again." >&2; exit 1; }
 [ -d "$M/$MODEL" ] || { echo "Unexpected speech model layout." >&2; exit 1; }
 tar -czf "$DEST/model-en.tar.gz" -C "$M" "$MODEL"
-printf 'Offline speech recognition for TRMWO Service App\n\nvosk.js: vosk-browser (https://github.com/ccoreilly/vosk-browser), Apache License 2.0\nmodel-en.tar.gz: %s from https://alphacephei.com/vosk/models (Alpha Cephei), Apache License 2.0\n' "$MODEL" > "$DEST/README.txt"
-echo "    offline speech: $(du -h "$DEST/vosk.js" | cut -f1) engine, $(du -h "$DEST/model-en.tar.gz" | cut -f1) model"
+
+# 3. the larger, more accurate English model (about 130 MB)
+BIG="vosk-model-en-us-0.22-lgraph"
+BZIP="$CACHE/$BIG.zip"
+[ -s "$BZIP" ] || fetch "https://alphacephei.com/vosk/models/$BIG.zip" "$BZIP"
+B="$CACHE/model-large"; rm -rf "$B"; mkdir -p "$B"
+unzip -q "$BZIP" -d "$B" || { rm -f "$BZIP"; echo "The large speech model download was damaged. Run the build again." >&2; exit 1; }
+[ -d "$B/$BIG" ] || { echo "Unexpected large speech model layout." >&2; exit 1; }
+tar -czf "$DEST/model-en-large.tar.gz" -C "$B" "$BIG"
+printf 'Offline speech recognition for TRMWO Service App\n\nvosk.js: vosk-browser (https://github.com/ccoreilly/vosk-browser), Apache License 2.0\nmodel-en.tar.gz: %s, model-en-large.tar.gz: %s, from https://alphacephei.com/vosk/models (Alpha Cephei), Apache License 2.0\n' "$MODEL" "$BIG" > "$DEST/README.txt"
+echo "    offline speech: $(du -h "$DEST/vosk.js" | cut -f1) engine, $(du -h "$DEST/model-en.tar.gz" | cut -f1) light model, $(du -h "$DEST/model-en-large.tar.gz" | cut -f1) accurate model"
