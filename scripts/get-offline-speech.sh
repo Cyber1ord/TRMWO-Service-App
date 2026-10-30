@@ -3,6 +3,7 @@
 # and model-en.tar.gz (Vosk small English model, Apache 2.0, about 40 MB).
 # Usage:  scripts/get-offline-speech.sh <app folder>/speech  [cache folder]
 set -euo pipefail
+[ -n "${GITHUB_ACTIONS:-}" ] && trap 'echo "::error title=Offline speech download failed::line $LINENO: $BASH_COMMAND"' ERR
 DEST="${1:?give the speech folder}"; CACHE="${2:-${TMPDIR:-/tmp}/trmwo-speech-cache}"
 MODEL="vosk-model-small-en-us-0.15"
 mkdir -p "$DEST" "$CACHE"

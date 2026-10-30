@@ -24,7 +24,8 @@ NODE_MAJOR=22                                 # Node 22 runs on macOS 11+ (newer
 NODE_FALLBACK="v22.12.0"
 
 step() { printf "\n==> %s\n" "$1"; }
-fail() { printf "\nBUILD STOPPED: %s\n" "$1" >&2; exit 1; }
+fail() { printf "\nBUILD STOPPED: %s\n" "$1" >&2; [ -n "${GITHUB_ACTIONS:-}" ] && echo "::error title=Mac build stopped::$1"; exit 1; }
+[ -n "${GITHUB_ACTIONS:-}" ] && trap 'echo "::error title=Mac build failed::line $LINENO: $BASH_COMMAND"' ERR
 fetch() {   # fetch URL DEST
   if [ -s "$2" ]; then echo "    using cached $(basename "$2")"; return 0; fi
   echo "    downloading $1"
