@@ -1377,6 +1377,8 @@ function fixHeard(t){
   t=t.replace(new RegExp("\\b(?:capture|captor|chapta|chaptah|chapel|shafter|chapters|chapte)\\s+(?="+NUMW+"\\b)","g"),"chapter ");
   // numbers straight after chapter / verse / and / to
   t=t.replace(/\b(chapter|verse|verses|vs|and|to|through)\s+([a-z]+)\b/g,(m,k,w)=>HEARD_NUM[w]&&!(k==="to"&&w==="to")&&(k==="chapter"||k==="verse"||k==="verses"||k==="vs")?k+" "+HEARD_NUM[w]:m);
+  // a misheard book name right before "chapter" ("jog chapter three" → john chapter three)
+  t=t.replace(/\b(jog|jon|jaw|join|joan|look|luck|lux|rooms|romance|roman|sam|salm|palm|psalms|mathew|matthews|hebrew|galatian|ephesian|corinthian|philippian|colossian|thessalonian|revelations|proverb|genesys|exodus's|isaiahs?)\s+(?=chapter\b)/g,(m,w)=>({jog:"john",jon:"john",jaw:"john",join:"john",joan:"john",look:"luke",luck:"luke",lux:"luke",rooms:"romans",romance:"romans",roman:"romans",sam:"psalm",salm:"psalm",palm:"psalm",psalms:"psalm",mathew:"matthew",matthews:"matthew",hebrew:"hebrews",galatian:"galatians",ephesian:"ephesians",corinthian:"corinthians",philippian:"philippians",colossian:"colossians",thessalonian:"thessalonians",revelations:"revelation",proverb:"proverbs",genesys:"genesis","exodus's":"exodus",isaiahs:"isaiah",isaiah:"isaiah"}[w]||w)+" ");
   // "verse sixteen to seventeen" style ranges keep working; "chapter three verse" with a misheard number in the middle
   t=t.replace(/\b(chapter\s+\S+\s+)(?:vest|vas|vass|vers|verso)\b/g,"$1verse");
   return t;
@@ -1479,14 +1481,15 @@ function lcs(a,b){if(!a.length||!b.length)return 0;let prev=new Array(b.length+1
   for(let i=1;i<=a.length;i++){const cur=new Array(b.length+1).fill(0);for(let j=1;j<=b.length;j++)cur[j]=a[i-1]===b[j-1]?prev[j-1]+1:Math.max(prev[j],cur[j-1]);prev=cur;}return prev[b.length];}
 const Index={ready:false,ids:null,map:null,vlen:null,total:0,short:null,memo:{k:"",v:null},
   build(books,onDone){
-    this.ready=false;this.memo={k:"",v:null};const ids=[];const map=new Map();const vlen=[];const short=new Map();let id=0;let bi=0;
+    this.ready=false;this.memo={k:"",v:null};const ids=[];const map=new Map();const vlen=[];const short=new Map(),open=new Map();let id=0;let bi=0;
     const step=()=>{
       const end=Math.min(66,bi+6);
       for(;bi<end;bi++){books[bi].forEach((ch,ci)=>ch.forEach((v,vi)=>{
         ids.push([bi,ci+1,vi+1]);const u=new Set(terms(v));vlen.push(u.size);
+        {const ow=wordsOf(v);if(ow.length>=8){const k6=ow.slice(0,6).join(" ");open.set(k6,open.has(k6)?-1:id);}}   // how each verse starts
         {const sw=String(v).toLowerCase().replace(/[^a-z' ]+/g," ").trim().split(/\s+/);if(sw.length>=2&&sw.length<=4&&sw.join(" ").length>=9&&!short.has(sw.join(" ")))short.set(sw.join(" "),id);}   // very short verses ("Jesus wept") are matched word for word
         for(const w of u){let a=map.get(w);if(!a)map.set(w,a=[]);a.push(id);} id++;}));}
-      if(bi<66)setTimeout(step,0);else{this.ids=ids;this.map=map;this.vlen=vlen;this.short=short;this.total=id;this.ready=true;onDone&&onDone();}
+      if(bi<66)setTimeout(step,0);else{this.ids=ids;this.map=map;this.vlen=vlen;this.short=short;this.open=open;this.total=id;this.ready=true;onDone&&onDone();}
     };step();
   },
   idf(w){const a=this.map.get(w);return a?Math.log(1+this.total/a.length):0;},
@@ -1511,6 +1514,8 @@ const Index={ready:false,ids:null,map:null,vlen:null,total:0,short:null,memo:{k:
     if(key===this.memo.k)return this.memo.v;              // the same words again (interim results repeat a lot): no work
     let best=null;
     for(const n of [10,14,18,24,32]){if(w.length<Math.min(n,6))break;const q=this.matchQuote(w.slice(-n).join(" "));if(q&&(!best||q.score>best.score))best=q;if(w.length<=n)break;}
+    // the opening words of a verse, said word for word, that only one verse starts with ("for god so loved the world")
+    if(!best&&this.open&&w.length>=6){const ws=wordsOf(w.slice(-14).join(" "));for(let i=ws.length-6;i>=0&&!best;i--){const id=this.open.get(ws.slice(i,i+6).join(" "));if(id!=null&&id>=0){const [bi,c,vs]=this.ids[id];best={bi,c,vs,ve:vs,kind:"quote",score:.88};}}}
     if(!best&&this.short){const tail=" "+w.slice(-8).join(" ").toLowerCase().replace(/[^a-z' ]+/g," ")+" ";
       for(let n=4;n>=2&&!best;n--)for(let i=Math.max(0,w.length-8);i+n<=w.length;i++){const ph=w.slice(i,i+n).join(" ").toLowerCase().replace(/[^a-z' ]+/g,"");const id=this.short.get(ph);if(id!=null&&tail.includes(" "+ph+" ")){const [bi,c,vs]=this.ids[id];best={bi,c,vs,ve:vs,kind:"quote",score:.9};break;}}}
     // the speaker ran on into the next verse (or started in the one before): show both
@@ -1537,7 +1542,8 @@ const Index={ready:false,ids:null,map:null,vlen:null,total:0,short:null,memo:{k:
       const [bi,c,vs]=this.ids[id],vw=wordsOf(Bible.get(bi,c,vs));
       const L=lcs(qw,vw),ratio=L/Math.max(1,Math.min(qw.length,vw.length));
       const score=v*0.55+ratio*0.6+(L>=8?0.05:0);
-      const ok=(L>=5&&ratio>=0.6)||v>=0.62;
+      // a weak match must cover a fair part of the verse (stops "lift up holy hands to the lord" pointing at a long verse that shares a few words)
+      const ok=((L>=5&&ratio>=0.6)||v>=0.62)&&(score>=0.85||L>=9||L/Math.max(1,vw.length)>=0.45);
       if(ok&&score>bv){bv=score;best=id;}
     }
     if(best==null||bv<0.72)return null;
