@@ -453,6 +453,22 @@ dialog.addsel{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 40px)}
 .apane .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
 .apane .flist{background:#06080b;border:1px solid var(--line-2);border-radius:6px;padding:6px 8px;font-size:12.5px;max-height:150px;overflow:auto;color:var(--muted)}
 @media (max-width:700px){.asel{grid-template-columns:1fr}.acats{display:flex;flex-wrap:wrap;border-right:0;border-bottom:1px solid var(--line-2)}.acats button{width:auto}}
+
+.nwrow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.nwrow #dNwMode{grid-column:1/-1}
+.nwrow .sdctl2{display:flex;align-items:center;gap:6px;justify-self:end;grid-column:2;grid-row:1}
+.nwrow .nwhint{grid-column:1/-1}
+/* collapsed input: a slim tile with its name written upwards */
+.inputs{display:flex;flex-wrap:wrap;align-items:stretch}
+.inputs .tile{flex:1 1 132px;max-width:200px;min-width:0}
+.inputs .tile.mini{flex:0 0 42px;max-width:42px;min-height:150px;padding:0}
+.tile.mini .meta{flex-direction:column;justify-content:flex-start;align-items:center;gap:6px;height:100%;padding:6px 0}
+.tile.mini .mnum{order:0}.tile.mini .name{order:1}.tile.mini .fold{order:2}
+.tile.mini .meta::before{display:none}
+.tile.mini .name{writing-mode:vertical-rl;transform:rotate(180deg);flex:1 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-height:130px;font-size:12px}
+.tile.mini .cfg,.tile.mini .au,.tile.mini .x{display:none}
+.tile.mini .mnum{display:block}
+.tile .mnum{display:none;font:600 11px var(--mono);color:var(--faint)}
 </style>
 </head>
 <body>
@@ -689,6 +705,17 @@ Finish what God started in you</textarea></div>
       <div class="outrow"><div><b>Program</b><span class="hint">The mixed show with overlays</span></div><select class="inp" id="outScrProgram" aria-label="Screen for program"></select><button class="btn primary sm" id="btnOutProgram">Open</button><span class="ost" id="ostProgram"></span><div class="outcfg" data-out="program"></div></div>
       <div class="outrow"><div><b>Projector</b><span class="hint">Verses, lyrics, points for the church</span></div><select class="inp" id="outScrProjector" aria-label="Screen for projector"></select><button class="btn primary sm" id="btnOutProjector">Open</button><span class="ost" id="ostProjector"></span><div class="outcfg" data-out="projector"></div></div>
       <div class="outrow"><div><b>Stage timer</b><span class="hint">The service timer on its own screen, for the preacher. Never on the program or projector.</span></div><select class="inp" id="outScrStage" aria-label="Screen for stage timer"></select><button class="btn primary sm" id="btnOutStage">Open</button><span class="ost" id="ostStage"></span><div class="outcfg" data-out="stage"></div></div>
+      <div class="outrow nwrow" data-dest="nw">
+        <div><b>Network output (SRT)</b><span class="hint">Sends the program with sound to another computer on this network, for example vMix or OBS (instead of NDI).</span></div>
+        <select class="inp" id="dNwMode" aria-label="How the other computer connects"><option value="listener">The other computer connects to this one</option><option value="caller">Send to another computer's address</option></select>
+        <div class="sdctl2"><span class="sdst" data-sdst="nw">Off</span><button class="btn sm primary" type="button" data-sdbtn="nw">▶ Start</button></div>
+        <label class="field" id="dNwPortWrap"><span>Port</span><input class="inp" id="dNwPort" type="number" min="1024" max="65535" value="9000"></label>
+        <label class="field" id="dNwHostWrap" hidden><span>Address (IP:port)</span><input class="inp" id="dNwHost" placeholder="192.168.1.20:9000"></label>
+        <label class="field"><span>Quality</span><select class="inp" id="dNwQ"><option value="">Same as the stream quality</option><option value="1080:6000">1080p · 6 Mbps</option><option value="1080:4500">1080p · 4.5 Mbps</option><option value="720:4000">720p · 4 Mbps</option><option value="720:2500">720p · 2.5 Mbps</option><option value="480:1500">480p · 1.5 Mbps</option></select></label>
+        <label class="field"><span>Audio</span><select class="inp" id="dNwA"><option value="">Same as the stream</option><option value="128">128 kbps</option><option value="160">160 kbps</option><option value="192">192 kbps</option><option value="256">256 kbps</option><option value="320">320 kbps</option></select></label>
+        <div class="hint nwhint" id="dNwHint"></div>
+        <input type="checkbox" id="dNwOn" hidden><input type="hidden" id="dNwUrl"><input type="hidden" id="dNwKey" value="-">
+      </div>
       <div class="hint">After a window opens on its screen, click inside it once to make it fill the screen. Press Esc in that window to leave full screen.</div>
     </div>
   </section>
@@ -969,16 +996,6 @@ Finish what God started in you</textarea></div>
       <div class="line"><div class="field grow"><span>Server</span><input id="dCuUrl" placeholder="rtmp://…"></div></div>
       <div class="line"><div class="field grow"><span>Stream key</span><div class="keywrap"><input id="dCuKey" type="password" autocomplete="off" spellcheck="false"><button class="btn sm" data-reveal="dCuKey">Show</button></div></div></div>
       <div class="line dq"><select class="inp" id="dCuQ" aria-label="Video quality for this stream"><option value="">Same as the main quality</option><option value="1080:6000">1080p · 6 Mbps</option><option value="1080:4500">1080p · 4.5 Mbps</option><option value="720:4000">720p · 4 Mbps</option><option value="720:2500">720p · 2.5 Mbps (mobile data)</option><option value="480:1500">480p · 1.5 Mbps (weak internet)</option></select><select class="inp" id="dCuA" aria-label="Audio quality for this stream"><option value="">Audio: same as main</option><option value="96">Audio 96 kbps</option><option value="128">Audio 128 kbps</option><option value="160">Audio 160 kbps</option><option value="192">Audio 192 kbps</option><option value="256">Audio 256 kbps</option><option value="320">Audio 320 kbps</option></select></div>
-    </div>
-    <div class="dest" data-dest="nw">
-      <div class="sdctl"><span class="sdst" data-sdst="nw">Off</span><button class="btn sm" type="button" data-sdbtn="nw">▶ Start</button></div>
-      <input type="checkbox" id="dNwOn" aria-label="Send the program over the network"><b>Network output (SRT, for vMix / OBS on this network)</b>
-      <div class="line"><div class="field grow"><span>How</span><select class="inp" id="dNwMode"><option value="listener">vMix / OBS connects to this computer</option><option value="caller">Send to another computer</option></select></div>
-        <div class="field" style="width:110px" id="dNwPortWrap"><span>Port</span><input id="dNwPort" type="number" min="1024" max="65535" value="9000"></div>
-        <div class="field grow" id="dNwHostWrap" hidden><span>Address (IP:port)</span><input id="dNwHost" placeholder="192.168.1.20:9000"></div></div>
-      <div class="hint" id="dNwHint"></div>
-      <input type="hidden" id="dNwUrl"><input type="hidden" id="dNwKey" value="-">
-      <div class="line dq"><select class="inp" id="dNwQ" aria-label="Video quality for the network output"><option value="">Same as the main quality</option><option value="1080:6000">1080p · 6 Mbps</option><option value="1080:4500">1080p · 4.5 Mbps</option><option value="720:4000">720p · 4 Mbps</option><option value="720:2500">720p · 2.5 Mbps (mobile data)</option><option value="480:1500">480p · 1.5 Mbps (weak internet)</option></select><select class="inp" id="dNwA" aria-label="Audio quality for the network output"><option value="">Audio: same as main</option><option value="96">Audio 96 kbps</option><option value="128">Audio 128 kbps</option><option value="160">Audio 160 kbps</option><option value="192">Audio 192 kbps</option><option value="256">Audio 256 kbps</option><option value="320">Audio 320 kbps</option></select></div>
     </div>
     <b class="sub" style="border:0;padding:0">Quality (also used for recording)</b>
     <div class="line">
@@ -1587,7 +1604,7 @@ function renderInputs(){
     let tile=old.get(inp.id);
     if(!tile){
       tile=document.createElement("div");tile.className="tile";tile.dataset.id=inp.id;tile.tabIndex=0;
-      tile.innerHTML=`<div class="thumb"><span class="num"></span></div><div class="meta"><button class="fold" type="button" title="Collapse or expand this input" aria-label="Collapse or expand"></button><span class="name"></span>${inp.el||inp.type==="multi"?'<button class="cfg" type="button"></button>':""}${inp.akey?'<button class="au" type="button"></button>':""}<button class="x" title="Close this input" aria-label="Close input">✕</button></div><div class="acts"><button class="btn pv">Preview</button><button class="btn red ct">Cut</button>${inp.type==="video"||inp.type==="audio"?'<button class="btn pl">❚❚</button>':""}</div>`;
+      tile.innerHTML=`<div class="thumb"><span class="num"></span></div><div class="meta"><span class="mnum"></span><button class="fold" type="button" title="Collapse or expand this input" aria-label="Collapse or expand"></button><span class="name"></span>${inp.el||inp.type==="multi"?'<button class="cfg" type="button"></button>':""}${inp.akey?'<button class="au" type="button"></button>':""}<button class="x" title="Close this input" aria-label="Close input">✕</button></div><div class="acts"><button class="btn pv">Preview</button><button class="btn red ct">Cut</button>${inp.type==="video"||inp.type==="audio"?'<button class="btn pl">❚❚</button>':""}</div>`;
       const th=tile.querySelector(".thumb");
       if(inp.el){th.appendChild(inp.el);}else{const c=document.createElement("canvas");c.width=320;c.height=180;inp.thumb=c;th.appendChild(c);}
       tile.addEventListener("click",e=>{if(e.target.closest("button"))return;setPreview(inp.id);});
@@ -1606,7 +1623,7 @@ function renderInputs(){
       const pl=tile.querySelector(".pl");if(pl)pl.onclick=()=>{const m=inp.el||inp.media;if(m.paused){m.play();pl.textContent="❚❚";}else{m.pause();pl.textContent="▶";}};
     }
     tile.querySelector(".num").textContent=idx+1;
-    {const mini=tileMini(inp);tile.classList.toggle("mini",mini);tile.querySelector(".meta").dataset.n=idx+1;const f=tile.querySelector(".fold");f.textContent=mini?"▸":"▾";f.setAttribute("aria-expanded",String(!mini));}
+    {const mini=tileMini(inp);tile.classList.toggle("mini",mini);tile.querySelector(".mnum").textContent=idx+1;const f=tile.querySelector(".fold");f.textContent=mini?"▸":"▾";f.title=mini?"Open this input":"Collapse this input";f.setAttribute("aria-expanded",String(!mini));tile.title=mini?inp.name:"";}
     const cfg=tile.querySelector(".cfg");
     if(cfg){if(inp.type==="multi"){cfg.textContent="⚙";cfg.title="Change the layout and which inputs it shows";}
       else if(inp.type==="camera"){const o=inp.orient||"normal";cfg.textContent="⚙";cfg.classList.toggle("on",o!=="normal");cfg.title="Camera settings: camera, resolution, frame rate, picture, audio device";}
@@ -3303,7 +3320,7 @@ function openDrawer(key,{toggle=false}={}){
   if(key==="lyrics")renderLyrics();
   if(key==="audio"){ensureAudio();listMics();renderMixer();renderSndDrawer();}
   if(key==="timer")renderTmList();
-  if(key==="outputs"){findScreens(false);outStatus();renderOutCfg();}
+  if(key==="outputs"){findScreens(false);outStatus();renderOutCfg();nwUi();}
   if(key==="graphics")renderGfxDrawer();
   if(key==="remote")rmRender();
 }
@@ -3676,7 +3693,12 @@ async function startListenMeter(){
     const ctx=ensureAudio();if(!ctx)throw new Error("audio");if(ctx.state==="suspended")ctx.resume();
     // speech recognisers work best with the browser's noise and echo clean-up switched on (unlike the program mic)
     const id=listenDeviceId(),base={echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1};
-    let s;try{s=await navigator.mediaDevices.getUserMedia({audio:id?{...base,deviceId:{exact:id}}:base});}
+    // the same microphone as the program: share it (a copy of its sound). Safari, and some sound cards on Windows,
+    // let only one part of an app open a microphone; opening it twice silences one of them.
+    const progTrack=audio.micStream&&audio.micStream.getAudioTracks()[0];
+    const share=progTrack&&progTrack.readyState==="live"&&($("#lMic").value==="prog"||id===audio.micDev);
+    let s;if(share)s=new MediaStream([progTrack.clone()]);
+    else try{s=await navigator.mediaDevices.getUserMedia({audio:id?{...base,deviceId:{exact:id}}:base});}
     catch(e){if(!id||e.name==="NotAllowedError")throw e;s=await navigator.mediaDevices.getUserMedia({audio:base});}
     if(!listen.on){s.getTracks().forEach(t=>t.stop());return;}
     LM.stream=s;LM.label=s.getAudioTracks()[0]?.label||"";$("#lMeter").title="Listening to: "+(LM.label||"the default microphone");
@@ -4077,9 +4099,9 @@ const destOut=x=>({id:x.id,name:x.name,url:x.full,maxH:x.id==="fb"?1080:0,h:x.h,
 // network output help text, with this computer's address for vMix
 async function nwUi(){
   const caller=$("#dNwMode").value==="caller";$("#dNwPortWrap").hidden=caller;$("#dNwHostWrap").hidden=!caller;
-  if(caller){$("#dNwHint").textContent="On the other computer, set its SRT input to Listener on that port. vMix: Add Input → Stream / SRT → SRT (Listener).";return;}
+  if(caller){$("#dNwHint").textContent="The other computer must be waiting for an SRT stream (listener) on that port.";return;}
   let ip="this computer's address";try{const h=await (await fetch("/health",{cache:"no-store"})).json();if(h.ips&&h.ips.length)ip=h.ips[0];}catch{}
-  $("#dNwHint").textContent=`In vMix: Add Input → Stream / SRT → Type SRT (Caller), Hostname ${ip}, Port ${+$("#dNwPort").value||9000}, Latency 200. In OBS: Media Source → srt://${ip}:${+$("#dNwPort").value||9000}. Only computers on the same network can connect; Windows may ask to allow it.`;
+  $("#dNwHint").textContent=`On the other computer, connect to srt://${ip}:${+$("#dNwPort").value||9000} (SRT caller). Only computers on the same network can connect; the computer may ask to allow it.`;
 }
 ["#dNwMode","#dNwPort"].forEach(id=>$(id).addEventListener("change",nwUi));
 function destinations(all){
@@ -4118,7 +4140,7 @@ function toggleDest(id){
     live.ds[id]={...live.ds[id],state:"off"};renderDests();toast(`Stopped streaming to ${d.name}. The others carry on.`,3000);return;
   }
   if(!destReady(d))return;
-  if(!$("#d"+k+"On").checked){$("#d"+k+"On").checked=true;$("#d"+k+"On").dispatchEvent(new Event("change"));}
+  if(id!=="nw"&&!$("#d"+k+"On").checked){$("#d"+k+"On").checked=true;$("#d"+k+"On").dispatchEvent(new Event("change"));}
   if(live.state==="off"){goLive([d]);return;}
   if(live.state!=="live"){toast("The stream is still starting. Try again in a moment.");return;}
   live.ds[id]={state:"connecting"};live.dests=[...live.dests.filter(x=>x.id!==id),d];renderDests();
@@ -4213,6 +4235,7 @@ function endLive(){
 }
 $("#btnLive").onclick=()=>goLive();$("#btnLive2").onclick=()=>goLive();
 $("#btnLiveRest").onclick=()=>{const add=destinations().filter(x=>!dActive(x.id));if(!add.length){toast("Every ticked stream is already running.");return;}add.forEach(x=>toggleDest(x.id));};
+$("#dNwOn").checked=false;   // the network output is started on its own (Outputs), never by Go live
 DESTS.forEach(([k])=>$("#d"+k+"On").addEventListener("change",renderDests));renderDests();
 $("#btnEndOk").onclick=()=>{$("#dlgEnd").close();endLive();};
 /* stream quality: resolution, frame rate, bitrate */
@@ -4297,6 +4320,11 @@ refreshTrans().then(async()=>{
   setBibleStatus();
 });
 if(!SR){$("#btnListen").title="Needs Chrome or Edge";}
+// Safari and Firefox lack features the app relies on (choosing screens, dependable live listening): say so once per session
+if(!("getScreenDetails" in window)&&!/Edg\/|Chrome\//.test(navigator.userAgent)){
+  const b=document.createElement("div");b.className="banner";b.style.cssText="position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:200;max-width:640px;box-shadow:0 10px 30px #000a";
+  b.innerHTML='<span><b>This window is not Google Chrome or Microsoft Edge.</b> Live listening for verses, the microphone in some cases and choosing screens for outputs work properly only in Chrome or Edge. On the Mac, install Google Chrome, then open TRMWO again.</span><button class="btn sm" type="button">OK</button>';
+  b.querySelector("button").onclick=()=>b.remove();document.body.appendChild(b);}
 document.fonts&&document.fonts.ready.then(()=>{fitCache.clear();fontsVer++;});
 LOGO.addEventListener("load",()=>{fontsVer++;});
 })();

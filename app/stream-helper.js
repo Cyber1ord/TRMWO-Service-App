@@ -498,7 +498,7 @@ function openAppWindow(url) {
   if (!exe) {
     log("Edge or Chrome not found; opening the default browser instead");
     alertBox(process.platform === "darwin"
-      ? "Google Chrome was not found, so the app opens in Safari. Everything works, but outputs must be dragged to their screens by hand. Google Chrome gives the best results."
+      ? "Google Chrome was not found, so the app opens in Safari. In Safari, live listening for verses, choosing screens for outputs and some camera settings don't work well. Please install Google Chrome (google.com/chrome), then open TRMWO again."
       : "Microsoft Edge or Google Chrome was not found, so the app opens in your default browser. For cameras, screens and live listening, please install Edge or Chrome.");
     const cmd = process.platform === "win32" ? ["cmd.exe", ["/c", "start", "", url]] : process.platform === "darwin" ? ["/usr/bin/open", ["-a", "Safari", url]] : ["xdg-open", [url]];
     try { spawn(cmd[0], cmd[1], { stdio: "ignore", detached: true, ...NOWIN }).unref(); } catch {}

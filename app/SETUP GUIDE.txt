@@ -151,16 +151,16 @@ Press "+ Add input" above the inputs. Pick the kind on the left:
   Picture-in-picture, Built-in (test pattern, scripture, black)
 Audio and Audio input are always heard (set their level in the mixer).
 The inputs sit right under Preview and Program. Click ▾ on an input to
-collapse it to just its number and name, ▸ to open it again; the header
-has Collapse all / Expand all.
+fold it into a slim tile with its name written upwards; click ▸ to open
+it again. The header has Collapse all / Expand all.
 
 NETWORK OUTPUT (SRT, FOR VMIX OR OBS)
 -------------------------------------
-Stream setup → Network output. Choose "vMix / OBS connects to this
-computer" and a port (9000), tick it and press its Start button. The app
-shows what to type in vMix (Add Input → Stream / SRT → SRT Caller) or OBS.
-NDI itself needs NewTek's own software, which the app can't include, so
-SRT is used instead; vMix and OBS both receive it.
+Outputs → Network output (SRT). Choose "The other computer connects to
+this one" and a port (9000), then press Start. The app shows the address
+the other computer connects to (srt://this-computer:9000). It has its own
+Start/Stop and quality, separate from Go live. NDI itself needs NewTek's
+own software, which the app can't include, so SRT is used instead.
 
 QUALITY FOR EACH STREAM
 -----------------------
@@ -380,6 +380,8 @@ The 📱 box at the top of the app shows how many phones are connected.
 
 IF SOMETHING GOES WRONG
 -----------------------
+Microphone or listening hears nothing on a Mac → the app is open in Safari.
+                             Install Google Chrome and open TRMWO again.
 "Offline speech files are missing" → an older TRMWO is still running. Close
                              every TRMWO window and black helper window,
                              then open TRMWO from its desktop icon.
