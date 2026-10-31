@@ -974,6 +974,7 @@ Finish what God started in you</textarea></div>
             <label class="txf"><input id="txDur" type="number" min="100" max="5000" step="100" value="700" aria-label="Transition duration in milliseconds"> ms</label>
             <button class="btn big" id="btnCut" title="Cut (Space)">Cut <kbd>Space</kbd></button>
             <button class="btn primary big" id="btnAuto" title="Transition (Enter)">Auto <kbd>Enter</kbd></button>
+            <button class="btn big" id="btnAllScreens" type="button" title="Show the program on every other connected screen (projectors, TVs) at once">⛶ All screens</button>
           </div>
           <div class="onair" id="onAir" aria-label="Overlays on the program"><span class="oalbl">On program</span></div>
         </div>
@@ -4146,6 +4147,7 @@ async function findScreens(ask){
   fillScreenSelects();
 }
 $("#scrFind").onclick=()=>findScreens(true);
+$("#btnAllScreens").onclick=programAllScreens;
 /* per-output picture settings: frame rate, size sent to the screen, and how it fills the screen */
 const OUT_SIZES={src:"Same as the app (1920×1080)","640x360":"640×360 (lightest)","854x480":"854×480","960x540":"960×540","1024x576":"1024×576","800x600":"800×600 (older 4:3 projectors)","1024x768":"1024×768 (4:3 projectors)","1280x720":"1280×720 (lighter)","1920x1080":"1920×1080","2560x1440":"2560×1440","3840x2160":"3840×2160 (4K screens)"};
 const OUT_FITS={contain:"Whole picture (black bars)",cover:"Fill the screen (trim edges)",fill:"Stretch to the screen"};
@@ -4191,9 +4193,16 @@ function openOutput(kind){
   if(outWin[kind]&&!outWin[kind].closed){outWin[kind].close();outWin[kind]=null;outStatus();return;}   // the button closes an open output
   const idx=$(o.sel).value,scr=idx!==""?screenList[+idx]:null;
   store.set("outScr:"+kind,scr?screenName(scr,+idx):"");
+  const w=outWindow(kind,scr,"trmwo-"+kind);if(!w){toast("Pop-up blocked. Allow pop-ups for this page, then try again.");return;}
+  outWin[kind]=w;outWin[kind+"Scr"]=scr?screenName(scr,+idx):"a window";outStatus();
+  toast(`${o.name} opened${scr?" on "+screenName(scr,+idx):""}. Click once inside it to fill that screen.`,4000);
+}
+// one output window showing an output, placed on a screen (or a plain window when no screen is given)
+function outWindow(kind,scr,name){
+  const o=OUTS[kind];
   const feat=scr?`popup,left=${scr.availLeft},top=${scr.availTop},width=${scr.availWidth},height=${scr.availHeight}`:"popup,width=960,height=540";
-  const w=window.open("","trmwo-"+kind,feat);
-  if(!w){toast("Pop-up blocked. Allow pop-ups for this page, then try again.");return;}
+  const w=window.open("",name,feat);
+  if(!w)return null;
   try{if(scr){w.moveTo(scr.availLeft,scr.availTop);w.resizeTo(scr.availWidth,scr.availHeight);}}catch{}
   const c=ocfg(kind),T=scr?{l:scr.left,t:scr.top,w:scr.width,h:scr.height}:null;
   w.document.open();
@@ -4212,9 +4221,24 @@ setTimeout(()=>{if(document.fullscreenElement)h.style.opacity=0;},100);
   const v=w.document.getElementById("v");v.srcObject=outStream(kind);v.play().catch(()=>{});
   // some systems open the window on the main screen: move it again once it exists
   if(scr)setTimeout(()=>{try{if(Math.abs(w.screenX-scr.availLeft)>40||Math.abs(w.screenY-scr.availTop)>40){w.moveTo(scr.availLeft,scr.availTop);w.resizeTo(scr.availWidth,scr.availHeight);}}catch{}},400);
-  outWin[kind]=w;outWin[kind+"Scr"]=scr?screenName(scr,+idx):"a window";outStatus();
-  toast(`${o.name} opened${scr?" on "+screenName(scr,+idx):""}. Click once inside it to fill that screen.`,4000);
+  return w;
 }
+/* the program on every other connected screen at once (the screen the app is on stays free); press again to close them */
+const ALLW=[];
+async function programAllScreens(){
+  const open=ALLW.filter(w=>w&&!w.closed);
+  if(open.length){open.forEach(w=>{try{w.close();}catch{}});ALLW.length=0;allUi();toast("The program is off the other screens.",2500);return;}
+  if(!("getScreenDetails" in window)){toast("This browser can't reach the other screens by itself. Use Edge or Chrome, or open the program from Outputs and drag it across.",6000);return;}
+  if(!screenList.length)await findScreens(true);
+  if(!screenList.length){toast("No screens found. Allow window management when the browser asks, then press again.",5000);return;}
+  const cx=window.screenX+window.outerWidth/2,cy=window.screenY+window.outerHeight/2;
+  const others=screenList.filter(sc=>!(cx>=sc.left&&cx<sc.left+sc.width&&cy>=sc.top&&cy<sc.top+sc.height));
+  if(!others.length){toast("Only this screen is connected. Connect the projector or TV and set Windows/Mac to Extend (not Duplicate).",6000);return;}
+  let n=0;others.forEach((sc,i)=>{const w=outWindow("program",sc,"trmwo-all-"+i);if(w){ALLW.push(w);n++;}});
+  allUi();toast(n?`Program is on ${n} screen${n>1?"s":""}. Click once inside each to make it fill the screen.`:"Pop-ups are blocked. Allow pop-ups for this app, then press again.",5000);
+}
+function allUi(){const b=$("#btnAllScreens");if(!b)return;const n=ALLW.filter(w=>w&&!w.closed).length;b.classList.toggle("onair",n>0);b.innerHTML=n?`⛶ Off all screens <kbd>${n}</kbd>`:"⛶ All screens";b.title=n?`The program is on ${n} other screen${n>1?"s":""}: click to take it off`:"Show the program on every other connected screen (projectors, TVs) at once";}
+setInterval(allUi,2000);
 function outStatus(){
   {const open=outWin.stage&&!outWin.stage.closed,b=$("#btnStageOut");if(b){setCls(b,"onair",!!open);b.setAttribute("aria-pressed",String(!!open));b.title=open?`Timer is showing on ${outWin.stageScr}. Click to close it (K).`:"Show the timer on its own screen, as set in Outputs (K)";}}
   for(const [k,o] of Object.entries(OUTS)){
@@ -5768,6 +5792,7 @@ const KEY_ACTIONS=[
   ["cut","Cut preview to program","Switching",["Space"],()=>cut()],
   ["auto","Auto transition","Switching",["Enter"],()=>auto()],
   ["sfProgram","Stream: back to the program","Switching",[],()=>sfSet("program")],
+  ["allScreens","Program on all other screens (on / off)","Switching",[],()=>programAllScreens()],
   ["nm","Now ministering: show next / hide","Overlays",["L"],()=>nmToggle()],
   ["nmNext","Now ministering: next person","Overlays",["Shift+L"],()=>nmStep(1)],
   ["nmPrev","Now ministering: previous person","Overlays",[],()=>nmStep(-1)],
