@@ -385,6 +385,24 @@ svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 .tile .cg{flex:0 0 auto;background:#000;border:1px solid var(--line-2);border-radius:5px;font-size:10px;line-height:1;padding:2px 4px;cursor:pointer;filter:grayscale(1) opacity(.7)}
 .tile .cg.on{filter:none;border-color:#f2b13488}
 .tile.mini .cg{display:none}
+.ovsgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:7px}
+.ovsrow{display:grid;grid-template-columns:48px 1fr 46px;gap:6px;align-items:center;font-size:12px;margin:8px 0}.ovsrow output{font:500 11px var(--mono);color:var(--muted);text-align:right}
+.onair{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 2px 0;min-height:30px}
+.onair .oalbl{font:600 10.5px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-right:2px}
+.oachip{display:inline-flex;align-items:center;gap:6px;max-width:260px;border:1px solid var(--line-2);background:#0e141c;color:#5d6878;border-radius:20px;padding:3px 10px 3px 8px;font-size:12px;cursor:pointer;white-space:nowrap;transition:background .25s,color .25s,border-color .25s}
+.oachip i{width:8px;height:8px;border-radius:50%;background:#3a4452;flex:none}.oachip span{overflow:hidden;text-overflow:ellipsis}
+.oachip.on{background:#3a0d10;border-color:var(--pgm);color:#fff}.oachip.on i{background:var(--pgm);box-shadow:0 0 0 3px #e5484d44;animation:oapulse 1.6s infinite}
+.oachip.gold.on{background:#2b2008;border-color:var(--gold)}.oachip.gold.on i{background:var(--gold);box-shadow:0 0 0 3px #f2b13444}
+.oachip.gone{opacity:.45}
+@keyframes oapulse{50%{box-shadow:0 0 0 6px #e5484d11}}
+@media (max-width:1720px){#topbar{gap:8px}#streamSrc{max-width:128px}#bibleStatus{max-width:112px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#topbar .brand{font-size:15px}}
+@media (max-width:1500px){#topbar .vu{max-width:120px}#topbar .mvol input{width:58px}}
+.netpill{display:inline-flex;gap:8px;font-variant-numeric:tabular-nums;text-transform:none;white-space:nowrap}.netpill b{font-weight:600}.netpill .up{color:#8fd4ff}.netpill .dn{color:#9be7b0}
+.netpill.busy .up{color:var(--gold)}.netpill.slow{border-color:var(--pgm)}.netpill.slow .up{color:var(--pgm)}
+.batpill{display:inline-flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
+.bat{position:relative;width:20px;height:10px;border:1.5px solid currentColor;border-radius:2px;display:inline-block}.bat:after{content:"";position:absolute;right:-4px;top:2px;width:2px;height:4px;background:currentColor;border-radius:0 1px 1px 0}
+.bat i{position:absolute;left:1px;top:1px;bottom:1px;background:#36d27a;border-radius:1px}
+.batpill.low{border-color:var(--pgm);color:var(--pgm)}.batpill.low .bat i{background:var(--pgm)}.batpill.mid .bat i{background:var(--gold)}
 .nmlist{display:flex;flex-direction:column;gap:6px;max-height:260px;overflow:auto}
 .nmrow{display:flex;align-items:center;gap:9px;background:var(--panel-2,#121922);border:1px solid var(--line-2);border-radius:9px;padding:6px 9px}
 .nmrow.on{border-color:var(--pgm);box-shadow:inset 3px 0 0 var(--pgm)}.nmrow.next{box-shadow:inset 3px 0 0 var(--gold)}.nmrow.sel{background:#1a2330}.nmrow.dragging{opacity:.4}
@@ -604,7 +622,7 @@ dialog.addsel{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 40px)}
   <button class="vu" id="vuTop" type="button" title="Master audio: what goes to the stream and recording. Click for audio settings." aria-label="Master audio level"><span class="vulbl">Master<br>audio</span><canvas id="vuCanvas" width="400" height="48"></canvas></button>
   <label class="mvol" title="Master volume: what goes to the stream and recording. Double-click for 100%."><span>Vol</span><input type="range" id="mVolTop" min="0" max="200" value="100" aria-label="Master volume"><output id="mVolTopV">100%</output></label>
   <button class="pill rmpill" id="rmPill" type="button" data-open="remote" hidden title="Phones connected to the remote">📱 0</button>
-  <span class="pill" id="perfPill" title="How smoothly the app is running">-- fps</span>
+  <span class="pill" id="perfPill" title="How smoothly the app is running">-- fps</span><span class="pill netpill" id="netPill" hidden title="This computer's internet speed right now: upload ↑ and download ↓"><b class="up">↑ --</b><b class="dn">↓ --</b></span><span class="pill batpill" id="batPill" hidden title="Battery"><i class="bat"><i></i></i><span></span></span>
   <button class="btn" id="btnInstall" type="button" hidden title="Install TRMWO Service App on this computer, with its own icon">⤓ Install app</button>
   <span class="sdbtns" id="sdTop" aria-label="Start or stop each stream"></span><select class="inp" id="streamSrc" title="What the live stream viewers see. The screens in church keep showing the program." aria-label="Stream shows"><option value="program">Stream: program</option></select><button class="btn sm" id="btnStandby" hidden title="Show the standby picture to viewers instead of the program (press again to go back)">Standby</button>
   <button class="btn primary" id="btnLive" title="Start every ticked stream at once">Go live</button>
@@ -687,6 +705,7 @@ dialog.addsel{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 40px)}
             <div class="field grow"><span>Topic</span><input id="tpText" value="Walking in Purpose"></div>
           </div>
           <label class="check"><input type="checkbox" id="tpProj"> Also on projector</label>
+          <div class="ovlook" data-kind="tp"></div>
         </div>
 
         <div class="pb" data-ovp="points" hidden>
@@ -703,11 +722,13 @@ Finish what God started in you</textarea></div>
             </select>
             <label class="check"><input type="checkbox" id="ptProj" checked> Also on projector</label>
           </div>
+          <div class="ovlook" data-kind="pt"></div>
         </div>
 
         <div class="pb" data-ovp="ticker" hidden>
           <div class="field"><span>Ticker</span><input id="tkText" value="Welcome to our service. Midweek Bible study holds on Wednesday at 6 pm."></div>
           <span class="hint">Show it with the Ticker button on the main screen.</span>
+          <div class="ovlook" data-kind="tk"></div>
         </div>
 
         <div class="pb" data-ovp="layout" hidden>
@@ -918,6 +939,7 @@ Finish what God started in you</textarea></div>
             <button class="btn big" id="btnCut" title="Cut (Space)">Cut <kbd>Space</kbd></button>
             <button class="btn primary big" id="btnAuto" title="Transition (Enter)">Auto <kbd>Enter</kbd></button>
           </div>
+          <div class="onair" id="onAir" aria-label="Overlays on the program"><span class="oalbl">On program</span></div>
         </div>
       </div>
     </section>
@@ -2842,43 +2864,6 @@ function drawPreacher(ctx,k,bottom,a,s){
   if(pos){ctx.font=pf;ctx.fillStyle=s.accFg;ctx.fillText(pos,x+24*k,y+nh+ph/2);}
   ctx.globalAlpha=1;return y;
 }
-function drawTopic(ctx,W,k,a,s){
-  const topic=$("#tpText").value.trim();if(!topic)return;const label=$("#tpLabel").value.trim();
-  const maxW=W*.56,x=40*k,y=Math.max(34*k,GOCC.tl+14*k)-(1-a)*16*k;
-  ctx.font=oFontC("topic",700,30*k,s.fam);let lines=wrapLines(ctx,caps(topic,s.fam),maxW);let size=30*k;
-  if(lines.length>2){size=24*k;ctx.font=oFontC("topic",700,size,s.fam);lines=wrapLines(ctx,caps(topic,s.fam),maxW).slice(0,3);}
-  const lw=Math.max(...lines.map(l=>ctx.measureText(l).width));
-  ctx.font=oFontC("topic",600,15*k,s.fam);const labW=label?ctx.measureText(label.toUpperCase()).width+24*k:0;
-  const bw=Math.max(lw+40*k,labW),labH=label?26*k:0,bh=lines.length*size*1.2+24*k;
-  rbb("tp",x,y,bw,labH+bh);ctx.globalAlpha=(a)*OPA;
-  if(label){ctx.fillStyle=s.acc;ctx.fillRect(x,y,labW,labH);ctx.fillStyle=s.accFg;ctx.textAlign="left";ctx.textBaseline="middle";ctx.fillText(label.toUpperCase(),x+12*k,y+labH/2+1*k);}
-  ctx.fillStyle=s.bg;ctx.fillRect(x,y+labH,bw,bh);ctx.fillStyle=s.acc;ctx.fillRect(x,y+labH,6*k,bh);
-  ctx.font=oFontC("topic",700,size,s.fam);ctx.fillStyle=s.fg;ctx.textAlign="left";ctx.textBaseline="middle";
-  lines.forEach((l,i)=>ctx.fillText(l,x+22*k,y+labH+12*k+size*1.2*(i+.5)));
-  ctx.globalAlpha=1;
-}
-function drawPointsBox(ctx,W,H,k,bottom,a,s){
-  const {items,header,i}=ptItems();if(!items.length)return bottom;
-  const maxW=W*.6,pad=18*k,mode=$("#ptMode").value;
-  let size=28*k,rows;
-  const layout=()=>{ctx.font=oFontC("topic",600,size,s.fam);rows=items.map(([j,p])=>({j,lines:wrapLines(ctx,(mode==="one"?"":"•  ")+p,maxW-pad*2)}));
-    return rows.reduce((n,r)=>n+r.lines.length,0)*size*1.25+(rows.length-1)*6*k;};
-  let bodyH=layout();while(bodyH>H*.42&&size>17*k){size-=2*k;bodyH=layout();}
-  const hh=30*k,bh=bodyH+pad*2,y=bottom-hh-bh,x=60*k-(1-a)*40*k;
-  const widest=Math.max(...rows.flatMap(r=>r.lines.map(l=>ctx.measureText(l).width)));
-  ctx.font=oFontC("topic",600,16*k,s.fam);const hw=ctx.measureText(header.toUpperCase()).width+28*k;
-  const bw=Math.min(maxW,Math.max(widest+pad*2+6*k,hw));
-  rbb("pt",x,y,Math.max(bw,hw),hh+bh);ctx.globalAlpha=(a)*OPA;
-  ctx.fillStyle=s.acc;ctx.fillRect(x,y,Math.max(hw,120*k),hh);ctx.fillStyle=s.accFg;ctx.textAlign="left";ctx.textBaseline="middle";ctx.fillText(header.toUpperCase(),x+14*k,y+hh/2+1*k);
-  ctx.fillStyle=s.bg;ctx.fillRect(x,y+hh,bw,bh);ctx.fillStyle=s.acc;ctx.fillRect(x,y+hh,6*k,bh);
-  ctx.font=oFontC("topic",600,size,s.fam);let ty=y+hh+pad;
-  const fresh=Math.min(1,(now()-OV.pt.changed)/400);
-  rows.forEach(r=>{
-    const newest=r.j===i;ctx.globalAlpha=(a*(mode==="build"&&!newest?.72:1)*(newest?fresh:1))*OPA;ctx.fillStyle=s.fg;
-    r.lines.forEach(l=>{ctx.fillText(l,x+pad+6*k,ty+size*.62);ty+=size*1.25;});ty+=6*k;
-  });
-  ctx.globalAlpha=1;return y;
-}
 function drawBar(ctx,W,H,k,y,ba){
   const sl=S.live?S.slides[S.slide]:OV.bar.last;if(S.live)OV.bar.last=sl;
   const bs=barStyle(),pad=28*k,maxW=W-pad*2-8*k;
@@ -2894,32 +2879,190 @@ function drawBar(ctx,W,H,k,y,ba){
   if(!S.live&&ba<=0)OV.bar.last=null;
   return top;
 }
-function drawTicker(ctx,W,H,k,t,tkA){
-  const tkH=40*k,text=$("#tkText").value+"     •     ";
-  rbb("tk",0,H-tkH,W,tkH);
-  ctx.globalAlpha=tkA*OPA;ctx.fillStyle="#f2b134";ctx.fillRect(0,H-tkH*tkA,W,tkH);
-  ctx.font=ftpl("ticker",'600 {s}px "Barlow", system-ui, sans-serif').replace("{s}",22*k|0);ctx.fillStyle="#1a1200";ctx.textBaseline="middle";ctx.textAlign="left";
-  const tw=ctx.measureText(text).width||1;const off=(t*0.09*k)%tw;
-  for(let x=-off;x<W;x+=tw)ctx.fillText(text,x,H-tkH*tkA+tkH/2);
-  ctx.globalAlpha=1;
-}
 function drawOverlays(ctx,W,H,t){
   const k=W/1280,s=sty();
   drawGfx(ctx,W,H,false);
   const barOn=!!(S.live&&$("#optBar").checked&&byId(programId)?.type!=="scripture"&&!S.slides[S.slide]?.missing);
   if(barOn!==OV.bar.on){OV.bar.on=barOn;OV.bar.t=now();}
   for(const key of LAY_ORDER)BB[key]=null;
-  const ba=ovAlpha(OV.bar),tkA=ovAlpha(OV.tk),tkH=40*k;
-  let y=H-(tkA>0?tkH*tkA:0);
+  const ba=ovAlpha(OV.bar),tkA=ovAlpha(OV.tk),tkH=ovsTkH(k);
+  let y=H-(tkA>0&&OVC.tk.pos!=="top"?tkH*tkA:0);
   const lya=ovAlpha(OV.ly);if(lya>0)y=xf(ctx,"ly",W,H,()=>drawLyricsBox(ctx,W,H,k,y,lya,s));
   if(ba>0&&(S.live||OV.bar.last))y=xf(ctx,"bar",W,H,()=>drawBar(ctx,W,H,k,y,ba));
   const gap=16*k;
   const pa=ovAlpha(OV.pt);if(pa>0){const yy=y;y=xf(ctx,"pt",W,H,()=>drawPointsBox(ctx,W,H,k,yy-gap*2,pa,s));}
-  if(NM.drawId&&(OV.lt.on||now()-OV.lt.t<NM_DUR))xf(ctx,"lt",W,H,()=>nmDraw(ctx,W,H));
-  const ta=ovAlpha(OV.tp);if(ta>0)xf(ctx,"tp",W,H,()=>drawTopic(ctx,W,k,ta,s));
+  if(NM.drawId&&(OV.lt.on||now()-OV.lt.t<NM_DUR)){const yy=y;y=xf(ctx,"lt",W,H,()=>nmDraw(ctx,W,H,yy-gap*(pa>0?1:2.5)));}
+  const ta=ovAlpha(OV.tp);if(ta>0)xf(ctx,"tp",W,H,()=>drawTopic(ctx,W,H,k,ta,s));
   if(tkA>0)xf(ctx,"tk",W,H,()=>drawTicker(ctx,W,H,k,t,tkA));
   ctx.globalAlpha=1;OPA=1;
 }
+
+
+/* ---------- ten looks for Topic, Points and Ticker, each with colours, size, position and animation ---------- */
+const OVS_THEMES=[
+  {n:"Classic",bg:"#0a0e14",acc:"#f2b134",txt:"#ffffff",lab:"#1a1200",shape:"stripe",anim:"slide"},
+  {n:"Broadcast",bg:"#ffffff",acc:"#c8102e",txt:"#0b1220",lab:"#ffffff",shape:"tag",anim:"wipe"},
+  {n:"Glass",bg:"#ffffff",acc:"#ffffff",txt:"#ffffff",lab:"#0b1220",shape:"glass",anim:"rise"},
+  {n:"Gold ribbon",bg:"#f2b134",acc:"#0b1220",txt:"#1a1200",lab:"#f2b134",shape:"slant",anim:"wipe"},
+  {n:"Minimal",bg:"#000000",acc:"#f2b134",txt:"#ffffff",lab:"#f2b134",shape:"none",anim:"fade"},
+  {n:"Royal",bg:"#4a1470",acc:"#f2d27a",txt:"#ffffff",lab:"#2a0b40",shape:"slant",serif:true,anim:"wipe"},
+  {n:"Pill",bg:"#101826",acc:"#f2b134",txt:"#ffffff",lab:"#1a1200",shape:"pill",anim:"zoom"},
+  {n:"Split block",bg:"#0b1220",acc:"#1e6fd9",txt:"#ffffff",lab:"#ffffff",shape:"split",anim:"slide"},
+  {n:"Neon",bg:"#05060a",acc:"#29e3ff",txt:"#ffffff",lab:"#05060a",shape:"neon",anim:"fade"},
+  {n:"Paper",bg:"#f7f1e3",acc:"#8b5a2b",txt:"#2a1d10",lab:"#f7f1e3",shape:"paper",serif:true,anim:"drop"}];
+const OVS_KINDS={tp:"Topic",pt:"Points",tk:"Ticker"};
+const OVS_DEF={st:0,size:100,anim:"style",spot:-1,col:{},pos:"bottom",speed:100,label:""};
+let OVC=store.get("ovStyles",{});for(const k of Object.keys(OVS_KINDS))OVC[k]={...OVS_DEF,...(OVC[k]||{}),col:{...((OVC[k]||{}).col||{})}};
+const ovcSave=()=>{clearTimeout(ovcSave.t);ovcSave.t=setTimeout(()=>store.set("ovStyles",OVC),250);};
+let ovThumb=false;   // drawing a preview: do not move the drag boxes
+// colours of a look; Classic follows the Style tab (and the gold ticker) unless changed here
+function ovsCol(kind,st){
+  const T=OVS_THEMES[st],s=sty();let base={bg:T.bg,acc:T.acc,txt:T.txt,lab:T.lab};
+  if(st===0)base=kind==="tk"?{bg:"#f2b134",acc:"#0b1220",txt:"#1a1200",lab:"#f2b134"}:{bg:$("#stBg").value,acc:s.acc,txt:s.fg,lab:s.accFg};
+  return {...base,...(OVC[kind].col[st]||{})};
+}
+function ovsFam(T,s){return T.serif?"Lora":s.fam;}
+function ovsBgA(kind,st){return st===0&&kind!=="tk"?$("#stOpacity").value/100:st===2?.16:st===8?.88:1;}
+function ovsShape(ctx,T,c,x,y,w,h,k,kind,st){
+  const bg=hexA(c.bg,ovsBgA(kind,st));ctx.save();
+  switch(T.shape){
+    case "stripe":ctx.fillStyle=bg;ctx.fillRect(x,y,w,h);ctx.fillStyle=c.acc;ctx.fillRect(x,y,6*k,h);break;
+    case "tag":ctx.fillStyle=bg;ctx.fillRect(x,y,w,h);ctx.fillStyle=c.acc;ctx.fillRect(x,y,8*k,h);break;
+    case "glass":ctx.shadowColor="rgba(0,0,0,.4)";ctx.shadowBlur=24*k;ctx.shadowOffsetY=8*k;ctx.fillStyle=bg;nmRRect(ctx,x,y,w,h,14*k);ctx.fill();ctx.shadowColor="transparent";ctx.strokeStyle=hexA(c.acc,.45);ctx.lineWidth=1.5*k;ctx.stroke();break;
+    case "slant":ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+w+h*.3,y);ctx.lineTo(x+w,y+h);ctx.lineTo(x,y+h);ctx.closePath();ctx.fillStyle=bg;ctx.fill();ctx.fillStyle=c.acc;ctx.fillRect(x,y+h-3*k,w,3*k);break;
+    case "none":ctx.fillStyle=c.acc;ctx.fillRect(x,y+h-3*k,Math.min(w,160*k),3*k);break;
+    case "pill":ctx.fillStyle=bg;nmRRect(ctx,x,y,w,h,Math.min(h/2,40*k));ctx.fill();break;
+    case "split":ctx.fillStyle=bg;ctx.fillRect(x,y,w,h);break;
+    case "neon":ctx.fillStyle=bg;nmRRect(ctx,x,y,w,h,6*k);ctx.fill();ctx.shadowColor=c.acc;ctx.shadowBlur=16*k;ctx.strokeStyle=c.acc;ctx.lineWidth=2.5*k;ctx.stroke();break;
+    case "paper":ctx.shadowColor="rgba(0,0,0,.45)";ctx.shadowBlur=18*k;ctx.shadowOffsetY=6*k;ctx.fillStyle=bg;ctx.fillRect(x,y,w,h);ctx.shadowColor="transparent";ctx.fillStyle=c.acc;ctx.fillRect(x,y,w,5*k);break;
+  }
+  ctx.restore();
+}
+// a label (topic label, points header, ticker label): a filled block for most looks, plain coloured words for the light ones
+const ovsLabelBlock=T=>!["none","glass","neon"].includes(T.shape);
+function ovsLabel(ctx,T,c,x,y,w,h,text,font,k){
+  ctx.save();ctx.font=font;ctx.textBaseline="middle";ctx.textAlign="left";
+  if(ovsLabelBlock(T)){ctx.fillStyle=c.acc;if(T.shape==="pill"){nmRRect(ctx,x,y,w,h,h/2);ctx.fill();}else if(T.shape==="slant"){ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+w+h*.3,y);ctx.lineTo(x+w,y+h);ctx.lineTo(x,y+h);ctx.fill();}else ctx.fillRect(x,y,w,h);ctx.fillStyle=c.lab;}
+  else ctx.fillStyle=c.acc;
+  nmSpace(ctx,1.5*k);ctx.fillText(text,x+(ovsLabelBlock(T)?12*k:0),y+h/2+1*k);nmSpace(ctx,0);ctx.restore();
+}
+function ovsTxtShadow(ctx,T,k){if(T.shape==="none"||T.shape==="glass"){ctx.shadowColor="rgba(0,0,0,.75)";ctx.shadowBlur=10*k;ctx.shadowOffsetY=2*k;}}
+// in / out animation around a box
+function ovsAnim(ctx,kind,T,p,x,y,w,h,k,fn){
+  const type=OVC[kind].anim==="style"?T.anim:OVC[kind].anim,q=nmEase(p);if(q<=0)return;
+  ctx.save();
+  if(type==="slide"){ctx.globalAlpha*=q;ctx.translate(-(1-q)*40*k,0);}
+  else if(type==="wipe"){ctx.globalAlpha*=Math.min(1,q*2);ctx.beginPath();ctx.rect(x-20*k,y-40*k,(w+80*k)*q,h+80*k);ctx.clip();}
+  else if(type==="rise"){ctx.globalAlpha*=q;ctx.translate(0,(1-q)*30*k);}
+  else if(type==="drop"){ctx.globalAlpha*=q;ctx.translate(0,-(1-q)*30*k);}
+  else if(type==="zoom"){ctx.globalAlpha*=q;ctx.translate(x+w/2,y+h/2);ctx.scale(.85+.15*q,.85+.15*q);ctx.translate(-x-w/2,-y-h/2);}
+  else ctx.globalAlpha*=q;
+  fn();ctx.restore();
+}
+function ovsSpot(kind,W,H,w,h,k,defX,defY){
+  const sp=OVC[kind].spot;if(sp<0)return [defX,defY];const col=sp%3,row=Math.floor(sp/3),mx=40*k,my=34*k;
+  return [col===0?mx:col===1?(W-w)/2:W-mx-w,row===0?Math.max(my,GOCC.tl+14*k):row===1?(H-h)/2:H-my-h-(OV.tk.on&&OVC.tk.pos!=="top"?40*k*OVC.tk.size/100:0)];
+}
+function drawTopic(ctx,W,H,k,a,s,st){
+  const topic=$("#tpText").value.trim();if(!topic)return;const label=$("#tpLabel").value.trim();
+  st=st??OVC.tp.st;const T=OVS_THEMES[st],c=ovsCol("tp",st),z=OVC.tp.size/100,fam=ovsFam(T,s),kk=k*z;
+  const maxW=W*.56;let size=30*kk;ctx.font=oFontC("topic",700,size,fam);let lines=wrapLines(ctx,caps(topic,fam),maxW);
+  if(lines.length>2){size=24*kk;ctx.font=oFontC("topic",700,size,fam);lines=wrapLines(ctx,caps(topic,fam),maxW).slice(0,3);}
+  const lw=Math.max(...lines.map(l=>ctx.measureText(l).width)),lf=oFontC("topic",600,15*kk,fam);ctx.font=lf;nmSpace(ctx,1.5*k);
+  const labTxt=label.toUpperCase(),labW=label?ctx.measureText(labTxt).width+(ovsLabelBlock(T)?24*kk:0):0;nmSpace(ctx,0);
+  const split=T.shape==="split",block=ovsLabelBlock(T),labH=label?(block?26*kk:22*kk):0,padL=(T.shape==="pill"?28:22)*kk;
+  const textH=lines.length*size*1.2+24*kk,bw=split?lw+40*kk:Math.max(lw+padL+18*kk,block?labW:labW+padL+18*kk),bh=split?Math.max(textH,labH+10*kk):(block?textH:textH+labH);
+  const totalW=split&&label?labW+bw:bw,totalH=split?bh:(block?labH+bh:bh);
+  const [x,y0]=ovsSpot("tp",W,H,totalW,totalH,k,40*k,Math.max(34*k,GOCC.tl+14*k));const y=y0;
+  if(!ovThumb)rbb("tp",x,y,totalW,totalH);
+  ovsAnim(ctx,"tp",T,a,x,y,totalW,totalH,k,()=>{ctx.globalAlpha*=OPA;
+    if(split){if(label)ovsLabel(ctx,T,c,x,y,labW,bh,labTxt,lf,kk);ovsShape(ctx,T,c,x+labW,y,bw,bh,k,"tp",st);}
+    else if(block){if(label)ovsLabel(ctx,T,c,x,y,labW,labH,labTxt,lf,kk);ovsShape(ctx,T,c,x,y+labH,bw,bh,k,"tp",st);}
+    else{ovsShape(ctx,T,c,x,y,bw,bh,k,"tp",st);if(label)ovsLabel(ctx,T,c,x+padL,y+10*kk,labW,labH,labTxt,lf,kk);}
+    ctx.font=oFontC("topic",700,size,fam);ctx.fillStyle=c.txt;ctx.textAlign="left";ctx.textBaseline="middle";ovsTxtShadow(ctx,T,k);
+    const tx=split?x+labW+20*kk:x+padL,ty=split?y+(bh-lines.length*size*1.2)/2:block?y+labH+12*kk:y+labH+12*kk+4*kk;
+    lines.forEach((l,i)=>ctx.fillText(l,tx,ty+size*1.2*(i+.5)));
+  });
+  ctx.globalAlpha=1;
+}
+function drawPointsBox(ctx,W,H,k,bottom,a,s,st){
+  const {items,header,i}=ptItems();if(!items.length)return bottom;
+  st=st??OVC.pt.st;const T=OVS_THEMES[st],c=ovsCol("pt",st),z=OVC.pt.size/100,fam=ovsFam(T,s),kk=k*z;
+  const maxW=W*.6*Math.min(1.3,z),pad=18*kk,mode=$("#ptMode").value;
+  let size=28*kk,rows;
+  const layout=()=>{ctx.font=oFontC("topic",600,size,fam);rows=items.map(([j,p])=>({j,lines:wrapLines(ctx,(mode==="one"?"":"•  ")+p,maxW-pad*2)}));
+    return rows.reduce((n,r)=>n+r.lines.length,0)*size*1.25+(rows.length-1)*6*kk;};
+  let bodyH=layout();while(bodyH>H*.42&&size>17*kk){size-=2*kk;bodyH=layout();}
+  const widest=Math.max(...rows.flatMap(r=>r.lines.map(l=>ctx.measureText(l).width)));
+  const hf=oFontC("topic",600,16*kk,fam);ctx.font=hf;nmSpace(ctx,1.5*k);const hw=ctx.measureText(header.toUpperCase()).width+28*kk;nmSpace(ctx,0);
+  const block=ovsLabelBlock(T),hh=30*kk,padL=(T.shape==="pill"?26:pad/kk+6)*kk;
+  const bw=Math.min(maxW,Math.max(widest+padL+pad,block?hw:hw+padL)),bh=bodyH+pad*2+(block?0:hh),totalH=(block?hh:0)+bh,totalW=Math.max(bw,block?Math.max(hw,120*kk):bw);
+  const [x,y]=ovsSpot("pt",W,H,totalW,totalH,k,60*k,bottom-totalH);
+  if(!ovThumb)rbb("pt",x,y,totalW,totalH);
+  ovsAnim(ctx,"pt",T,a,x,y,totalW,totalH,k,()=>{ctx.globalAlpha*=OPA;
+    if(block){ovsLabel(ctx,T,c,x,y,Math.max(hw,120*kk),hh,header.toUpperCase(),hf,kk);ovsShape(ctx,T,c,x,y+hh,bw,bh,k,"pt",st);}
+    else{ovsShape(ctx,T,c,x,y,bw,bh,k,"pt",st);ovsLabel(ctx,T,c,x+padL,y+8*kk,hw,hh-8*kk,header.toUpperCase(),hf,kk);}
+    ctx.font=oFontC("topic",600,size,fam);ctx.textAlign="left";ctx.textBaseline="middle";ovsTxtShadow(ctx,T,k);let ty=y+(block?hh:hh)+pad;
+    const fresh=Math.min(1,(now()-OV.pt.changed)/400),ga=ctx.globalAlpha;
+    rows.forEach(r=>{const newest=r.j===i;ctx.globalAlpha=ga*(mode==="build"&&!newest?.72:1)*(newest?fresh:1);ctx.fillStyle=c.txt;
+      r.lines.forEach(l=>{ctx.fillText(l,x+padL,ty+size*.62);ty+=size*1.25;});ty+=6*kk;});
+  });
+  ctx.globalAlpha=1;return y;
+}
+const ovsTkH=k=>40*k*OVC.tk.size/100;
+function drawTicker(ctx,W,H,k,t,tkA,st){
+  st=st??OVC.tk.st;const T=OVS_THEMES[st],c=ovsCol("tk",st),kk=k*OVC.tk.size/100,tkH=ovsTkH(k),top=OVC.tk.pos==="top";
+  const text=$("#tkText").value+"     •     ",label=(OVC.tk.label||"").trim().toUpperCase();
+  const inset=T.shape==="pill"||T.shape==="neon"||T.shape==="glass"?16*k:0,x=inset,w=W-inset*2,y=top?inset:H-tkH-inset;
+  if(!ovThumb)rbb("tk",0,y,W,tkH);
+  const p=nmEase(tkA),dy=(1-p)*(tkH+inset)*(top?-1:1);
+  ctx.save();ctx.globalAlpha=Math.min(1,p*1.5)*OPA;ctx.translate(0,dy);
+  ovsShape(ctx,T,c,x,y,w,tkH,k,"tk",st);
+  const lf=ftpl("ticker",'700 {s}px "Barlow", system-ui, sans-serif').replace("{s}",(17*kk)|0);ctx.font=lf;nmSpace(ctx,1.5*k);
+  const lw=label?ctx.measureText(label).width+32*kk:0;nmSpace(ctx,0);
+  if(label){ctx.save();const L={...T};let lc=c;if(!ovsLabelBlock(T)){L.shape="tag";const n=parseInt(c.acc.slice(1),16)||0,lum=(.299*(n>>16&255)+.587*(n>>8&255)+.114*(n&255));lc={...c,lab:lum>150?"#0b1220":"#ffffff"};}ovsLabel(ctx,L,lc,x,y,lw,tkH,label,lf,kk);ctx.restore();}
+  ctx.save();ctx.beginPath();ctx.rect(x+lw+(label?14*kk:0),y,w-lw-(label?14*kk:0),tkH);ctx.clip();
+  ctx.font=ftpl("ticker",(T.serif?'italic 600 {s}px "Lora", Georgia, serif':'600 {s}px "Barlow", system-ui, sans-serif')).replace("{s}",(22*kk)|0);ctx.fillStyle=c.txt;ctx.textBaseline="middle";ctx.textAlign="left";ovsTxtShadow(ctx,T,k);
+  const tw=ctx.measureText(text).width||1,off=(t*0.09*k*OVC.tk.speed/100)%tw,x0=x+lw+(label?14*kk:0);
+  for(let xx=x0-off;xx<x+w;xx+=tw)ctx.fillText(text,xx,y+tkH/2+1*k);
+  ctx.restore();ctx.restore();ctx.globalAlpha=1;
+}
+/* the Look editor inside the Topic, Points and Ticker tabs */
+function ovsThumbDraw(kind,st,cv){
+  const x=cv.getContext("2d"),W=cv.width,H=cv.height,k=W/1280;
+  const g=x.createLinearGradient(0,0,W,H);g.addColorStop(0,"#3b4a5e");g.addColorStop(1,"#121820");x.fillStyle=g;x.fillRect(0,0,W,H);
+  x.fillStyle="rgba(255,255,255,.06)";for(let i=0;i<6;i++)x.fillRect(i*W/6,0,1,H);
+  ovThumb=true;const keep=OPA;OPA=1;
+  try{if(kind==="tp")drawTopic(x,W,H,k,1,sty(),st);else if(kind==="pt")drawPointsBox(x,W,H,k,H-30*k,1,sty(),st);else drawTicker(x,W,H,k,now(),1,st);}catch(e){console.warn(e);}
+  ovThumb=false;OPA=keep;
+}
+function ovsUi(kind){
+  const box=$(`.ovlook[data-kind="${kind}"]`);if(!box||box.closest("[hidden]"))return;const C=OVC[kind];
+  if(!box.children.length){
+    box.innerHTML=`<div class="fxsec">Look</div><div class="ovsgrid"></div>
+      <div class="line nmcol"><span class="k">Colours for <b class="cfor"></b>:</span><label>Background <input type="color" data-c="bg"></label><label>Accent <input type="color" data-c="acc"></label><label>Text <input type="color" data-c="txt"></label><label>Label text <input type="color" data-c="lab"></label><button class="btn sm" data-a="colreset" type="button">Reset</button></div>
+      <div class="ovsrow"><span class="k">Size</span><input type="range" data-f="size" min="60" max="180" step="5"><output></output>
+      ${kind==="tk"?'<span class="k">Speed</span><input type="range" data-f="speed" min="30" max="250" step="10"><output></output>':""}</div>
+      <div class="line"><div class="field grow"><span>Animation in and out</span><select data-f="anim"><option value="style">The look's own</option><option value="slide">Slide</option><option value="wipe">Wipe</option><option value="rise">Rise</option><option value="drop">Drop</option><option value="zoom">Zoom</option><option value="fade">Fade</option></select></div>
+      ${kind==="tk"?'<div class="field" style="width:140px"><span>Place</span><select data-f="pos"><option value="bottom">Bottom</option><option value="top">Top</option></select></div><div class="field grow"><span>Label (optional)</span><input data-f="label" placeholder="e.g. ANNOUNCEMENTS"></div>':
+        '<div class="field"><span>Place</span><div class="line" style="margin:0;gap:8px"><div class="nmspot ovspot">'+[0,1,2,3,4,5,6,7,8].map(i=>`<button type="button" data-s="${i}"></button>`).join("")+'</div><button class="btn sm" data-a="spotdef" type="button">Usual place</button></div></div>'}</div>`;
+    const grid=box.querySelector(".ovsgrid");
+    OVS_THEMES.forEach((T,i)=>{const b=document.createElement("button");b.type="button";b.className="nmst";b.dataset.s=i;b.innerHTML='<canvas width="320" height="180"></canvas><span></span>';b.querySelector("span").textContent=(i+1)+" · "+T.n;
+      b.onclick=()=>{C.st=i;ovcSave();ovsUi(kind);};grid.appendChild(b);});
+    box.querySelectorAll("input[type=color]").forEach(inp=>inp.addEventListener("input",()=>{C.col[C.st]={...(C.col[C.st]||{}),[inp.dataset.c]:inp.value};ovcSave();ovsThumbs(kind);}));
+    box.querySelector('[data-a="colreset"]').onclick=()=>{delete C.col[C.st];ovcSave();ovsUi(kind);};
+    box.querySelectorAll("[data-f]").forEach(el=>{const f=el.dataset.f,ev=el.tagName==="SELECT"?"change":"input";el.addEventListener(ev,()=>{C[f]=el.type==="range"?+el.value:el.value;ovcSave();ovsUi(kind);});});
+    box.querySelectorAll(".ovspot button").forEach(b=>b.onclick=()=>{C.spot=+b.dataset.s;LAY[kind]={...LAY_DEF,...(LAY[kind]||{}),dx:0,dy:0};store.set("layout",LAY);ovcSave();ovsUi(kind);});
+    const sd=box.querySelector('[data-a="spotdef"]');if(sd)sd.onclick=()=>{C.spot=-1;LAY[kind]={...LAY_DEF,...(LAY[kind]||{}),dx:0,dy:0};store.set("layout",LAY);ovcSave();ovsUi(kind);};
+  }
+  const col=ovsCol(kind,C.st);box.querySelector(".cfor").textContent=OVS_THEMES[C.st].n;box.querySelectorAll("input[type=color]").forEach(i=>i.value=col[i.dataset.c]);
+  box.querySelectorAll("[data-f]").forEach(el=>{const f=el.dataset.f;if(document.activeElement!==el)el.value=C[f];if(el.type==="range")setTxt(el.nextElementSibling,C[f]+"%");});
+  box.querySelectorAll(".ovspot button").forEach(b=>b.classList.toggle("cur",+b.dataset.s===C.spot));
+  ovsThumbs(kind);
+}
+function ovsThumbs(kind){const box=$(`.ovlook[data-kind="${kind}"]`);if(!box)return;box.querySelectorAll(".ovsgrid .nmst").forEach(b=>{b.classList.toggle("cur",+b.dataset.s===OVC[kind].st);ovsThumbDraw(kind,+b.dataset.s,b.querySelector("canvas"));});}
+$$('.subtabs [data-ov]').forEach(b=>b.addEventListener("click",()=>{const kk={topic:"tp",points:"pt",ticker:"tk"}[b.dataset.ov];if(kk)setTimeout(()=>ovsUi(kk),0);}));
+["#tpText","#tpLabel","#ptText","#ptMode","#tkText"].forEach(id=>$(id).addEventListener("input",()=>{for(const k of ["tp","pt","tk"])if(!$(`.ovlook[data-kind="${k}"]`)?.closest("[hidden]"))ovsThumbs(k);}));
 
 /* ---------- Now ministering: a list of ministers, each shown with an animated card in one of six styles ---------- */
 const NM_STY={
@@ -3030,16 +3173,18 @@ function nmPlace(st,W,H,cw,ch,u){
   return [col===0?mx:col===1?(W-cw)/2:W-mx-cw,row===0?70*u:row===1?(H-ch)/2:H-my-ch];
 }
 // the card on the program (or projector): animates in when shown, out when hidden
-function nmDraw(ctx,W,H){
-  const m=nmById(NM.drawId);if(!m)return;
-  const el=Math.min(1,(now()-OV.lt.t)/NM_DUR),p=OV.lt.on?el:1-el;if(p<=0)return;
-  const st=nmStyleOf(m),u=W/1920,[cw,ch]=nmCard(ctx,m,st,u,1,true),[x,y]=nmPlace(st,W,H,cw,ch,u);
+function nmDraw(ctx,W,H,bottom){
+  const m=nmById(NM.drawId);if(!m)return bottom;
+  const el=Math.min(1,(now()-OV.lt.t)/NM_DUR),p=OV.lt.on?el:1-el;if(p<=0)return bottom;
+  const st=nmStyleOf(m),u=W/1920,[cw,ch]=nmCard(ctx,m,st,u,1,true);let [x,y]=nmPlace(st,W,H,cw,ch,u);
+  // on the bottom row, sit above the ticker, lyrics, scripture bar and points
+  const spot=NMS.spot>=0?NMS.spot:NM_STY[st].spot;if(bottom!==undefined&&spot>=6)y=Math.min(y,bottom-ch);
   rbb("lt",x,y,cw,ch);
   ctx.save();ctx.globalAlpha=OPA;ctx.translate(x,y);
   if(NMS.anim==="fade"){ctx.globalAlpha*=nmEase(p);nmCard(ctx,m,st,u,1);}
   else if(NMS.anim==="zoom"){const q=nmEase(p);ctx.globalAlpha*=q;ctx.translate(cw/2,ch/2);ctx.scale(.8+.2*q,.8+.2*q);ctx.translate(-cw/2,-ch/2);nmCard(ctx,m,st,u,1);}
   else nmCard(ctx,m,st,u,p);
-  ctx.restore();ctx.globalAlpha=1;
+  ctx.restore();ctx.globalAlpha=1;return y;
 }
 const nmBusy=()=>OV.lt.on||now()-OV.lt.t<NM_DUR+50;
 // show minister i (hiding whoever is on first); show the same one again to hide
@@ -3055,6 +3200,56 @@ function nmHide(){clearTimeout(NM.swapT);clearTimeout(NM.hideT);if(!OV.lt.on)ret
   const i=NMS.list.findIndex(m=>m.id===NM.drawId);if(i>=0&&i===NM.ptr&&NMS.list.length>1)NM.ptr=(i+1)%NMS.list.length;ovButtons();nmRenderList();RM.lastState="";}
 function nmToggle(){if(OV.lt.on){nmHide();return;}if(!NMS.list.length){toast("Add the people ministering today first (Overlays → Now ministering).");openDrawer("overlays");nmTab();return;}nmShow(Math.min(NM.ptr,NMS.list.length-1));}
 function nmStep(d){const n=NMS.list.length;if(!n)return;let i;if(OV.lt.on){const c=NMS.list.findIndex(m=>m.id===NM.drawId);i=c<0?0:c+d;}else i=d>0?NM.ptr:NM.ptr-1;nmShow(((i%n)+n)%n);}
+/* what is on the program right now, under preview and program: lit when on, grey when off */
+const OA={gone:new Map()};
+function onAirList(){
+  const L=S.live,lyr=curLyric(),pts=points(),nmM=nmById(NM.drawId)||NMS.list[NM.ptr],out=[];
+  out.push({k:"nm",t:"Now ministering"+(OV.lt.on&&nmM?": "+nmM.name:""),on:OV.lt.on,f:()=>nmToggle()});
+  out.push({k:"tp",t:"Topic"+(OV.tp.on?": "+$("#tpText").value.trim():""),on:OV.tp.on,f:()=>toggleOv("tp")});
+  out.push({k:"pt",t:"Points"+(OV.pt.on&&pts.length?` ${Math.min(OV.pt.idx+1,pts.length)}/${pts.length}`:""),on:OV.pt.on,f:()=>toggleOv("pt")});
+  out.push({k:"tk",t:"Ticker",on:OV.tk.on,f:()=>toggleOv("tk")});
+  out.push({k:"ly",t:"Lyrics"+(OV.ly.on&&LY.song?": "+LY.song.title+(lyr&&lyr.label?" · "+lyr.label:""):""),on:OV.ly.on,f:()=>toggleOv("ly")});
+  out.push({k:"vs",t:"Verse"+(L?": "+Bible.label(L.bi,L.c,L.vs,L.ve):""),on:!!L,f:()=>{if(S.live)clearLive();else toast("Pick or say a verse to put it on screen.",2500);}});
+  try{gfx.forEach((g,i)=>{if(!g.has)return;const on=!!gfxRt[i].on,key="g"+i;
+    if(on){clearTimeout(OA.gone.get(key));OA.gone.set(key,0);}
+    else if(OA.gone.has(key)){if(!OA.gone.get(key))OA.gone.set(key,setTimeout(()=>{OA.gone.delete(key);},4000));}else return;
+    out.push({k:key,t:g.name||"Graphic "+(i+1),on,f:()=>gfxToggle(i),extra:true});});}catch{}
+  if(live.state==="live"&&live.standby)out.push({k:"sb",t:"Standby picture (stream)",on:true,gold:true,f:()=>$("#btnStandby").click()});
+  if($("#streamSrc").value!=="program"){const inp=byId(+$("#streamSrc").value);if(inp)out.push({k:"sf",t:"Stream shows: "+inp.name,on:true,gold:true,f:()=>sfSet("program")});}
+  return out;
+}
+function renderOnAir(){
+  const box=$("#onAir");if(!box)return;const list=onAirList(),sig=list.map(x=>x.k+(x.on?1:0)+x.t).join("|");if(box._sig===sig)return;box._sig=sig;
+  [...box.querySelectorAll(".oachip")].forEach(c=>c.remove());
+  for(const x of list){const b=document.createElement("button");b.type="button";b.className="oachip"+(x.on?" on":"")+(x.gold?" gold":"")+(x.extra&&!x.on?" gone":"");
+    b.innerHTML="<i></i><span></span>";b.querySelector("span").textContent=x.t;b.title=x.on?"On the program: click to take it off":"Off: click to show it";b.onclick=()=>{x.f();box._sig="";setTimeout(renderOnAir,30);};box.appendChild(b);}
+}
+setInterval(renderOnAir,250);   // a graphic switched off stays grey for 4 seconds, then leaves the list
+/* top bar: this computer's internet speed (from the helper) and the battery */
+const NET={last:null,up:0,dn:0,fail:0};
+const fmtRate=bps=>{const b=bps*8;return b>=1e6?(b/1e6).toFixed(b>=1e7?0:1)+" Mb/s":b>=1e3?Math.round(b/1e3)+" kb/s":Math.round(b)+" b/s";};
+async function netTick(){
+  if(NET.fail>5)return;
+  let j=null;for(const base of [recH.base||"",helperHttp()]){try{const r=await fetch(base+"/net",{cache:"no-store"});if(r.ok){j=await r.json();break;}}catch{}}
+  if(!j||j.rx==null){NET.fail++;if(NET.fail>5)$("#netPill").hidden=true;return;}NET.fail=0;
+  const L=NET.last;NET.last=j;if(!L||j.at<=L.at)return;const sec=(j.at-L.at)/1000;
+  NET.up=Math.max(0,(j.tx-L.tx)/sec);NET.dn=Math.max(0,(j.rx-L.rx)/sec);
+  const p=$("#netPill");p.hidden=false;setTxt(p.querySelector(".up"),"↑ "+fmtRate(NET.up));setTxt(p.querySelector(".dn"),"↓ "+fmtRate(NET.dn));
+  // while live: warn when the upload is below what the running streams need
+  const on=live.state==="live"?Object.keys(live.ds).filter(id=>dState(id)==="live"||dState(id)==="retrying").length:0,need=on*(streamKbps()+(+$("#streamAk").value||160))*1000/8;
+  const ratio=need?NET.up/need:1;p.classList.toggle("slow",!!need&&ratio<.6);p.classList.toggle("busy",!!need&&ratio>=.6&&ratio<.9);
+  p.title=`This computer's internet right now: upload ${fmtRate(NET.up)}, download ${fmtRate(NET.dn)}.`+(need?` The running stream${on>1?"s":""} need about ${fmtRate(need)} of upload.`+(ratio<.9?" The upload is falling behind: lower the stream quality or stop a stream.":""):"");
+}
+setInterval(netTick,2000);setTimeout(netTick,1500);
+(async()=>{try{if(!navigator.getBattery)return;const b=await navigator.getBattery();
+  const show=()=>{const p=$("#batPill"),pc=Math.round(b.level*100);
+    if(b.charging&&pc>=100&&(b.chargingTime===0||b.chargingTime===Infinity)&&b.dischargingTime===Infinity&&!p._seen){p.hidden=true;return;}   // a desktop computer: no battery to show
+    p._seen=true;p.hidden=false;setTxt(p.querySelector("span"),(b.charging?"⚡":"")+pc+"%");p.querySelector(".bat i").style.width=Math.max(2,pc*.16)+"px";
+    p.classList.toggle("low",!b.charging&&pc<20);p.classList.toggle("mid",!b.charging&&pc>=20&&pc<40);
+    const mins=!b.charging&&isFinite(b.dischargingTime)?Math.round(b.dischargingTime/60):0;
+    p.title=`Battery ${pc}%`+(b.charging?", charging":mins?`, about ${mins>=60?Math.floor(mins/60)+" h "+mins%60+" min":mins+" min"} left`:", on battery")+(!b.charging&&pc<20?". Plug in the charger now.":"");
+    if(!b.charging&&pc<20&&!show.warned){show.warned=true;toast(`Battery is at ${pc}%. Plug in the charger so the service isn't interrupted.`,8000);}if(b.charging)show.warned=false;};
+  ["levelchange","chargingchange","dischargingtimechange"].forEach(ev=>b.addEventListener(ev,show));show();}catch{}})();
 function nmTab(){$('.subtabs [data-ov="minister"]')?.click();}
 /* the panel */
 function nmRenderList(){
@@ -4983,14 +5178,15 @@ $("#keyImport").onclick=()=>$("#keyFile").click();
 $("#keyFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;try{const j=JSON.parse(await f.text()),k=j.keys||j;if(typeof k!=="object")throw new Error("not a keys file");
   const ok={};for(const [id,v] of Object.entries(k))if(KEY_ACTIONS.some(a=>a[0]===id)&&Array.isArray(v))ok[id]=v.filter(x=>typeof x==="string").slice(0,2);KEYMAP=ok;keySave();toast("Keys imported.",2500);}catch(err){toast("Import failed: "+err.message,4000);}};
 keyBuild();
-window.TRMWO_DEBUG={get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
+window.TRMWO_DEBUG={get NMS(){return NMS;},NM,OV,nmById,closeDrawer,OVC,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
 
 
 /* ---------- templates ---------- */
 let templates=store.get("templates",{});
 const validRef=r=>r&&Number.isInteger(r.bi)&&r.bi>=0&&r.bi<66&&r.c>0&&r.vs>0;
-function snapshot(){const f={};PERSIST.forEach(id=>{const el=$("#"+id);if(el)f[id]=readField(el);});return {fields:f,ministers:JSON.parse(JSON.stringify(NMS)),queue:queue.map(r=>({bi:r.bi,c:r.c,vs:r.vs,ve:r.ve})),version:translation,song:LY.song?.id||null,timer:tmSections.map(s=>({name:s.name,mins:s.mins})),gfx:gfx.map(g=>({...g})),layout:JSON.parse(JSON.stringify(LAY)),fonts:JSON.parse(JSON.stringify(FCFG)),saved:Date.now()};}
+function snapshot(){const f={};PERSIST.forEach(id=>{const el=$("#"+id);if(el)f[id]=readField(el);});return {fields:f,ministers:JSON.parse(JSON.stringify(NMS)),ovStyles:JSON.parse(JSON.stringify(OVC)),queue:queue.map(r=>({bi:r.bi,c:r.c,vs:r.vs,ve:r.ve})),version:translation,song:LY.song?.id||null,timer:tmSections.map(s=>({name:s.name,mins:s.mins})),gfx:gfx.map(g=>({...g})),layout:JSON.parse(JSON.stringify(LAY)),fonts:JSON.parse(JSON.stringify(FCFG)),saved:Date.now()};}
 function applySnapshot(s){
+  if(s.ovStyles&&typeof s.ovStyles==="object"){for(const k of ["tp","pt","tk"])if(s.ovStyles[k])OVC[k]={...OVS_DEF,...s.ovStyles[k],col:{...(s.ovStyles[k].col||{})}};store.set("ovStyles",OVC);}
   if(s.ministers&&Array.isArray(s.ministers.list)){if(OV.lt.on)nmHide();NMS={...NMS,...JSON.parse(JSON.stringify(s.ministers))};NMS.size={n:74,r:30,s:34,...(NMS.size||{})};NMS.col=NMS.col||{};NM.ptr=0;store.set("ministers",NMS);setTimeout(nmPanel,0);}
   Object.entries(s.fields||{}).forEach(([id,v])=>{if(PERSIST.includes(id))writeField($("#"+id),v);});
   if(Array.isArray(s.queue)){queue=s.queue.filter(validRef);store.set("queue",queue);renderQueue();}

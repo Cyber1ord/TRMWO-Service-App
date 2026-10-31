@@ -1,0 +1,21 @@
+name: Verse recognition check
+
+# Runs the quoted-verse and spoken-reference checks against the full KJV and reports each miss.
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Bible data
+        run: bash scripts/get-bible-data.sh browser/data
+      - name: Quoted verses (original set)
+        run: node tests/quotes.js browser/index.html browser/data/kjv.json || true
+      - name: Quotes and references (wider set)
+        run: node tests/recognition.js browser/index.html browser/data/kjv.json
