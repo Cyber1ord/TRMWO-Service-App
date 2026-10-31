@@ -14,7 +14,7 @@
        (Inno Setup is installed for the current user if it isn't there)
   Downloads are cached in build\downloads, so the next build is quicker.
 #>
-param([string]$Version = "1.15.0")
+param([string]$Version = "1.16.0")
 
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"   # makes Invoke-WebRequest much faster
@@ -214,7 +214,23 @@ $xt = Get-ChildItem $xd -Recurse -Filter *.txt | Select-Object -First 1
 if (-not $xt) { throw "cross_references.txt wasn't found." }
 & $nodeExe.FullName (Join-Path $Root "scripts\make-xrefs.js") $xt.FullName (Join-Path $Dd "xrefs.json")
 if ($LASTEXITCODE -ne 0) { throw "The cross-references couldn't be prepared." }
-Set-Content (Join-Path $Dd "README.txt") "Bible data for TRMWO Service App`r`n`r`nkjv.json: King James Version (public domain), from github.com/thiagobodruk/bible`r`nxrefs.json: Cross references from OpenBible.info (https://www.openbible.info/labs/cross-references/), licensed CC BY"
+# more public-domain versions, converted to the app's layout (each source has a second address in case the first is down)
+$more = @(
+  @{ code = "asv"; urls = @("https://cdn.jsdelivr.net/gh/bibleapi/bibleapi-bibles-json@master/asv.json", "https://raw.githubusercontent.com/bibleapi/bibleapi-bibles-json/master/asv.json"); file = "asv-src.json" },
+  @{ code = "web"; urls = @("https://raw.githubusercontent.com/seven1m/open-bibles/master/eng-web.usfx.xml", "https://cdn.jsdelivr.net/gh/seven1m/open-bibles@master/eng-web.usfx.xml"); file = "web-src.xml" },
+  @{ code = "bsb"; urls = @("https://raw.githubusercontent.com/seven1m/open-bibles/master/eng-bsb.usfx.xml", "https://cdn.jsdelivr.net/gh/seven1m/open-bibles@master/eng-bsb.usfx.xml"); file = "bsb-src.xml" }
+)
+foreach ($b in $more) {
+  $src = Join-Path $Cache $b.file; $ok = $false
+  foreach ($u in $b.urls) { try { Get-File $u $src; $ok = $true; break } catch { Write-Warning "$($b.code): $u failed" } }
+  if (-not $ok) { throw "Couldn't download the $($b.code.ToUpper()) Bible." }
+  & $nodeExe.FullName (Join-Path $Root "scripts\bible2json.js") $src (Join-Path $Dd "$($b.code).json")
+  if ($LASTEXITCODE -ne 0) { throw "The $($b.code.ToUpper()) Bible couldn't be prepared." }
+}
+$bbe = Join-Path $Cache "bbe.json"
+Get-File "https://cdn.jsdelivr.net/gh/thiagobodruk/bible@master/json/en_bbe.json" $bbe
+Copy-Item $bbe (Join-Path $Dd "bbe.json") -Force
+Set-Content (Join-Path $Dd "README.txt") "Bible data for TRMWO Service App (all public domain except the cross references)`r`n`r`nkjv.json: King James Version, from github.com/thiagobodruk/bible`r`nbbe.json: Bible in Basic English, from github.com/thiagobodruk/bible`r`nasv.json: American Standard Version (1901), from github.com/bibleapi/bibleapi-bibles-json`r`nweb.json: World English Bible, from eBible.org via github.com/seven1m/open-bibles`r`nbsb.json: Berean Standard Bible (public domain since 2023), from github.com/seven1m/open-bibles`r`nxrefs.json: Cross references from OpenBible.info (https://www.openbible.info/labs/cross-references/), licensed CC BY"
 
 # ---------------------------------------------------------------- tamper protection
 Step "Seal the app files (tamper protection)"

@@ -1103,7 +1103,7 @@ Finish what God started in you</textarea></div>
         </div>
         <div class="line">
           <label class="check"><input type="checkbox" id="optProj" checked> On projector</label>
-          <label class="check"><input type="checkbox" id="optBar" checked> Bar on program</label>
+          <label class="check"><input type="checkbox" id="optBar" checked> On program as</label><select class="inp" id="verseMode" aria-label="How verses show on the program" style="width:auto;height:28px;padding:0 6px;font-size:12.5px"><option value="bar">Lower bar</option><option value="full">Full screen</option><option value="sbs">Side by side (camera left)</option><option value="sbsr">Side by side (camera right)</option></select>
           <label class="check"><input type="checkbox" id="optAuto" checked> Auto-show heard verses</label>
           <label class="check" title="Heard and quoted verses appear on the Preview screen first; press Show on program when it is the right one"><input type="checkbox" id="optPvwVerse" checked> …on Preview first</label>
         </div>
@@ -1540,7 +1540,8 @@ const ARCH={thee:"you",thou:"you",thy:"your",thine:"your",ye:"you",hath:"has",ha
 function wordsOf(t){return String(t||"").toLowerCase().replace(/[^a-z' ]+/g," ").split(/\s+/).filter(Boolean).map(w=>stem(ARCH[w]||w));}
 function lcs(a,b){if(!a.length||!b.length)return 0;let prev=new Array(b.length+1).fill(0);
   for(let i=1;i<=a.length;i++){const cur=new Array(b.length+1).fill(0);for(let j=1;j<=b.length;j++)cur[j]=a[i-1]===b[j-1]?prev[j-1]+1:Math.max(prev[j],cur[j-1]);prev=cur;}return prev[b.length];}
-const Index={ready:false,ids:null,map:null,vlen:null,total:0,short:null,memo:{k:"",v:null},
+const Index={ready:false,ids:null,map:null,vlen:null,total:0,short:null,memo:{k:"",v:null},books:null,
+  txt(bi,c,vs){if(this.books){const ch=this.books[bi]&&this.books[bi][c-1];return ch&&ch[vs-1]!=null?ch[vs-1]:null;}return Bible.get(bi,c,vs);},
   build(books,onDone){
     this.ready=false;this.memo={k:"",v:null};const ids=[];const map=new Map();const vlen=[];const short=new Map(),open=new Map();let id=0;let bi=0;
     const step=()=>{
@@ -1550,7 +1551,7 @@ const Index={ready:false,ids:null,map:null,vlen:null,total:0,short:null,memo:{k:
         {const ow=wordsOf(v);if(ow.length>=8){const k6=ow.slice(0,6).join(" ");open.set(k6,open.has(k6)?-1:id);}}   // how each verse starts
         {const sw=String(v).toLowerCase().replace(/[^a-z' ]+/g," ").trim().split(/\s+/);if(sw.length>=2&&sw.length<=4&&sw.join(" ").length>=9&&!short.has(sw.join(" ")))short.set(sw.join(" "),id);}   // very short verses ("Jesus wept") are matched word for word
         for(const w of u){let a=map.get(w);if(!a)map.set(w,a=[]);a.push(id);} id++;}));}
-      if(bi<66)setTimeout(step,0);else{this.ids=ids;this.map=map;this.vlen=vlen;this.short=short;this.open=open;this.total=id;this.ready=true;onDone&&onDone();}
+      if(bi<66)setTimeout(step,0);else{this.books=books;this.ids=ids;this.map=map;this.vlen=vlen;this.short=short;this.open=open;this.total=id;this.ready=true;onDone&&onDone();}
     };step();
   },
   idf(w){const a=this.map.get(w);return a?Math.log(1+this.total/a.length):0;},
@@ -1564,7 +1565,7 @@ const Index={ready:false,ids:null,map:null,vlen:null,total:0,short:null,memo:{k:
     const sc=this.score(qt);const phrase=String(q).toLowerCase().trim();
     const arr=[];for(const [id,s] of sc){let v=s.sum+(s.n===qt.length?2:0);arr.push([id,v]);}
     arr.sort((a,b)=>b[1]-a[1]);
-    const top=arr.slice(0,200).map(([id,v])=>{const [bi,c,vs]=this.ids[id];const txt=Bible.get(bi,c,vs)||"";return [id,v+(txt.toLowerCase().includes(phrase)?4:0)];});
+    const top=arr.slice(0,200).map(([id,v])=>{const [bi,c,vs]=this.ids[id];const txt=this.txt(bi,c,vs)||"";return [id,v+(txt.toLowerCase().includes(phrase)?4:0)];});
     top.sort((a,b)=>b[1]-a[1]);
     return top.slice(0,limit).map(([id])=>this.ids[id]);
   },
@@ -1580,10 +1581,10 @@ const Index={ready:false,ids:null,map:null,vlen:null,total:0,short:null,memo:{k:
     if(!best&&this.short){const tail=" "+w.slice(-8).join(" ").toLowerCase().replace(/[^a-z' ]+/g," ")+" ";
       for(let n=4;n>=2&&!best;n--)for(let i=Math.max(0,w.length-8);i+n<=w.length;i++){const ph=w.slice(i,i+n).join(" ").toLowerCase().replace(/[^a-z' ]+/g,"");const id=this.short.get(ph);if(id!=null&&tail.includes(" "+ph+" ")){const [bi,c,vs]=this.ids[id];best={bi,c,vs,ve:vs,kind:"quote",score:.9};break;}}}
     // the speaker ran on into the next verse (or started in the one before): show both
-    if(best&&best.score<.9||best&&best.score>=.9&&w.length>=12){const qw=wordsOf(key),{bi,c}=best,cur=Bible.get(bi,c,best.vs);
+    if(best&&best.score<.9||best&&best.score>=.9&&w.length>=12){const qw=wordsOf(key),{bi,c}=best,cur=this.txt(bi,c,best.vs);
       if(cur!=null&&qw.length>=12){const one=lcs(qw,wordsOf(cur));
-        const nx=Bible.get(bi,c,best.vs+1);if(nx!=null&&lcs(qw,wordsOf(cur+" "+nx))>=one+4)best={...best,ve:best.vs+1};
-        const pv=best.vs>1?Bible.get(bi,c,best.vs-1):null;if(pv!=null&&lcs(qw,wordsOf(pv+" "+cur))>=one+4)best={...best,vs:best.vs-1};}}
+        const nx=this.txt(bi,c,best.vs+1);if(nx!=null&&lcs(qw,wordsOf(cur+" "+nx))>=one+4)best={...best,ve:best.vs+1};
+        const pv=best.vs>1?this.txt(bi,c,best.vs-1):null;if(pv!=null&&lcs(qw,wordsOf(pv+" "+cur))>=one+4)best={...best,vs:best.vs-1};}}
     this.memo={k:key,v:best};return best;
   },
   matchQuote(text){
@@ -1600,7 +1601,7 @@ const Index={ready:false,ids:null,map:null,vlen:null,total:0,short:null,memo:{k:
     // word order decides between close candidates: the words the preacher said, in the same order as in the verse
     let best=null,bv=0;
     for(const [id,v] of cand.slice(0,25)){
-      const [bi,c,vs]=this.ids[id],vw=wordsOf(Bible.get(bi,c,vs));
+      const [bi,c,vs]=this.ids[id],vw=wordsOf(this.txt(bi,c,vs));
       const L=lcs(qw,vw),ratio=L/Math.max(1,Math.min(qw.length,vw.length));
       const score=v*0.55+ratio*0.6+(L>=8?0.05:0);
       // a weak match must cover a fair part of the verse (stops "lift up holy hands to the lord" pointing at a long verse that shares a few words)
@@ -3151,10 +3152,10 @@ function centerText(ctx,text,font,w,h,cy,maxH,maxS,minS,lh,color,alpha=1){
   ctx.textAlign="center";ctx.textBaseline="middle";
   const bh=f.lines.length*f.size*lh;f.lines.forEach((ln,i)=>ctx.fillText(ln,w/2,cy-bh/2+f.size*lh*(i+.5)));ctx.globalAlpha=1;return bh;
 }
-function drawScripture(ctx,w,h,t){
+function drawScripture(ctx,w,h,t,kk){
   const th=THEMES[S.theme]||THEMES.midnight;
   bg(ctx,w,h,th);
-  const k=w/1920;
+  const k=kk||w/1920;   // text size; side by side passes a larger one so the words stay big in half the width
   if(!S.live){
     const showLogo=$("#idleLogo").checked&&LOGO.complete&&LOGO.naturalWidth;
     if(showLogo){const ls=h*.36;ctx.drawImage(LOGO,(w-ls)/2,h*.13,ls,ls);centerText(ctx,idleText.value||" ",ftpl("welcome",th.font),w,h,h*.72,h*.24,96*k|0,36*k|0,th.lh,th.fg,.92);}
@@ -3173,7 +3174,7 @@ function drawScripture(ctx,w,h,t){
 }
 
 /* ---------- overlays: preacher, topic, points, ticker, scripture bar ---------- */
-const OV={lt:{on:false,t:-1e9},tk:{on:false,t:-1e9},bar:{t:-1e9},tp:{on:false,t:-1e9},pt:{on:false,t:-1e9,idx:0,changed:-1e9},ly:{on:false,t:-1e9},tm:{on:false,t:-1e9}};
+const OV={vf:{on:false,t:-1e9,fade:500},lt:{on:false,t:-1e9},tk:{on:false,t:-1e9},bar:{t:-1e9},tp:{on:false,t:-1e9},pt:{on:false,t:-1e9,idx:0,changed:-1e9},ly:{on:false,t:-1e9},tm:{on:false,t:-1e9}};
 const OV_NAMES={lt:"now ministering",tp:"topic",pt:"points",tk:"ticker",ly:"lyrics",tm:"timer"};
 function ovAlpha(o){const f=o.fade??350,d=f<=0?1:Math.min(1,(now()-o.t)/f);return o.on?d:1-d;}
 /* overlay layout: each overlay keeps its default spot; these add a move, size, opacity and fade time */
@@ -3244,8 +3245,14 @@ function drawBar(ctx,W,H,k,y,ba){
 function drawOverlays(ctx,W,H,t){
   const k=W/1280,s=sty();
   if(PVPASS&&layEdit)drawGfx(ctx,W,H,false);
-  if(!PVPASS){drawGfx(ctx,W,H,false);
-  const barOn=!!(S.live&&$("#optBar").checked&&byId(programId)?.type!=="scripture"&&!S.slides[S.slide]?.missing);
+  if(!PVPASS){
+  const vm=$("#verseMode").value,showV=!!(S.live&&$("#optBar").checked&&byId(programId)?.type!=="scripture"&&!S.slides[S.slide]?.missing);
+  // full screen or side by side: the verse takes over the picture (graphics and other overlays stay on top)
+  const vfOn=showV&&vm!=="bar";if(vfOn!==OV.vf.on){OV.vf.on=vfOn;OV.vf.t=now();OV.vf.mode=vm;}
+  if(vfOn){OV.vf.last={live:S.live,slides:S.slides,slide:S.slide,changedAt:S.changedAt};OV.vf.mode=vm;}
+  const va=ovAlpha(OV.vf);if(va>0)drawVerseFrame(ctx,W,H,t,va);
+  drawGfx(ctx,W,H,false);
+  const barOn=showV&&vm==="bar";
   if(barOn!==OV.bar.on){OV.bar.on=barOn;OV.bar.t=now();}}
   for(const key of LAY_ORDER)(PVPASS?BBPV:BB)[key]=null;
   const ba=ovAlpha(OV.bar),tkA=ovAlpha(OV.tk),tkH=ovsTkH(k);
@@ -3825,6 +3832,24 @@ $$('.subtabs [data-ov]').forEach(b=>b.addEventListener("click",()=>{if(b.dataset
 setTimeout(()=>{NMS.list.forEach(nmImg);nmPanel();},50);
 
 
+/* the verse over the whole picture, or beside the camera */
+let vfTmp=null;
+function drawVerseFrame(ctx,W,H,t,a){
+  const L=OV.vf.last;if(!L)return;const keep={live:S.live,slides:S.slides,slide:S.slide,changedAt:S.changedAt};
+  if(!S.live)Object.assign(S,L);                 // fading out after Clear: keep showing the last verse
+  const q=a<1?a*a*(3-2*a):1,mode=OV.vf.mode||"full";
+  try{
+    if(mode==="full"){ctx.save();ctx.globalAlpha=q;drawScripture(ctx,W,H,t);ctx.restore();}
+    else{
+      if(!vfTmp)vfTmp=document.createElement("canvas");if(vfTmp.width!==W||vfTmp.height!==H){vfTmp.width=W;vfTmp.height=H;}
+      vfTmp.getContext("2d").drawImage(ctx.canvas,0,0);       // the camera picture as it is now
+      const right=mode==="sbsr",half=W/2,cw=W-(W-half)*q,chh=H-(H-H/2)*q,cx=right?(W-cw):0,cy=(H-chh)/2;
+      ctx.save();ctx.fillStyle="#000";ctx.fillRect(0,0,W,H);ctx.drawImage(vfTmp,cx,cy,cw,chh);
+      const vx=right?-half*(1-q):half+half*(1-q);ctx.globalAlpha=q;ctx.beginPath();ctx.rect(vx,0,half,H);ctx.clip();ctx.translate(vx,0);drawScripture(ctx,half,H,t,H/1080*.82);ctx.restore();
+    }
+  }finally{if(!keep.live)Object.assign(S,keep);}
+}
+
 /* ---------- lyrics drawing ---------- */
 function curLyric(){return LY.slides[LY.idx]||null;}
 function drawLyricsBox(ctx,W,H,k,bottom,a,s){
@@ -3943,7 +3968,7 @@ $("#stFont").addEventListener("change",()=>fitCache.clear());
 /* ---------- settings that persist and go into templates ---------- */
 const PERSIST=["ltName","ltTitle","tpLabel","tpText","tpProj","ptText","ptMode","ptProj","tkText",
   "stBg","stFg","stAccent","stAccFg","stOpacity","stFont","sbCustom","sbBg","sbFg","sbRef","sbOpacity",
-  "theme","projIdle","idleText","optProj","optBar","optAuto","optPvwVerse","txType","txDur","lang","afv",
+  "theme","projIdle","idleText","optProj","optBar","verseMode","optAuto","optPvwVerse","txType","txDur","lang","afv",
   "streamRes","streamFps","streamQ","streamKbps","streamEnc","relayUrl","dYtOn","dYtUrl","dFbOn","dFbUrl","dCuOn","dCuUrl","dYtQ","dYtA","dFbQ","dFbA","dCuQ","dCuA","dNwOn","dNwMode","dNwPort","dNwHost","dNwQ","dNwA","streamAk","streamAch","sbAuto","sbText","lyLines","lyProj","rcEng","rcHFmt","rcHDir","rcFmt","rcVq","rcAq","rcFps","rcName","tmWarn","tmAuto","tmStageClock","tmStageMode","tmClockFmt","tmMsg","idleLogo"];
 const SECRETS=["dYtKey","dFbKey","dCuKey"];   // stream keys: this computer only, never in templates
 function readField(el){return el.type==="checkbox"?el.checked:el.value;}
@@ -4284,8 +4309,40 @@ $("#btnSnap").onclick=()=>pgm.toBlob(b=>b&&saveBlob(b,`program-${stamp()}.png`))
 /* ---------- Bible loading ---------- */
 const SOURCES={
   kjv:{name:"King James Version",size:"4.6 MB",url:"https://cdn.jsdelivr.net/gh/thiagobodruk/bible@master/json/en_kjv.json"},
-  bbe:{name:"Bible in Basic English",size:"4.3 MB",url:"https://cdn.jsdelivr.net/gh/thiagobodruk/bible@master/json/en_bbe.json"}
+  bbe:{name:"Bible in Basic English",size:"4.3 MB",url:"https://cdn.jsdelivr.net/gh/thiagobodruk/bible@master/json/en_bbe.json"},
+  asv:{name:"American Standard Version (1901)",size:"built in",builtIn:true},
+  web:{name:"World English Bible",size:"built in",builtIn:true},
+  bsb:{name:"Berean Standard Bible",size:"built in",builtIn:true}
 };
+/* the public-domain versions that come with the app (data folder): stored once so they work offline, and the modern ones
+   are also searched when listening, so quotes in modern wording are found too */
+const BUILT_IN=["asv","web","bsb","bbe"],EXTRA_LISTEN=["bsb","web"];
+const XIDX=new Map();   // code → its own search index
+async function loadBuiltInVersions(){
+  if(location.protocol==="file:")return;
+  let added=0;
+  for(const code of BUILT_IN){
+    if(cachedKeys.includes(code))continue;
+    try{const r=await fetch("data/"+code+".json");if(!r.ok)continue;const books=toBookArray(JSON.parse((await r.text()).replace(/^\uFEFF/,"")));await idb.put(code,JSON.stringify(books));added++;}catch(e){console.warn("built-in "+code,e);}
+  }
+  if(added){await refreshTrans();toast(`${added} more Bible version${added>1?"s are":" is"} ready offline: ${BUILT_IN.filter(c=>cachedKeys.includes(c)).map(c=>c.toUpperCase()).join(", ")}.`,4000);}
+  buildExtraIndexes();
+}
+async function buildExtraIndexes(){
+  const want=[...EXTRA_LISTEN,...offlineKeys().filter(c=>!BUILT_IN.includes(c)&&c!=="kjv")].filter(c=>c!==Bible.code).slice(0,3);
+  for(const code of want){
+    if(XIDX.has(code))continue;
+    try{const raw=await idb.get(code);if(!raw)continue;const books=JSON.parse(raw);Bible.versions.set(code,books);
+      const ix=Object.assign(Object.create(Index),{ready:false,memo:{k:"",v:null}});XIDX.set(code,ix);
+      await new Promise(res=>ix.build(books,res));}catch(e){console.warn("index "+code,e);XIDX.delete(code);}
+  }
+}
+// a quoted verse in any of the indexed versions (the main one first)
+function findQuoteAll(text){
+  let q=Index.ready?Index.findQuote(text):null;if(q)return q;
+  for(const [code,ix] of XIDX){if(!ix.ready)continue;const r=ix.findQuote(text);if(r&&(!q||r.score>q.score))q={...r,ver:code};}
+  return q;
+}
 const idb={
   open(){return new Promise((res,rej)=>{const r=indexedDB.open("servicemix",1);r.onupgradeneeded=()=>r.result.createObjectStore("bibles");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});},
   async get(k){const db=await this.open();return new Promise((res,rej)=>{const q=db.transaction("bibles").objectStore("bibles").get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});},
@@ -4304,26 +4361,27 @@ async function refreshTrans(){
 function renderVerSel(){
   const off=new Set(offlineKeys());if(Bible.code)off.add(Bible.code);if(!off.size)off.add("kjv");
   const opt=(c,name)=>`<option value="${c}">${c.toUpperCase()} · ${name}</option>`;
-  $("#verSel").innerHTML=`<optgroup label="Offline">${[...off].map(c=>opt(c,SOURCES[c]?.name||(c===Bible.code||!Bible.code?"Bible":"Imported"))).join("")}</optgroup><optgroup label="Online (fetched per chapter)">${Object.entries(ONLINE).map(([c,n])=>opt(c,n)).join("")}</optgroup>`;
+  $("#verSel").innerHTML=`<optgroup label="Offline">${[...off].map(c=>opt(c,SOURCES[c]?.name||(c===Bible.code||!Bible.code?"Bible":"Imported"))).join("")}</optgroup><optgroup label="Online (fetched per chapter)">${Object.entries(ONLINE).filter(([c])=>!off.has(c)).map(([c,n])=>opt(c,n)).join("")}</optgroup>`;
   if(![...$("#verSel").options].some(o=>o.value===translation))translation=Bible.code||"kjv";
   $("#verSel").value=translation;
 }
 async function setVersion(code){
   if(!code)return;
-  if(!ONLINE[code]&&code!==Bible.code&&!Bible.versions.has(code)){
+  const isOff=offlineKeys().includes(code);
+  if((!ONLINE[code]||isOff)&&code!==Bible.code&&!Bible.versions.has(code)){
     try{const raw=await idb.get(code);if(!raw){toast(code.toUpperCase()+" isn't saved in this browser. Download or import it from the Bible tab.");$("#verSel").value=translation;return;}Bible.versions.set(code,JSON.parse(raw));}
     catch{toast("Couldn't open "+code.toUpperCase()+".");return;}
   }
   translation=code;store.set("ver",code);$("#verSel").value=code;fitCache.clear();
   if(S.live)rebuildLive();renderLive();setBibleStatus();
-  if(ONLINE[code])toast(ONLINE[code]+" selected. Each chapter loads from the internet the first time.",3500);
+  if(ONLINE[code]&&!Bible.versions.has(code))toast(ONLINE[code]+" selected. Each chapter loads from the internet the first time.",3500);
 }
 $("#verSel").onchange=e=>setVersion(e.target.value);
 function bibleInfo(){
   const c=$("#transSel").value;const has=offlineKeys().includes(c);const src=SOURCES[c];
   $("#bibleInfo").innerHTML=has?`<b style="color:var(--pvw)">Saved in this browser.</b> ${Bible.code===c?"Used for listening and search now.":"Press the button to use it."}`:src?`Not downloaded yet (${src.size}).`:"Imported version.";
   $("#btnDownload").textContent=has?(Bible.code===c?"Download again":"Use this version"):"Download";
-  $("#btnDownload").disabled=!src&&!has;
+  $("#btnDownload").disabled=(!src||src.builtIn)&&!has;
 }
 function setBibleStatus(){
   const el=$("#bibleStatus");
@@ -4453,7 +4511,10 @@ function searchInto(box,q,{jump=false,info=null}={}){
     const f=stories[0].refs[0];if(f)out.push(f.whole?{bi:f.bi,c:f.c,vs:1,ve:1}:{bi:f.bi,c:f.c,vs:f.vs,ve:Math.min(f.ve,f.vs+12)});}
   const words=q.split(/\s+/);
   if(words.length===1&&Bible.loaded()){const w=whereMentioned(q);if(w){box.appendChild(storyCard({title:`${w.word}: in ${w.total} verse${w.total>1?"s":""} (most in these chapters)`,refs:w.refs.map(r=>({...r,whole:false,label:r.label}))}));if(!out.length)out.push({bi:w.refs[0].bi,c:w.refs[0].c,vs:w.refs[0].vs,ve:w.refs[0].vs});}}
-  if(words.length>=2&&Bible.loaded()&&Index.ready){const res=Index.search(q,stories.length?6:12);if(res.length){const h=document.createElement("div");h.className="hint";h.textContent="Verses with these words";box.appendChild(h);}
+  if(words.length>=2&&Bible.loaded()&&Index.ready){let res=Index.search(q,stories.length?6:12);
+    // modern wording ("love is patient") is found through the built-in modern versions too
+    const seenR=new Set(res.map(r=>r.join(":")));for(const [,ix] of XIDX){if(!ix.ready)continue;for(const r of ix.search(q,4)){const k=r.join(":");if(!seenR.has(k)){seenR.add(k);res.push(r);}}}
+    res=res.slice(0,stories.length?8:14);if(res.length){const h=document.createElement("div");h.className="hint";h.textContent="Verses with these words";box.appendChild(h);}
     res.forEach(([bi,c,vs])=>{const x={bi,c,vs,ve:vs};box.appendChild(refRow(x));out.push(x);});}
   if(!box.children.length)note(Bible.loaded()?"Nothing found. Try other words, a reference like John 3:16, or a story like the prodigal son.":"Download the Bible (Bible tab) to search words and stories.");
   else if(info)info.textContent=stories.length?"Stories and verses":"Best matches";
@@ -4497,9 +4558,9 @@ function handleText(text,final){
 }
 // a verse being quoted without its reference: try the latest sentence, then the last few together
 function quoteCheck(text,wider){
-  if(!(Index.ready&&Bible.loaded()))return;
+  if(!(Bible.loaded()&&(Index.ready||XIDX.size)))return;
   const last=(t,n)=>String(t||"").split(" ").slice(-n).join(" ");
-  const q=Index.findQuote(text)||(wider&&wider!==text?Index.findQuote(last(wider,40)):null);
+  const q=findQuoteAll(text)||(wider&&wider!==text?findQuoteAll(last(wider,40)):null);
   if(q&&!(S.live&&S.live.bi===q.bi&&S.live.c===q.c&&S.live.vs===q.vs))onRefs([q]);
 }
 /* Speech engines:
@@ -6083,8 +6144,9 @@ refreshTrans().then(async()=>{
   const base=store.get("trans","kjv");
   if(!(await loadCached(base,{show:false}))&&base!=="kjv")await loadCached("kjv",{show:false});
   if(!Bible.code)await useBundledKjv();
+  setTimeout(()=>loadBuiltInVersions().catch(e=>console.warn(e)),1500);
   renderVerSel();renderRelatedSoon();
-  if(Bible.code&&translation!==Bible.code&&!ONLINE[translation])await setVersion(translation);   // nothing to switch to before a Bible is downloaded
+  if(Bible.code&&translation!==Bible.code&&(!ONLINE[translation]||offlineKeys().includes(translation)))await setVersion(translation);   // nothing to switch to before a Bible is downloaded
   setBibleStatus();
 });
 if(!SR){$("#btnListen").title="Needs Chrome or Edge";}

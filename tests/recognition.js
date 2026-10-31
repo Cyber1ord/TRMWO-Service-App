@@ -84,6 +84,12 @@ const R=[
 Index.build(books,()=>{
   let ok=0,tq=0;
   for(const [t,w] of Q){const t0=performance.now();const q=Index.findQuote(t);tq+=performance.now()-t0;const got=q?`${BOOKS[q.bi][0]} ${q.c}:${q.vs}${q.ve&&q.ve!==q.vs?"-"+q.ve:""}`:"";if(got===w||(!w.includes("-")&&q&&`${BOOKS[q.bi][0]} ${q.c}:${q.vs}`===w)||(!w.includes("-")&&q&&`${BOOKS[q.bi][0]} ${q.c}:${q.ve}`===w))ok++;else console.log(`::warning title=quote miss::${t.slice(0,70)} → ${got||"nothing"} (want ${w||"nothing"})${q?" score "+q.score.toFixed(2):""}`);}
+  // quotes in modern wording, found through the built-in modern versions (BSB, WEB) when present next to kjv.json
+  const path=require("path"),extra=[];for(const v of ["bsb","web"]){const f=path.join(path.dirname(kjv),v+".json");if(fs.existsSync(f)){const ix=Object.assign(Object.create(Index),{ready:false,memo:{k:"",v:null}});ix.build(toBookArray(JSON.parse(fs.readFileSync(f,"utf8"))),()=>{});extra.push([v,ix]);}}
+  if(extra.length){setTimeout(()=>{let ok3=0;const M=Q.filter(([t,w])=>w&&!Index.findQuote(t));
+    for(const [t,w] of M){let q=null;for(const [,ix] of extra){const r=ix.findQuote(t);if(r&&(!q||r.score>q.score))q=r;}const got=q?`${BOOKS[q.bi][0]} ${q.c}:${q.vs}`:"";if(got===w||(q&&`${BOOKS[q.bi][0]} ${q.c}:${q.ve}`===w))ok3++;else console.log(`::warning title=modern quote miss::${t.slice(0,60)} → ${got||"nothing"} (want ${w})`);}
+    const fp=Q.filter(([t,w])=>!w).filter(([t])=>extra.some(([,ix])=>ix.findQuote(t)));
+    console.log(`::notice title=modern versions::${ok3}/${M.length} KJV misses found in ${extra.map(e=>e[0].toUpperCase()).join("+")}; false matches on ordinary talk: ${fp.length}${fp.length?" ("+fp.map(x=>x[0].slice(0,30)).join(" | ")+")":""}`);},3000);}
   console.log(`::notice title=quotes::${ok}/${Q.length}, avg ${(tq/Q.length).toFixed(1)} ms`);
   let ok2=0,tr=0;
   for(const [t,w] of R){const t0=performance.now();const r=detectRefs(t,{final:true});tr+=performance.now()-t0;const x=r&&r[0];const got=x?`${BOOKS[x.bi][0]} ${x.c}${x.vs&&x.kind!=="chapter"?":"+x.vs:""}`:"";if(got===w)ok2++;else console.log(`::warning title=reference miss::${t} → ${got||JSON.stringify(r).slice(0,120)} (want ${w})`);}
