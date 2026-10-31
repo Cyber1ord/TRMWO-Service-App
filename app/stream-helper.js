@@ -100,6 +100,7 @@ const server = http.createServer((req, res) => {
   }
   if (!ACTIVATED && (p === "/index.html" || p === "/remote.html")) { res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }); return res.end(ACTIVATE_PAGE.replace(/__ID__/g, MACHINE_ID)); }
   if (p === "/alive") { lastAlive = Date.now(); res.writeHead(204, { "cache-control": "no-store" }); return res.end(); }
+  if (p === "/net") { netTotals().then(t => { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" }); res.end(JSON.stringify({ ...t, at: Date.now() })); }); return; }
   if (p === "/health") { res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ ok: true, app: "trmwo", root: ROOT, version: APP_VERSION, activated: ACTIVATED, machine: MACHINE_ID, ips: lanIps().map(x => x.address || x).slice(0, 3), speech: fs.existsSync(path.join(ROOT, "speech", "model-en.tar.gz")), ffmpeg: FFMPEG, live: !!session, desktop: DESKTOP, aliveAgo: lastAlive ? Date.now() - lastAlive : null, hw: hwEncoder === undefined ? "checking" : hwEncoder ? HW_NAMES[hwEncoder] : "" })); }
   // lyrics search for the Lyrics panel (LRCLIB, a free online lyrics library); done here so the browser isn't blocked
   if (p === "/lyrics-search") {
@@ -524,6 +525,27 @@ function recArgs(o, out) {
   if (pr.ext === "mp4" || pr.ext === "mov" || pr.ext === "m4a") args.push("-movflags", "+frag_keyframe+empty_moov+default_base_moof");   // still playable if the recording is cut off
   args.push("-y", out);
   return { args, pr };
+}
+// bytes received and sent by this computer on all its network connections (for the speed meter)
+function netTotals() {
+  return new Promise(resolve => {
+    const done = (rx, tx) => resolve(rx || tx ? { rx, tx } : { rx: null, tx: null });
+    try {
+      if (process.platform === "linux") {
+        let rx = 0, tx = 0;
+        for (const l of fs.readFileSync("/proc/net/dev", "utf8").split("\n").slice(2)) { const m = l.trim().split(/[:\s]+/); if (m.length > 10 && m[0] !== "lo") { rx += +m[1] || 0; tx += +m[9] || 0; } }
+        return done(rx, tx);
+      }
+      const cmd = process.platform === "win32" ? ["netstat", ["-e"]] : ["netstat", ["-ib"]];
+      require("child_process").execFile(cmd[0], cmd[1], { timeout: 4000, windowsHide: true }, (err, out) => {
+        if (err || !out) return done(0, 0);
+        if (process.platform === "win32") { const l = out.split(/\r?\n/).find(x => /^\S.*?\s(\d{4,})\s+(\d{4,})\s*$/.test(x)); const m = l && l.match(/(\d+)\s+(\d+)\s*$/); return done(m ? +m[1] : 0, m ? +m[2] : 0); }
+        const seen = new Set(); let rx = 0, tx = 0; const lines = out.split("\n"), head = (lines[0] || "").trim().split(/\s+/), iI = head.indexOf("Ibytes"), oI = head.indexOf("Obytes");
+        for (const l of lines.slice(1)) { const c = l.trim().split(/\s+/); if (!c[0] || c[0].startsWith("lo") || seen.has(c[0]) || !/<Link/.test(l)) continue; seen.add(c[0]); const off = c.length - head.length; rx += +c[iI + off] || 0; tx += +c[oI + off] || 0; }
+        done(rx, tx);
+      });
+    } catch { done(0, 0); }
+  });
 }
 const activeRecs = new Set();
 function startRecording(ws, o) {
