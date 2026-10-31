@@ -469,6 +469,10 @@ dialog.addsel{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 40px)}
 .tile.mini .cfg,.tile.mini .au,.tile.mini .x{display:none}
 .tile.mini .mnum{display:block}
 .tile .mnum{display:none;font:600 11px var(--mono);color:var(--faint)}
+
+.recgrp{display:flex}
+.recgrp #btnRec{border-top-right-radius:0;border-bottom-right-radius:0}
+.recgrp #btnRecCfg{border-top-left-radius:0;border-bottom-left-radius:0;margin-left:-1px;padding-left:8px;padding-right:8px}
 </style>
 <script>
 /* If this browser is too old for the app, say so plainly instead of showing buttons that do nothing. */
@@ -495,7 +499,7 @@ dialog.addsel{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 40px)}
   <button class="btn" id="btnInstall" type="button" hidden title="Install TRMWO Service App on this computer, with its own icon">⤓ Install app</button>
   <span class="sdbtns" id="sdTop" aria-label="Start or stop each stream"></span>
   <button class="btn primary" id="btnLive" title="Start every ticked stream at once">Go live</button>
-  <button class="btn red" id="btnRec">● Record</button>
+  <span class="recgrp"><button class="btn red" id="btnRec">● Record</button><button class="btn" id="btnRecCfg" type="button" title="Recording settings: quality, format, where to save" aria-label="Recording settings">⚙</button></span>
   <button class="btn" type="button" data-open="outputs" title="Send program, projector and stage timer to your screens"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="4" width="13" height="9" rx="1.5"/><rect x="9.5" y="9" width="13" height="9" rx="1.5"/><path d="M5 17h5M16 21h3"/></svg> Outputs</button>
   <button class="btn" id="btnSnap" title="Save a still of the program">Snapshot</button>
 </header>
@@ -943,6 +947,22 @@ Finish what God started in you</textarea></div>
   </div>
 </dialog>
 
+<dialog id="dlgRec" class="wide">
+  <div class="ph">Recording settings <span class="spacer"></span><button class="btn sm" data-close type="button">Close ✕</button></div>
+  <div class="pb">
+    <div class="hint">The recording is the <b>program</b>: exactly what goes to the stream, with all overlays, lyrics and verses, and the master sound. Its picture size follows Stream setup → Resolution (now <span id="rcSize">1920×1080</span>).</div>
+    <div class="ccgrid">
+      <label>Format</label><select class="inp" id="rcFmt"></select>
+      <label>Video quality</label><select class="inp" id="rcVq"><option value="4000">Low · 4 Mbps (small files)</option><option value="8000" selected>Standard · 8 Mbps</option><option value="12000">High · 12 Mbps</option><option value="20000">Very high · 20 Mbps</option><option value="40000">Master · 40 Mbps (very large files)</option></select>
+      <label>Audio quality</label><select class="inp" id="rcAq"><option value="128000">128 kbps</option><option value="192000" selected>192 kbps</option><option value="256000">256 kbps</option><option value="320000">320 kbps</option></select>
+      <label>Frame rate</label><select class="inp" id="rcFps"><option value="25">25 fps</option><option value="30" selected>30 fps</option><option value="50">50 fps</option><option value="60">60 fps</option></select>
+      <label>File name</label><input class="inp" id="rcName" value="TRMWO Service">
+      <label>Save to</label><div class="line" style="margin:0"><span class="tm" id="rcDirName" style="flex:1">Downloads folder</span><button class="btn sm" type="button" id="rcDir">Choose folder…</button><button class="btn sm" type="button" id="rcDirClear" hidden>Use Downloads</button></div>
+    </div>
+    <div class="hint" id="rcHint">With a chosen folder the recording is written straight to disk while you record, so even a long service is safe. With Downloads it is kept in memory and saved when you press Stop.</div>
+  </div>
+</dialog>
+
 <dialog id="dlgOrient">
   <div class="ph" id="orTitle">Picture</div>
   <div class="pb">
@@ -1255,6 +1275,8 @@ function toBookArray(json){
 const STOP=new Set("a an and the of to in that is was be it for on as with his he him they them their i me my we us our you your ye thee thou thy thine shall will unto not but by from at or this which have hath had are were said saith so all also there then when what who whom upon into out if no do did even one".split(" "));
 function stem(w){w=w.replace(/'s$/,"");if(w.length>5)w=w.replace(/(eth|est|ing|ed|es|s)$/,"");else if(w.length>3)w=w.replace(/s$/,"");return w;}
 function terms(text){const m=String(text).toLowerCase().match(/[a-z']+/g)||[];const out=[];for(const w of m){if(STOP.has(w)||w.length<2)continue;out.push(stem(w));}return out;}
+function lcs(a,b){if(!a.length||!b.length)return 0;let prev=new Array(b.length+1).fill(0);
+  for(let i=1;i<=a.length;i++){const cur=new Array(b.length+1).fill(0);for(let j=1;j<=b.length;j++)cur[j]=a[i-1]===b[j-1]?prev[j-1]+1:Math.max(prev[j],cur[j-1]);prev=cur;}return prev[b.length];}
 const Index={ready:false,ids:null,map:null,vlen:null,total:0,
   build(books,onDone){
     this.ready=false;const ids=[];const map=new Map();const vlen=[];let id=0;let bi=0;
@@ -1289,14 +1311,26 @@ const Index={ready:false,ids:null,map:null,vlen:null,total:0,
     return best;
   },
   matchQuote(text){
-    const qt=[...new Set(terms(text))];if(qt.length<4)return null;
+    const qt=[...new Set(terms(text))];if(qt.length<3)return null;
     const qsum=qt.reduce((s,w)=>s+this.idf(w),0);if(!qsum)return null;
-    const sc=this.score(qt);let best=null,bv=0;
+    const qw=String(text).toLowerCase().replace(/[^a-z' ]+/g," ").split(/\s+/).filter(Boolean).slice(-32);
+    const sc=this.score(qt),cand=[];
     for(const [id,s] of sc){
-      if(s.n<4)continue;const cov=s.n/Math.max(1,Math.min(qt.length,this.vlen[id]));
-      if(cov<0.5)continue;const v=s.sum/qsum*0.6+cov*0.4+(s.n>=7?0.04:0);if(v>bv){bv=v;best=id;}
+      if(s.n<Math.min(4,qt.length))continue;const cov=s.n/Math.max(1,Math.min(qt.length,this.vlen[id]));
+      if(cov<0.5)continue;cand.push([id,s.sum/qsum*0.6+cov*0.4+(s.n>=7?0.04:0)]);
     }
-    if(best==null||bv<0.62)return null;
+    if(!cand.length)return null;
+    cand.sort((a,b)=>b[1]-a[1]);
+    // word order decides between close candidates: the words the preacher said, in the same order as in the verse
+    let best=null,bv=0;
+    for(const [id,v] of cand.slice(0,25)){
+      const [bi,c,vs]=this.ids[id],vw=String(Bible.get(bi,c,vs)||"").toLowerCase().replace(/[^a-z' ]+/g," ").split(/\s+/).filter(Boolean);
+      const L=lcs(qw,vw),ratio=L/Math.max(1,Math.min(qw.length,vw.length));
+      const score=v*0.55+ratio*0.6+(L>=8?0.05:0);
+      const ok=(L>=5&&ratio>=0.6)||v>=0.62;
+      if(ok&&score>bv){bv=score;best=id;}
+    }
+    if(best==null||bv<0.72)return null;
     const [bi,c,vs]=this.ids[best];return {bi,c,vs,ve:vs,kind:"quote",score:bv};
   }
 };
@@ -2500,7 +2534,7 @@ $("#stFont").addEventListener("change",()=>fitCache.clear());
 const PERSIST=["ltName","ltTitle","tpLabel","tpText","tpProj","ptText","ptMode","ptProj","tkText",
   "stBg","stFg","stAccent","stAccFg","stOpacity","stFont","sbCustom","sbBg","sbFg","sbRef","sbOpacity",
   "theme","projIdle","idleText","optProj","optBar","optAuto","txType","txDur","lang","afv",
-  "streamRes","streamFps","streamQ","streamKbps","streamEnc","relayUrl","dYtOn","dYtUrl","dFbOn","dFbUrl","dCuOn","dCuUrl","dYtQ","dYtA","dFbQ","dFbA","dCuQ","dCuA","dNwOn","dNwMode","dNwPort","dNwHost","dNwQ","dNwA","streamAk","streamAch","lyLines","lyProj","tmWarn","tmAuto","tmStageClock","tmStageMode","tmClockFmt","tmMsg","idleLogo"];
+  "streamRes","streamFps","streamQ","streamKbps","streamEnc","relayUrl","dYtOn","dYtUrl","dFbOn","dFbUrl","dCuOn","dCuUrl","dYtQ","dYtA","dFbQ","dFbA","dCuQ","dCuA","dNwOn","dNwMode","dNwPort","dNwHost","dNwQ","dNwA","streamAk","streamAch","lyLines","lyProj","rcFmt","rcVq","rcAq","rcFps","rcName","tmWarn","tmAuto","tmStageClock","tmStageMode","tmClockFmt","tmMsg","idleLogo"];
 const SECRETS=["dYtKey","dFbKey","dCuKey"];   // stream keys: this computer only, never in templates
 function readField(el){return el.type==="checkbox"?el.checked:el.value;}
 function writeField(el,v){if(!el)return;if(el.type==="checkbox")el.checked=!!v;else el.value=v;el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));}
@@ -2603,7 +2637,7 @@ catch{fallbackTick=setInterval(()=>{if(document.hidden)render();},1000/30);}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)requestAnimationFrame(rafTick);});
 requestAnimationFrame(rafTick);
 function setFrameRate(fps){targetFps=fps;if(ticker)ticker.postMessage(fps);else{clearInterval(fallbackTick);fallbackTick=setInterval(()=>{if(document.hidden)render();},1000/fps);}}
-setInterval(()=>{$("#clock").textContent=new Date().toLocaleTimeString([], {hour12:false});if(rec.mr)$("#recPill").textContent="REC "+fmtTime((now()-rec.start)/1000);},250);
+setInterval(()=>{$("#clock").textContent=new Date().toLocaleTimeString([], {hour12:false});if(rec.mr)$("#recPill").textContent="REC "+fmtTime((now()-rec.start)/1000)+(rec.bytes>1e6?" · "+(rec.bytes>1e9?(rec.bytes/1e9).toFixed(2)+" GB":Math.round(rec.bytes/1e6)+" MB"):"");},250);
 
 /* ---------- output windows ---------- */
 const streams={};
@@ -2716,22 +2750,47 @@ $("#btnOutProgram").onclick=()=>openOutput("program");$("#btnOutProjector").oncl
 
 /* ---------- recording & snapshot ---------- */
 let _pgmStream=null;const programStream=()=>_pgmStream||(_pgmStream=pgm.captureStream(+$("#streamFps").value||30));
-const rec={mr:null,chunks:[],start:0};
+const rec={mr:null,chunks:[],start:0,writer:null,bytes:0};
 function stamp(){const d=new Date();return d.toISOString().slice(0,16).replace("T","-").replace(":","");}
 function saveBlob(blob,name){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},4000);}
-$("#btnRec").onclick=()=>{
+const REC_FORMATS=[["video/mp4;codecs=avc1.640028,mp4a.40.2","MP4 · H.264 + AAC (plays everywhere)","mp4"],["video/mp4;codecs=avc1,mp4a.40.2","MP4 · H.264 + AAC","mp4"],
+  ["video/webm;codecs=h264,opus","WebM · H.264 + Opus","webm"],["video/webm;codecs=vp9,opus","WebM · VP9 + Opus (smaller files)","webm"],["video/webm;codecs=vp8,opus","WebM · VP8 + Opus","webm"],["video/webm","WebM (browser's choice)","webm"]];
+function recFormats(){if(!window.MediaRecorder)return [];const out=[],seen=new Set();for(const f of REC_FORMATS){const fam=f[1].replace(/ \(.*$/,"");if(seen.has(fam)||!MediaRecorder.isTypeSupported(f[0]))continue;seen.add(fam);out.push(f);}return out;}
+{const sel=$("#rcFmt"),fs=recFormats();sel.innerHTML=fs.map(([t,l])=>`<option value="${t}">${l}</option>`).join("")||'<option value="">Not available in this browser</option>';}
+let recDir=null;   // a folder the operator chose (kept between sessions)
+idb.get("recDir").then(h=>{if(h&&h.kind==="directory"){recDir=h;recDirUi();}}).catch(()=>{});
+function recDirUi(){$("#rcDirName").textContent=recDir?"Folder: "+recDir.name:"Downloads folder";$("#rcDirClear").hidden=!recDir;}
+$("#rcDir").onclick=async()=>{if(!window.showDirectoryPicker){toast("This browser can only save to Downloads. Use Chrome or Edge to pick a folder.",4000);return;}
+  try{const h=await showDirectoryPicker({id:"trmwo-rec",mode:"readwrite",startIn:"videos"});recDir=h;await idb.put("recDir",h).catch(()=>{});recDirUi();toast("Recordings will be saved in “"+h.name+"”.",2500);}catch(e){if(e.name!=="AbortError")toast("Couldn't use that folder: "+e.message,4000);}};
+$("#rcDirClear").onclick=async()=>{recDir=null;await idb.put("recDir",null).catch(()=>{});recDirUi();};
+$("#btnRecCfg").onclick=()=>{$("#rcSize").textContent=`${pgm.width}×${pgm.height}`;recDirUi();$("#dlgRec").showModal();};
+function recFinish(btn){rec.mr=null;btn.textContent="● Record";btn.classList.add("red");$("#recPill").classList.remove("rec");$("#recPill").textContent="REC 00:00:00";if(rec.vs){rec.vs.getTracks().forEach(t=>t.stop());rec.vs=null;}}
+$("#btnRec").onclick=async()=>{
   const btn=$("#btnRec");
   if(rec.mr){rec.mr.stop();return;}
   if(!window.MediaRecorder||!pgm.captureStream){toast("Recording needs Chrome or Edge.");return;}
   ensureAudio();
-  const tracks=[...programStream().getVideoTracks()];if(audio.dest)tracks.push(...audio.dest.stream.getAudioTracks());
-  const types=["video/mp4;codecs=avc1,mp4a.40.2","video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"];
-  const type=types.find(t=>MediaRecorder.isTypeSupported(t))||"";
-  try{rec.mr=new MediaRecorder(new MediaStream(tracks),{mimeType:type,videoBitsPerSecond:6e6});}catch(e){toast("Recording couldn't start: "+e.message);return;}
+  const type=$("#rcFmt").value||(recFormats()[0]||[""])[0],fmt=REC_FORMATS.find(f=>f[0]===type),ext=fmt?fmt[2]:"webm";
+  rec.vs=pgm.captureStream(+$("#rcFps").value||30);   // its own frame rate, separate from the stream
+  const tracks=[...rec.vs.getVideoTracks()];if(audio.dest)tracks.push(...audio.dest.stream.getAudioTracks());
+  const name=`${($("#rcName").value||"TRMWO Service").replace(/[\\/:*?"<>|]+/g," ").trim()} ${stamp()}.${ext}`;
+  // straight to the chosen folder, or kept in memory for Downloads
+  rec.writer=null;rec.queue=Promise.resolve();rec.bytes=0;
+  if(recDir){try{if((await recDir.queryPermission({mode:"readwrite"}))!=="granted"&&(await recDir.requestPermission({mode:"readwrite"}))!=="granted")throw new Error("permission");
+      const fh=await recDir.getFileHandle(name,{create:true});rec.writer=await fh.createWritable();}
+    catch(e){toast("Couldn't write to “"+recDir.name+"”, so this recording goes to Downloads.",5000);rec.writer=null;}}
+  try{rec.mr=new MediaRecorder(new MediaStream(tracks),{mimeType:type,videoBitsPerSecond:(+$("#rcVq").value||8000)*1000,audioBitsPerSecond:+$("#rcAq").value||192000});}
+  catch(e){toast("Recording couldn't start: "+e.message);recFinish(btn);return;}
   rec.chunks=[];rec.start=now();
-  rec.mr.ondataavailable=e=>e.data.size&&rec.chunks.push(e.data);
-  rec.mr.onstop=()=>{const ext=type.includes("mp4")?"mp4":"webm";saveBlob(new Blob(rec.chunks,{type:type||"video/webm"}),`service-${stamp()}.${ext}`);rec.mr=null;btn.textContent="● Record";btn.classList.add("red");$("#recPill").classList.remove("rec");$("#recPill").textContent="REC 00:00:00";toast("Recording saved to your downloads.");};
+  rec.mr.ondataavailable=e=>{if(!e.data.size)return;rec.bytes+=e.data.size;if(rec.writer){const w=rec.writer,d=e.data;rec.queue=rec.queue.then(()=>w.write(d)).catch(err=>{console.warn(err);});}else rec.chunks.push(e.data);};
+  rec.mr.onstop=async()=>{
+    const w=rec.writer;
+    if(w){await rec.queue;try{await w.close();toast(`Recording saved in “${recDir.name}” as ${name}.`,6000);}catch(e){toast("The recording file couldn't be finished: "+e.message,6000);}}
+    else{saveBlob(new Blob(rec.chunks,{type:type||"video/webm"}),name);toast(`Recording saved to Downloads as ${name}.`,5000);}
+    rec.chunks=[];recFinish(btn);
+  };
   rec.mr.start(1000);btn.textContent="■ Stop";btn.classList.remove("red");$("#recPill").classList.add("rec");
+  toast(`Recording the program${rec.writer?" to “"+recDir.name+"”":""}.`,2500);
 };
 $("#btnSnap").onclick=()=>pgm.toBlob(b=>b&&saveBlob(b,`program-${stamp()}.png`));
 
