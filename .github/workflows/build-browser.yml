@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version number, e.g. 1.7.0"
+        description: "Version number, e.g. 1.8.0"
         required: true
-        default: "1.7.0"
+        default: "1.8.0"
   workflow_call:
     inputs:
       version:
@@ -33,6 +33,7 @@ jobs:
           V="${INPUT_VERSION:-${GITHUB_REF_NAME#v}}"
           mkdir -p dist
           cp -r browser "TRMWO-Service-App"
+          printf '%s' "$V" > "TRMWO-Service-App/version.txt"
           bash scripts/get-offline-speech.sh "TRMWO-Service-App/speech"
           bash scripts/get-bible-data.sh "TRMWO-Service-App/data"
           chmod +x "TRMWO-Service-App/Start TRMWO (Mac).command"

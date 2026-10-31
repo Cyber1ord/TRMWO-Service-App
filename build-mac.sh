@@ -12,7 +12,7 @@
 # Downloads are cached in build/downloads-mac, so the next build is quicker.
 set -euo pipefail
 
-VERSION="${1:-1.7.0}"
+VERSION="${1:-1.8.0}"
 ARCH="${TRMWO_ARCH:-x64}"                     # x64 = Intel, arm64 = Apple silicon
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 WORK="$ROOT/build/mac"
@@ -90,6 +90,7 @@ NODE_DIR=$(dirname "$(dirname "$NODE_BIN")")
 cp "$FF_BIN" "$R/app/ffmpeg/ffmpeg"
 for f in "$ROOT"/app/*; do case "$(basename "$f")" in "SETUP GUIDE.txt") ;; *) cp -R "$f" "$R/app/";; esac; done
 cp "$ROOT/mac/SETUP GUIDE (Mac).txt" "$R/app/SETUP GUIDE.txt"
+printf '%s' "$VERSION" > "$R/app/version.txt"
 step "Offline speech engine"
 bash "$ROOT/scripts/get-offline-speech.sh" "$R/app/speech" "$CACHE/speech" || fail "Couldn't get the offline speech engine. Check the internet connection and run the build again."
 step "Bible text and cross-references"

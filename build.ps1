@@ -14,7 +14,7 @@
        (Inno Setup is installed for the current user if it isn't there)
   Downloads are cached in build\downloads, so the next build is quicker.
 #>
-param([string]$Version = "1.7.0")
+param([string]$Version = "1.8.0")
 
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"   # makes Invoke-WebRequest much faster
@@ -165,6 +165,7 @@ Write-Host "    $(@($ffOut)[0])"
 Step "App files"
 Copy-Item (Join-Path $Root "app\*") $App -Recurse -Force
 Copy-Item (Join-Path $Root "installer\icon.ico") $App -Force
+Set-Content (Join-Path $App "version.txt") $Version -NoNewline
 & $nodeExe.FullName --check (Join-Path $App "stream-helper.js")
 if ($LASTEXITCODE -ne 0) { throw "stream-helper.js has a problem." }
 Get-ChildItem $App -Recurse -File | ForEach-Object { "    {0,-34} {1,8:N1} MB" -f $_.FullName.Substring($App.Length + 1), ($_.Length / 1MB) }

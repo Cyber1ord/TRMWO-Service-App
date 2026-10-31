@@ -18,6 +18,7 @@
  */
 "use strict";
 const http = require("http"), https = require("https");
+const APP_VERSION = (() => { try { return require("fs").readFileSync(require("path").join(__dirname, "version.txt"), "utf8").trim(); } catch { return ""; } })();
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
@@ -31,7 +32,50 @@ const os = require("os");
 const DATA_DIR = path.join(
   process.env.LOCALAPPDATA || (process.platform === "darwin" ? path.join(os.homedir(), "Library", "Application Support") : path.join(os.homedir(), ".local", "share")),
   "TRMWO Service App");
-const NOWIN = { windowsHide: true };            // never flash console windows for ffmpeg on Windows
+const NOWIN = { windowsHide: true };
+/* ---------------- machine approval ----------------
+ * The app runs only on computers the ministry has approved. Each computer has an ID made from its own hardware
+ * identity (Windows MachineGuid, Mac IOPlatformUUID). The administrator turns that ID into an activation code with
+ * the private activation tool; the app checks the code with the public key below. Codes can't be made without
+ * the private key, and a code only fits the computer it was made for. */
+const LICENSE_PUBLIC_KEY = "MCowBQYDK2VwAyEAmnUDHt4iXlaqc+gPTJ2lMs5knQIuD3O6b7t71icVftk=";
+const LICENSE_FILE = path.join(DATA_DIR, "license.json");
+const B32 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+function b32enc(buf) { let bits = 0, val = 0, out = ""; for (const b of buf) { val = (val << 8) | b; bits += 8; while (bits >= 5) { out += B32[(val >>> (bits - 5)) & 31]; bits -= 5; } } if (bits) out += B32[(val << (5 - bits)) & 31]; return out; }
+function b32dec(str) { const s = str.toUpperCase().replace(/O/g, "0").replace(/[IL]/g, "1").replace(/[^0-9A-Z]/g, ""); let bits = 0, val = 0; const out = []; for (const ch of s) { const v = B32.indexOf(ch); if (v < 0) continue; val = (val << 5) | v; bits += 5; if (bits >= 8) { out.push((val >>> (bits - 8)) & 255); bits -= 8; } } return Buffer.from(out); }
+function machineRaw() {
+  try {
+    const { execFileSync } = require("child_process");
+    if (process.platform === "win32") { const o = execFileSync("reg", ["query", "HKLM\\SOFTWARE\\Microsoft\\Cryptography", "/v", "MachineGuid", "/reg:64"], { encoding: "utf8", windowsHide: true }); const m = /MachineGuid\s+REG_SZ\s+(\S+)/i.exec(o); if (m) return m[1]; }
+    else if (process.platform === "darwin") { const o = execFileSync("/usr/sbin/ioreg", ["-rd1", "-c", "IOPlatformExpertDevice"], { encoding: "utf8" }); const m = /"IOPlatformUUID" = "([^"]+)"/.exec(o); if (m) return m[1]; }
+    else { const id = fs.readFileSync("/etc/machine-id", "utf8").trim(); if (id) return id; }
+  } catch {}
+  return os.hostname() + "|" + ((os.cpus()[0] || {}).model || "") + "|" + os.platform();
+}
+const MACHINE_ID = (() => { const h = b32enc(crypto.createHash("sha256").update("trmwo-machine:" + machineRaw()).digest()).slice(0, 16); return "TRMWO-" + h.match(/.{4}/g).join("-"); })();
+function checkCode(code) {
+  try { const sig = b32dec(String(code || "")); if (sig.length !== 64) return false;
+    const key = crypto.createPublicKey({ key: Buffer.from(LICENSE_PUBLIC_KEY, "base64"), format: "der", type: "spki" });
+    return crypto.verify(null, Buffer.from("TRMWO1:" + MACHINE_ID), key, sig); } catch { return false; }
+}
+let ACTIVATED = !!process.env.TRMWO_NO_LICENSE || (() => { try { return checkCode(JSON.parse(fs.readFileSync(LICENSE_FILE, "utf8")).code); } catch { return false; } })();
+const ACTIVATE_PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Activate TRMWO Service App</title>
+<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 30%,#16305e,#0a1428 60%,#05080f);color:#e7ebf1;font:16px/1.5 system-ui,sans-serif}
+.c{max-width:600px;padding:32px;text-align:center}img{width:110px;height:110px;border-radius:50%}h1{font-size:24px;margin:14px 0 4px}p{color:#b9c2cf}
+.id{font:600 26px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;background:#06080b;border:1px solid #2b3644;border-radius:10px;padding:14px;margin:14px 0;user-select:all;color:#f2c45a}
+textarea{width:100%;box-sizing:border-box;min-height:96px;background:#06080b;color:#e7ebf1;border:1px solid #2b3644;border-radius:10px;padding:10px;font:14px ui-monospace,Menlo,Consolas,monospace}
+button{font:600 15px system-ui;border-radius:8px;border:1px solid #3a4554;background:#1a212b;color:#e7ebf1;padding:9px 16px;cursor:pointer;margin:6px}button.p{background:#f2b134;border-color:#f2b134;color:#1a1200}
+.m{min-height:1.4em;margin-top:8px}.ok{color:#2fbf71}.bad{color:#ff6b70}</style></head><body><div class="c">
+<img src="icon-512.png" alt=""><h1>This computer isn't approved yet</h1>
+<p>TRMWO Service App runs only on computers approved by the ministry. Send this computer's ID to your administrator. They send back an activation code.</p>
+<div class="id" id="id">__ID__</div><button id="cp">Copy the ID</button>
+<p style="margin-top:22px">Paste the activation code here:</p><textarea id="code" placeholder="XXXXX-XXXXX-…" spellcheck="false"></textarea>
+<div><button class="p" id="go">Activate</button></div><div class="m" id="m"></div></div>
+<script>document.getElementById("cp").onclick=async()=>{try{await navigator.clipboard.writeText("__ID__");document.getElementById("m").textContent="ID copied.";}catch{document.getElementById("m").textContent="Select the ID above and copy it.";}};
+document.getElementById("go").onclick=async()=>{const m=document.getElementById("m");m.className="m";m.textContent="Checking…";
+try{const r=await fetch("/activate",{method:"POST",headers:{"content-type":"application/json","x-trmwo":"activate"},body:JSON.stringify({code:document.getElementById("code").value})});
+if(r.ok){m.className="m ok";m.textContent="Approved. Starting the app…";setTimeout(()=>location.replace("/"),900);}else{m.className="m bad";m.textContent="That code doesn't fit this computer. Check you copied all of it, and that it was made for the ID above.";}}catch(e){m.className="m bad";m.textContent="The app's helper isn't answering. Close the app and open it again.";}};</script></body></html>`;
+            // never flash console windows for ffmpeg on Windows
 
 function findFfmpeg() {
   if (process.env.FFMPEG) return process.env.FFMPEG;
@@ -46,21 +90,42 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".webmanifest": "applicatio
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(new URL(req.url, "http://x").pathname);
   if (p === "/") p = "/index.html";
+  // machine approval: until this computer is approved, the app page is the activation page
+  if (p === "/activate" && req.method === "POST" && req.headers["x-trmwo"] === "activate") {
+    let body = ""; req.on("data", c => { body += c; if (body.length > 4000) req.destroy(); });
+    req.on("end", () => { let code = ""; try { code = JSON.parse(body).code; } catch {}
+      if (checkCode(code)) { ACTIVATED = true; try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(LICENSE_FILE, JSON.stringify({ id: MACHINE_ID, code: String(code).trim(), at: new Date().toISOString() })); } catch {} log("This computer was approved (" + MACHINE_ID + ")"); res.writeHead(204); res.end(); }
+      else { res.writeHead(403); res.end(); } });
+    return;
+  }
+  if (!ACTIVATED && (p === "/index.html" || p === "/remote.html")) { res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }); return res.end(ACTIVATE_PAGE.replace(/__ID__/g, MACHINE_ID)); }
   if (p === "/alive") { lastAlive = Date.now(); res.writeHead(204, { "cache-control": "no-store" }); return res.end(); }
-  if (p === "/health") { res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ ok: true, app: "trmwo", root: ROOT, ips: lanIps().map(x => x.address || x).slice(0, 3), speech: fs.existsSync(path.join(ROOT, "speech", "model-en.tar.gz")), ffmpeg: FFMPEG, live: !!session, desktop: DESKTOP, aliveAgo: lastAlive ? Date.now() - lastAlive : null, hw: hwEncoder === undefined ? "checking" : hwEncoder ? HW_NAMES[hwEncoder] : "" })); }
+  if (p === "/health") { res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ ok: true, app: "trmwo", root: ROOT, version: APP_VERSION, activated: ACTIVATED, machine: MACHINE_ID, ips: lanIps().map(x => x.address || x).slice(0, 3), speech: fs.existsSync(path.join(ROOT, "speech", "model-en.tar.gz")), ffmpeg: FFMPEG, live: !!session, desktop: DESKTOP, aliveAgo: lastAlive ? Date.now() - lastAlive : null, hw: hwEncoder === undefined ? "checking" : hwEncoder ? HW_NAMES[hwEncoder] : "" })); }
   // lyrics search for the Lyrics panel (LRCLIB, a free online lyrics library); done here so the browser isn't blocked
   if (p === "/lyrics-search") {
-    const q = String(new URL(req.url, "http://x").searchParams.get("q") || "").slice(0, 200);
-    if (!q.trim()) { res.writeHead(400); return res.end("[]"); }
-    const r2 = https.get({ host: "lrclib.net", path: "/api/search?q=" + encodeURIComponent(q), headers: { "user-agent": "TRMWO Service App (church presentation software)" }, timeout: 12000 }, rs => {
-      let d = ""; rs.setEncoding("utf8"); rs.on("data", c => { d += c; if (d.length > 8e6) rs.destroy(); });
-      rs.on("end", () => {
-        let out = []; try { out = JSON.parse(d).slice(0, 20).map(x => ({ title: x.trackName || x.name || "", artist: x.artistName || "", album: x.albumName || "", lyrics: x.plainLyrics || "" })); } catch {}
-        res.writeHead(rs.statusCode === 200 ? 200 : 502, { "content-type": "application/json", "cache-control": "no-store" }); res.end(JSON.stringify(out));
+    const q = String(new URL(req.url, "http://x").searchParams.get("q") || "").slice(0, 200).trim();
+    if (!q) { res.writeHead(400); return res.end("[]"); }
+    const ask = qs => new Promise(r => {
+      const g = https.get({ host: "lrclib.net", path: "/api/search?" + qs, headers: { "user-agent": "TRMWO Service App (church presentation software)" }, timeout: 12000 }, rs => {
+        let d = ""; rs.setEncoding("utf8"); rs.on("data", c => { d += c; if (d.length > 8e6) rs.destroy(); });
+        rs.on("end", () => { try { r(rs.statusCode === 200 ? JSON.parse(d) : null); } catch { r(null); } });
       });
+      g.on("timeout", () => g.destroy(new Error("timeout"))); g.on("error", () => r(null));
     });
-    r2.on("timeout", () => r2.destroy(new Error("timeout")));
-    r2.on("error", () => { if (!res.headersSent) { res.writeHead(502, { "content-type": "application/json" }); res.end("[]"); } });
+    (async () => {
+      // free search first; if it finds no words, search by title (and by title + singer when "title - singer" is typed)
+      const parts = q.split(/\s+[-–]\s+|\s+by\s+/i);
+      const tries = ["q=" + encodeURIComponent(q), "track_name=" + encodeURIComponent(parts[0])];
+      if (parts[1]) tries.push("track_name=" + encodeURIComponent(parts[0]) + "&artist_name=" + encodeURIComponent(parts[1]));
+      let all = [], reached = false;
+      for (const t of tries) {
+        const r = await ask(t); if (r) reached = true;
+        for (const x of r || []) if (x.plainLyrics && !all.some(y => y.id === x.id)) all.push(x);
+        if (all.length >= 5) break;
+      }
+      const out = all.slice(0, 20).map(x => ({ title: x.trackName || x.name || "", artist: x.artistName || "", album: x.albumName || "", lyrics: x.plainLyrics || "" }));
+      res.writeHead(reached ? 200 : 502, { "content-type": "application/json", "cache-control": "no-store" }); res.end(JSON.stringify(out));
+    })();
     return;
   }
   // another copy of the app (for example a newer install) asks this one to step aside; the custom header keeps web pages from doing it
@@ -348,6 +413,7 @@ const REMOTE_FILES = { "/": "remote.html", "/remote.html": "remote.html", "/remo
   "/icon-192.png": "icon-192.png", "/icon-512.png": "icon-512.png", "/apple-touch-icon.png": "apple-touch-icon.png" };
 function lanHandler(req, res) {
   const p = new URL(req.url, "http://x").pathname, f = REMOTE_FILES[p];
+  if (!ACTIVATED) { res.writeHead(403, { "content-type": "text/plain; charset=utf-8" }); return res.end("TRMWO Service App isn't activated on this computer yet."); }
   if (!f) { res.writeHead(404, { "content-type": "text/plain" }); return res.end("Not found"); }
   fs.readFile(path.join(ROOT, f), (err, data) => {
     if (err) { res.writeHead(404); return res.end("Not found"); }
@@ -458,6 +524,7 @@ server.on("upgrade", (req, socket) => {
     if (isText) {
       let msg; try { msg = JSON.parse(data.toString("utf8")); } catch { return; }
       if (msg.type === "hello") ws.json({ type: "hello", version: 1, busy: !!session });
+      else if (msg.type === "start" && !ACTIVATED) ws.json({ type: "error", message: "This computer isn't approved yet. Open the app from its icon to activate it." });
       else if (msg.type === "start") { startSession(ws, msg).then(() => { mine = session && session.ws === ws ? session : null; }); }
       else if (msg.type === "stop") { stopSession(mine); }
       else if (msg.type === "dest" && mine && !mine.ended) { if (msg.action === "start") startDest(mine, msg); else if (msg.action === "stop") stopDest(mine, String(msg.id)); }
@@ -522,7 +589,8 @@ function openAppWindow(url) {
   const profile = path.join(DATA_DIR, "Browser");
   try { fs.mkdirSync(profile, { recursive: true }); } catch {}
   const args = [`--app=${url}`, `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check",
-    "--start-maximized", "--autoplay-policy=no-user-gesture-required", "--disable-features=msEdgeSidebarV2,msUndersideButton"];
+    "--start-maximized", "--autoplay-policy=no-user-gesture-required", "--hide-crash-restore-bubble", "--disable-translate", "--overscroll-history-navigation=0",
+    "--disable-features=msEdgeSidebarV2,msUndersideButton,Translate,msEdgeTranslate,msShoppingExp,msEdgeShoppingUI,HardwareMediaKeyHandling"];
   if (process.env.TRMWO_BROWSER_ARGS) args.push(...process.env.TRMWO_BROWSER_ARGS.split(" ").filter(Boolean));
   log(`Opening the app window with ${exe}`);
   const b = appBrowser = spawn(exe, args, { stdio: "ignore" });

@@ -8,7 +8,7 @@ const note = m => console.log("::notice title=offline speech::" + String(m).repl
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const up = () => new Promise(r => http.get("http://localhost:8090/health", res => { res.resume(); r(res.statusCode === 200); }).on("error", () => r(false)));
 (async () => {
-  const helper = spawn(process.execPath, ["stream-helper.js"], { cwd: app, stdio: "inherit" });
+  const helper = spawn(process.execPath, ["stream-helper.js"], { cwd: app, stdio: "inherit", env: { ...process.env, TRMWO_NO_LICENSE: "1" } });
   for (let i = 0; i < 50 && !(await up()); i++) await sleep(200);
   const b = await chromium.launch({ args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--use-file-for-fake-audio-capture=" + wav, "--autoplay-policy=no-user-gesture-required"] });
   const ctx = await b.newContext({ permissions: ["microphone", "camera"], viewport: { width: 1500, height: 950 } });

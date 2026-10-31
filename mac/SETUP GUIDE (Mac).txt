@@ -175,6 +175,28 @@ GRAPHICS (LOGO, FRAMES, QR CODES)
 4. On the main screen, the Graphics row in the On air card shows a button
    for each image. Click it to show or hide that image. Red means on air.
 
+APPROVING A COMPUTER (ACTIVATION)
+---------------------------------
+TRMWO Service App runs only on computers the ministry approves. The first
+time it opens on a computer it shows "This computer isn't approved yet"
+and the computer's ID (TRMWO-XXXX-XXXX-XXXX-XXXX).
+  1. Copy the ID and send it to the administrator.
+  2. The administrator opens "TRMWO Activation Tool.html" (kept private),
+     pastes the ID, presses "Make activation code" and sends the code back.
+  3. Paste the code on the activation screen and press Activate.
+A code only works on the computer it was made for. Approval stays when the
+app is updated. Reinstalling Windows or macOS changes the ID, so that
+computer then needs a new code.
+
+STARTUP SCREEN
+--------------
+When the app opens it shows the church logo, "Showcasing Jesus to the
+World" and a loading bar while the Bible, speech engine and devices get
+ready (about 3 seconds). Click it to skip.
+In the desktop app, right-click browser menus, zooming and accidental
+reloads (F5) are switched off so the screen can't be disturbed during a
+service. Ctrl+Shift+R still reloads if you really need it.
+
 ADDING INPUTS (INPUT SELECT, LIKE VMIX)
 ---------------------------------------
 Press "Add input" at the top of the left menu. Pick the kind on the left:
