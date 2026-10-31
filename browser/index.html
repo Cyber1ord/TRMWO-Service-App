@@ -385,6 +385,33 @@ svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 .tile .cg{flex:0 0 auto;background:#000;border:1px solid var(--line-2);border-radius:5px;font-size:10px;line-height:1;padding:2px 4px;cursor:pointer;filter:grayscale(1) opacity(.7)}
 .tile .cg.on{filter:none;border-color:#f2b13488}
 .tile.mini .cg{display:none}
+.nmlist{display:flex;flex-direction:column;gap:6px;max-height:260px;overflow:auto}
+.nmrow{display:flex;align-items:center;gap:9px;background:var(--panel-2,#121922);border:1px solid var(--line-2);border-radius:9px;padding:6px 9px}
+.nmrow.on{border-color:var(--pgm);box-shadow:inset 3px 0 0 var(--pgm)}.nmrow.next{box-shadow:inset 3px 0 0 var(--gold)}.nmrow.sel{background:#1a2330}.nmrow.dragging{opacity:.4}
+.nmrow .drag{color:var(--muted);cursor:grab;user-select:none}.nmrow .n{font:600 11px var(--mono);color:var(--muted);width:14px}
+.nmrow .av{width:40px;height:40px;flex:none}.nmrow .t{flex:1;min-width:0}.nmrow .t b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nmrow .t small{color:var(--gold);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase}
+.nmctl{margin:8px 0}
+.nmedit{display:grid;grid-template-columns:120px 1fr;gap:12px;background:#0f151d;border:1px dashed var(--line-2);border-radius:10px;padding:10px;margin-bottom:6px}
+.nmph{display:flex;flex-direction:column;gap:6px;align-items:center}.nmph canvas{width:96px;height:96px;cursor:pointer}.nmf{display:flex;flex-direction:column;gap:7px}
+.nmstyles{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.nmst{padding:0;border:2px solid var(--line-2);border-radius:7px;overflow:hidden;background:#000;cursor:pointer;color:var(--muted);font-size:11px;text-align:left}
+.nmst canvas{display:block;width:100%;aspect-ratio:16/9}.nmst span{display:block;padding:3px 6px;background:#121922}.nmst.cur{border-color:var(--gold)}.nmst.cur span{color:var(--gold)}
+.nmtext{display:grid;grid-template-columns:78px minmax(0,1fr) 122px 64px;gap:5px 6px;align-items:center;font-size:12px}.nmtext input[type=range]{grid-column:2/4}.nmtext .k{grid-column:1}
+.nmtext .inp{height:28px;font-size:12px;padding:0 6px}.nmtext output,.nmsl output{font:500 11px var(--mono);color:var(--muted);text-align:right}
+.nmpos{display:grid;grid-template-columns:120px 1fr;gap:14px;align-items:start}
+.nmspot{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}.nmspot button{height:24px;border:1px solid var(--line-2);border-radius:4px;background:#0b1016;cursor:pointer}.nmspot button.cur{background:var(--gold);border-color:var(--gold)}
+.nmsl{display:grid;grid-template-columns:84px 1fr 48px;gap:6px;align-items:center;font-size:12px}
+.nmcol{flex-wrap:wrap;gap:10px;font-size:12px}.nmcol label{display:flex;align-items:center;gap:5px}.nmcol input[type=color]{width:34px;height:26px;padding:0;border:1px solid var(--line-2);border-radius:5px;background:none}
+.keylist{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;max-height:56vh;overflow:auto;padding-right:4px}
+.keylist .ksec{grid-column:1/-1;margin:6px 0 0}
+.krow{display:flex;align-items:center;gap:6px;background:#121922;border:1px solid var(--line-2);border-radius:7px;padding:6px 8px;font-size:12.5px}
+.krow .a{flex:1;min-width:0}.krow small{display:block;color:var(--muted);font-size:10.5px}.krow small.lis{color:var(--gold)}
+.krow .ks{display:flex;gap:3px}.krow kbd{min-width:28px;text-align:center}.krow.chg kbd{border-color:var(--gold);color:var(--gold)}
+.krow.listen{border-color:var(--gold);box-shadow:0 0 0 3px #f2b13433}.krow.listen kbd{background:var(--gold);color:#111}
+.krow .off{color:var(--muted);font-size:11px;font-style:italic}
+.kwarn{display:flex;align-items:center;gap:8px;background:#2a1d08;border:1px solid #f2b13488;border-radius:7px;padding:7px 10px;font-size:12.5px;margin-bottom:8px}
+.chip{background:none;border:1px solid var(--line-2);color:var(--muted);border-radius:20px;padding:3px 11px;font-size:12px;cursor:pointer}.chip.cur{border-color:var(--gold);color:var(--gold)}
 .fxsec{font:600 11px var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--gold);margin:12px 0 4px;border-top:1px solid var(--line-2);padding-top:8px}
 .fxsec:first-child{border-top:0;margin-top:0;padding-top:0}
 .fxrow{display:grid;grid-template-columns:minmax(120px,1fr) 1.4fr 72px;align-items:center;gap:8px;margin:3px 0;font-size:12.5px}
@@ -609,7 +636,7 @@ dialog.addsel{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 40px)}
 
   <section data-drawer="overlays" hidden>
         <div class="subtabs" role="tablist" aria-label="Overlay type">
-          <button role="tab" aria-selected="true" data-ov="preacher">Preacher</button>
+          <button role="tab" aria-selected="true" data-ov="minister">Now ministering</button>
           <button role="tab" aria-selected="false" data-ov="topic">Topic</button>
           <button role="tab" aria-selected="false" data-ov="points">Points</button>
           <button role="tab" aria-selected="false" data-ov="ticker">Ticker</button>
@@ -618,13 +645,41 @@ dialog.addsel{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 40px)}
           <button role="tab" aria-selected="false" data-ov="layout">Position</button>
         </div>
 
-        <div class="pb" data-ovp="preacher">
-          <div class="line">
-            <div class="field grow"><span>Preacher name</span><input id="ltName" value="Pastor John Adeyemi"></div>
-            <div class="field grow"><span>Position</span><input id="ltTitle" value="Senior Pastor"></div>
+        <div class="pb" data-ovp="minister">
+          <div class="nmlist" id="nmList"></div>
+          <div class="line nmctl"><button class="btn sm" id="nmPrev" type="button">◀ Prev</button><button class="btn sm primary" id="nmNextB" type="button">Next ▶</button><button class="btn sm" id="nmHideB" type="button">Hide</button><button class="btn sm" id="nmAdd" type="button">+ Add person</button><span class="spacer"></span><label class="check"><input type="checkbox" id="nmProj"> Also on projector</label></div>
+          <div class="nmedit" id="nmEdit" hidden>
+            <div class="nmph"><canvas id="nmPhotoC" width="120" height="120" title="Click to choose a photo"></canvas><button class="btn sm" id="nmPhotoB" type="button">Photo…</button><button class="btn sm" id="nmPhotoDel" type="button" hidden>Remove</button><input type="file" id="nmPhotoF" accept="image/*" hidden></div>
+            <div class="nmf">
+              <input class="inp" id="nmName" placeholder="Name, e.g. Pastor John Adeyemi" aria-label="Name">
+              <div class="line" style="margin:0"><select class="inp" id="nmRole" aria-label="Role" style="flex:1"><option>Now ministering</option><option>Guest minister</option><option>Guest artist</option><option>Worship leader</option><option>Ministering in song</option><option>Bible reading</option><option>MC / Host</option><option value="__c">Your own words…</option></select><input class="inp" id="nmRoleC" placeholder="e.g. Special number" hidden style="flex:1" aria-label="Your own role words"></div>
+              <input class="inp" id="nmSub" placeholder="Second line (optional), e.g. Senior Pastor, TRMWO" aria-label="Second line">
+              <div class="line" style="margin:0;justify-content:flex-end"><button class="btn sm" id="nmDel" type="button">Delete</button><button class="btn sm primary" id="nmDone" type="button">Done</button></div>
+            </div>
           </div>
-          <span class="hint">Example name. Replace with your own. Show it with the Preacher button on the main screen.</span>
+          <div class="fxsec">Style <select class="inp" id="nmTarget" aria-label="Style for" style="height:24px;font-size:11.5px;padding:0 6px;max-width:220px;margin-left:8px;text-transform:none;letter-spacing:0"></select><button class="btn sm" id="nmAllSame" type="button" style="margin-left:6px;text-transform:none;letter-spacing:0" title="Everyone uses the service style">Same for all</button></div>
+          <div class="nmstyles" id="nmStyles"></div>
+          <div class="fxsec">Text</div>
+          <div class="nmtext">
+            <span class="k">Name</span><select class="inp" id="nmFn" aria-label="Name font"></select><select class="inp" id="nmWn" aria-label="Name weight"></select><label class="check"><input type="checkbox" id="nmIn"> Italic</label><input type="range" id="nmSn" min="30" max="140" step="1" aria-label="Name size"><output id="nmSnv"></output>
+            <span class="k">Role line</span><select class="inp" id="nmFr" aria-label="Role font"></select><select class="inp" id="nmWr" aria-label="Role weight"></select><label class="check"><input type="checkbox" id="nmIr"> Italic</label><input type="range" id="nmSr" min="14" max="70" step="1" aria-label="Role size"><output id="nmSrv"></output>
+            <span class="k">Second line</span><select class="inp" id="nmFs" aria-label="Second line font"></select><select class="inp" id="nmWs" aria-label="Second line weight"></select><label class="check"><input type="checkbox" id="nmIs"> Italic</label><input type="range" id="nmSs" min="14" max="80" step="1" aria-label="Second line size"><output id="nmSsv"></output>
+          </div>
+          <div class="fxsec">Position and size</div>
+          <div class="nmpos">
+            <div><div class="nmspot" id="nmSpot"><button type="button" data-s="0" aria-label="Spot 1"></button><button type="button" data-s="1" aria-label="Spot 2"></button><button type="button" data-s="2" aria-label="Spot 3"></button><button type="button" data-s="3" aria-label="Spot 4"></button><button type="button" data-s="4" aria-label="Spot 5"></button><button type="button" data-s="5" aria-label="Spot 6"></button><button type="button" data-s="6" aria-label="Spot 7"></button><button type="button" data-s="7" aria-label="Spot 8"></button><button type="button" data-s="8" aria-label="Spot 9"></button></div><button class="btn sm" id="nmSpotAuto" type="button" style="margin-top:6px;width:100%" title="Each style's own spot">Style's spot</button></div>
+            <div class="nmsl">
+              <span class="k">Left / right</span><input type="range" id="nmX" min="-50" max="50" step="1"><output id="nmXv"></output>
+              <span class="k">Up / down</span><input type="range" id="nmY" min="-50" max="50" step="1"><output id="nmYv"></output>
+              <span class="k">Size</span><input type="range" id="nmScale" min="40" max="200" step="5"><output id="nmScaleV"></output>
+            </div>
+          </div>
+          <div class="hint">You can also drag the card on the program with ✥ Move &amp; resize.</div>
+          <div class="fxsec">Colour and animation</div>
+          <div class="line nmcol"><span class="k">Colours for <b id="nmColFor"></b>:</span><label>Accent <input type="color" id="nmAcc"></label><label>Bar <input type="color" id="nmBar"></label><label>Text <input type="color" id="nmTxt"></label><button class="btn sm" id="nmColReset" type="button">Reset</button></div>
+          <div class="line"><div class="field grow"><span>Animation in and out</span><select id="nmAnim"><option value="style">The style's own (slide, spin, wipe)</option><option value="fade">Fade</option><option value="zoom">Zoom</option></select></div><div class="field" style="width:170px"><span>Hide by itself after</span><select id="nmHideAfter"><option value="0">Never</option><option value="8">8 seconds</option><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="20">20 seconds</option><option value="30">30 seconds</option><option value="60">1 minute</option></select></div></div>
         </div>
+        <div hidden><input id="ltName" value="Pastor John Adeyemi"><input id="ltTitle" value="Senior Pastor"></div>
 
         <div class="pb" data-ovp="topic" hidden>
           <div class="line">
@@ -892,7 +947,7 @@ Finish what God started in you</textarea></div>
     <section class="panel">
       <div class="ph">On air <span class="spacer"></span><button class="btn sm" id="btnLayout" type="button" aria-pressed="false" title="Drag and resize overlays on the program monitor">✥ Move &amp; resize</button><button class="btn sm" id="btnFadeAll" type="button" title="Fade every overlay and graphic off the program">Fade all out</button><button class="btn sm" data-open="overlays" type="button">Edit overlays</button></div>
       <div class="strip">
-        <button class="btn" id="btnLT" type="button" aria-pressed="false">Preacher <kbd>L</kbd></button>
+        <button class="btn" id="btnLT" type="button" aria-pressed="false">Now ministering <kbd>L</kbd></button>
         <button class="btn" id="btnTP" type="button" aria-pressed="false">Topic <kbd>O</kbd></button>
         <div class="grp"><button class="btn" id="btnPT" type="button" aria-pressed="false">Points <kbd>P</kbd></button><button class="btn sm" id="ptPrev" aria-label="Previous point">◀</button><span class="tm" id="ptPos"></span><button class="btn sm" id="ptNext" aria-label="Next point">▶</button></div>
         <button class="btn" id="btnTK" type="button" aria-pressed="false">Ticker <kbd>T</kbd></button>
@@ -1213,30 +1268,15 @@ Finish what God started in you</textarea></div>
   </div>
 </dialog>
 
-<dialog id="dlgHelp">
-  <div class="ph">Keyboard shortcuts</div>
+<dialog id="dlgHelp" class="wide" style="width:min(980px,96vw)">
+  <div class="ph">Keyboard shortcuts <span class="spacer"></span><button class="btn sm" data-close type="button">Close ✕</button></div>
   <div class="pb">
-    <div class="keys">
-      <kbd>Space</kbd><span>Cut preview to program</span>
-      <kbd>Enter</kbd><span>Auto transition</span>
-      <kbd>1</kbd>–<kbd>9</kbd><span style="grid-column:2">Put input on preview (Shift = cut straight to program)</span>
-      <kbd>← →</kbd><span>Previous / next verse</span>
-      <kbd>Esc</kbd><span>Clear verse from screens</span>
-      <kbd>L</kbd><span>Preacher name on / off</span>
-      <kbd>O</kbd><span>Topic on / off</span>
-      <kbd>P</kbd><span>Points on / off</span>
-      <kbd>[ ]</kbd><span>Previous / next point</span>
-      <kbd>T</kbd><span>Ticker on / off</span>
-      <kbd>M</kbd><span>Start / stop listening</span>
-      <kbd>Y</kbd><span>Lyrics on / off</span>
-      <kbd>K</kbd><span>Open / close the timer on its stage screen</span>
-      <kbd>G</kbd><span>Start / pause the service timer</span>
-      <kbd>X</kbd><span>Program to projector on / off</span>
-      <kbd>↑ ↓</kbd><span>Previous / next lyric</span>
-      <kbd>Esc</kbd><span>Close an open setup panel (press again to clear the verse)</span>
-    </div>
-    <div class="hint">Output windows: drag the window to the projector or second screen, then double-click it to go full screen.</div>
-    <div class="line" style="justify-content:flex-end"><button class="btn" data-close>Close</button></div>
+    <div class="line"><input class="inp" id="keySearch" placeholder="Search actions or keys…" aria-label="Search shortcuts" style="flex:1;max-width:320px"><span class="spacer"></span><button class="btn sm" id="keyExport" type="button">Export…</button><button class="btn sm" id="keyImport" type="button">Import…</button><input type="file" id="keyFile" accept=".json" hidden><button class="btn sm" id="keyReset" type="button">Reset all to defaults</button></div>
+    <div class="line" id="keyCats" style="gap:6px;flex-wrap:wrap"><button class="chip" data-c="All" type="button">All</button><button class="chip" data-c="Switching" type="button">Switching</button><button class="chip" data-c="Overlays" type="button">Overlays</button><button class="chip" data-c="Bible" type="button">Bible</button><button class="chip" data-c="Lyrics" type="button">Lyrics</button><button class="chip" data-c="Live &amp; record" type="button">Live &amp; record</button><button class="chip" data-c="Timer" type="button">Timer</button></div>
+    <div class="kwarn" id="keyWarn" hidden>⚠ <span id="keyWarnT"></span><span class="spacer"></span><button class="btn sm primary" id="keySwap" type="button">Swap the keys</button><button class="btn sm" id="keyOther" type="button">Choose another</button></div>
+    <div class="keylist" id="keyList"></div>
+    <div class="hint">Keys <b>1</b>–<b>9</b> put an input on preview (Shift + number cuts it straight to program). Esc first closes an open panel. Shortcuts never fire while you type in a box. Keys are saved on this computer; use Export to copy them to another one.</div>
+    <div class="line" style="justify-content:flex-end"><button class="btn primary" data-close>Done</button></div>
   </div>
 </dialog>
 
@@ -2604,7 +2644,7 @@ function drawProgramBase(t){
 const fitCache=new Map();
 /* ---------- fonts for each kind of text ---------- */
 const FONT_CATS={verse:["Bible verse text","For God so loved the world"],ref:["Bible reference","JOHN 3:16 · KJV"],lyrics:["Song lyrics","Amazing grace, how sweet the sound"],
-  name:["Preacher name and title","Pastor John Doe"],topic:["Topic and points","Walking in Faith"],ticker:["Ticker","Welcome to our service"],welcome:["Welcome screen","Welcome to the House of God"],stage:["Stage timer words","OPENING PRAYER · Next: Sermon"]};
+  nmName:["Now ministering: name","Pastor John Adeyemi"],nmRole:["Now ministering: role line","NOW MINISTERING"],nmSub:["Now ministering: second line","Senior Pastor, TRMWO"],topic:["Topic and points","Walking in Faith"],ticker:["Ticker","Welcome to our service"],welcome:["Welcome screen","Welcome to the House of God"],stage:["Stage timer words","OPENING PRAYER · Next: Sermon"]};
 const WEB_FONTS=["Barlow","Barlow Condensed","Lora","Cormorant Garamond","Montserrat","Poppins","Open Sans","Roboto","Oswald","Playfair Display","Merriweather","Bebas Neue","Raleway","EB Garamond","Cinzel","Great Vibes","Dancing Script","Anton","Nunito","Source Serif 4"];
 const SYS_FONTS=["Arial","Arial Black","Calibri","Cambria","Georgia","Helvetica Neue","Impact","Palatino","Segoe UI","Tahoma","Times New Roman","Trebuchet MS","Verdana"];
 const SERIF_RE=/Lora|Cormorant|Georgia|Times|Garamond|Playfair|Merriweather|Cinzel|Palatino|Cambria|Serif|Book|Baskerville/i;
@@ -2751,14 +2791,14 @@ function drawScripture(ctx,w,h,t){
 
 /* ---------- overlays: preacher, topic, points, ticker, scripture bar ---------- */
 const OV={lt:{on:false,t:-1e9},tk:{on:false,t:-1e9},bar:{t:-1e9},tp:{on:false,t:-1e9},pt:{on:false,t:-1e9,idx:0,changed:-1e9},ly:{on:false,t:-1e9},tm:{on:false,t:-1e9}};
-const OV_NAMES={lt:"preacher",tp:"topic",pt:"points",tk:"ticker",ly:"lyrics",tm:"timer"};
+const OV_NAMES={lt:"now ministering",tp:"topic",pt:"points",tk:"ticker",ly:"lyrics",tm:"timer"};
 function ovAlpha(o){const f=o.fade??350,d=f<=0?1:Math.min(1,(now()-o.t)/f);return o.on?d:1-d;}
 /* overlay layout: each overlay keeps its default spot; these add a move, size, opacity and fade time */
-const LAY_NAMES={lt:"Preacher",tp:"Topic",pt:"Points",ly:"Lyrics",bar:"Scripture bar",tk:"Ticker"};
+const LAY_NAMES={lt:"Now ministering",tp:"Topic",pt:"Points",ly:"Lyrics",bar:"Scripture bar",tk:"Ticker"};
 const LAY_ORDER=["ly","bar","pt","lt","tp","tk"];
 const LAY_DEF={dx:0,dy:0,scale:1,opacity:100,fade:350};
 let LAY=store.get("layout",{});
-function layFix(){for(const k of LAY_ORDER){LAY[k]={...LAY_DEF,...(LAY[k]||{})};if(OV[k])OV[k].fade=LAY[k].fade;}}
+function layFix(){for(const k of LAY_ORDER){LAY[k]={...LAY_DEF,...(LAY[k]||{})};if(OV[k])OV[k].fade=k==="lt"?700:LAY[k].fade;}}
 let OPA=1;const BB={};
 function rbb(key,x,y,w,h){BB[key]={x,y,w,h};}
 function xf(ctx,key,W,H,fn){
@@ -2875,11 +2915,226 @@ function drawOverlays(ctx,W,H,t){
   if(ba>0&&(S.live||OV.bar.last))y=xf(ctx,"bar",W,H,()=>drawBar(ctx,W,H,k,y,ba));
   const gap=16*k;
   const pa=ovAlpha(OV.pt);if(pa>0){const yy=y;y=xf(ctx,"pt",W,H,()=>drawPointsBox(ctx,W,H,k,yy-gap*2,pa,s));}
-  const la=ovAlpha(OV.lt);if(la>0){const yy=y;y=xf(ctx,"lt",W,H,()=>drawPreacher(ctx,k,yy-gap*(pa>0?1:2.5),la,s));}
+  if(NM.drawId&&(OV.lt.on||now()-OV.lt.t<NM_DUR))xf(ctx,"lt",W,H,()=>nmDraw(ctx,W,H));
   const ta=ovAlpha(OV.tp);if(ta>0)xf(ctx,"tp",W,H,()=>drawTopic(ctx,W,k,ta,s));
   if(tkA>0)xf(ctx,"tk",W,H,()=>drawTicker(ctx,W,H,k,t,tkA));
   ctx.globalAlpha=1;OPA=1;
 }
+
+/* ---------- Now ministering: a list of ministers, each shown with an animated card in one of six styles ---------- */
+const NM_STY={
+  1:{name:"Classic gold",acc:"#f2b134",bar:"#0b1220",txt:"#ffffff",spot:6},
+  2:{name:"Broadcast news",acc:"#c8102e",bar:"#ffffff",txt:"#0b1220",spot:6,edge:true},
+  3:{name:"Glass card",acc:"#ffffff",bar:"#ffffff",txt:"#ffffff",spot:6},
+  4:{name:"Centre spotlight",acc:"#f2b134",bar:"#000000",txt:"#ffffff",spot:7},
+  5:{name:"Clean minimal",acc:"#ffffff",bar:"#000000",txt:"#ffffff",spot:6},
+  6:{name:"Royal ribbon",acc:"#f2d27a",bar:"#5b1a8a",txt:"#ffffff",spot:6,edge:true}};
+const NM_ROLES=["Now ministering","Guest minister","Guest artist","Worship leader","Ministering in song","Bible reading","MC / Host"];
+const NM_DUR=700;
+let NMS=store.get("ministers",null);
+if(!NMS||!Array.isArray(NMS.list)){   // first run: the old preacher name and title become the first minister
+  const n=store.get("f:ltName","Pastor John Adeyemi"),t=store.get("f:ltTitle","Senior Pastor");
+  NMS={list:n?[{id:"m"+Date.now().toString(36),name:n,role:"Now ministering",sub:t||"",style:0}]:[],style:1,spot:-1,anim:"style",hide:0,proj:false,size:{n:74,r:30,s:34},col:{}};
+  store.set("ministers",NMS);
+}
+NMS.size={n:74,r:30,s:34,...(NMS.size||{})};NMS.col=NMS.col||{};
+const NM={drawId:null,ptr:0,hideT:0,swapT:0,sel:null,imgs:new Map()};
+const nmSave=()=>{clearTimeout(nmSave.t);nmSave.t=setTimeout(()=>store.set("ministers",NMS),250);};
+const nmById=id=>NMS.list.find(m=>m.id===id);
+const nmStyleOf=m=>(m&&m.style)||NMS.style||1;
+const nmCol=st=>({acc:NM_STY[st].acc,bar:NM_STY[st].bar,txt:NM_STY[st].txt,...(NMS.col[st]||{})});
+function nmImg(m){if(!m||!m.photo)return null;let im=NM.imgs.get(m.id);if(im&&im._src===m.photo)return im.complete&&im.naturalWidth?im:null;
+  im=new Image();im._src=m.photo;NM.imgs.set(m.id,im);idb.get("nm:"+m.photo).then(d=>{if(d)im.src=d;}).catch(()=>{});return null;}
+function nmFont(cat,defW,size,defFam,defIt){const c=FCFG[cat];const it=c?!!c.it:!!defIt;return `${it?"italic ":""}${(c&&c.w)||defW} ${Math.max(1,Math.round(size))}px ${famCss((c&&c.fam)||defFam)}`;}
+function nmSpace(ctx,px){if("letterSpacing" in ctx)ctx.letterSpacing=Math.round(px)+"px";}
+const nmEase=x=>1-Math.pow(1-Math.max(0,Math.min(1,x)),3);
+// a round (or square) picture of the minister; a plain silhouette when there is no photo
+function nmPhoto(ctx,m,x,y,w,h,round){
+  ctx.save();ctx.beginPath();if(round)ctx.arc(x+w/2,y+h/2,w/2,0,Math.PI*2);else ctx.rect(x,y,w,h);ctx.clip();
+  const im=nmImg(m);
+  if(im){const s=Math.max(w/im.naturalWidth,h/im.naturalHeight),dw=im.naturalWidth*s,dh=im.naturalHeight*s;ctx.drawImage(im,x+(w-dw)/2,y+(h-dh)/2,dw,dh);}
+  else{const g=ctx.createLinearGradient(x,y,x+w,y+h);g.addColorStop(0,"#6f7f96");g.addColorStop(1,"#2c3646");ctx.fillStyle=g;ctx.fillRect(x,y,w,h);
+    ctx.fillStyle="#c9d3e0";ctx.beginPath();ctx.arc(x+w/2,y+h*.4,w*.18,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.ellipse(x+w/2,y+h*1.02,w*.38,h*.34,0,Math.PI,0);ctx.fill();}
+  ctx.restore();
+}
+function nmRing(ctx,cx,cy,r,acc){let g=acc;if(ctx.createConicGradient){g=ctx.createConicGradient(0,cx,cy);g.addColorStop(0,acc);g.addColorStop(.25,"#fff1c4");g.addColorStop(.5,acc);g.addColorStop(.75,hexA(acc,.7));g.addColorStop(1,acc);}
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fill();}
+function nmRRect(ctx,x,y,w,h,r){ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x,y,w,h,r);else ctx.rect(x,y,w,h);}
+// draws minister m in style st with its top-left at (0,0); p is the animation (0 hidden … 1 shown); returns nothing when measuring
+function nmCard(ctx,m,st,u,p,measure){
+  const c=nmCol(st),fam=sty().fam,name=m.name||"",role=(m.role||"").toUpperCase(),sub=m.sub||"";
+  const N=NMS.size.n*u,R=NMS.size.r*u,S=NMS.size.s*u,txtW=(f,t,sp)=>{ctx.font=f;nmSpace(ctx,sp||0);const w=t?ctx.measureText(t).width:0;nmSpace(ctx,0);return w;};
+  const fN=nmFont("nmName",st===5?300:700,N,st===6?"Georgia":fam,st===6),fR=nmFont("nmRole",st===5?400:700,R,fam,false),fS=nmFont("nmSub",400,S,fam,false);
+  const sp=st===4?R*.4:st===5?R*.35:R*.2;
+  const nw=txtW(fN,name),rw=txtW(fR,role,sp),sw=txtW(fS,sub);
+  const line=(f,t,x,y,col,spc,al)=>{if(!t)return;ctx.font=f;nmSpace(ctx,spc||0);ctx.fillStyle=col;ctx.textAlign=al||"left";ctx.textBaseline="alphabetic";ctx.fillText(t,x,y);nmSpace(ctx,0);};
+  const q=nmEase(p);let cw,ch;
+  if(st===1){
+    const TW=Math.max(nw,rw+R*1.1,sw),TH=R+12*u+N*1.1+(sub?6*u+S*1.2:0),D=Math.max(210*u,TH+60*u),bh=TH+52*u,bx=D-60*u,tx=bx+92*u;cw=tx+TW+70*u;ch=D;if(measure)return [cw,ch];
+    const by=(D-bh)/2,rev=D/2+(cw-D/2)*q;
+    ctx.save();ctx.beginPath();ctx.rect(0,0,rev,ch);ctx.clip();
+    const g=ctx.createLinearGradient(bx,0,cw,0);g.addColorStop(0,hexA(c.bar,.95));g.addColorStop(.8,hexA(c.bar,.86));g.addColorStop(1,hexA(c.bar,0));ctx.fillStyle=g;ctx.fillRect(bx,by,cw-bx,bh);
+    ctx.fillStyle=c.acc;nmRRect(ctx,D,by+22*u,6*u,bh-44*u,3*u);ctx.fill();
+    let y=by+26*u+R*.85;ctx.fillStyle="#ff3b3b";ctx.beginPath();ctx.arc(tx+R*.3,y-R*.33,R*.24,0,7);ctx.fill();
+    line(fR,role,tx+R*1.0,y,c.acc,sp);y+=12*u+N*1.0;line(fN,name,tx,y,c.txt);if(sub){y+=6*u+S*1.15;line(fS,sub,tx,y,hexA(c.txt,.85));}
+    ctx.restore();
+    ctx.save();ctx.globalAlpha*=Math.min(1,q*1.6);ctx.translate(D/2,D/2);ctx.rotate((1-q)*-.6);ctx.scale(.55+.45*q,.55+.45*q);
+    nmRing(ctx,0,0,D/2,c.acc);nmPhoto(ctx,m,-D/2+7*u,-D/2+7*u,D-14*u,D-14*u,true);ctx.restore();
+  }else if(st===2){
+    const tagH=R+16*u,TH=tagH+10*u+N*1.08+(sub?S*1.25:0),hc=Math.max(200*u,TH+44*u),tagW=rw+36*u,pw=Math.max(nw,sw,tagW)+110*u,lw=260*u;cw=hc+8*u+pw+lw;ch=hc;if(measure)return [cw,ch];
+    ctx.save();ctx.translate(-(1-q)*(cw*.35),0);ctx.globalAlpha*=q;
+    nmPhoto(ctx,m,0,0,hc,hc,false);ctx.fillStyle=c.acc;ctx.fillRect(hc,0,8*u,hc);
+    const g=ctx.createLinearGradient(hc+8*u,0,hc+8*u+pw,0);g.addColorStop(0,c.bar);g.addColorStop(1,hexA(c.bar,.93));ctx.fillStyle=g;ctx.fillRect(hc+8*u,0,pw,hc);
+    ctx.fillStyle="#0b1220";ctx.fillRect(hc+8*u+pw,0,lw,hc);ctx.font=nmFont("nmRole",800,R*1.15,fam,false);nmSpace(ctx,R*.15);ctx.fillStyle="#f2b134";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("LIVE",hc+8*u+pw+lw/2,hc/2);nmSpace(ctx,0);
+    const tx=hc+8*u+50*u;let y=(hc-TH)/2;ctx.fillStyle=c.acc;ctx.fillRect(tx,y,tagW,tagH);line(fR,role,tx+18*u,y+tagH/2+R*.36,"#ffffff",sp);
+    y+=tagH+10*u+N*.92;line(fN,name,tx,y,c.txt);if(sub){y+=S*1.2;line(fS,sub,tx,y,hexA(c.txt,.8));}
+    ctx.restore();
+  }else if(st===3){
+    const TH=R+12*u+N*1.1+(sub?6*u+S*1.2:0),D=Math.max(190*u,TH),pad=34*u,TW=Math.max(nw,rw,sw);cw=pad+D+40*u+TW+60*u;ch=Math.max(D,TH)+pad*2;if(measure)return [cw,ch];
+    ctx.save();ctx.globalAlpha*=q;ctx.translate(0,(1-q)*40*u);
+    ctx.shadowColor="rgba(0,0,0,.45)";ctx.shadowBlur=40*u;ctx.shadowOffsetY=16*u;ctx.fillStyle=hexA(c.bar,.16);nmRRect(ctx,0,0,cw,ch,40*u);ctx.fill();ctx.shadowColor="transparent";
+    const g=ctx.createLinearGradient(0,0,0,ch);g.addColorStop(0,hexA(c.bar,.14));g.addColorStop(1,hexA(c.bar,.04));ctx.fillStyle=g;ctx.fill();ctx.strokeStyle=hexA(c.acc,.4);ctx.lineWidth=2*u;ctx.stroke();
+    const py=(ch-D)/2;ctx.fillStyle=c.acc;ctx.beginPath();ctx.arc(pad+D/2,py+D/2,D/2,0,7);ctx.fill();nmPhoto(ctx,m,pad+5*u,py+5*u,D-10*u,D-10*u,true);
+    const tx=pad+D+40*u;let y=(ch-TH)/2+R*.85;line(fR,role,tx,y,hexA(c.txt,.85),sp);y+=12*u+N*1.0;line(fN,name,tx,y,c.txt);if(sub){y+=6*u+S*1.15;line(fS,sub,tx,y,hexA(c.txt,.85));}
+    ctx.restore();
+  }else if(st===4){
+    const D=220*u*Math.max(.7,NMS.size.n/74),TW=Math.max(nw,rw,sw);cw=Math.max(D+80*u,TW+60*u,460*u);ch=D+16*u+26*u+R+12*u+N*1.12+(sub?S*1.3:0)+26*u;if(measure)return [cw,ch];
+    const cx=cw/2,pq=nmEase(Math.min(1,p*1.4)),tq=nmEase(Math.max(0,(p-.3)/.7));
+    ctx.save();ctx.globalAlpha*=pq;ctx.translate(cx,8*u+D/2);ctx.scale(.3+.7*pq,.3+.7*pq);ctx.shadowColor=hexA(c.acc,.55);ctx.shadowBlur=70*u;ctx.fillStyle=c.acc;ctx.beginPath();ctx.arc(0,0,D/2+12*u,0,7);ctx.fill();ctx.shadowColor="transparent";
+    ctx.fillStyle=hexA(c.acc,.35);ctx.beginPath();ctx.arc(0,0,D/2+12*u,0,7);ctx.fill();ctx.fillStyle=c.acc;ctx.beginPath();ctx.arc(0,0,D/2+8*u,0,7);ctx.fill();nmPhoto(ctx,m,-D/2,-D/2,D,D,true);ctx.restore();
+    ctx.save();ctx.globalAlpha*=tq;ctx.translate(0,(1-tq)*24*u);let y=D+16*u+26*u+R*.85;line(fR,role,cx+sp/2,y,c.acc,sp,"center");
+    y+=12*u+N*1.0;ctx.shadowColor="rgba(0,0,0,.6)";ctx.shadowBlur=18*u;line(fN,name,cx,y,c.txt,0,"center");ctx.shadowColor="transparent";if(sub){y+=S*1.25;line(fS,sub,cx,y,hexA(c.txt,.85),0,"center");}
+    const lg=ctx.createLinearGradient(cx-210*u,0,cx+210*u,0);lg.addColorStop(0,hexA(c.acc,0));lg.addColorStop(.5,c.acc);lg.addColorStop(1,hexA(c.acc,0));ctx.fillStyle=lg;ctx.fillRect(cx-210*u*tq,y+18*u,420*u*tq,4*u);ctx.restore();
+  }else if(st===5){
+    const D=Math.max(150*u,N*2),TW=Math.max(nw,rw*.87),TH=N*1.12+16*u+2*u+14*u+R*.87;cw=D+34*u+TW+10*u;ch=Math.max(D,TH);if(measure)return [cw,ch];
+    ctx.save();ctx.globalAlpha*=q;ctx.translate(-(1-q)*30*u,0);
+    const py=(ch-D)/2;ctx.fillStyle=c.acc;ctx.beginPath();ctx.arc(D/2,py+D/2,D/2,0,7);ctx.fill();nmPhoto(ctx,m,3*u,py+3*u,D-6*u,D-6*u,true);
+    const tx=D+34*u;let y=(ch-TH)/2+N*.92;ctx.shadowColor="rgba(0,0,0,.75)";ctx.shadowBlur=14*u;line(fN,name,tx,y,c.txt);ctx.shadowColor="transparent";
+    y+=16*u;const rf=nmFont("nmRole",400,R*.87,fam,false),rww=txtW(rf,role,sp);ctx.fillStyle=c.acc;ctx.fillRect(tx,y,rww*q,2*u);y+=14*u+R*.75;line(rf,role,tx,y,c.txt,sp);
+    ctx.restore();
+  }else{
+    const TH=R+12*u+N*1.1+(sub?6*u+S*1.2:0),D=Math.max(230*u,TH+30*u),TW=Math.max(nw,rw,sw),bw=Math.max(900*u,TW+200*u),bh=TH+60*u;cw=bw-60*u+D;ch=Math.max(D,bh);if(measure)return [cw,ch];
+    const by=(ch-bh)/2,rev=bw*q;
+    ctx.save();ctx.beginPath();ctx.rect(0,0,rev,ch);ctx.clip();
+    ctx.beginPath();ctx.moveTo(0,by);ctx.lineTo(bw,by);ctx.lineTo(bw-bh*.32,by+bh);ctx.lineTo(0,by+bh);ctx.closePath();
+    const g=ctx.createLinearGradient(0,0,bw,0);g.addColorStop(0,hexA(c.bar,.96));g.addColorStop(.7,c.bar);ctx.fillStyle=g;ctx.fill();
+    ctx.fillStyle=c.acc;nmRRect(ctx,30*u,by+20*u,10*u,bh-40*u,5*u);ctx.fill();
+    const tx=120*u;let y=by+30*u+R*.85;line(fR,role,tx,y,c.acc,sp);y+=12*u+N*1.0;line(fN,name,tx,y,c.txt);if(sub){y+=6*u+S*1.15;line(fS,sub,tx,y,hexA(c.txt,.85));}
+    ctx.restore();
+    const pq=nmEase(Math.max(0,(p-.35)/.65));ctx.save();ctx.globalAlpha*=pq;const cx=bw-60*u+D/2,cy=ch/2;ctx.translate(cx,cy);ctx.scale(.5+.5*pq,.5+.5*pq);
+    ctx.shadowColor="rgba(0,0,0,.6)";ctx.shadowBlur=40*u;ctx.fillStyle=c.acc;ctx.beginPath();ctx.arc(0,0,D/2,0,7);ctx.fill();ctx.shadowColor="transparent";nmPhoto(ctx,m,-D/2+8*u,-D/2+8*u,D-16*u,D-16*u,true);ctx.restore();
+  }
+}
+function nmPlace(st,W,H,cw,ch,u){
+  const spot=NMS.spot>=0?NMS.spot:NM_STY[st].spot,col=spot%3,row=Math.floor(spot/3),mx=NM_STY[st].edge&&col!==1?0:80*u,my=110*u;
+  return [col===0?mx:col===1?(W-cw)/2:W-mx-cw,row===0?70*u:row===1?(H-ch)/2:H-my-ch];
+}
+// the card on the program (or projector): animates in when shown, out when hidden
+function nmDraw(ctx,W,H){
+  const m=nmById(NM.drawId);if(!m)return;
+  const el=Math.min(1,(now()-OV.lt.t)/NM_DUR),p=OV.lt.on?el:1-el;if(p<=0)return;
+  const st=nmStyleOf(m),u=W/1920,[cw,ch]=nmCard(ctx,m,st,u,1,true),[x,y]=nmPlace(st,W,H,cw,ch,u);
+  rbb("lt",x,y,cw,ch);
+  ctx.save();ctx.globalAlpha=OPA;ctx.translate(x,y);
+  if(NMS.anim==="fade"){ctx.globalAlpha*=nmEase(p);nmCard(ctx,m,st,u,1);}
+  else if(NMS.anim==="zoom"){const q=nmEase(p);ctx.globalAlpha*=q;ctx.translate(cw/2,ch/2);ctx.scale(.8+.2*q,.8+.2*q);ctx.translate(-cw/2,-ch/2);nmCard(ctx,m,st,u,1);}
+  else nmCard(ctx,m,st,u,p);
+  ctx.restore();ctx.globalAlpha=1;
+}
+const nmBusy=()=>OV.lt.on||now()-OV.lt.t<NM_DUR+50;
+// show minister i (hiding whoever is on first); show the same one again to hide
+function nmShow(i){
+  const m=NMS.list[i];if(!m)return;clearTimeout(NM.swapT);clearTimeout(NM.hideT);
+  if(OV.lt.on&&NM.drawId===m.id){nmHide();return;}
+  NM.ptr=i;
+  const go=()=>{NM.drawId=m.id;OV.lt.on=true;OV.lt.t=now();ovButtons();nmRenderList();RM.lastState="";
+    if(NMS.hide>0)NM.hideT=setTimeout(()=>{if(OV.lt.on&&NM.drawId===m.id)nmHide();},NMS.hide*1000);};
+  if(OV.lt.on){OV.lt.on=false;OV.lt.t=now();ovButtons();nmRenderList();NM.swapT=setTimeout(go,NM_DUR+60);}else go();
+}
+function nmHide(){clearTimeout(NM.swapT);clearTimeout(NM.hideT);if(!OV.lt.on)return;OV.lt.on=false;OV.lt.t=now();
+  const i=NMS.list.findIndex(m=>m.id===NM.drawId);if(i>=0&&i===NM.ptr&&NMS.list.length>1)NM.ptr=(i+1)%NMS.list.length;ovButtons();nmRenderList();RM.lastState="";}
+function nmToggle(){if(OV.lt.on){nmHide();return;}if(!NMS.list.length){toast("Add the people ministering today first (Overlays → Now ministering).");openDrawer("overlays");nmTab();return;}nmShow(Math.min(NM.ptr,NMS.list.length-1));}
+function nmStep(d){const n=NMS.list.length;if(!n)return;let i;if(OV.lt.on){const c=NMS.list.findIndex(m=>m.id===NM.drawId);i=c<0?0:c+d;}else i=d>0?NM.ptr:NM.ptr-1;nmShow(((i%n)+n)%n);}
+function nmTab(){$('.subtabs [data-ov="minister"]')?.click();}
+/* the panel */
+function nmRenderList(){
+  const box=$("#nmList");if(!box)return;box.innerHTML="";
+  if(!NMS.list.length){box.innerHTML='<div class="hint">No one yet. Press “+ Add person” for each preacher, guest minister or artist in today’s service.</div>';}
+  NMS.list.forEach((m,i)=>{
+    const on=OV.lt.on&&NM.drawId===m.id,next=!OV.lt.on&&i===NM.ptr,row=document.createElement("div");row.className="nmrow"+(on?" on":"")+(next?" next":"")+(NM.sel===m.id?" sel":"");row.draggable=true;row.dataset.i=i;
+    row.innerHTML=`<span class="drag" title="Drag to reorder">⋮⋮</span><span class="n">${i+1}</span><canvas class="av" width="80" height="80"></canvas><div class="t"><b></b><small></small></div><button class="btn sm ed" title="Edit">✎</button><button class="btn sm sh">${on?"■ Hide":"▶ Show"}</button>`;
+    row.querySelector("b").textContent=m.name||"(no name)";row.querySelector("small").textContent=[m.role,NM_STY[nmStyleOf(m)].name].filter(Boolean).join(" · ");
+    const sh=row.querySelector(".sh");if(on)sh.classList.add("red");sh.onclick=()=>nmShow(i);
+    row.querySelector(".ed").onclick=()=>nmEdit(m.id);
+    const av=row.querySelector(".av"),ax=av.getContext("2d");const drawAv=()=>{ax.clearRect(0,0,80,80);ax.fillStyle=nmCol(nmStyleOf(m)).acc;ax.beginPath();ax.arc(40,40,40,0,7);ax.fill();nmPhoto(ax,m,4,4,72,72,true);};drawAv();if(m.photo&&!nmImg(m))setTimeout(drawAv,400);
+    row.ondragstart=e=>{e.dataTransfer.setData("text/plain",String(i));row.classList.add("dragging");};row.ondragend=()=>row.classList.remove("dragging");
+    row.ondragover=e=>e.preventDefault();row.ondrop=e=>{e.preventDefault();const from=+e.dataTransfer.getData("text/plain");if(isNaN(from)||from===i)return;const ptrId=NMS.list[NM.ptr]?.id;const [mv]=NMS.list.splice(from,1);NMS.list.splice(i,0,mv);NM.ptr=Math.max(0,NMS.list.findIndex(x=>x.id===ptrId));nmSave();nmRenderList();};
+    box.appendChild(row);
+  });
+  const tg=$("#nmTarget");if(tg){const cur=tg.value;tg.innerHTML='<option value="">Everyone (service style)</option>'+NMS.list.map(m=>`<option value="${m.id}">${(m.name||"(no name)").replace(/[<&]/g,"")} only</option>`).join("");tg.value=NMS.list.some(m=>m.id===cur)?cur:"";}
+  nmRenderStyles();
+}
+function nmEdit(id){
+  const m=nmById(id);NM.sel=id;const f=$("#nmEdit");f.hidden=!m;if(!m){nmRenderList();return;}
+  $("#nmName").value=m.name||"";$("#nmSub").value=m.sub||"";
+  const known=NM_ROLES.includes(m.role);$("#nmRole").value=known?m.role:"__c";$("#nmRoleC").hidden=known;$("#nmRoleC").value=known?"":m.role||"";
+  nmEditPhoto();nmRenderList();$("#nmName").focus();
+}
+function nmEditPhoto(){const m=nmById(NM.sel),c=$("#nmPhotoC");if(!m||!c)return;const x=c.getContext("2d");x.clearRect(0,0,c.width,c.height);x.fillStyle=nmCol(nmStyleOf(m)).acc;x.beginPath();x.arc(60,60,60,0,7);x.fill();nmPhoto(x,m,5,5,110,110,true);if(m.photo&&!nmImg(m))setTimeout(nmEditPhoto,400);$("#nmPhotoDel").hidden=!m.photo;}
+function nmUpd(patch){const m=nmById(NM.sel);if(!m)return;Object.assign(m,patch);nmSave();nmRenderList();}
+// six little previews, drawn with the selected (or first) minister
+function nmRenderStyles(){
+  const box=$("#nmStyles");if(!box||box.closest("[hidden]"))return;
+  const tid=$("#nmTarget").value,tm=nmById(tid),cur=tm?nmStyleOf(tm):NMS.style,m=tm||nmById(NM.sel)||NMS.list[0]||{name:"Pastor John Adeyemi",role:"Now ministering",sub:"Senior Pastor"};
+  if(!box.children.length)for(const k of Object.keys(NM_STY)){const b=document.createElement("button");b.type="button";b.className="nmst";b.dataset.s=k;b.innerHTML='<canvas width="320" height="180"></canvas><span></span>';b.querySelector("span").textContent=k+" · "+NM_STY[k].name;
+    b.onclick=()=>{const t=nmById($("#nmTarget").value);if(t){t.style=+k;}else{NMS.style=+k;}nmSave();nmRenderList();nmColUi();};box.appendChild(b);}
+  for(const b of box.children){const k=+b.dataset.s,c=b.querySelector("canvas"),x=c.getContext("2d");b.classList.toggle("cur",k===cur);
+    const g=x.createRadialGradient(160,60,10,160,90,220);g.addColorStop(0,"#5a4a3a");g.addColorStop(1,"#0d0a08");x.fillStyle=g;x.fillRect(0,0,320,180);
+    const u=320/1920,[cw,ch]=nmCard(x,m,k,u,1,true),[px,py]=nmPlace(k,320,180,cw,ch,u);x.save();x.translate(px,py);nmCard(x,m,k,u,1);x.restore();}
+}
+function nmColUi(){const t=nmById($("#nmTarget").value),st=t?nmStyleOf(t):NMS.style,c=nmCol(st);$("#nmAcc").value=c.acc;$("#nmBar").value=c.bar;$("#nmTxt").value=c.txt;$("#nmColFor").textContent=NM_STY[st].name;}
+function nmPosUi(){const L=LAY.lt||{};$("#nmX").value=Math.round((L.dx||0)*100);$("#nmY").value=Math.round((L.dy||0)*100);$("#nmScale").value=Math.round((L.scale||1)*100);
+  setTxt($("#nmXv"),(L.dx>0?"+":"")+Math.round((L.dx||0)*100));setTxt($("#nmYv"),(L.dy>0?"+":"")+Math.round((L.dy||0)*100));setTxt($("#nmScaleV"),Math.round((L.scale||1)*100)+"%");
+  $$("#nmSpot button").forEach(b=>b.classList.toggle("cur",+b.dataset.s===NMS.spot));}
+function nmFontsUi(){
+  for(const [k,cat,def] of [["n","nmName",74],["r","nmRole",30],["s","nmSub",34]]){
+    const c=FCFG[cat]||{},fam=$("#nmF"+k),w=$("#nmW"+k),it=$("#nmI"+k),sz=$("#nmS"+k);
+    if(!fam.options.length){fam.innerHTML=famOptions(c.fam);w.innerHTML=FONT_W.map(([v,t])=>`<option value="${v}">${t}</option>`).join("");}
+    fam.value=c.fam||"";w.value=c.w||"";it.checked=!!c.it;sz.value=NMS.size[k];setTxt($("#nmS"+k+"v"),NMS.size[k]+" px");
+    const upd=()=>{FCFG[cat]={fam:fam.value,w:w.value,it:it.checked};if(!fam.value&&!w.value&&!it.checked)delete FCFG[cat];fontsChanged();fontReady(fam.value,w.value,it.checked);nmRenderStyles();};
+    fam.onchange=upd;w.onchange=upd;it.onchange=upd;sz.oninput=()=>{NMS.size[k]=+sz.value;setTxt($("#nmS"+k+"v"),sz.value+" px");nmSave();nmRenderStyles();};
+  }
+}
+function nmPanel(){nmRenderList();nmFontsUi();nmPosUi();nmColUi();$("#nmAnim").value=NMS.anim;$("#nmHideAfter").value=String(NMS.hide);$("#nmProj").checked=!!NMS.proj;}
+$("#nmAdd").onclick=()=>{const m={id:"m"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:"",role:"Now ministering",sub:"",style:0};NMS.list.push(m);nmSave();nmEdit(m.id);};
+$("#nmPrev").onclick=()=>nmStep(-1);$("#nmNextB").onclick=()=>nmStep(1);$("#nmHideB").onclick=()=>nmHide();
+$("#nmName").oninput=()=>nmUpd({name:$("#nmName").value});$("#nmSub").oninput=()=>nmUpd({sub:$("#nmSub").value});
+$("#nmRole").onchange=()=>{const v=$("#nmRole").value;$("#nmRoleC").hidden=v!=="__c";if(v==="__c"){$("#nmRoleC").focus();nmUpd({role:$("#nmRoleC").value});}else nmUpd({role:v});};
+$("#nmRoleC").oninput=()=>nmUpd({role:$("#nmRoleC").value});
+$("#nmDone").onclick=()=>{NM.sel=null;$("#nmEdit").hidden=true;nmRenderList();};
+$("#nmDel").onclick=()=>{const b=$("#nmDel"),m=nmById(NM.sel);if(!m)return;
+  if(!b.dataset.armed){b.dataset.armed=1;b.textContent="Confirm delete";setTimeout(()=>{delete b.dataset.armed;b.textContent="Delete";},3000);return;}
+  delete b.dataset.armed;b.textContent="Delete";if(OV.lt.on&&NM.drawId===m.id)nmHide();NMS.list=NMS.list.filter(x=>x!==m);if(m.photo)idb.put("nm:"+m.photo,null).catch(()=>{});NM.ptr=Math.min(NM.ptr,Math.max(0,NMS.list.length-1));nmSave();NM.sel=null;$("#nmEdit").hidden=true;nmRenderList();};
+$("#nmPhotoB").onclick=()=>$("#nmPhotoF").click();$("#nmPhotoC").onclick=()=>$("#nmPhotoF").click();
+$("#nmPhotoDel").onclick=()=>{const m=nmById(NM.sel);if(!m)return;if(m.photo)idb.put("nm:"+m.photo,null).catch(()=>{});m.photo="";NM.imgs.delete(m.id);nmSave();nmEditPhoto();nmRenderList();};
+$("#nmPhotoF").onchange=async e=>{const f=e.target.files[0];e.target.value="";const m=nmById(NM.sel);if(!f||!m)return;
+  try{const bmp=await createImageBitmap(f),s=Math.min(bmp.width,bmp.height),c=document.createElement("canvas");c.width=c.height=Math.min(600,s);
+    // centre-square crop, a little above the middle so faces stay in the circle
+    c.getContext("2d").drawImage(bmp,(bmp.width-s)/2,Math.max(0,(bmp.height-s)*.3),s,s,0,0,c.width,c.height);
+    const d=c.toDataURL("image/jpeg",.9),key=m.id+"-"+Date.now().toString(36);await idb.put("nm:"+key,d);if(m.photo)idb.put("nm:"+m.photo,null).catch(()=>{});
+    m.photo=key;NM.imgs.delete(m.id);nmSave();nmImg(m);setTimeout(()=>{nmEditPhoto();nmRenderList();},150);}
+  catch(err){toast("Couldn't use that picture: "+err.message,4000);}};
+$("#nmTarget").onchange=()=>{nmRenderStyles();nmColUi();};
+$("#nmAllSame").onclick=()=>{NMS.list.forEach(m=>m.style=0);$("#nmTarget").value="";nmSave();nmRenderList();nmColUi();toast("Everyone now uses the service style.",2500);};
+$$("#nmSpot button").forEach(b=>b.onclick=()=>{NMS.spot=+b.dataset.s;LAY.lt={...LAY_DEF,...(LAY.lt||{}),dx:0,dy:0};store.set("layout",LAY);nmSave();nmPosUi();});
+$("#nmSpotAuto").onclick=()=>{NMS.spot=-1;LAY.lt={...LAY_DEF,...(LAY.lt||{}),dx:0,dy:0};store.set("layout",LAY);nmSave();nmPosUi();};
+[["#nmX","dx",100],["#nmY","dy",100],["#nmScale","scale",100]].forEach(([id,f,d])=>$(id).addEventListener("input",()=>{LAY.lt={...LAY_DEF,...(LAY.lt||{})};LAY.lt[f]=+$(id).value/d;store.set("layout",LAY);nmPosUi();}));
+[["#nmAcc","acc"],["#nmBar","bar"],["#nmTxt","txt"]].forEach(([id,f])=>$(id).addEventListener("input",()=>{const t=nmById($("#nmTarget").value),st=t?nmStyleOf(t):NMS.style;NMS.col[st]={...(NMS.col[st]||{}),[f]:$(id).value};nmSave();nmRenderStyles();}));
+$("#nmColReset").onclick=()=>{const t=nmById($("#nmTarget").value),st=t?nmStyleOf(t):NMS.style;delete NMS.col[st];nmSave();nmColUi();nmRenderStyles();};
+$("#nmAnim").onchange=()=>{NMS.anim=$("#nmAnim").value;nmSave();};$("#nmHideAfter").onchange=()=>{NMS.hide=+$("#nmHideAfter").value;nmSave();};
+$("#nmProj").onchange=()=>{NMS.proj=$("#nmProj").checked;nmSave();};
+$$('.subtabs [data-ov]').forEach(b=>b.addEventListener("click",()=>{if(b.dataset.ov==="minister")setTimeout(nmPanel,0);}));
+setTimeout(()=>{NMS.list.forEach(nmImg);nmPanel();},50);
 
 
 /* ---------- lyrics drawing ---------- */
@@ -2946,7 +3201,7 @@ function projNeedsDraw(t){
   if(pgmToProj||projMirror)return true;
   const L=S.live,sig=[L?`${L.bi}:${L.c}:${L.vs}-${L.ve}`:"",S.slide,S.changedAt,S.theme,translation,projIdle.value,idleText.value,$("#idleLogo").checked,LOGO.complete,fontsVer,
     $("#optProj").checked,OV.ly.on,$("#lyProj").checked,LY.idx,LY.changed,LY.song?.id,OV.pt.on,$("#ptProj").checked,OV.pt.idx,OV.pt.changed,$("#ptMode").value,$("#ptText").value,
-    OV.tp.on,OV.tp.t,$("#tpProj").checked,$("#tpText").value,$("#tpLabel").value,
+    OV.tp.on,OV.tp.t,$("#tpProj").checked,$("#tpText").value,$("#tpLabel").value,NMS.proj?`${OV.lt.on}${OV.lt.t}${NM.drawId}${JSON.stringify(NMS.size)}${NMS.spot}`:"",
     gfx.map((g,i)=>g.proj&&gfxRt[i].img?`${gfxRt[i].on?1:0}${gfxRt[i].t}${g.pos}${g.size}${g.opacity}${g.dx||0}${g.dy||0}`:"").join(",")].join("|");
   if(sig!==projSig){projSig=sig;projUntil=t+900;return true;}
   return t<projUntil;    // keep drawing until fades have finished
@@ -2969,7 +3224,7 @@ function drawProjectorBase(t){
 }
 
 function ovButtons(){
-  const map={lt:"#btnLT",tp:"#btnTP",pt:"#btnPT",tk:"#btnTK",ly:"#btnLY"},tabFor={lt:"preacher",tp:"topic",pt:"points",tk:"ticker"};
+  const map={lt:"#btnLT",tp:"#btnTP",pt:"#btnPT",tk:"#btnTK",ly:"#btnLY"},tabFor={lt:"minister",tp:"topic",pt:"points",tk:"ticker"};
   for(const [n,sel] of Object.entries(map)){
     const b=$(sel),o=OV[n];b.classList.toggle("onair",o.on);b.setAttribute("aria-pressed",String(o.on));
     b.title=(o.on?"On air: click to hide ":"Click to show ")+OV_NAMES[n];
@@ -2982,7 +3237,7 @@ function toggleOv(name){
   if(name==="ly"&&!OV.ly.on&&!curLyric()){toast("Load a song first.");openDrawer("lyrics");return;}
   const o=OV[name];o.on=!o.on;o.t=now();if(name==="pt"&&o.on)OV.pt.changed=now();if(name==="ly"&&o.on)LY.changed=now();ovButtons();
 }
-$("#btnLY").onclick=()=>toggleOv("ly");$("#btnLT").onclick=()=>toggleOv("lt");$("#btnTK").onclick=()=>toggleOv("tk");$("#btnTP").onclick=()=>toggleOv("tp");$("#btnPT").onclick=()=>toggleOv("pt");
+$("#btnLY").onclick=()=>toggleOv("ly");$("#btnLT").onclick=()=>nmToggle();$("#btnTK").onclick=()=>toggleOv("tk");$("#btnTP").onclick=()=>toggleOv("tp");$("#btnPT").onclick=()=>toggleOv("pt");
 function updatePtPos(){const n=points().length;OV.pt.idx=Math.min(OV.pt.idx,Math.max(0,n-1));$("#ptPos").textContent=n?`${OV.pt.idx+1} / ${n}`:"no points";}
 function stepPoint(d){const n=points().length;if(!n)return;const i=Math.max(0,Math.min(n-1,OV.pt.idx+d));if(i!==OV.pt.idx){OV.pt.idx=i;OV.pt.changed=now();}updatePtPos();}
 $("#ptPrev").onclick=()=>stepPoint(-1);$("#ptNext").onclick=()=>stepPoint(1);
@@ -3020,7 +3275,7 @@ function render(){
   drawProgramBase(t);drawOverlays(pgx,pgm.width,pgm.height,t);
   if(layEdit)drawGuides();
   drawInput(pvx,byId(previewId),640,360,t);
-  if(projNeedsDraw(t))drawProjector(t);
+  if(projNeedsDraw(t)){drawProjector(t);if(NMS.proj&&NM.drawId&&(OV.lt.on||now()-OV.lt.t<NM_DUR))nmDraw(pjx,1920,1080);}
   if(frame%2===0&&(listen.on||LM.state!=="Not listening"))drawListenMeter();
   tmTick();if(frame%5===0)tmRender();
   const stgShown=!$("#drawer").hidden&&drawerKey==="timer";
@@ -3933,7 +4188,7 @@ let drawerKey=null;
 function openDrawer(key,{toggle=false}={}){
   const d=$("#drawer");
   if(toggle&&drawerKey===key&&!d.hidden){closeDrawer();return;}
-  drawerKey=key;d.hidden=false;
+  drawerKey=key;d.hidden=false;if(key==="overlays")setTimeout(()=>{if(typeof nmPanel==="function")nmPanel();},0);
   $$("[data-drawer]").forEach(s=>s.hidden=s.dataset.drawer!==key);
   $("#drawerTitle").textContent=DRAWER_TITLES[key]||"Setup";
   $$(".rail [data-open]").forEach(b=>b.setAttribute("aria-expanded",String(b.dataset.open===key)));
@@ -4561,7 +4816,7 @@ function rmState(){
   const sl=S.live?S.slides[S.slide]:null,c=tmCur(),nx=tmSections[TM.idx+1],ly=LY.slides[LY.idx],lyn=LY.slides[LY.idx+1],pts=points();
   return {type:"state",
     inputs:inputs.map((i,n)=>({id:i.id,n:n+1,name:i.name,type:i.type})),pgm:programId,pvw:previewId,tx:tx.active,
-    ov:{lt:OV.lt.on,tp:OV.tp.on,pt:OV.pt.on,tk:OV.tk.on,ly:OV.ly.on},names:{lt:$("#ltName").value,tp:$("#tpText").value,tk:$("#tkText").value},
+    ov:{lt:OV.lt.on,tp:OV.tp.on,pt:OV.pt.on,tk:OV.tk.on,ly:OV.ly.on},names:{lt:(nmById(NM.drawId)&&OV.lt.on?nmById(NM.drawId).name:NMS.list[NM.ptr]?.name)||"",tp:$("#tpText").value,tk:$("#tkText").value},
     gfx:gfx.map((g,i)=>({i,name:g.name||"Graphic "+(i+1),on:gfxRt[i].on,ok:!!(g.has&&gfxRt[i].img)})).filter(g=>g.ok),
     verse:sl?{label:sl.label,text:sl.text||"",ver:translation.toUpperCase(),slide:S.slide+1,slides:S.slides.length}:null,
     detected:detected.slice(0,6).map((r,k)=>({k,label:Bible.label(r.bi,r.c,r.vs,r.ve)})),
@@ -4594,7 +4849,9 @@ function rmCommand(a,arg){
     case "auto":auto();break;
     case "preview":if(byId(id))setPreview(id);break;
     case "take":if(byId(id))cutTo(id);break;
-    case "ov":if(["lt","tp","pt","tk","ly"].includes(arg))toggleOv(arg);break;
+    case "ov":if(arg==="lt")nmToggle();else if(["tp","pt","tk","ly"].includes(arg))toggleOv(arg);break;
+    case "nmNext":nmStep(1);break;
+    case "nmPrev":nmStep(-1);break;
     case "fadeAll":$("#btnFadeAll").click();break;
     case "gfx":if(gfx[id]&&gfxRt[id].img)gfxToggle(id);break;
     case "snd":if(snd[id]&&snd[id].has)sndToggle(id);break;
@@ -4624,39 +4881,117 @@ function rmCommand(a,arg){
   RM.lastState="";      // send the new state straight away
 }
 rmConnect();
-/* ---------- keyboard ---------- */
+/* ---------- keyboard shortcuts, changeable (Keys in the left menu) ---------- */
+const KEY_ACTIONS=[
+  ["cut","Cut preview to program","Switching",["Space"],()=>cut()],
+  ["auto","Auto transition","Switching",["Enter"],()=>auto()],
+  ["sfProgram","Stream: back to the program","Switching",[],()=>sfSet("program")],
+  ["nm","Now ministering: show next / hide","Overlays",["L"],()=>nmToggle()],
+  ["nmNext","Now ministering: next person","Overlays",["Shift+L"],()=>nmStep(1)],
+  ["nmPrev","Now ministering: previous person","Overlays",[],()=>nmStep(-1)],
+  ["tp","Topic on / off","Overlays",["O"],()=>toggleOv("tp")],
+  ["pt","Points on / off","Overlays",["P"],()=>toggleOv("pt")],
+  ["ptNext","Next point","Overlays",["]"],()=>stepPoint(1)],
+  ["ptPrev","Previous point","Overlays",["["],()=>stepPoint(-1)],
+  ["tk","Ticker on / off","Overlays",["T"],()=>toggleOv("tk")],
+  ["fadeAll","Fade all overlays out","Overlays",[],()=>$("#btnFadeAll").click()],
+  ["clear","Clear verse from screens","Bible",["Escape"],()=>clearLive()],
+  ["vNext","Next verse","Bible",["ArrowRight"],()=>stepVerse(1)],
+  ["vPrev","Previous verse","Bible",["ArrowLeft"],()=>stepVerse(-1)],
+  ["listen","Start / stop listening","Bible",["M"],()=>$("#btnListen").click()],
+  ["ly","Lyrics on / off","Lyrics",["Y"],()=>toggleOv("ly")],
+  ["lyNext","Next lyric","Lyrics",["ArrowDown"],()=>stepLyric(1)],
+  ["lyPrev","Previous lyric","Lyrics",["ArrowUp"],()=>stepLyric(-1)],
+  ["standby","Standby picture on / off (while live)","Live & record",[],()=>$("#btnStandby").click()],
+  ["goLive","Go live / end the stream","Live & record",[],()=>$("#btnLive").click()],
+  ["rec","Start / stop recording","Live & record",[],()=>$("#btnRec").click()],
+  ["stage","Open / close the timer on its stage screen","Timer",["K"],()=>openOutput("stage")],
+  ["tmPlay","Start / pause the service timer","Timer",["G"],()=>tmPlay()]
+];
+let KEYMAP=store.get("keymap",{});
+const keysOf=id=>{const a=KEY_ACTIONS.find(x=>x[0]===id);return KEYMAP[id]!==undefined?KEYMAP[id]:a?a[3]:[];};
+const KEY_NAMES={" ":"Space",ArrowLeft:"←",ArrowRight:"→",ArrowUp:"↑",ArrowDown:"↓",Escape:"Esc"};
+const keyLabel=c=>c.split("+").map(p=>KEY_NAMES[p]||p).join("+");
+function comboOf(e){
+  let k=e.key;if(/^Key[A-Z]$/.test(e.code))k=e.code.slice(3);else if(/^Digit\d$/.test(e.code))k=e.code.slice(5);else if(/^Numpad\d$/.test(e.code))k="Num"+e.code.slice(6);
+  else if(k===" ")k="Space";else if(k.length===1)k=k.toUpperCase();
+  if(["Shift","Control","Alt","Meta"].includes(k))return "";
+  return (e.ctrlKey||e.metaKey?"Ctrl+":"")+(e.altKey?"Alt+":"")+(e.shiftKey&&k.length>1||e.shiftKey&&/^[A-Z0-9]$/.test(k)?"Shift+":"")+k;
+}
+let keyIndex=new Map();
+function keyBuild(){keyIndex=new Map();for(const a of KEY_ACTIONS)for(const c of keysOf(a[0]))keyIndex.set(c,a);keyLabels();}
+// the small key labels on the buttons follow the chosen keys
+function keyLabels(){
+  for(const [sel,id] of [["#btnCut","cut"],["#btnAuto","auto"],["#btnLT","nm"],["#btnTP","tp"],["#btnPT","pt"],["#btnTK","tk"],["#btnLY","ly"],["#btnClear","clear"]]){
+    const b=$(sel);if(!b)continue;let kb=b.querySelector("kbd");const ks=keysOf(id);
+    if(!ks.length){kb&&kb.remove();continue;}if(!kb){kb=document.createElement("kbd");b.appendChild(kb);}kb.textContent=keyLabel(ks[0]);}
+}
 document.addEventListener("keydown",e=>{
+  if(KEYS_LISTEN.id){return;}
   if(e.key==="Escape"&&!$("#drawer").hidden&&!e.target.closest("dialog")){e.preventDefault();closeDrawer();return;}   // Esc closes a panel first; it never clears the verse while a panel is open
   if(e.target.closest("input,textarea,select,[contenteditable]")&&e.key!=="Escape")return;
   if(e.target.closest("dialog"))return;
-  if(e.ctrlKey||e.metaKey||e.altKey)return;
-  const k=e.key;
-  if(k===" "){e.preventDefault();cut();}
-  else if(k==="Enter"){e.preventDefault();auto();}
-  else if(/^[1-9]$/.test(k)||(/^Digit[1-9]$/.test(e.code)&&e.shiftKey)){const n=+(e.code.replace("Digit",""))||+k;const inp=inputs[n-1];if(inp){e.shiftKey?cutTo(inp.id):setPreview(inp.id);}}
-  else if(k==="ArrowRight"){e.preventDefault();stepVerse(1);}
-  else if(k==="ArrowLeft"){e.preventDefault();stepVerse(-1);}
-  else if(k==="Escape"){clearLive();}
-  else if(k==="l"||k==="L")toggleOv("lt");
-  else if(k==="t"||k==="T")toggleOv("tk");
-  else if(k==="o"||k==="O")toggleOv("tp");
-  else if(k==="p"||k==="P")toggleOv("pt");
-  else if(k==="]")stepPoint(1);
-  else if(k==="[")stepPoint(-1);
-  else if(k==="m"||k==="M")$("#btnListen").click();
-  else if(k==="y"||k==="Y")toggleOv("ly");
-  else if(k==="k"||k==="K")openOutput("stage");
-  else if(k==="g"||k==="G")tmPlay();
-  else if(k==="ArrowDown"){e.preventDefault();stepLyric(1);}
-  else if(k==="ArrowUp"){e.preventDefault();stepLyric(-1);}
+  // inputs 1–9: preview; Shift + number: straight to program (fixed keys)
+  if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&/^Digit[1-9]$/.test(e.code)&&!keyIndex.has(comboOf(e))){const inp=inputs[+e.code.slice(5)-1];if(inp){e.preventDefault();e.shiftKey?cutTo(inp.id):setPreview(inp.id);}return;}
+  const a=keyIndex.get(comboOf(e));if(!a)return;
+  e.preventDefault();try{a[4]();}catch(err){console.warn(err);}
 });
-$("#btnHelp").onclick=()=>$("#dlgHelp").showModal();
+/* the shortcuts window */
+const KEYS_LISTEN={id:null};let keyCat="All";
+function renderKeys(){
+  const box=$("#keyList");if(!box)return;const q=$("#keySearch").value.trim().toLowerCase();box.innerHTML="";
+  $$("#keyCats button").forEach(b=>b.classList.toggle("cur",b.dataset.c===keyCat));
+  let lastCat="";
+  for(const a of KEY_ACTIONS){
+    const [id,label,cat,def]=a,ks=keysOf(id),changed=KEYMAP[id]!==undefined&&JSON.stringify(KEYMAP[id])!==JSON.stringify(def);
+    if(keyCat!=="All"&&cat!==keyCat)continue;if(q&&!(label.toLowerCase().includes(q)||ks.some(k=>keyLabel(k).toLowerCase().includes(q))))continue;
+    if(cat!==lastCat){lastCat=cat;const h=document.createElement("div");h.className="fxsec ksec";h.textContent=cat;box.appendChild(h);}
+    const r=document.createElement("div");r.className="krow"+(changed?" chg":"")+(KEYS_LISTEN.id===id?" listen":"");
+    r.innerHTML='<span class="a"></span><span class="ks"></span>';r.querySelector(".a").textContent=label;
+    if(changed){const s=document.createElement("small");s.textContent="changed (default: "+(def.length?def.map(keyLabel).join(", "):"none")+")";r.querySelector(".a").appendChild(s);}
+    if(KEYS_LISTEN.id===id){const s=document.createElement("small");s.className="lis";s.textContent="Press the new key… (Esc to cancel)";r.querySelector(".a").appendChild(s);}
+    const ksEl=r.querySelector(".ks");
+    if(KEYS_LISTEN.id===id)ksEl.innerHTML="<kbd>…</kbd>";else if(!ks.length)ksEl.innerHTML='<span class="off">Off</span>';else ks.forEach(k=>{const kb=document.createElement("kbd");kb.textContent=keyLabel(k);ksEl.appendChild(kb);});
+    const mk=(t,fn,cls)=>{const b=document.createElement("button");b.type="button";b.className="btn sm"+(cls?" "+cls:"");b.textContent=t;b.onclick=fn;r.appendChild(b);return b;};
+    if(KEYS_LISTEN.id===id)mk("Cancel",()=>{KEYS_LISTEN.id=null;renderKeys();});
+    else{if(changed)mk("↺",()=>{delete KEYMAP[id];keySave();},"").title="Back to the default key";
+      if(ks.length)mk("Off",()=>{KEYMAP[id]=[];keySave();}).title="No key for this action";
+      mk("Change",()=>{KEYS_LISTEN.id=id;$("#keyWarn").hidden=true;renderKeys();});}
+    box.appendChild(r);
+  }
+  if(!box.children.length)box.innerHTML='<div class="hint">Nothing matches.</div>';
+}
+function keySave(){store.set("keymap",KEYMAP);keyBuild();renderKeys();}
+document.addEventListener("keydown",e=>{
+  if(!KEYS_LISTEN.id)return;e.preventDefault();e.stopPropagation();
+  if(e.key==="Escape"){KEYS_LISTEN.id=null;renderKeys();return;}
+  const c=comboOf(e);if(!c)return;const id=KEYS_LISTEN.id;
+  if(/^(Shift\+)?[1-9]$/.test(c)){$("#keyWarn").hidden=false;$("#keyWarnT").textContent=`${keyLabel(c)} is kept for putting inputs on preview. Choose another key, or add Ctrl or Alt.`;$("#keySwap").hidden=true;return;}
+  const other=KEY_ACTIONS.find(a=>a[0]!==id&&keysOf(a[0]).includes(c));
+  if(other){$("#keyWarn").hidden=false;$("#keyWarnT").innerHTML="";const t=$("#keyWarnT");t.append(Object.assign(document.createElement("b"),{textContent:keyLabel(c)})," is already used by ",Object.assign(document.createElement("b"),{textContent:other[1]}),".");
+    $("#keySwap").hidden=false;$("#keySwap").onclick=()=>{const mine=keysOf(id);KEYMAP[other[0]]=keysOf(other[0]).filter(k=>k!==c).concat(mine.filter(k=>k!==c)).slice(0,2);KEYMAP[id]=[c];KEYS_LISTEN.id=null;$("#keyWarn").hidden=true;keySave();toast(`${keyLabel(c)} now does “${KEY_ACTIONS.find(a=>a[0]===id)[1]}”.`,3000);};return;}
+  KEYMAP[id]=[c];KEYS_LISTEN.id=null;$("#keyWarn").hidden=true;keySave();
+},true);
+$("#btnHelp").onclick=()=>{KEYS_LISTEN.id=null;$("#keyWarn").hidden=true;renderKeys();$("#dlgHelp").showModal();};
+$("#dlgHelp").addEventListener("close",()=>{KEYS_LISTEN.id=null;});
+$("#keySearch").addEventListener("input",renderKeys);
+$$("#keyCats button").forEach(b=>b.onclick=()=>{keyCat=b.dataset.c;renderKeys();});
+$("#keyOther").onclick=()=>{$("#keyWarn").hidden=true;};
+$("#keyReset").onclick=()=>{const b=$("#keyReset");if(!b.dataset.armed){b.dataset.armed=1;b.textContent="Sure? Click again";setTimeout(()=>{delete b.dataset.armed;b.textContent="Reset all to defaults";},3000);return;}delete b.dataset.armed;b.textContent="Reset all to defaults";KEYMAP={};keySave();toast("All keys are back to the defaults.",2500);};
+$("#keyExport").onclick=()=>saveBlob(new Blob([JSON.stringify({app:"TRMWO Service App",type:"keys",keys:KEYMAP},null,2)],{type:"application/json"}),`trmwo-keys-${stamp()}.json`);
+$("#keyImport").onclick=()=>$("#keyFile").click();
+$("#keyFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;try{const j=JSON.parse(await f.text()),k=j.keys||j;if(typeof k!=="object")throw new Error("not a keys file");
+  const ok={};for(const [id,v] of Object.entries(k))if(KEY_ACTIONS.some(a=>a[0]===id)&&Array.isArray(v))ok[id]=v.filter(x=>typeof x==="string").slice(0,2);KEYMAP=ok;keySave();toast("Keys imported.",2500);}catch(err){toast("Import failed: "+err.message,4000);}};
+keyBuild();
+window.TRMWO_DEBUG={get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
+
 
 /* ---------- templates ---------- */
 let templates=store.get("templates",{});
 const validRef=r=>r&&Number.isInteger(r.bi)&&r.bi>=0&&r.bi<66&&r.c>0&&r.vs>0;
-function snapshot(){const f={};PERSIST.forEach(id=>{const el=$("#"+id);if(el)f[id]=readField(el);});return {fields:f,queue:queue.map(r=>({bi:r.bi,c:r.c,vs:r.vs,ve:r.ve})),version:translation,song:LY.song?.id||null,timer:tmSections.map(s=>({name:s.name,mins:s.mins})),gfx:gfx.map(g=>({...g})),layout:JSON.parse(JSON.stringify(LAY)),fonts:JSON.parse(JSON.stringify(FCFG)),saved:Date.now()};}
+function snapshot(){const f={};PERSIST.forEach(id=>{const el=$("#"+id);if(el)f[id]=readField(el);});return {fields:f,ministers:JSON.parse(JSON.stringify(NMS)),queue:queue.map(r=>({bi:r.bi,c:r.c,vs:r.vs,ve:r.ve})),version:translation,song:LY.song?.id||null,timer:tmSections.map(s=>({name:s.name,mins:s.mins})),gfx:gfx.map(g=>({...g})),layout:JSON.parse(JSON.stringify(LAY)),fonts:JSON.parse(JSON.stringify(FCFG)),saved:Date.now()};}
 function applySnapshot(s){
+  if(s.ministers&&Array.isArray(s.ministers.list)){if(OV.lt.on)nmHide();NMS={...NMS,...JSON.parse(JSON.stringify(s.ministers))};NMS.size={n:74,r:30,s:34,...(NMS.size||{})};NMS.col=NMS.col||{};NM.ptr=0;store.set("ministers",NMS);setTimeout(nmPanel,0);}
   Object.entries(s.fields||{}).forEach(([id,v])=>{if(PERSIST.includes(id))writeField($("#"+id),v);});
   if(Array.isArray(s.queue)){queue=s.queue.filter(validRef);store.set("queue",queue);renderQueue();}
   if(s.version&&s.version!==translation)setVersion(s.version);

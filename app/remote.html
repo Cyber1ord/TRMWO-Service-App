@@ -265,7 +265,7 @@ $("#bRec").onclick=e=>{if(S.rec?.on)twoTap(e.currentTarget,"Tap again to stop re
 
 /* ---------- show the app's state ---------- */
 let S={};
-const OVN={lt:"Preacher",tp:"Topic",pt:"Points",tk:"Ticker",ly:"Lyrics"};
+const OVN={lt:"Now ministering",tp:"Topic",pt:"Points",tk:"Ticker",ly:"Lyrics"};
 function tog(el,on,label,sub){el.classList.toggle("on",!!on);el.innerHTML=`<span>${esc(label)}${sub!=null?`<small>${esc(sub)}</small>`:""}</span><span class="st">${on?"ON AIR":"OFF"}</span>`;}
 function render(s){
   S=s;
