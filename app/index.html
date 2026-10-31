@@ -470,6 +470,15 @@ dialog.addsel{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 40px)}
 .tile.mini .mnum{display:block}
 .tile .mnum{display:none;font:600 11px var(--mono);color:var(--faint)}
 </style>
+<script>
+/* If this browser is too old for the app, say so plainly instead of showing buttons that do nothing. */
+(function(){var ok=true;try{new Function("var a={};a.b??=1;var c=a?.b;class D{static e=1}");}catch(e){ok=false;}
+ if(ok)return;var m=/(Chrome|Edg|Firefox|Version)\/(\d+)/.exec(navigator.userAgent),v=m?m[1].replace("Version","Safari")+" "+m[2]:"this browser";
+ window.addEventListener("DOMContentLoaded",function(){var d=document.createElement("div");
+  d.style.cssText="position:fixed;inset:0;z-index:99999;background:#0c1015;color:#e7ebf1;display:flex;align-items:center;justify-content:center;font:16px/1.5 system-ui,sans-serif;padding:24px";
+  d.innerHTML='<div style="max-width:620px"><h2 style="margin:0 0 12px;color:#f2b134">This browser is too old for TRMWO Service App</h2><p>You are using <b>'+v+'</b>. The app needs Google Chrome or Microsoft Edge from 2021 or newer.</p><p><b>On a Mac with macOS Monterey:</b> download Google Chrome again from <b>google.com/chrome</b> and drag it into Applications, replacing the old one. You get Chrome 150, the newest version for Monterey.</p><p>Then open TRMWO again.</p><p><button id="oldGo" style="margin-top:8px;padding:8px 14px;border-radius:6px;border:1px solid #3a4554;background:#1a212b;color:#e7ebf1;font:inherit;cursor:pointer">Try anyway (many things will not work)</button></p></div>';
+  document.body.appendChild(d);document.getElementById("oldGo").onclick=function(){d.remove();};});})();
+</script>
 </head>
 <body>
 
@@ -1226,7 +1235,7 @@ function toBookArray(json){
     for(const r of data){
       let bi=typeof r.book==="number"?r.book-1:(r.book_id&&typeof r.book_id==="number"?r.book_id-1:bookIndexByName(r.book_name||r.book||r.book_id||""));
       if(bi<0||bi>65)continue;
-      const c=+r.chapter,v=+r.verse;(books[bi]??=[]);(books[bi][c-1]??=[]);books[bi][c-1][v-1]=r.text||"";
+      const c=+r.chapter,v=+r.verse;(books[bi]=books[bi]||[]);(books[bi][c-1]=books[bi][c-1]||[]);books[bi][c-1][v-1]=r.text||"";
     }
     return fin(books);
   }
@@ -2247,11 +2256,11 @@ let OPA=1;const BB={};
 function rbb(key,x,y,w,h){BB[key]={x,y,w,h};}
 function xf(ctx,key,W,H,fn){
   const L=LAY[key];OPA=(L?L.opacity:100)/100;
-  if(!L||(!L.dx&&!L.dy&&L.scale===1)){const r=fn();OPA=1;(BB.__piv??={})[key]=BB[key];return r;}
+  if(!L||(!L.dx&&!L.dy&&L.scale===1)){const r=fn();OPA=1;(BB.__piv=BB.__piv||{})[key]=BB[key];return r;}
   const b=BB.__piv?.[key];const cx=b?b.x+b.w/2:W/2,cy=b?b.y+b.h/2:H/2;
   ctx.save();ctx.translate(cx+L.dx*W,cy+L.dy*H);ctx.scale(L.scale,L.scale);ctx.translate(-cx,-cy);
   const r=fn();ctx.restore();OPA=1;
-  (BB.__piv??={})[key]=BB[key];
+  (BB.__piv=BB.__piv||{})[key]=BB[key];
   return r;
 }
 function hexA(hex,a){const n=parseInt(String(hex).slice(1),16)||0;return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`;}
@@ -2699,7 +2708,7 @@ setInterval(outStatus,1500);
 $("#btnOutProgram").onclick=()=>openOutput("program");$("#btnOutProjector").onclick=()=>openOutput("projector");$("#btnOutStage").onclick=()=>openOutput("stage");
 
 /* ---------- recording & snapshot ---------- */
-let _pgmStream=null;const programStream=()=>_pgmStream??=pgm.captureStream(+$("#streamFps").value||30);
+let _pgmStream=null;const programStream=()=>_pgmStream||(_pgmStream=pgm.captureStream(+$("#streamFps").value||30));
 const rec={mr:null,chunks:[],start:0};
 function stamp(){const d=new Date();return d.toISOString().slice(0,16).replace("T","-").replace(":","");}
 function saveBlob(blob,name){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},4000);}
