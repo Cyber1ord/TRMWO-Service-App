@@ -940,10 +940,10 @@ Finish what God started in you</textarea></div>
         <div id="bibleInfo" class="hint"></div>
         <div class="line">
           <button class="btn primary" id="btnDownload">Download</button>
-          <button class="btn" id="btnImport">Import Bible file…</button>
-          <input type="file" id="fileBible" accept=".json,application/json" hidden>
+          <button class="btn" id="btnImport">Import Bible file(s)…</button>
+          <input type="file" id="fileBible" accept=".json,application/json" multiple hidden>
         </div>
-        <div class="hint">Downloads once and stays in this browser. Import accepts common Bible JSON formats. An imported file named NIV.json shows as “NIV”.</div>
+        <div class="hint">Downloads once and stays on this computer. Import accepts common Bible JSON layouts: one file with the whole Bible, or <b>many files at once</b>, one per book or per chapter (for example “John 3.json” or files that say which book and chapter they hold). Importing more files later adds to the same version.</div>
         <b class="ph" style="padding:0;border:0;margin-top:4px">More versions (need internet the first time)</b>
         <div class="hint">World English Bible, American Standard Version, Young's Literal, Darby and Douay-Rheims. Pick one in the version list above the live verse. Each chapter is fetched once, then kept for offline use.</div>
         <div class="banner"><span><b>NIV, AMP, NKJV, ESV</b> and other modern versions are copyrighted, so they can't be downloaded here. If your church has a licensed file of one, import it above.</span></div>
@@ -1170,7 +1170,7 @@ Finish what God started in you</textarea></div>
         <div class="fxsec">LUT / look</div>
         <div class="line"><select class="inp" id="grLut" style="flex:1" aria-label="LUT"></select><button class="btn sm" id="grLoad" type="button">Load .cube…</button><input type="file" id="grFile" accept=".cube" multiple hidden></div>
         <div class="fxrow"><span class="k">LUT strength</span><input type="range" id="grMix" min="0" max="100" step="1" value="100"><output id="grMixV">100%</output></div>
-        <div class="hint">LUTs are .cube files from DaVinci Resolve, Premiere, camera makers and LUT packs. They are kept on this computer.</div>
+        <div class="hint">Drag the sliders on the right to zoom, crop, move and rotate the picture. Hold “before” to compare. LUTs are .cube files from DaVinci Resolve, Premiere, camera makers and LUT packs. They are kept on this computer.</div>
       </div>
       <div class="fxwrap" id="grBody"></div>
     </div>
@@ -1277,7 +1277,7 @@ Finish what God started in you</textarea></div>
     <b class="sub" style="border:0;padding:0">Quality (also used for recording)</b>
     <div class="line">
       <div class="field grow"><span>Resolution</span>
-        <select id="streamRes"><option value="1280x720">HD · 1280×720 (720p)</option><option value="1920x1080" selected>Full HD · 1920×1080 (1080p)</option><option value="2560x1440">2K · 2560×1440 (1440p)</option><option value="3840x2160">4K · 3840×2160 (2160p)</option></select></div>
+        <select id="streamRes"><option value="640x360">360p · 640×360 (very slow internet)</option><option value="854x480">480p · 854×480 (slow internet)</option><option value="1280x720">HD · 1280×720 (720p)</option><option value="1920x1080" selected>Full HD · 1920×1080 (1080p)</option><option value="2560x1440">2K · 2560×1440 (1440p)</option><option value="3840x2160">4K · 3840×2160 (2160p)</option></select></div>
       <div class="field" style="width:120px"><span>Frame rate</span>
         <select id="streamFps"><option value="30" selected>30 fps</option><option value="60">60 fps</option></select></div>
     </div>
@@ -1461,7 +1461,19 @@ function normalize(text){
   t=t.replace(/\b(?:saint|st)\s+(?=(?:john|matthew|mark|luke)\b)/g,"");
   t=t.replace(/\bpsalm(?:s)?\s+number\s+/g,"psalm ");
   t=t.replace(/(\d)\s*:\s*(\d)/g,"$1:$2").replace(/(\d)\s*-\s*(\d)/g,"$1-$2");
+  t=spokenOrder(t);
   return t.replace(/\s+/g," ");
+}
+// how preachers also say it: "the third chapter of John", "John three from verse sixteen", "the sixteenth verse of John chapter three"
+const ORDN={first:1,second:2,third:3,fourth:4,fifth:5,sixth:6,seventh:7,eighth:8,ninth:9,tenth:10,eleventh:11,twelfth:12,thirteenth:13,fourteenth:14,fifteenth:15,sixteenth:16,seventeenth:17,eighteenth:18,nineteenth:19,twentieth:20,thirtieth:30,fortieth:40,fiftieth:50,sixtieth:60,seventieth:70,eightieth:80,ninetieth:90,hundredth:100};
+const ORDRE="(?:(?:(\\d+)\\s+)?("+Object.keys(ORDN).join("|")+")|(\\d{1,3}))";
+const ordVal=(tens,w,d)=>d?+d:(tens&&+tens%10===0&&+tens<200?+tens:0)+ORDN[w];
+function spokenOrder(t){
+  t=t.replace(/\b(?:starting\s+)?(?:from|at|in)\s+(?=verses?\s+\d)/g,"").replace(/\bverse\s+number\s+(?=\d)/g,"verse ");
+  t=t.replace(new RegExp("\\bthe\\s+"+ORDRE+"\\s+chapter\\s+of\\s+(?:the\\s+(?:book|gospel|epistle|letter)\\s+(?:of|according\\s+to)\\s+)?(?:saint\\s+)?((?:[123]\\s+)?[a-z]+)","g"),(m,tens,w,d,b)=>`${b} chapter ${ordVal(tens,w,d)}`);
+  t=t.replace(new RegExp("\\b(?:the\\s+)?"+ORDRE+"\\s+verse\\s+of\\s+((?:[123]\\s+)?[a-z]+\\s+(?:chapter\\s+)?\\d{1,3})","g"),(m,tens,w,d,rest)=>`${rest} verse ${ordVal(tens,w,d)}`);
+  t=t.replace(new RegExp("\\bthe\\s+"+ORDRE+"\\s+verse\\b","g"),(m,tens,w,d)=>`verse ${ordVal(tens,w,d)}`);
+  return t;
 }
 
 /* ---- Bible store ---- */
@@ -2296,7 +2308,7 @@ function renderInputs(){
     let tile=old.get(inp.id);
     if(!tile){
       tile=document.createElement("div");tile.className="tile";tile.dataset.id=inp.id;tile.tabIndex=0;
-      tile.innerHTML=`<div class="thumb"><span class="num"></span></div><div class="meta"><span class="mnum"></span><button class="fold" type="button" title="Collapse or expand this input" aria-label="Collapse or expand"></button><span class="name"></span>${inp.el||inp.type==="multi"?'<button class="cfg" type="button"></button>':""}${inp.el?'<button class="cg" type="button" title="Colour, brightness, contrast and LUT" aria-label="Colour and LUT">🎨</button>':""}${inp.akey?'<button class="au" type="button"></button>':""}<button class="x" title="Close this input" aria-label="Close input">✕</button></div><div class="acts"><button class="btn pv">Preview</button><button class="btn red ct">Cut</button>${inp.type==="video"||inp.type==="audio"?'<button class="btn pl">❚❚</button>':""}</div>`;
+      tile.innerHTML=`<div class="thumb"><span class="num"></span></div><div class="meta"><span class="mnum"></span><button class="fold" type="button" title="Collapse or expand this input" aria-label="Collapse or expand"></button><span class="name"></span>${inp.el||inp.type==="multi"?'<button class="cfg" type="button"></button>':""}${inp.el?'<button class="cg" type="button" title="Picture: zoom, crop, rotate, effects, colour and LUT" aria-label="Picture, colour and LUT">🎨</button>':""}${inp.akey?'<button class="au" type="button"></button>':""}<button class="x" title="Close this input" aria-label="Close input">✕</button></div><div class="acts"><button class="btn pv">Preview</button><button class="btn red ct">Cut</button>${inp.type==="video"||inp.type==="audio"?'<button class="btn pl">❚❚</button>':""}</div>`;
       const th=tile.querySelector(".thumb");
       if(inp.el){th.appendChild(inp.el);}else{const c=document.createElement("canvas");c.width=320;c.height=180;inp.thumb=c;th.appendChild(c);}
       tile.addEventListener("click",e=>{if(e.target.closest("button"))return;setPreview(inp.id);});
@@ -2310,7 +2322,7 @@ function renderInputs(){
         removeInput(inp.id);
       };
       const au=tile.querySelector(".au");if(au)au.onclick=()=>inputAudioToggle(inp);
-      const cg=tile.querySelector(".cg");if(cg){cg.onclick=()=>openGrade(inp);cg.classList.toggle("on",!!gradeActive(gradeOf(inp)));}
+      const cg=tile.querySelector(".cg");if(cg){cg.onclick=()=>openGrade(inp);cg.classList.toggle("on",!!(gradeActive(gradeOf(inp))||frameActive(frameOf(inp))));}
       tile.querySelector(".fold").onclick=e=>{e.stopPropagation();inFold[inp.name]=!tileMini(inp);store.set("inFold",inFold);renderInputs();};
       const cfg=tile.querySelector(".cfg");if(cfg)cfg.onclick=()=>inp.type==="multi"?openMulti(inp):inp.type==="camera"?openCamCfg(inp):openOrient(inp);
       const pl=tile.querySelector(".pl");if(pl)pl.onclick=()=>{const m=inp.el||inp.media;if(m.paused){m.play();pl.textContent="❚❚";}else{m.pause();pl.textContent="▶";}};
@@ -2792,9 +2804,32 @@ function drawInput(ctx,inp,w,h,t,fit,depth){
     case "scripture":drawScripture(ctx,w,h,t,true);break;
     case "black":break;
     default:if(inp.el){if(inp._grade===undefined){inp._grade=gradeOf(inp);if(gradeActive(inp._grade))inp.el.style.filter=gradeCss(inp._grade);}
-      drawMedia(ctx,(inp._grade&&gradeFrame(inp,inp.el))||inp.el,w,h,inp.orient,fit);}
+      drawFramed(ctx,inp,(inp._grade&&gradeFrame(inp,inp.el))||inp.el,w,h,fit);}
   }
 }
+/* ---------- picture frame per input: zoom, move, crop, rotate, soften, vignette (pictures, cameras, videos) ---------- */
+const FR_DEF={zoom:100,px:0,py:0,cl:0,cr:0,ct:0,cb:0,rot:0,blur:0,vig:0};
+const frameMem=store.get("frame",{});
+const frameOf=inp=>({...FR_DEF,...(frameMem[orientKey(inp)]||{})});
+const frameActive=f=>f&&(f.zoom!==100||f.px||f.py||f.cl||f.cr||f.ct||f.cb||f.rot||f.blur||f.vig);
+function drawFramed(ctx,inp,src,w,h,fit){
+  if(inp._frame===undefined)inp._frame=frameOf(inp);
+  const F=inp._frame;if(!frameActive(F)){drawMedia(ctx,src,w,h,inp.orient,fit);return;}
+  const iw=src.videoWidth||src.naturalWidth||(src.tagName==="CANVAS"?src.width:0),ih=src.videoHeight||src.naturalHeight||(src.tagName==="CANVAS"?src.height:0);
+  if(!iw||!ih)return;if(src.tagName==="VIDEO"&&src.readyState<2)return;
+  const sx=iw*F.cl/100,sy=ih*F.ct/100,sw=Math.max(8,iw*(1-(F.cl+F.cr)/100)),sh=Math.max(8,ih*(1-(F.ct+F.cb)/100));
+  const z=F.zoom/100,sc=(fit==="cover"?Math.max(w/sw,h/sh):Math.min(w/sw,h/sh))*z,dw=sw*sc,dh=sh*sc,o=inp.orient||"normal";
+  ctx.save();ctx.beginPath();ctx.rect(0,0,w,h);ctx.clip();
+  ctx.translate(w/2+F.px/100*w,h/2+F.py/100*h);if(F.rot)ctx.rotate(F.rot*Math.PI/180);
+  if(o!=="normal")ctx.scale(o==="flip"?1:-1,o==="mirror"?1:-1);
+  if(F.blur)ctx.filter=`blur(${(F.blur*w/1280).toFixed(1)}px)`;
+  ctx.drawImage(src,sx,sy,sw,sh,-dw/2,-dh/2,dw,dh);ctx.filter="none";ctx.restore();
+  if(F.vig){const g=ctx.createRadialGradient(w/2,h/2,Math.min(w,h)*.35,w/2,h/2,Math.max(w,h)*.72);g.addColorStop(0,"rgba(0,0,0,0)");g.addColorStop(1,`rgba(0,0,0,${(F.vig/100*.9).toFixed(2)})`);ctx.fillStyle=g;ctx.fillRect(0,0,w,h);}
+}
+function frameSet(inp,patch){const F={...frameOf(inp),...patch};frameMem[orientKey(inp)]=F;inp._frame=F;clearTimeout(frameSet.t);frameSet.t=setTimeout(()=>store.set("frame",frameMem),300);
+  const b=document.querySelector(`.tile[data-id="${inp.id}"] .cg`);if(b)b.classList.toggle("on",!!(gradeActive(gradeOf(inp))||frameActive(F)));}
+const FR_UI=[["zoom","Zoom",50,400,1,"%"],["px","Move left / right",-100,100,1,""],["py","Move up / down",-100,100,1,""],["cl","Crop left",0,45,.5,"%"],["cr","Crop right",0,45,.5,"%"],["ct","Crop top",0,45,.5,"%"],["cb","Crop bottom",0,45,.5,"%"],["rot","Rotate",-180,180,1,"°"],["blur","Soften (blur)",0,30,1,""],["vig","Vignette (dark edges)",0,100,1,""]];
+
 /* ---------- colour grading and LUTs per input, on the graphics card (WebGL) ---------- */
 const GR_DEF={on:true,exp:0,bri:0,con:0,sat:0,gam:0,temp:0,tint:0,hue:0,lift:0,gain:0,sharp:0,lut:"",lutMix:100};
 const gradeMem=store.get("grade",{});
@@ -2902,7 +2937,14 @@ const GR_UI=[
 ];
 let grInp=null,grRaf=0,grHold=false;
 function openGrade(inp){
-  grInp=inp;inp._grade=gradeOf(inp);const g=inp._grade,box=$("#grBody");$("#grTitle").textContent=`${inp.name}: colour and LUT`;box.innerHTML="";
+  grInp=inp;inp._grade=gradeOf(inp);const g=inp._grade,box=$("#grBody");$("#grTitle").textContent=`${inp.name}: picture, colour and LUT`;box.innerHTML="";
+  {inp._frame=frameOf(inp);const F=inp._frame,h=document.createElement("div");h.className="fxsec";h.innerHTML='Frame <span class="spacer"></span>';
+    const mk=(t,fn)=>{const b=document.createElement("button");b.type="button";b.className="btn sm";b.style.cssText="text-transform:none;letter-spacing:0;margin-left:4px";b.textContent=t;b.onclick=fn;h.appendChild(b);};
+    mk("⟲ 90°",()=>{frameSet(inp,{rot:((F.rot-90+540)%360)-180});openGrade(inp);});mk("⟳ 90°",()=>{frameSet(inp,{rot:((F.rot+90+540)%360)-180});openGrade(inp);});mk("Reset frame",()=>{frameSet(inp,{...FR_DEF});openGrade(inp);});
+    box.appendChild(h);
+    for(const [k,label,mn,mx,step,u] of FR_UI){const row=document.createElement("div");row.className="fxrow";row.innerHTML=`<span class="k"></span><input type="range" min="${mn}" max="${mx}" step="${step}"><output></output>`;
+      row.querySelector(".k").textContent=label;const r=row.querySelector("input"),o=row.querySelector("output"),fm=v=>v+(u?" "+u:"");r.value=F[k];o.textContent=fm(+F[k]);
+      r.oninput=()=>{o.textContent=fm(+r.value);frameSet(inp,{[k]:+r.value});};r.ondblclick=()=>{r.value=FR_DEF[k];r.oninput();};box.appendChild(row);}}
   $("#grOn").checked=g.on;
   const sel=$("#grLut");sel.innerHTML='<option value="">No LUT</option><optgroup label="Built-in looks">'+Object.entries(LOOKS).map(([k,[l]])=>`<option value="look:${k}">${l}</option>`).join("")+"</optgroup>"+
     (cubeNames.length?'<optgroup label="Your LUT files">'+cubeNames.map(n=>`<option value="cube:${n.replace(/"/g,"&quot;")}">${n.replace(/[<&]/g,"")}</option>`).join("")+"</optgroup>":"");
@@ -2919,7 +2961,7 @@ function openGrade(inp){
   if(!$("#dlgGrade").open)$("#dlgGrade").showModal();
   const c=$("#grView"),x=c.getContext("2d");cancelAnimationFrame(grRaf);
   const loop=()=>{if(!$("#dlgGrade").open||grInp!==inp)return;x.fillStyle="#000";x.fillRect(0,0,c.width,c.height);
-    if(inp.el){const src=grHold?null:gradeFrame(inp,inp.el,{...inp._grade});drawMedia(x,src||inp.el,c.width,c.height,inp.orient,"contain");}
+    if(inp.el){const src=grHold?null:gradeFrame(inp,inp.el,{...inp._grade});if(grHold)drawMedia(x,inp.el,c.width,c.height,inp.orient,"contain");else drawFramed(x,inp,src||inp.el,c.width,c.height,"contain");}
     setTxt($("#grState"),grHold?"BEFORE":"AFTER");grRaf=requestAnimationFrame(loop);};loop();
 }
 $("#grOn").onchange=()=>gradeSet(grInp,{on:$("#grOn").checked});
@@ -4105,7 +4147,7 @@ async function findScreens(ask){
 }
 $("#scrFind").onclick=()=>findScreens(true);
 /* per-output picture settings: frame rate, size sent to the screen, and how it fills the screen */
-const OUT_SIZES={src:"Same as the app (1920×1080)","1280x720":"1280×720 (lighter)","1920x1080":"1920×1080","2560x1440":"2560×1440","3840x2160":"3840×2160 (4K screens)"};
+const OUT_SIZES={src:"Same as the app (1920×1080)","640x360":"640×360 (lightest)","854x480":"854×480","960x540":"960×540","1024x576":"1024×576","800x600":"800×600 (older 4:3 projectors)","1024x768":"1024×768 (4:3 projectors)","1280x720":"1280×720 (lighter)","1920x1080":"1920×1080","2560x1440":"2560×1440","3840x2160":"3840×2160 (4K screens)"};
 const OUT_FITS={contain:"Whole picture (black bars)",cover:"Fill the screen (trim edges)",fill:"Stretch to the screen"};
 const OUT_FPS=[24,25,30,50,60];
 const outCfg=store.get("outCfg",{});
@@ -4411,13 +4453,67 @@ $("#transSel").onchange=bibleInfo;
 $("#btnDownload").onclick=async()=>{const c=$("#transSel").value;if(cachedKeys.includes(c)&&Bible.code!==c){await loadCached(c);toast("Now using "+(SOURCES[c]?.name||c.toUpperCase())+".");}else download(c);};
 $("#btnImport").onclick=()=>$("#fileBible").click();
 $("#fileBible").onchange=async e=>{
-  const f=e.target.files[0];if(!f)return;
-  try{const books=toBookArray(JSON.parse((await f.text()).replace(/^﻿/,"")));
-    const code=(f.name.replace(/\.json$/i,"").replace(/[^a-z0-9]+/gi,"").slice(0,8)||"custom").toLowerCase();
-    await idb.put(code,JSON.stringify(books)).catch(()=>{});await refreshTrans();useBooks(code,books);$("#transSel").value=code;bibleInfo();toast("Imported "+f.name+".");}
-  catch(err){toast("Import failed: "+err.message,6000);}
-  e.target.value="";
+  const files=[...e.target.files];e.target.value="";if(!files.length)return;
+  try{await importBibleFiles(files);}catch(err){toast("Import failed: "+err.message,6000);}
 };
+/* a Bible from one whole-Bible file, or from many book or chapter files (a church's licensed copy split into chapters) */
+const USFM_IDS="GEN EXO LEV NUM DEU JOS JDG RUT 1SA 2SA 1KI 2KI 1CH 2CH EZR NEH EST JOB PSA PRO ECC SNG ISA JER LAM EZK DAN HOS JOL AMO OBA JON MIC NAM HAB ZEP HAG ZEC MAL MAT MRK LUK JHN ACT ROM 1CO 2CO GAL EPH PHP COL 1TH 2TH 1TI 2TI TIT PHM HEB JAS 1PE 2PE 1JN 2JN 3JN JUD REV".split(" ");
+function bookOf(name){
+  if(name==null)return -1;if(typeof name==="number")return name>=1&&name<=66?name-1:-1;
+  const n=String(name).trim();if(/^\d{1,2}$/.test(n))return +n>=1&&+n<=66?+n-1:-1;
+  const u=USFM_IDS.indexOf(n.toUpperCase().replace(/\s+/g,""));if(u>=0)return u;
+  let bi=bookIndexByName(n);if(bi>=0)return bi;
+  bi=bookIndexByName(n.replace(/^(\d)\s*/,"$1 "));return bi;
+}
+const vText=v=>typeof v==="string"?v:v&&typeof v==="object"?String(v.text??v.t??v.content??v.verse_text??v.value??""):"";
+const vNum=(v,i)=>v&&typeof v==="object"&&+(v.verse??v.v??v.number??v.verse_number??v.id)||i+1;
+function versesOf(x){
+  if(Array.isArray(x))return x.map((v,i)=>[vNum(v,i),vText(v)]);
+  if(x&&typeof x==="object"){const ks=Object.keys(x).filter(k=>/^\d+$/.test(k));if(ks.length)return ks.map(k=>[+k,vText(x[k])]);}
+  return null;
+}
+// the book and chapter a file holds, read from the file itself or from its name ("John 3.json", "43_John_003.json", "JHN.3.json")
+function fromFileName(fname){
+  const n=fname.replace(/\.json$/i,"").replace(/[_.\-]+/g," ").trim();
+  const m=/^(?:\d{1,3}\s+)?((?:[123]\s*)?[a-z][a-z ]*?)\s*0*(\d{1,3})$/i.exec(n);if(m){const bi=bookOf(m[1]);if(bi>=0)return {bi,c:+m[2]};}
+  const b=bookOf(n.replace(/^\d{1,3}\s+/,""));return b>=0?{bi:b,c:null}:null;
+}
+function chaptersOf(j,fname){
+  const out=[],fn=fromFileName(fname)||{};
+  const put=(bi,c,vs)=>{if(bi>=0&&c>0&&vs&&vs.length)out.push({bi,c,vs});};
+  if(Array.isArray(j)&&j.length&&j[0]&&typeof j[0]==="object"&&("chapter" in j[0])&&("verse" in j[0]||"text" in j[0])){
+    const g=new Map();for(const r of j){const bi=bookOf(r.book??r.book_name??r.book_id??r.bookname)>=0?bookOf(r.book??r.book_name??r.book_id??r.bookname):fn.bi;const k=bi+":"+r.chapter;if(!g.has(k))g.set(k,{bi,c:+r.chapter,vs:[]});g.get(k).vs.push([+(r.verse??r.v)||g.get(k).vs.length+1,vText(r)]);}
+    for(const x of g.values())put(x.bi,x.c,x.vs);return out;}
+  const o=j&&typeof j==="object"&&!Array.isArray(j)?j:null;
+  const bi=o?(bookOf(o.book??o.book_name??o.bookname??o.name??o.abbrev??o.id)>=0?bookOf(o.book??o.book_name??o.bookname??o.name??o.abbrev??o.id):fn.bi):fn.bi;
+  if(o&&Array.isArray(o.chapters)){o.chapters.forEach((ch,i)=>put(bi,+(ch&&ch.chapter)||i+1,versesOf(Array.isArray(ch)?ch:ch&&(ch.verses||ch))));return out;}
+  if(o&&(o.verses||o.chapter)){put(bi,+o.chapter||fn.c,versesOf(o.verses||o.text||o));return out;}
+  const vs=versesOf(j);if(vs&&fn.c)put(bi,fn.c,vs);
+  return out;
+}
+async function importBibleFiles(files){
+  let full=null;const parts=[];const bad=[];
+  for(const f of files){
+    let j;try{j=JSON.parse((await f.text()).replace(/^\uFEFF/,""));}catch{bad.push(f.name);continue;}
+    if(files.length===1)try{full=toBookArray(j);break;}catch{}
+    const ch=chaptersOf(j,f.name);if(ch.length)parts.push(...ch);else bad.push(f.name);
+  }
+  const guess=(files.length===1?files[0].name.replace(/\.json$/i,""):(files[0].webkitRelativePath||"").split("/")[0]||"").replace(/[^a-z0-9]+/gi,"").slice(0,8);
+  if(full){const code=(guess||"custom").toLowerCase();await idb.put(code,JSON.stringify(full)).catch(()=>{});await refreshTrans();useBooks(code,full);$("#transSel").value=code;bibleInfo();toast("Imported "+files[0].name+" (whole Bible).",3500);return;}
+  if(!parts.length)throw new Error("these files don't look like Bible chapters"+(bad.length?" ("+bad.slice(0,3).join(", ")+(bad.length>3?"…":"")+")":""));
+  let code=prompt("Short name for this Bible version (for example NIV, AMP, NKJV). Files imported later with the same name are added to it.",guess.toUpperCase()||"MYBIBLE");
+  if(!code)return;code=code.trim().replace(/[^a-z0-9]+/gi,"").slice(0,8).toLowerCase();if(!code)return;
+  // add to what was imported before under the same name
+  let books=null;try{const raw=await idb.get(code);if(raw)books=JSON.parse(raw);}catch{}
+  if(!Array.isArray(books)||books.length!==66)books=Array.from({length:66},()=>[]);
+  for(const p of parts){const ch=(books[p.bi][p.c-1]=books[p.bi][p.c-1]||[]);for(const [v,t] of p.vs){if(v>0&&t)ch[v-1]=cleanVerse(t);}}
+  books=books.map(b=>Array.from(b,ch=>Array.from(ch||[],v=>v||"")));
+  await idb.put(code,JSON.stringify(books));Bible.versions.set(code,books);await refreshTrans();
+  const nb=books.filter(b=>b.some(ch=>ch.length)).length,nc=books.reduce((n,b)=>n+b.filter(ch=>ch.length).length,0);
+  if(nb===66&&books.every(b=>b.every(ch=>ch.length))){useBooks(code,books,{show:false});}
+  toast(`${code.toUpperCase()}: ${parts.length} chapter${parts.length>1?"s":""} imported (${nc} chapters in ${nb} book${nb>1?"s":""} so far)${bad.length?"; skipped "+bad.length+" file"+(bad.length>1?"s":""):""}. Pick it in the version list.`,6000);
+  XIDX.delete(code);setTimeout(buildExtraIndexes,500);
+}
 function renderBanner(){
   let b=$("#bibleBanner");
   if(Bible.loaded()){b&&b.remove();return;}
@@ -4559,6 +4655,7 @@ function handleText(text,final){
 // a verse being quoted without its reference: try the latest sentence, then the last few together
 function quoteCheck(text,wider){
   if(!(Bible.loaded()&&(Index.ready||XIDX.size)))return;
+  if(String(wider||text||"").split(/\s+/).length<4)return;      // too short to be a quote: saves work
   const last=(t,n)=>String(t||"").split(" ").slice(-n).join(" ");
   const q=findQuoteAll(text)||(wider&&wider!==text?findQuoteAll(last(wider,40)):null);
   if(q&&!(S.live&&S.live.bi===q.bi&&S.live.c===q.c&&S.live.vs===q.vs))onRefs([q]);
@@ -6068,7 +6165,7 @@ $("#dNwOn").checked=false;   // the network output is started on its own (Output
 DESTS.forEach(([k])=>$("#d"+k+"On").addEventListener("change",renderDests));renderDests();
 $("#btnEndOk").onclick=()=>{$("#dlgEnd").close();endLive();};
 /* stream quality: resolution, frame rate, bitrate */
-const RATES={720:[[2500,"Low · 2.5 Mbps (mobile data)"],[4000,"Recommended · 4 Mbps"],[6000,"High · 6 Mbps"]],
+const RATES={360:[[600,"Low · 0.6 Mbps"],[900,"Recommended · 0.9 Mbps"],[1300,"High · 1.3 Mbps"]],480:[[1000,"Low · 1 Mbps"],[1500,"Recommended · 1.5 Mbps"],[2200,"High · 2.2 Mbps"]],720:[[2500,"Low · 2.5 Mbps (mobile data)"],[4000,"Recommended · 4 Mbps"],[6000,"High · 6 Mbps"]],
   1080:[[4500,"Low · 4.5 Mbps"],[6000,"Recommended · 6 Mbps"],[9000,"High · 9 Mbps"]],
   1440:[[9000,"Low · 9 Mbps"],[13000,"Recommended · 13 Mbps"],[18000,"High · 18 Mbps"]],
   2160:[[20000,"Low · 20 Mbps"],[30000,"Recommended · 30 Mbps"],[45000,"High · 45 Mbps"]]};
