@@ -58,7 +58,24 @@ function checkCode(code) {
     const key = crypto.createPublicKey({ key: Buffer.from(LICENSE_PUBLIC_KEY, "base64"), format: "der", type: "spki" });
     return crypto.verify(null, Buffer.from("TRMWO1:" + MACHINE_ID), key, sig); } catch { return false; }
 }
-let ACTIVATED = !!process.env.TRMWO_NO_LICENSE || (() => { try { return checkCode(JSON.parse(fs.readFileSync(LICENSE_FILE, "utf8")).code); } catch { return false; } })();
+/* Tamper protection: release builds carry the fingerprints of the app's own files (filled in by scripts/seal.js).
+   A changed file means the copy was altered, and the app refuses to run. Test switches are ignored in sealed builds. */
+const SEAL = null; /*SEAL*/
+const sealHash = buf => crypto.createHash("sha256").update(buf).digest("hex");
+function sealOk(rel, buf) { if (!SEAL || !(rel in SEAL)) return true; try { return sealHash(buf || fs.readFileSync(path.join(ROOT, rel))) === SEAL[rel]; } catch { return false; } }
+const TAMPERED = !!SEAL && Object.keys(SEAL).some(rel => !sealOk(rel));
+const TAMPER_PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>TRMWO Service App</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0a1428;color:#e7ebf1;font:17px/1.5 system-ui,sans-serif;text-align:center}div{max-width:560px;padding:30px}h1{color:#ff6b70;font-size:24px}</style></head><body><div><h1>This copy of TRMWO Service App has been changed</h1><p>Some of the app's files are not the ones that were installed, so it will not run. Install it again from the official installer you were given.</p></div></body></html>`;
+let ACTIVATED = !TAMPERED && ((!SEAL && !!process.env.TRMWO_NO_LICENSE) || (() => { try { return checkCode(JSON.parse(fs.readFileSync(LICENSE_FILE, "utf8")).code); } catch { return false; } })());
+/* wrong activation codes: after 3, the page locks for 10 minutes, then 30 minutes, 3 hours, then a day; every try is logged */
+const LOCKS = [10 * 60e3, 30 * 60e3, 3 * 3600e3, 24 * 3600e3];
+const ATTEMPT_FILES = [path.join(DATA_DIR, "activation-attempts.json"), path.join(os.homedir(), process.platform === "win32" ? "AppData/Local/.trmwo-ac" : ".trmwo-ac")];
+function loadAttempts() {
+  let a = { fails: 0, round: 0, lockUntil: 0, log: [] };
+  for (const f of ATTEMPT_FILES) { try { const j = JSON.parse(fs.readFileSync(f, "utf8")); if ((j.round || 0) * 3 + (j.fails || 0) > a.round * 3 + a.fails) a = { ...a, fails: j.fails || 0, round: j.round || 0, log: Array.isArray(j.log) ? j.log : a.log }; a.lockUntil = Math.max(a.lockUntil, +j.lockUntil || 0); if (Array.isArray(j.log) && j.log.length > a.log.length) a.log = j.log; } catch {} }
+  return a;
+}
+function saveAttempts(a) { a.log = a.log.slice(-50); for (const f of ATTEMPT_FILES) { try { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(a)); } catch {} } }
+function attemptState(a) { const now = Date.now(), wrong = a.log.filter(x => !x.ok).length; return { locked: a.lockUntil > now ? Math.ceil((a.lockUntil - now) / 1000) : 0, left: 3 - a.fails, wrong, last: (a.log.filter(x => !x.ok).slice(-1)[0] || {}).at || null, next: LOCKS[Math.min(a.round, LOCKS.length - 1)] / 60e3 }; }
 const ACTIVATE_PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Activate TRMWO Service App</title>
 <style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 30%,#16305e,#0a1428 60%,#05080f);color:#e7ebf1;font:16px/1.5 system-ui,sans-serif}
 .c{max-width:600px;padding:32px;text-align:center}img{width:110px;height:110px;border-radius:50%}h1{font-size:24px;margin:14px 0 4px}p{color:#b9c2cf}
@@ -70,11 +87,18 @@ button{font:600 15px system-ui;border-radius:8px;border:1px solid #3a4554;backgr
 <p>TRMWO Service App runs only on computers approved by the ministry. Send this computer's ID to your administrator. They send back an activation code.</p>
 <div class="id" id="id">__ID__</div><button id="cp">Copy the ID</button>
 <p style="margin-top:22px">Paste the activation code here:</p><textarea id="code" placeholder="XXXXX-XXXXX-…" spellcheck="false"></textarea>
-<div><button class="p" id="go">Activate</button></div><div class="m" id="m"></div></div>
-<script>document.getElementById("cp").onclick=async()=>{try{await navigator.clipboard.writeText("__ID__");document.getElementById("m").textContent="ID copied.";}catch{document.getElementById("m").textContent="Select the ID above and copy it.";}};
+<div><button class="p" id="go">Activate</button></div><div class="m" id="m"></div><p class="m" id="log" style="font-size:13px;color:#8b97a8"></p></div>
+<script>const fmt=s=>s>=3600?Math.ceil(s/3600)+" hour"+(s>=7200?"s":""):s>=60?Math.ceil(s/60)+" minute"+(s>=120?"s":""):s+" seconds";let lockT=0;
+function showState(st){const m=document.getElementById("m"),g=document.getElementById("go");clearInterval(lockT);
+  if(st.wrong)document.getElementById("log").textContent=st.wrong+" wrong code"+(st.wrong>1?"s have":" has")+" been tried on this computer"+(st.last?" (last: "+new Date(st.last).toLocaleString()+")":"")+".";
+  if(st.locked>0){let s=st.locked;g.disabled=true;const tick=()=>{m.className="m bad";m.textContent="Too many wrong codes. Activation is locked for "+fmt(s)+".";if(--s<=0){clearInterval(lockT);g.disabled=false;m.textContent="";}};tick();lockT=setInterval(tick,1000);}
+  else g.disabled=false;}
+fetch("/activate-state",{headers:{"x-trmwo":"activate"}}).then(r=>r.json()).then(showState).catch(()=>{});
+document.getElementById("cp").onclick=async()=>{try{await navigator.clipboard.writeText("__ID__");document.getElementById("m").textContent="ID copied.";}catch{document.getElementById("m").textContent="Select the ID above and copy it.";}};
 document.getElementById("go").onclick=async()=>{const m=document.getElementById("m");m.className="m";m.textContent="Checking…";
 try{const r=await fetch("/activate",{method:"POST",headers:{"content-type":"application/json","x-trmwo":"activate"},body:JSON.stringify({code:document.getElementById("code").value})});
-if(r.ok){m.className="m ok";m.textContent="Approved. Starting the app…";setTimeout(()=>location.replace("/"),900);}else{m.className="m bad";m.textContent="That code doesn't fit this computer. Check you copied all of it, and that it was made for the ID above.";}}catch(e){m.className="m bad";m.textContent="The app's helper isn't answering. Close the app and open it again.";}};</script></body></html>`;
+if(r.ok){m.className="m ok";m.textContent="Approved. Starting the app…";setTimeout(()=>location.replace("/"),900);}else{let st={};try{st=await r.json();}catch{}
+if(st.locked>0)showState(st);else{m.className="m bad";m.textContent="That code doesn't fit this computer. Check you copied all of it, and that it was made for the ID above."+(st.left>0?" "+st.left+" "+(st.left>1?"tries":"try")+" left before activation locks for "+st.next+" minutes.":"");if(st.wrong)showState({...st,locked:0});}}}catch(e){m.className="m bad";m.textContent="The app's helper isn't answering. Close the app and open it again.";}};</script></body></html>`;
             // never flash console windows for ffmpeg on Windows
 
 function findFfmpeg() {
@@ -94,10 +118,17 @@ const server = http.createServer((req, res) => {
   if (p === "/activate" && req.method === "POST" && req.headers["x-trmwo"] === "activate") {
     let body = ""; req.on("data", c => { body += c; if (body.length > 4000) req.destroy(); });
     req.on("end", () => { let code = ""; try { code = JSON.parse(body).code; } catch {}
-      if (checkCode(code)) { ACTIVATED = true; try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(LICENSE_FILE, JSON.stringify({ id: MACHINE_ID, code: String(code).trim(), at: new Date().toISOString() })); } catch {} log("This computer was approved (" + MACHINE_ID + ")"); res.writeHead(204); res.end(); }
+      const a = loadAttempts(), json = (st, o) => { res.writeHead(st, { "content-type": "application/json", "cache-control": "no-store" }); res.end(JSON.stringify(o)); };
+      if (a.lockUntil > Date.now()) return json(429, attemptState(a));
+      const good = checkCode(code); a.log.push({ at: new Date().toISOString(), ok: good, code: String(code || "").replace(/[^0-9A-Z]/gi, "").slice(0, 8) });
+      if (!good) { a.fails++; if (a.fails >= 3) { a.lockUntil = Date.now() + LOCKS[Math.min(a.round, LOCKS.length - 1)]; a.round++; a.fails = 0; log(`Activation locked after 3 wrong codes (${MACHINE_ID})`); } saveAttempts(a); return json(403, attemptState(a)); }
+      a.fails = 0; a.round = 0; a.lockUntil = 0; saveAttempts(a);
+      if (good) { ACTIVATED = !TAMPERED; try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(LICENSE_FILE, JSON.stringify({ id: MACHINE_ID, code: String(code).trim(), at: new Date().toISOString() })); } catch {} log("This computer was approved (" + MACHINE_ID + ")"); res.writeHead(204); res.end(); }
       else { res.writeHead(403); res.end(); } });
     return;
   }
+  if (p === "/activate-state" && req.headers["x-trmwo"] === "activate") { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }); return res.end(JSON.stringify(attemptState(loadAttempts()))); }
+  if ((p === "/index.html" || p === "/remote.html") && (TAMPERED || !sealOk(p.slice(1)))) { res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }); return res.end(TAMPER_PAGE); }
   if (!ACTIVATED && (p === "/index.html" || p === "/remote.html")) { res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }); return res.end(ACTIVATE_PAGE.replace(/__ID__/g, MACHINE_ID)); }
   if (p === "/alive") { lastAlive = Date.now(); res.writeHead(204, { "cache-control": "no-store" }); return res.end(); }
   // the app's own minimise / maximise / close buttons (desktop app only; the header keeps web pages out)
@@ -171,6 +202,8 @@ const server = http.createServer((req, res) => {
     return;
   }
   const file = path.normalize(path.join(ROOT, p));
+  { const rel = path.relative(ROOT, file).split(path.sep).join("/");
+    if (SEAL && rel in SEAL && !sealOk(rel)) { if (rel.endsWith(".html")) { res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }); return res.end(TAMPER_PAGE); } res.writeHead(403); return res.end(); } }
   if (!file.startsWith(ROOT) || path.basename(file).startsWith(".") || /stream-helper/.test(file)) { res.writeHead(404); return res.end("Not found"); }
   const type = TYPES[path.extname(file).toLowerCase()] || "application/octet-stream";
   if (req.method === "HEAD") { fs.stat(file, (err, st) => { if (err || !st.isFile()) { res.writeHead(404); return res.end(); } res.writeHead(200, { "content-type": type, "content-length": st.size, "cache-control": "no-cache" }); res.end(); }); return; }

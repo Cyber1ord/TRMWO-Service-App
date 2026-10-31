@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version number, e.g. 1.14.1"
+        description: "Version number, e.g. 1.15.0"
         required: true
-        default: "1.14.1"
+        default: "1.15.0"
   workflow_call:
     inputs:
       version:
@@ -36,6 +36,18 @@ jobs:
           printf '%s' "$V" > "TRMWO-Service-App/version.txt"
           bash scripts/get-offline-speech.sh "TRMWO-Service-App/speech"
           bash scripts/get-bible-data.sh "TRMWO-Service-App/data"
+          npm install --no-save --no-package-lock javascript-obfuscator@4 >/dev/null 2>&1 || echo "::warning::javascript-obfuscator could not be installed"
+          node scripts/seal.js "TRMWO-Service-App"
+          node --check "TRMWO-Service-App/stream-helper.js"
+          # the sealed helper must still start, ignore the test switch, and refuse a changed copy
+          mkdir -p /tmp/chk && cp -r TRMWO-Service-App /tmp/chk/app
+          (cd /tmp/chk/app && TRMWO_NO_LICENSE=1 PORT=8099 node stream-helper.js > /tmp/chk/log.txt 2>&1 &) ; sleep 3
+          curl -sf localhost:8099/health >/dev/null || { cat /tmp/chk/log.txt; echo "::error::The sealed helper did not start"; exit 1; }
+          curl -s localhost:8099/ | grep -q "approved yet" || { echo "::error::The sealed helper did not ask for activation"; exit 1; }
+          echo "<!-- x -->" >> /tmp/chk/app/index.html
+          curl -s localhost:8099/ | grep -q "has been changed" || { echo "::error::A changed file was not detected"; exit 1; }
+          pkill -f "stream-helper.js" || true
+          echo "::notice title=seal::sealed helper starts, asks for activation and refuses changed files"
           chmod +x "TRMWO-Service-App/Start TRMWO (Mac).command"
           zip -qr "dist/TRMWO-Service-App-$V-browser.zip" "TRMWO-Service-App"
 

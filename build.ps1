@@ -14,7 +14,7 @@
        (Inno Setup is installed for the current user if it isn't there)
   Downloads are cached in build\downloads, so the next build is quicker.
 #>
-param([string]$Version = "1.14.1")
+param([string]$Version = "1.15.0")
 
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"   # makes Invoke-WebRequest much faster
@@ -215,6 +215,13 @@ if (-not $xt) { throw "cross_references.txt wasn't found." }
 & $nodeExe.FullName (Join-Path $Root "scripts\make-xrefs.js") $xt.FullName (Join-Path $Dd "xrefs.json")
 if ($LASTEXITCODE -ne 0) { throw "The cross-references couldn't be prepared." }
 Set-Content (Join-Path $Dd "README.txt") "Bible data for TRMWO Service App`r`n`r`nkjv.json: King James Version (public domain), from github.com/thiagobodruk/bible`r`nxrefs.json: Cross references from OpenBible.info (https://www.openbible.info/labs/cross-references/), licensed CC BY"
+
+# ---------------------------------------------------------------- tamper protection
+Step "Seal the app files (tamper protection)"
+& $nodeExe.FullName (Join-Path $Root "scripts\seal.js") $App
+if ($LASTEXITCODE -ne 0) { throw "Sealing the app files failed." }
+& $nodeExe.FullName --check (Join-Path $App "stream-helper.js")
+if ($LASTEXITCODE -ne 0) { throw "stream-helper.js has a problem after sealing." }
 
 # ---------------------------------------------------------------- installer
 Step "Installer"

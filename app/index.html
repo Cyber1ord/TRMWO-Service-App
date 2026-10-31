@@ -592,7 +592,11 @@ dialog.addsel{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 40px)}
 .app>.col:last-child .transcript{resize:vertical;min-height:40px;max-height:50vh}
 .relbox[hidden]{display:none!important}
 .lvsearch{display:flex;flex-direction:column;gap:6px;min-height:0}
-.lvres:empty{display:none}.lvres .hint{padding:2px 2px}
+.lvres:empty{display:none}
+.lssearch{position:relative}.lsres{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:30;max-height:min(420px,55vh);overflow:auto;background:var(--panel);border:1px solid var(--line-2);border-radius:8px;box-shadow:0 14px 40px #000c;padding:6px}
+.item.story{border-left:3px solid #8b6cf6}.item.story .st{font:700 14px var(--cond);display:flex;align-items:center;gap:6px}.item.story .chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.item.story .chip{background:#1c2633;border:1px solid var(--line-2);color:#e6edf3;border-radius:14px;padding:2px 9px;font-size:12px;cursor:pointer}.item.story .chip:hover{border-color:var(--gold);color:var(--gold)}
+.tag.story{background:#2a1f4d;color:#c4b5fd}.lvres .hint{padding:2px 2px}
 @media (min-width:1181px){.app>.col:last-child .lvsearch{flex:1;min-height:0}.app>.col:last-child .lvres{flex:1;min-height:40px;max-height:none;overflow:auto}}
 .reltabs .relclr{margin-left:6px;padding:2px 8px;font-size:11px}
 
@@ -1061,6 +1065,7 @@ Finish what God started in you</textarea></div>
           <div class="lmeter" id="lMeter" role="status" aria-live="polite" title="Shows whether the listening microphone hears anything"><canvas id="lCanvas" width="240" height="36" aria-hidden="true"></canvas><span id="lState">Not listening</span><span class="lengine" id="lEngineBadge" hidden></span></div>
         </div>
         <label class="check" style="font-size:12px" title="Lifts a quiet or distant microphone and pulls back a loud one, only for verse detection (the stream is not affected)"><input type="checkbox" id="lAuto" checked> Automatic listening level <span class="tm" id="lGain"></span></label>
+        <div class="lssearch"><input class="inp" id="lsSearch" type="search" autocomplete="off" placeholder="Search: John 3:16, words from a verse, or a story like David and Goliath" aria-label="Search the Bible"><div class="list lsres" id="lsRes" hidden></div></div>
         <div class="trwrap"><button class="btn sm trclear" id="btnClearTr" type="button" title="Clear the transcript">Clear</button>
         <div class="transcript" id="transcript"><span class="hint">The sermon transcript shows here. When the preacher says a reference like “John chapter three verse sixteen”, “Romans 8:28” or “verse 17”, it is detected and put on screen.</span></div></div>
         <div class="line" id="simRow" hidden>
@@ -1607,6 +1612,260 @@ const Index={ready:false,ids:null,map:null,vlen:null,total:0,short:null,memo:{k:
   }
 };
 
+/* ---- Bible stories and events: say or type "David and Goliath", "the Samaritan woman", "Samson"… ----
+   [title, aliases ("*" = may be picked up from speech on its own), references] */
+const STORIES=[
+ ["The creation","creation|the creation|six days of creation|god created the heaven and the earth",["Genesis 1:1-31","Genesis 2:1-3"]],
+ ["Adam and Eve in the garden of Eden","adam and eve|garden of eden|*eden|the first man and woman",["Genesis 2:4-25","Genesis 3:1-24"]],
+ ["The fall and the serpent","the fall of man|the serpent in the garden|forbidden fruit",["Genesis 3:1-24","Romans 5:12-19"]],
+ ["Cain and Abel","cain and abel|*cain|*abel",["Genesis 4:1-16","Hebrews 11:4","1 John 3:12"]],
+ ["Enoch walked with God","*enoch|enoch walked with god",["Genesis 5:18-24","Hebrews 11:5","Jude 1:14-15"]],
+ ["Noah and the ark (the flood)","noah and the ark|noahs ark|noah's ark|the flood|*noah",["Genesis 6:9-22","Genesis 7","Genesis 8","Genesis 9:1-17","Hebrews 11:7","1 Peter 3:20","Matthew 24:37-39"]],
+ ["The tower of Babel","tower of babel|*babel",["Genesis 11:1-9"]],
+ ["God calls Abraham","call of abraham|abraham left his country|abram|*abraham",["Genesis 12:1-9","Acts 7:2-5","Hebrews 11:8-10"]],
+ ["Melchizedek","*melchizedek|melchisedec",["Genesis 14:18-20","Psalms 110:4","Hebrews 7:1-17"]],
+ ["God's covenant with Abraham","covenant with abraham|abrahamic covenant",["Genesis 15","Genesis 17"]],
+ ["Hagar and Ishmael","hagar and ishmael|*hagar|*ishmael",["Genesis 16","Genesis 21:8-21","Galatians 4:21-31"]],
+ ["Sodom and Gomorrah","sodom and gomorrah|*sodom",["Genesis 18:16-33","Genesis 19:1-29","Luke 17:28-32","Jude 1:7"]],
+ ["Lot's wife","lots wife|lot's wife|pillar of salt",["Genesis 19:26","Luke 17:32"]],
+ ["Abraham offers Isaac","abraham and isaac|abraham sacrificed isaac|binding of isaac|sacrifice of isaac|jehovah jireh|the lord will provide",["Genesis 22:1-19","Hebrews 11:17-19","James 2:21-23"]],
+ ["Isaac and Rebekah","isaac and rebekah|*rebekah|rebecca",["Genesis 24"]],
+ ["Jacob and Esau","jacob and esau|esau sold his birthright|the birthright|*esau",["Genesis 25:19-34","Genesis 27","Hebrews 12:16-17","Romans 9:10-13"]],
+ ["Jacob's ladder","jacobs ladder|jacob's ladder|jacob at bethel",["Genesis 28:10-22","John 1:51"]],
+ ["Jacob, Rachel and Leah","jacob and rachel|rachel and leah|*leah",["Genesis 29","Genesis 30"]],
+ ["Jacob wrestles with God","jacob wrestled|jacob wrestling|wrestled with an angel|*peniel",["Genesis 32:22-32","Hosea 12:3-4"]],
+ ["Joseph sold by his brothers (coat of many colours)","coat of many colours|coat of many colors|joseph and his brothers|joseph's dreams|joseph the dreamer",["Genesis 37"]],
+ ["Joseph and Potiphar's wife","potiphars wife|potiphar's wife|*potiphar",["Genesis 39"]],
+ ["Joseph interprets dreams","joseph in prison|pharaoh's dream|seven fat cows|seven years of famine",["Genesis 40","Genesis 41"]],
+ ["Joseph forgives his brothers","joseph forgave his brothers|joseph revealed himself|you meant it for evil",["Genesis 45","Genesis 50:15-21"]],
+ ["Baby Moses in the basket","baby moses|moses in the basket|moses in the bulrushes|birth of moses",["Exodus 2:1-10","Acts 7:20-22","Hebrews 11:23"]],
+ ["Moses and the burning bush","burning bush|moses and the burning bush|i am that i am",["Exodus 3","Exodus 4:1-17","Acts 7:30-35"]],
+ ["The ten plagues of Egypt","ten plagues|plagues of egypt|let my people go",["Exodus 7:14-25","Exodus 8","Exodus 9","Exodus 10","Exodus 11"]],
+ ["The Passover","*passover|the passover lamb|blood on the doorposts",["Exodus 12:1-30","1 Corinthians 5:7"]],
+ ["Crossing the Red Sea","red sea|parting of the red sea|crossing of the red sea",["Exodus 14","Exodus 15:1-21","Hebrews 11:29"]],
+ ["Manna from heaven","*manna|manna from heaven|bread from heaven|manna and quail",["Exodus 16","Numbers 11:4-34","John 6:31-35"]],
+ ["Water from the rock","water from the rock|moses struck the rock|*meribah",["Exodus 17:1-7","Numbers 20:1-13","1 Corinthians 10:4"]],
+ ["The Ten Commandments","ten commandments|*decalogue|tables of stone",["Exodus 20:1-17","Deuteronomy 5:6-21"]],
+ ["The golden calf","golden calf",["Exodus 32","Deuteronomy 9:7-21","Acts 7:39-41"]],
+ ["The tabernacle","the tabernacle|tabernacle of moses|tent of meeting",["Exodus 25","Exodus 26","Exodus 27","Exodus 40"]],
+ ["The twelve spies (Joshua and Caleb)","twelve spies|joshua and caleb|*caleb",["Numbers 13","Numbers 14"]],
+ ["Korah's rebellion","*korah|korahs rebellion",["Numbers 16"]],
+ ["The bronze serpent","brazen serpent|bronze serpent|fiery serpents",["Numbers 21:4-9","John 3:14-15"]],
+ ["Balaam and the donkey","balaam and the donkey|balaams ass|balaam's ass|talking donkey|*balaam",["Numbers 22:21-35","2 Peter 2:15-16"]],
+ ["Rahab and the spies","*rahab|rahab the harlot|scarlet thread",["Joshua 2","Joshua 6:22-25","Hebrews 11:31","James 2:25"]],
+ ["Crossing the Jordan","crossing the jordan|crossed the jordan|twelve stones",["Joshua 3","Joshua 4"]],
+ ["The walls of Jericho","walls of jericho|battle of jericho|*jericho",["Joshua 6","Hebrews 11:30"]],
+ ["Achan's sin","*achan|achans sin",["Joshua 7"]],
+ ["The sun stands still","sun stood still|sun stand still|joshuas long day",["Joshua 10:1-15"]],
+ ["Deborah, Barak and Jael","*deborah|deborah and barak|*jael",["Judges 4","Judges 5"]],
+ ["Gideon","*gideon|gideons fleece|gideon's fleece|gideon's three hundred|gideons army",["Judges 6","Judges 7","Judges 8:1-28"]],
+ ["Jephthah","*jephthah|jephthahs vow",["Judges 11"]],
+ ["Samson","*samson|samson and delilah|*delilah",["Judges 13","Judges 14","Judges 15","Judges 16","Hebrews 11:32"]],
+ ["Ruth and Naomi","ruth and naomi|ruth and boaz|*naomi|*boaz|kinsman redeemer|whither thou goest",["Ruth 1","Ruth 2","Ruth 3","Ruth 4"]],
+ ["Hannah prays for a son","hannah and samuel|hannahs prayer|hannah's prayer|birth of samuel",["1 Samuel 1","1 Samuel 2:1-11"]],
+ ["God calls Samuel","god called samuel|speak lord for thy servant heareth|boy samuel",["1 Samuel 3"]],
+ ["The ark of the covenant taken","ark of the covenant|*dagon|*ichabod",["1 Samuel 4","1 Samuel 5","1 Samuel 6"]],
+ ["Israel asks for a king (Saul)","king saul|saul anointed|israel asked for a king",["1 Samuel 8","1 Samuel 9","1 Samuel 10"]],
+ ["Saul's disobedience","obedience is better than sacrifice|to obey is better than sacrifice|saul disobeyed",["1 Samuel 13:8-14","1 Samuel 15"]],
+ ["David anointed king","david anointed|samuel anointed david|the lord looketh on the heart",["1 Samuel 16:1-13"]],
+ ["David and Goliath","david and goliath|*goliath|the giant goliath",["1 Samuel 17"]],
+ ["David and Jonathan","david and jonathan|jonathan and david",["1 Samuel 18:1-4","1 Samuel 20","2 Samuel 1:17-27"]],
+ ["David spares Saul's life","david spared saul|touch not mine anointed|cave of adullam|*adullam",["1 Samuel 22:1-2","1 Samuel 24","1 Samuel 26"]],
+ ["Abigail","*abigail|abigail and nabal|*nabal",["1 Samuel 25"]],
+ ["Saul and the witch of Endor","witch of endor|*endor",["1 Samuel 28"]],
+ ["David dances before the ark","david danced|david danced before the lord|*uzzah|*michal",["2 Samuel 6","1 Chronicles 13","1 Chronicles 15"]],
+ ["David and Mephibosheth","*mephibosheth",["2 Samuel 4:4","2 Samuel 9","2 Samuel 19:24-30"]],
+ ["David and Bathsheba","david and bathsheba|*bathsheba|*uriah",["2 Samuel 11","2 Samuel 12:1-25","Psalms 51"]],
+ ["Nathan rebukes David","thou art the man|nathan rebuked david|nathan the prophet",["2 Samuel 12:1-15"]],
+ ["Absalom's rebellion","*absalom",["2 Samuel 15","2 Samuel 18"]],
+ ["Solomon asks for wisdom","solomon asked for wisdom|wisdom of solomon|king solomon",["1 Kings 3:1-15","2 Chronicles 1:7-12"]],
+ ["Solomon and the two mothers","two mothers|solomons judgment|solomon's judgment|divide the child",["1 Kings 3:16-28"]],
+ ["Solomon builds the temple","solomons temple|solomon's temple|building of the temple|dedication of the temple",["1 Kings 6","1 Kings 8","2 Chronicles 5","2 Chronicles 6","2 Chronicles 7"]],
+ ["The queen of Sheba","queen of sheba|*sheba",["1 Kings 10:1-13","2 Chronicles 9:1-12","Matthew 12:42"]],
+ ["The kingdom divided","*rehoboam|kingdom divided|*jeroboam",["1 Kings 12"]],
+ ["Elijah fed by ravens","fed by ravens|elijah and the ravens|brook cherith|*cherith",["1 Kings 17:1-7"]],
+ ["Elijah and the widow of Zarephath","widow of zarephath|*zarephath|handful of meal|barrel of meal",["1 Kings 17:8-24","Luke 4:25-26"]],
+ ["Elijah on Mount Carmel","mount carmel|prophets of baal|elijah and the prophets of baal|fire from heaven|*carmel",["1 Kings 18:16-46","James 5:17-18"]],
+ ["Elijah and the still small voice","still small voice|juniper tree|elijah ran from jezebel",["1 Kings 19"]],
+ ["Naboth's vineyard","*naboth|naboths vineyard|ahab and jezebel|*jezebel|*ahab",["1 Kings 21","2 Kings 9:30-37"]],
+ ["Elijah taken up to heaven","chariot of fire|double portion|elijah taken up|elijah went up|mantle of elijah|*elisha",["2 Kings 2:1-15"]],
+ ["Elisha and the widow's oil","widows oil|widow's oil|pot of oil|the oil stayed",["2 Kings 4:1-7"]],
+ ["Elisha and the Shunammite woman","shunammite woman|*shunammite",["2 Kings 4:8-37","2 Kings 8:1-6"]],
+ ["Naaman healed of leprosy","*naaman|naaman the leper|dipped seven times",["2 Kings 5","Luke 4:27"]],
+ ["The floating axe head","axe head|ax head|the iron did swim",["2 Kings 6:1-7"]],
+ ["Horses and chariots of fire around Elisha","horses and chariots of fire|they that be with us are more|open his eyes",["2 Kings 6:8-23"]],
+ ["Hezekiah and Sennacherib","*sennacherib|hezekiah prayed|rabshakeh",["2 Kings 18","2 Kings 19","Isaiah 36","Isaiah 37"]],
+ ["Hezekiah's life extended","*hezekiah|hezekiah sick|fifteen years added|sundial of ahaz",["2 Kings 20:1-11","Isaiah 38"]],
+ ["Josiah finds the book of the law","*josiah|book of the law found",["2 Kings 22","2 Kings 23:1-25","2 Chronicles 34"]],
+ ["The prayer of Jabez","*jabez|prayer of jabez",["1 Chronicles 4:9-10"]],
+ ["Jehoshaphat: the battle is the Lord's","*jehoshaphat|the battle is not yours|the battle is the lords",["2 Chronicles 20"]],
+ ["Ezra and the return from exile","*ezra|return from exile|rebuilding the temple",["Ezra 1","Ezra 3","Ezra 7"]],
+ ["Nehemiah rebuilds the wall","*nehemiah|rebuilding the wall|walls of jerusalem|*sanballat",["Nehemiah 1","Nehemiah 2","Nehemiah 4","Nehemiah 6"]],
+ ["Esther: for such a time as this","*esther|queen esther|for such a time as this|*mordecai|*haman|if i perish i perish",["Esther 2","Esther 4","Esther 5","Esther 7","Esther 8"]],
+ ["Job's suffering and restoration","*job's suffering|patience of job|the story of job|job lost everything",["Job 1","Job 2","Job 38","Job 42","James 5:11"]],
+ ["Isaiah's vision: Here am I, send me","here am i send me|isaiahs vision|isaiah's vision|live coal|holy holy holy",["Isaiah 6"]],
+ ["The suffering servant","suffering servant|wounded for our transgressions|by his stripes",["Isaiah 53"]],
+ ["Jeremiah's call","call of jeremiah|before i formed thee in the belly",["Jeremiah 1"]],
+ ["The potter's house","potters house|potter's house|the potter and the clay",["Jeremiah 18:1-11","Romans 9:20-21"]],
+ ["The valley of dry bones","dry bones|valley of dry bones|can these bones live",["Ezekiel 37:1-14"]],
+ ["Daniel refuses the king's food","daniels diet|daniel's fast|daniel purposed in his heart",["Daniel 1"]],
+ ["Nebuchadnezzar's dream of the statue","*nebuchadnezzar|nebuchadnezzars dream|image of gold|statue of gold",["Daniel 2","Daniel 4"]],
+ ["Shadrach, Meshach and Abednego (the fiery furnace)","fiery furnace|*shadrach|*meshach|*abednego|the fourth man|three hebrew boys|three hebrew children",["Daniel 3","Hebrews 11:34"]],
+ ["The writing on the wall","writing on the wall|handwriting on the wall|*belshazzar|mene mene tekel",["Daniel 5"]],
+ ["Daniel in the lions' den","lions den|lion's den|lions' den|daniel and the lions",["Daniel 6","Hebrews 11:33"]],
+ ["Jonah and the big fish","jonah and the whale|jonah and the fish|big fish|*jonah|*nineveh",["Jonah 1","Jonah 2","Jonah 3","Jonah 4","Matthew 12:39-41"]],
+ ["Hosea and Gomer","hosea and gomer|*gomer",["Hosea 1","Hosea 3"]],
+ ["Tithes and offerings: Will a man rob God?","will a man rob god|bring ye all the tithes|*tithe|*tithes|windows of heaven",["Malachi 3:8-12"]],
+ ["Zechariah, Elizabeth and the birth of John the Baptist","*zacharias|*zechariah|zechariah and elizabeth|birth of john the baptist",["Luke 1:5-25","Luke 1:57-80"]],
+ ["The angel Gabriel visits Mary","*annunciation|angel gabriel|gabriel visited mary|behold the handmaid of the lord",["Luke 1:26-38"]],
+ ["Mary visits Elizabeth (the Magnificat)","*magnificat|my soul doth magnify the lord|mary visited elizabeth",["Luke 1:39-56"]],
+ ["The birth of Jesus","birth of jesus|christmas story|the nativity|*nativity|born in bethlehem|*manger|no room in the inn",["Matthew 1:18-25","Luke 2:1-20","Isaiah 9:6-7","Micah 5:2"]],
+ ["The shepherds and the angels","the shepherds|shepherds abiding in the field|glory to god in the highest",["Luke 2:8-20"]],
+ ["The wise men","wise men|*magi|three wise men|star of bethlehem|gold frankincense and myrrh",["Matthew 2:1-12"]],
+ ["Escape to Egypt","flight to egypt|herod killed the children|escape to egypt",["Matthew 2:13-23"]],
+ ["Simeon and Anna","*simeon|*anna the prophetess|presented in the temple|nunc dimittis",["Luke 2:22-38"]],
+ ["The boy Jesus in the temple","boy jesus|jesus at twelve|about my fathers business|about my father's business",["Luke 2:41-52"]],
+ ["John the Baptist","john the baptist|voice crying in the wilderness|repent for the kingdom",["Matthew 3:1-12","Mark 1:1-8","Luke 3:1-20","John 1:19-34"]],
+ ["The baptism of Jesus","baptism of jesus|jesus was baptized|jesus was baptised|this is my beloved son",["Matthew 3:13-17","Mark 1:9-11","Luke 3:21-22","John 1:29-34"]],
+ ["The temptation of Jesus","temptation of jesus|jesus was tempted|forty days in the wilderness|man shall not live by bread alone",["Matthew 4:1-11","Mark 1:12-13","Luke 4:1-13"]],
+ ["Jesus calls his disciples","fishers of men|calling of the disciples|follow me and i will make you|the twelve disciples|twelve apostles",["Matthew 4:18-22","Mark 1:16-20","Luke 5:1-11","John 1:35-51","Matthew 10:1-4"]],
+ ["Water turned into wine at Cana","water into wine|wedding at cana|*cana|marriage in cana",["John 2:1-11"]],
+ ["Jesus cleanses the temple","cleansing of the temple|money changers|den of thieves|jesus overturned the tables",["John 2:13-22","Matthew 21:12-13","Mark 11:15-18","Luke 19:45-46"]],
+ ["Nicodemus: you must be born again","*nicodemus|born again|ye must be born again",["John 3:1-21"]],
+ ["The Samaritan woman at the well","samaritan woman|woman at the well|woman of samaria|living water|jacobs well|jacob's well",["John 4:1-42"]],
+ ["The Sermon on the Mount","sermon on the mount|salt of the earth|light of the world",["Matthew 5","Matthew 6","Matthew 7","Luke 6:17-49"]],
+ ["The Beatitudes","*beatitudes|blessed are the poor in spirit",["Matthew 5:3-12","Luke 6:20-23"]],
+ ["The Lord's Prayer","lords prayer|lord's prayer|our father which art in heaven|our father who art in heaven",["Matthew 6:9-13","Luke 11:2-4"]],
+ ["The paralysed man let down through the roof","through the roof|let down through the roof|four friends|man sick of the palsy|the paralytic",["Mark 2:1-12","Luke 5:17-26","Matthew 9:1-8"]],
+ ["The man at the pool of Bethesda","pool of bethesda|*bethesda|thirty and eight years|take up thy bed and walk",["John 5:1-15"]],
+ ["The centurion's servant","centurions servant|centurion's servant|speak the word only|*centurion",["Matthew 8:5-13","Luke 7:1-10"]],
+ ["The widow of Nain's son","widow of nain|*nain",["Luke 7:11-17"]],
+ ["The woman who anointed Jesus' feet","sinful woman|alabaster box|alabaster jar|woman washed his feet with her tears",["Luke 7:36-50","John 12:1-8","Matthew 26:6-13","Mark 14:3-9"]],
+ ["Jesus calms the storm","calming the storm|jesus calmed the storm|peace be still|calmed the sea",["Matthew 8:23-27","Mark 4:35-41","Luke 8:22-25"]],
+ ["The man with many demons (Legion)","*legion|gadarene|gadarenes|demoniac|madman of gadara|herd of swine|herd of pigs",["Mark 5:1-20","Matthew 8:28-34","Luke 8:26-39"]],
+ ["Jairus' daughter raised","*jairus|jairus daughter|talitha cumi",["Mark 5:21-24","Mark 5:35-43","Luke 8:40-56","Matthew 9:18-26"]],
+ ["The woman with the issue of blood","issue of blood|woman with the issue of blood|hem of his garment|touched the hem",["Mark 5:25-34","Luke 8:43-48","Matthew 9:20-22"]],
+ ["Feeding the five thousand","feeding of the five thousand|five loaves and two fish|five loaves and two fishes|five barley loaves",["Matthew 14:13-21","Mark 6:30-44","Luke 9:10-17","John 6:1-14"]],
+ ["Feeding the four thousand","feeding of the four thousand|seven loaves",["Matthew 15:32-39","Mark 8:1-10"]],
+ ["Jesus walks on water","walked on water|walking on water|walks on water|peter walked on water",["Matthew 14:22-33","Mark 6:45-52","John 6:16-21"]],
+ ["The Canaanite (Syrophoenician) woman","syrophoenician woman|canaanite woman|woman of canaan|crumbs from the masters table|crumbs that fall",["Matthew 15:21-28","Mark 7:24-30"]],
+ ["Peter's confession: upon this rock","upon this rock|thou art the christ|whom do men say|keys of the kingdom",["Matthew 16:13-20","Mark 8:27-30","Luke 9:18-21"]],
+ ["The transfiguration","*transfiguration|mount of transfiguration|jesus was transfigured",["Matthew 17:1-13","Mark 9:2-13","Luke 9:28-36","2 Peter 1:16-18"]],
+ ["Death of John the Baptist","head of john the baptist|herodias|*salome|john the baptist beheaded",["Matthew 14:1-12","Mark 6:14-29"]],
+ ["Mary and Martha","mary and martha|*martha|that good part",["Luke 10:38-42"]],
+ ["The good Samaritan","good samaritan|who is my neighbour|who is my neighbor",["Luke 10:25-37"]],
+ ["Parable of the sower","parable of the sower|*sower|seed on stony ground|the sower",["Matthew 13:1-23","Mark 4:1-20","Luke 8:4-15"]],
+ ["The mustard seed","mustard seed|grain of mustard seed",["Matthew 13:31-32","Mark 4:30-32","Luke 13:18-19","Matthew 17:20"]],
+ ["The wheat and the tares","wheat and the tares|wheat and tares|*tares",["Matthew 13:24-30","Matthew 13:36-43"]],
+ ["The lost sheep","lost sheep|ninety and nine|ninety nine sheep",["Luke 15:1-7","Matthew 18:12-14"]],
+ ["The lost coin","lost coin|lost piece of silver",["Luke 15:8-10"]],
+ ["The prodigal son","prodigal son|*prodigal|lost son",["Luke 15:11-32"]],
+ ["The rich man and Lazarus","rich man and lazarus|*abrahams bosom|abraham's bosom|lazarus the beggar",["Luke 16:19-31"]],
+ ["The rich fool","rich fool|bigger barns|thou fool this night",["Luke 12:13-21"]],
+ ["The rich young ruler","rich young ruler|rich young man|eye of a needle|camel through the eye",["Matthew 19:16-30","Mark 10:17-31","Luke 18:18-30"]],
+ ["The persistent widow and the unjust judge","unjust judge|persistent widow|importunate widow|men ought always to pray",["Luke 18:1-8"]],
+ ["The Pharisee and the tax collector","pharisee and the publican|pharisee and the tax collector|god be merciful to me a sinner",["Luke 18:9-14"]],
+ ["The ten virgins","ten virgins|wise and foolish virgins|five wise virgins",["Matthew 25:1-13"]],
+ ["The parable of the talents","parable of the talents|good and faithful servant|parable of the pounds",["Matthew 25:14-30","Luke 19:11-27"]],
+ ["The sheep and the goats","sheep and the goats|sheep and goats|least of these my brethren",["Matthew 25:31-46"]],
+ ["The unforgiving servant","unforgiving servant|unmerciful servant|seventy times seven",["Matthew 18:21-35"]],
+ ["The workers in the vineyard","labourers in the vineyard|workers in the vineyard|eleventh hour",["Matthew 20:1-16"]],
+ ["The wedding feast","wedding feast|marriage feast|great supper|wedding garment|many are called but few are chosen",["Matthew 22:1-14","Luke 14:15-24"]],
+ ["The wise and foolish builders","wise and foolish builders|house upon the rock|house on the rock|wise man built his house",["Matthew 7:24-27","Luke 6:47-49"]],
+ ["The ten lepers","ten lepers|one came back to give thanks",["Luke 17:11-19"]],
+ ["Blind Bartimaeus","*bartimaeus|blind bartimaeus|son of david have mercy",["Mark 10:46-52","Luke 18:35-43","Matthew 20:29-34"]],
+ ["The man born blind","man born blind|i was blind now i see|pool of siloam|*siloam",["John 9"]],
+ ["Zacchaeus","*zacchaeus|zacchaeus the tax collector|sycamore tree",["Luke 19:1-10"]],
+ ["The raising of Lazarus","raising of lazarus|lazarus come forth|*lazarus|i am the resurrection and the life",["John 11:1-44"]],
+ ["The woman caught in adultery","woman caught in adultery|he that is without sin|cast the first stone|go and sin no more",["John 8:1-11"]],
+ ["Jesus blesses the children","suffer the little children|let the little children|jesus blessed the children",["Matthew 19:13-15","Mark 10:13-16","Luke 18:15-17"]],
+ ["The widow's mite","widows mite|widow's mite|two mites|the widows offering|the widow's offering",["Mark 12:41-44","Luke 21:1-4"]],
+ ["The triumphal entry (Palm Sunday)","triumphal entry|palm sunday|riding on a donkey|riding on a colt",["Matthew 21:1-11","Mark 11:1-11","Luke 19:28-44","John 12:12-19"]],
+ ["Jesus washes the disciples' feet","washed the disciples feet|washing of feet|foot washing|washed their feet",["John 13:1-17"]],
+ ["The Last Supper","last supper|the lords supper|the lord's supper|*communion|this is my body|do this in remembrance",["Matthew 26:17-30","Mark 14:12-26","Luke 22:7-23","1 Corinthians 11:23-26"]],
+ ["The garden of Gethsemane","*gethsemane|garden of gethsemane|not my will but thine|let this cup pass",["Matthew 26:36-46","Mark 14:32-42","Luke 22:39-46"]],
+ ["Judas betrays Jesus","judas betrayed|*judas|thirty pieces of silver|betrayed with a kiss",["Matthew 26:14-16","Matthew 26:47-56","Matthew 27:3-10","Luke 22:47-53","John 18:1-11"]],
+ ["Peter denies Jesus","peter denied|peter's denial|before the cock crow|the cock crew",["Matthew 26:69-75","Mark 14:66-72","Luke 22:54-62","John 18:15-27"]],
+ ["Jesus before Pilate","*pilate|pontius pilate|jesus before pilate|*barabbas|what is truth",["Matthew 27:11-26","Mark 15:1-15","Luke 23:1-25","John 18:28-40","John 19:1-16"]],
+ ["The crucifixion","*crucifixion|jesus was crucified|*golgotha|*calvary|it is finished",["Matthew 27:32-56","Mark 15:21-41","Luke 23:26-49","John 19:16-37"]],
+ ["The thief on the cross","thief on the cross|today shalt thou be with me in paradise|the two thieves",["Luke 23:39-43"]],
+ ["The burial of Jesus","burial of jesus|joseph of arimathea|*arimathea",["Matthew 27:57-66","Mark 15:42-47","Luke 23:50-56","John 19:38-42"]],
+ ["The resurrection","*resurrection|he is risen|empty tomb|*easter|jesus rose from the dead",["Matthew 28:1-10","Mark 16:1-8","Luke 24:1-12","John 20:1-18","1 Corinthians 15:1-8"]],
+ ["The road to Emmaus","*emmaus|road to emmaus",["Luke 24:13-35"]],
+ ["Doubting Thomas","doubting thomas|my lord and my god",["John 20:24-29"]],
+ ["Peter restored: lovest thou me?","lovest thou me|feed my sheep|feed my lambs|peter restored",["John 21:15-19"]],
+ ["The Great Commission","great commission|go ye into all the world|go ye therefore and teach all nations",["Matthew 28:16-20","Mark 16:15-18","Acts 1:8"]],
+ ["The ascension","*ascension|jesus ascended|taken up into heaven",["Acts 1:6-11","Luke 24:50-53","Mark 16:19"]],
+ ["Pentecost: the Holy Spirit comes","*pentecost|day of pentecost|tongues of fire|cloven tongues|upper room",["Acts 2:1-41"]],
+ ["The lame man at the Beautiful gate","beautiful gate|silver and gold have i none|lame man at the gate",["Acts 3:1-10"]],
+ ["Ananias and Sapphira","*sapphira|ananias and sapphira",["Acts 5:1-11"]],
+ ["Stephen, the first martyr","stephen the martyr|stoning of stephen|first martyr",["Acts 6:8-15","Acts 7:54-60"]],
+ ["Philip and the Ethiopian eunuch","ethiopian eunuch|philip and the ethiopian|*eunuch",["Acts 8:26-40"]],
+ ["Simon the sorcerer","simon the sorcerer|simon magus",["Acts 8:9-24"]],
+ ["Saul's conversion on the road to Damascus","road to damascus|damascus road|saul's conversion|sauls conversion|conversion of paul|saul saul why persecutest thou me",["Acts 9:1-19","Acts 22:6-16","Acts 26:12-18"]],
+ ["Dorcas (Tabitha) raised","*dorcas|*tabitha",["Acts 9:36-43"]],
+ ["Peter and Cornelius","*cornelius|peters vision|peter's vision|sheet let down from heaven",["Acts 10"]],
+ ["Peter freed from prison","peter in prison|peter freed from prison|*rhoda",["Acts 12:1-19"]],
+ ["Lydia","*lydia|seller of purple",["Acts 16:11-15"]],
+ ["Paul and Silas in prison","paul and silas|*silas|philippian jailer|midnight paul and silas|prison doors opened",["Acts 16:16-40"]],
+ ["Paul at Athens","mars hill|unknown god|*areopagus|paul at athens",["Acts 17:16-34"]],
+ ["Eutychus","*eutychus|fell from the window",["Acts 20:7-12"]],
+ ["Paul's shipwreck","*shipwreck|paul's shipwreck|pauls shipwreck|*malta|*melita|viper on paul's hand",["Acts 27","Acts 28:1-10"]],
+ ["The whole armour of God","armour of god|armor of god|whole armour|shield of faith|sword of the spirit|helmet of salvation",["Ephesians 6:10-18"]],
+ ["Love: the love chapter","love chapter|charity suffereth long|love is patient",["1 Corinthians 13"]],
+ ["The fruit of the Spirit","fruit of the spirit",["Galatians 5:22-23"]],
+ ["The gifts of the Spirit","gifts of the spirit|spiritual gifts|five fold ministry|fivefold ministry",["1 Corinthians 12","Romans 12:6-8","Ephesians 4:11-13"]],
+ ["Heroes of faith","heroes of faith|hall of faith|hall of fame of faith|by faith abel",["Hebrews 11"]],
+ ["The rapture: the Lord's coming","*rapture|caught up together|in the twinkling of an eye|the dead in christ shall rise",["1 Thessalonians 4:13-18","1 Corinthians 15:51-52"]],
+ ["The seven churches","seven churches|*laodicea|*ephesus church",["Revelation 2","Revelation 3"]],
+ ["Worship around the throne","the throne room|around the throne|four and twenty elders|worthy is the lamb",["Revelation 4","Revelation 5"]],
+ ["The marriage supper of the Lamb","marriage supper of the lamb|marriage of the lamb",["Revelation 19:6-10"]],
+ ["The great white throne","great white throne|book of life|judgment day|lake of fire",["Revelation 20:11-15"]],
+ ["New heaven and new earth","new heaven and new earth|new jerusalem|streets of gold|no more tears",["Revelation 21","Revelation 22:1-5"]]
+];
+const storyKey=t=>" "+String(t||"").toLowerCase().replace(/[’']/g,"").replace(/[^a-z0-9 ]+/g," ").replace(/\s+/g," ").trim()+" ";
+let STORY_IDX=null;
+function storyIndex(){
+  if(STORY_IDX)return STORY_IDX;
+  STORY_IDX=STORIES.map(([title,al,refs])=>{
+    const aliases=al.split("|").map(a=>{const heard=a.startsWith("*")||a.split(" ").length>=2;return {k:storyKey(a.replace(/^\*/,"")),heard};});
+    aliases.push({k:storyKey(title.replace(/\(.*?\)/g,"")),heard:true});
+    return {title,aliases,refs};
+  });
+  return STORY_IDX;
+}
+// the references of a story, ready to show: "Judges 13" becomes a whole chapter, "Luke 10:25-37" a passage
+function storyRefs(s){
+  return s.refs.map(x=>{const m=/^(.+?)\s+(\d+)(?::(\d+)(?:-(\d+))?)?$/.exec(x);if(!m)return null;const bi=bookIndexByName(m[1]);if(bi<0)return null;
+    const c=+m[2],whole=!m[3];return {bi,c,vs:whole?1:+m[3],ve:whole?(Bible.verses(bi,c)||1):(m[4]?+m[4]:+m[3]),label:x,whole};}).filter(Boolean);
+}
+/** Stories that match typed or heard words. heard: only clear phrases and the distinctive names marked "*" */
+function findStories(text,{heard=false}={}){
+  const q=storyKey(text);if(q.trim().length<3)return [];
+  const out=[];
+  for(const s of storyIndex()){
+    let best=0;
+    for(const a of s.aliases){
+      if(heard&&!a.heard)continue;
+      if(q.includes(a.k))best=Math.max(best,a.k.length+(a.k.split(" ").length>3?4:0));
+      else if(!heard&&a.k.trim().length>=4&&a.k.includes(q))best=Math.max(best,q.length*.8);
+    }
+    if(best)out.push({s,score:best});
+  }
+  out.sort((a,b)=>b.score-a.score);
+  return out.slice(0,heard?2:8).map(x=>({title:x.s.title,refs:storyRefs(x.s)}));
+}
+/** Where a name or word appears most (for people and places not in the story list): chapters with the most verses */
+function whereMentioned(word,limit=8){
+  const w=String(word||"").trim();if(!Bible.books||!/^[A-Za-z][a-z'’]{2,}$/i.test(w))return null;
+  const re=new RegExp("\\b"+w.replace(/[’']/g,"['’]?")+"(?:'s|s)?\\b","i"),reCap=new RegExp("\\b"+w[0].toUpperCase()+w.slice(1).toLowerCase());
+  const counts=new Map();let total=0,caps=0;
+  Bible.books.forEach((b,bi)=>b.forEach((ch,ci)=>ch.forEach((v,vi)=>{if(re.test(v)){total++;if(reCap.test(v))caps++;const k=bi+":"+(ci+1);const e=counts.get(k);if(e)e.n++;else counts.set(k,{bi,c:ci+1,vs:vi+1,n:1});}})));
+  if(!total||caps<total*.6)return null;          // a proper name: almost always written with a capital
+  const top=[...counts.values()].sort((a,b)=>b.n-a.n||a.bi-b.bi||a.c-b.c).slice(0,limit);
+  return {word:w[0].toUpperCase()+w.slice(1).toLowerCase(),total,refs:top.map(t=>({bi:t.bi,c:t.c,vs:t.vs,ve:t.vs,n:t.n,label:Bible.label(t.bi,t.c)+` (${t.n} verse${t.n>1?"s":""})`}))};
+}
+
 /* ---- Reference detection ---- */
 function resolveRef(bi,chStr,vsStr,veStr){
   const nCh=Bible.chapters(bi);
@@ -1664,7 +1923,7 @@ function detectRefs(raw,opts={}){
   out.sort((a,b)=>a.at-b.at);
   return out;
 }
-if(typeof module!=="undefined")module.exports={BOOKS,normalize,detectRefs,Bible,toBookArray,Index,terms,wordsToDigits,setLearned,applyLearned};
+if(typeof module!=="undefined")module.exports={BOOKS,normalize,detectRefs,Bible,toBookArray,Index,terms,wordsToDigits,setLearned,applyLearned,findStories,whereMentioned,STORIES};
 </script>
 
 <!-- ================= App ================= -->
@@ -3437,19 +3696,12 @@ $("#winClose").onclick=async()=>{
 document.addEventListener("fullscreenchange",()=>{$("#winMax").innerHTML=document.fullscreenElement?"&#x2750;":"&#x25A2;";});
 $("#pendTake").onclick=takePend;
 /* find a verse from the Live verse card: a verse number jumps within the chapter on screen; a reference or words search the Bible */
-function lvFind(){
-  const q=$("#lvSearch").value.trim(),box=$("#lvRes");box.innerHTML="";if(!q)return [];
-  const cur=S.live||S.last,out=[];let note="";
-  const m=q.match(/^(?:v(?:erse|s)?\.?\s*)?(\d{1,3})(?:\s*(?:-|to)\s*(\d{1,3}))?$/i);
-  if(m&&cur){const vs=+m[1],ve=m[2]?+m[2]:vs,nv=Bible.verses(cur.bi,cur.c);
-    if(nv==null||vs<=nv){out.push({bi:cur.bi,c:cur.c,vs,ve:nv?Math.min(ve,nv):ve});note=`In ${Bible.label(cur.bi,cur.c)}`;}}
-  if(!out.length){const refs=detectRefs(q,{final:true});
-    if(refs.length){for(const r of refs){if(!r.vs){r.vs=1;r.ve=1;}out.push({bi:r.bi,c:r.c,vs:r.vs,ve:r.ve});}note="Reference";}
-    else if(Bible.loaded()&&Index.ready&&q.split(/\s+/).length>=2){Index.search(q,12).forEach(([bi,c,vs])=>out.push({bi,c,vs,ve:vs}));note=out.length?"Best matches":"No verses match those words.";}
-    else if(!Bible.loaded())note="Word search needs the full Bible (Bible tab).";}
-  if(note){const h=document.createElement("div");h.className="hint";h.textContent=note;box.appendChild(h);}
-  out.forEach(r=>box.appendChild(refRow(r)));return out;
-}
+function lvFind(){return searchInto($("#lvRes"),$("#lvSearch").value,{jump:true});}
+let lsT=0;const lsRun=()=>{const q=$("#lsSearch").value.trim(),box=$("#lsRes");box.hidden=!q;if(q)searchInto(box,q);};
+$("#lsSearch").addEventListener("input",()=>{clearTimeout(lsT);lsT=setTimeout(lsRun,160);});
+$("#lsSearch").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();const r=searchInto($("#lsRes"),$("#lsSearch").value)[0];$("#lsRes").hidden=false;if(r&&showRef(r))toast(Bible.label(r.bi,r.c,r.vs,r.ve)+" is on screen.",1600);}else if(e.key==="Escape"){$("#lsSearch").value="";$("#lsRes").hidden=true;}});
+document.addEventListener("pointerdown",e=>{if(!e.target.closest(".lssearch"))$("#lsRes").hidden=true;});
+$("#lsSearch").addEventListener("focus",()=>{if($("#lsSearch").value.trim())lsRun();});
 let lvT=0;$("#lvSearch").addEventListener("input",()=>{clearTimeout(lvT);lvT=setTimeout(lvFind,150);});
 $("#lvSearch").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();const r=lvFind()[0];if(r&&showRef(r)){toast(Bible.label(r.bi,r.c,r.vs,r.ve)+" is on screen.",1600);}}else if(e.key==="Escape"){$("#lvSearch").value="";$("#lvRes").innerHTML="";}});$("#pendDrop").onclick=dropPend;
 /* Teach the listener: words it mishears in this church, learned once and used from then on */
@@ -4152,7 +4404,7 @@ function refRow(r,{showBtn=true,queueBtn=true,extra=""}={}){
 function renderDetected(){renderRelatedSoon();
   const box=$("#detList");box.innerHTML="";
   if(!detected.length){box.innerHTML='<div class="hint">Nothing detected yet. Press Test above to try a sentence.</div>';return;}
-  detected.forEach(r=>box.appendChild(refRow(r)));
+  detected.forEach(r=>box.appendChild(r.kind==="story"?storyCard(r):refRow(r)));
 }
 $("#btnClearDet").onclick=()=>{detected=[];store.set("detected",detected);renderDetected();};
 $("#btnClearAll").onclick=()=>{$("#btnClearDet").click();seen.clear();clearTranscript();toast("Transcript and detected list cleared.",1500);};
@@ -4173,18 +4425,43 @@ function renderQueue(){
 let searchT;
 $("#searchBox").addEventListener("input",()=>{clearTimeout(searchT);searchT=setTimeout(doSearch,180);});
 $("#searchBox").addEventListener("keydown",e=>{if(e.key==="Enter"){const first=$("#searchList .btn.primary");first&&first.click();}});
-function doSearch(){
-  const q=$("#searchBox").value.trim();const box=$("#searchList");box.innerHTML="";
-  if(!q){$("#searchInfo").textContent="Type a reference or any words from a verse.";return;}
+/* a story or a name, with the places in the Bible where it is told */
+function storyCard(st){
+  const el=document.createElement("div");el.className="item story";
+  el.innerHTML='<div class="st"><span>📖</span><b></b></div><div class="chips"></div><div class="b"></div>';
+  el.querySelector("b").textContent=st.title;
+  if(st.time){const tg=document.createElement("span");tg.className="tag story";tg.textContent="Heard";el.querySelector(".st").appendChild(tg);const tm=document.createElement("span");tm.className="tm";tm.textContent=new Date(st.time).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});el.querySelector(".st").appendChild(tm);}
+  const ch=el.querySelector(".chips");
+  for(const r of st.refs){const b=document.createElement("button");b.type="button";b.className="chip";b.textContent=r.label;b.title="Show "+r.label+(r.whole?" from verse 1 (Next goes through the chapter)":"");
+    b.onclick=()=>{const x=r.whole?{bi:r.bi,c:r.c,vs:1,ve:1}:{bi:r.bi,c:r.c,vs:r.vs,ve:Math.min(r.ve,r.vs+12)};if(showRef(x))toast(r.label+" is on screen.",1600);};ch.appendChild(b);}
+  const q=document.createElement("button");q.className="btn sm";q.textContent="+ Queue all";q.onclick=()=>{for(const r of st.refs)queue.push({bi:r.bi,c:r.c,vs:r.whole?1:r.vs,ve:r.whole?1:r.ve});store.set("queue",queue);renderQueue();toast(`${st.refs.length} passage${st.refs.length>1?"s":""} added to the queue.`,2000);};
+  el.querySelector(".b").appendChild(q);return el;
+}
+/** One search for every box: references, stories, names and words. Returns the verses found (first = best). */
+function searchInto(box,q,{jump=false,info=null}={}){
+  box.innerHTML="";q=String(q||"").trim();const out=[];const note=t=>{if(info){info.textContent=t;return;}const h=document.createElement("div");h.className="hint";h.textContent=t;box.appendChild(h);};
+  if(!q)return out;
+  const cur=S.live||S.last;
+  const m=jump&&q.match(/^(?:v(?:erse|s)?\.?\s*)?(\d{1,3})(?:\s*(?:-|to)\s*(\d{1,3}))?$/i);
+  if(m&&cur){const vs=+m[1],ve=m[2]?+m[2]:vs,nv=Bible.verses(cur.bi,cur.c);if(nv==null||vs<=nv){note("In "+Bible.label(cur.bi,cur.c));const r={bi:cur.bi,c:cur.c,vs,ve:nv?Math.min(ve,nv):ve};box.appendChild(refRow(r));out.push(r);return out;}}
   const refs=detectRefs(q,{final:true});
-  if(refs.length){$("#searchInfo").textContent="Reference";refs.forEach(r=>{if(!r.vs){r.vs=1;r.ve=1;}box.appendChild(refRow({...r,kind:null}));});
-    const r=refs[0];if(Bible.loaded()&&r.vs===r.ve){const nv=Bible.verses(r.bi,r.c);for(let v=r.vs+1;v<=Math.min(nv,r.vs+8);v++)box.appendChild(refRow({bi:r.bi,c:r.c,vs:v,ve:v}));}
-    return;}
-  if(!Bible.loaded()){$("#searchInfo").textContent="Word search needs the full Bible. Download it from the Bible tab.";return;}
-  if(!Index.ready){$("#searchInfo").textContent="Preparing the search index…";return;}
-  const res=Index.search(q);
-  $("#searchInfo").textContent=res.length?`${res.length} best matches`:"No verses match those words.";
-  res.forEach(([bi,c,vs])=>box.appendChild(refRow({bi,c,vs,ve:vs})));
+  if(refs.length){note("Reference");for(const r of refs){if(!r.vs){r.vs=1;r.ve=1;}const x={bi:r.bi,c:r.c,vs:r.vs,ve:r.ve};box.appendChild(refRow(x));out.push(x);}
+    const r=refs[0];if(Bible.loaded()&&r.vs===r.ve&&!jump){const nv=Bible.verses(r.bi,r.c);for(let v=r.vs+1;v<=Math.min(nv,r.vs+8);v++)box.appendChild(refRow({bi:r.bi,c:r.c,vs:v,ve:v}));}
+    return out;}
+  const stories=findStories(q);
+  if(stories.length){if(!info){const h=document.createElement("div");h.className="hint";h.textContent=stories.length>1?"Stories":"Story";box.appendChild(h);}stories.forEach(st=>box.appendChild(storyCard(st)));
+    const f=stories[0].refs[0];if(f)out.push(f.whole?{bi:f.bi,c:f.c,vs:1,ve:1}:{bi:f.bi,c:f.c,vs:f.vs,ve:Math.min(f.ve,f.vs+12)});}
+  const words=q.split(/\s+/);
+  if(words.length===1&&Bible.loaded()){const w=whereMentioned(q);if(w){box.appendChild(storyCard({title:`${w.word}: in ${w.total} verse${w.total>1?"s":""} (most in these chapters)`,refs:w.refs.map(r=>({...r,whole:false,label:r.label}))}));if(!out.length)out.push({bi:w.refs[0].bi,c:w.refs[0].c,vs:w.refs[0].vs,ve:w.refs[0].vs});}}
+  if(words.length>=2&&Bible.loaded()&&Index.ready){const res=Index.search(q,stories.length?6:12);if(res.length){const h=document.createElement("div");h.className="hint";h.textContent="Verses with these words";box.appendChild(h);}
+    res.forEach(([bi,c,vs])=>{const x={bi,c,vs,ve:vs};box.appendChild(refRow(x));out.push(x);});}
+  if(!box.children.length)note(Bible.loaded()?"Nothing found. Try other words, a reference like John 3:16, or a story like the prodigal son.":"Download the Bible (Bible tab) to search words and stories.");
+  else if(info)info.textContent=stories.length?"Stories and verses":"Best matches";
+  return out;
+}
+function doSearch(){
+  const q=$("#searchBox").value.trim();if(!q){$("#searchList").innerHTML="";$("#searchInfo").textContent="Type a reference, words from a verse, a story (David and Goliath) or a name (Samson).";return;}
+  searchInto($("#searchList"),q,{info:$("#searchInfo")});
 }
 
 /* ---------- tabs ---------- */
@@ -4205,7 +4482,14 @@ function renderTranscript(){
   if(listen.interim){const sp=document.createElement("span");sp.className="interim";sp.textContent=listen.interim;box.appendChild(sp);}
   box.scrollTop=box.scrollHeight;
 }
+// a story named in the sermon ("the story of David and Goliath") is listed with where it is told; it never goes on screen by itself
+function storyCheck(text){
+  if(!Bible.loaded())return;
+  for(const st of findStories(text,{heard:true})){const k="story:"+st.title,last=seen.get(k);if(last&&now()-last<300000)continue;seen.set(k,now());
+    detected.unshift({kind:"story",title:st.title,refs:st.refs,time:Date.now()});detected=detected.slice(0,60);store.set("detected",detected);renderDetected();}
+}
 function handleText(text,final){
+  if(final)try{storyCheck(listen.finals.slice(-2).join(" "));}catch(e){console.warn(e);}
   const prevTail=listen.finals.length?listen.finals[listen.finals.length-1].split(" ").slice(-6).join(" "):"";
   const refs=detectRefs((final?"":prevTail+" ")+text,{final,last:S.last});
   if(refs.length)onRefs(refs);
@@ -4379,7 +4663,7 @@ $("#simText").addEventListener("keydown",e=>{if(e.key==="Enter")$("#btnSim").cli
 /* ---------- related verses (cross-references) and the whole chapter ---------- */
 // data/xrefs.json: cross-references from OpenBible.info (CC BY), most-voted first; data/kjv.json: the KJV text
 const REL={tab:store.get("relTab","xref"),xr:null,xrLoading:null,xrFailed:false,key:""};
-function relTarget(){if(S.live)return {bi:S.live.bi,c:S.live.c,vs:S.live.vs,ve:S.live.ve};const d=detected[0];return d?{bi:d.bi,c:d.c,vs:d.vs||1,ve:d.ve||d.vs||1}:null;}
+function relTarget(){if(S.live)return {bi:S.live.bi,c:S.live.c,vs:S.live.vs,ve:S.live.ve};const d=detected.find(x=>x.kind!=="story");return d?{bi:d.bi,c:d.c,vs:d.vs||1,ve:d.ve||d.vs||1}:null;}
 function loadXrefs(){
   if(REL.xr||REL.xrFailed)return Promise.resolve(REL.xr);
   if(!REL.xrLoading)REL.xrLoading=fetch("data/xrefs.json").then(r=>{if(!r.ok)throw new Error(r.status);return r.json();}).then(j=>{REL.xr=j;return j;}).catch(()=>{REL.xrFailed=true;return null;});
@@ -5259,7 +5543,7 @@ function rmState(){
     ov:{lt:OV.lt.on,tp:OV.tp.on,pt:OV.pt.on,tk:OV.tk.on,ly:OV.ly.on},names:{lt:(nmById(NM.drawId)&&OV.lt.on?nmById(NM.drawId).name:NMS.list[NM.ptr]?.name)||"",tp:$("#tpText").value,tk:$("#tkText").value},
     gfx:gfx.map((g,i)=>({i,name:g.name||"Graphic "+(i+1),on:gfxRt[i].on,ok:!!(g.has&&gfxRt[i].img)})).filter(g=>g.ok),
     verse:sl?{label:sl.label,text:sl.text||"",ver:translation.toUpperCase(),slide:S.slide+1,slides:S.slides.length}:null,
-    detected:detected.slice(0,6).map((r,k)=>({k,label:Bible.label(r.bi,r.c,r.vs,r.ve)})),
+    detected:detected.map((r,k)=>({k,r})).filter(x=>x.r.kind!=="story").slice(0,6).map(({k,r})=>({k,label:Bible.label(r.bi,r.c,r.vs,r.ve)})),
     queue:queue.slice(0,12).map((r,k)=>({k,label:Bible.label(r.bi,r.c,r.vs,r.ve)})),
     autoShow:$("#optAuto").checked,listening:listen.on,hearing:LM.state||"",
     lyrics:LY.song?{title:LY.song.title,label:ly?.label||"",pos:LY.idx+1,count:LY.slides.length,lines:ly?ly.lines:[],next:lyn?lyn.lines[0]:""}:null,
@@ -5298,7 +5582,7 @@ function rmCommand(a,arg){
     case "verseNext":stepVerse(1);break;
     case "versePrev":stepVerse(-1);break;
     case "verseClear":clearLive();break;
-    case "showDetected":if(detected[id])showRef(detected[id]);break;
+    case "showDetected":if(detected[id]&&detected[id].kind!=="story")showRef(detected[id]);break;
     case "showQueue":if(queue[id])showRef(queue[id]);break;
     case "autoShow":{const el=$("#optAuto");el.checked=!!arg;el.dispatchEvent(new Event("change"));break;}
     case "listen":listen.on?stopListening():startListening();break;

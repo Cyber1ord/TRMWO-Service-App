@@ -5,3 +5,4 @@ dist/
 *.pem
 *Activation Tool*
 keys/
+node_modules/

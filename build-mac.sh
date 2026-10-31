@@ -12,7 +12,7 @@
 # Downloads are cached in build/downloads-mac, so the next build is quicker.
 set -euo pipefail
 
-VERSION="${1:-1.14.1}"
+VERSION="${1:-1.15.0}"
 ARCH="${TRMWO_ARCH:-x64}"                     # x64 = Intel, arm64 = Apple silicon
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 WORK="$ROOT/build/mac"
@@ -95,6 +95,10 @@ step "Offline speech engine"
 bash "$ROOT/scripts/get-offline-speech.sh" "$R/app/speech" "$CACHE/speech" || fail "Couldn't get the offline speech engine. Check the internet connection and run the build again."
 step "Bible text and cross-references"
 bash "$ROOT/scripts/get-bible-data.sh" "$R/app/data" "$CACHE/bible" "$(command -v node || echo "$NODE_BIN")" || fail "Couldn't get the Bible data. Check the internet connection and run the build again."
+step "Sealing the app files (tamper protection)"
+SEALNODE="$(command -v node || echo "$NODE_BIN")"
+"$SEALNODE" "$ROOT/scripts/seal.js" "$R/app" || fail "Sealing the app files failed."
+"$SEALNODE" --check "$R/app/stream-helper.js" || fail "stream-helper.js has a problem after sealing."
 cp "$ROOT/mac/icon.icns" "$R/icon.icns"
 cat > "$R/app/ffmpeg/ABOUT.txt" <<'EOF'
 ffmpeg is free software licensed under the GPL. Source code: https://ffmpeg.org
