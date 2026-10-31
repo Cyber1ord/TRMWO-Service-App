@@ -14,7 +14,7 @@
        (Inno Setup is installed for the current user if it isn't there)
   Downloads are cached in build\downloads, so the next build is quicker.
 #>
-param([string]$Version = "1.14.0")
+param([string]$Version = "1.14.1")
 
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"   # makes Invoke-WebRequest much faster

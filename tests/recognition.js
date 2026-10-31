@@ -68,6 +68,8 @@ const R=[
  ["please turn with me to jog chapter free verse sixteen","John 3:16"],
  ["i went to my job three five times this week",""],
  ["philippines four thirteen","Philippians 4:13"],
+ ["the year he was genesis forty one years old",""],
+ ["turn with me to genesis forty one","Genesis 41"],
  ["jogg chapter three verse sixteen","John 3:16"],
  ["romance eight twenty eight","Romans 8:28"],
  ["second carinthians five seventeen","2 Corinthians 5:17"],
@@ -84,6 +86,6 @@ Index.build(books,()=>{
   for(const [t,w] of Q){const t0=performance.now();const q=Index.findQuote(t);tq+=performance.now()-t0;const got=q?`${BOOKS[q.bi][0]} ${q.c}:${q.vs}${q.ve&&q.ve!==q.vs?"-"+q.ve:""}`:"";if(got===w||(!w.includes("-")&&q&&`${BOOKS[q.bi][0]} ${q.c}:${q.vs}`===w)||(!w.includes("-")&&q&&`${BOOKS[q.bi][0]} ${q.c}:${q.ve}`===w))ok++;else console.log(`::warning title=quote miss::${t.slice(0,70)} → ${got||"nothing"} (want ${w||"nothing"})${q?" score "+q.score.toFixed(2):""}`);}
   console.log(`::notice title=quotes::${ok}/${Q.length}, avg ${(tq/Q.length).toFixed(1)} ms`);
   let ok2=0,tr=0;
-  for(const [t,w] of R){const t0=performance.now();const r=detectRefs(t,{final:true});tr+=performance.now()-t0;const x=r&&r[0];const got=x?`${BOOKS[x.bi][0]} ${x.c}${x.vs?":"+x.vs:""}`:"";if(got===w)ok2++;else console.log(`::warning title=reference miss::${t} → ${got||JSON.stringify(r).slice(0,120)} (want ${w})`);}
+  for(const [t,w] of R){const t0=performance.now();const r=detectRefs(t,{final:true});tr+=performance.now()-t0;const x=r&&r[0];const got=x?`${BOOKS[x.bi][0]} ${x.c}${x.vs&&x.kind!=="chapter"?":"+x.vs:""}`:"";if(got===w)ok2++;else console.log(`::warning title=reference miss::${t} → ${got||JSON.stringify(r).slice(0,120)} (want ${w})`);}
   console.log(`::notice title=references::${ok2}/${R.length}, avg ${(tr/R.length).toFixed(2)} ms`);
 });
