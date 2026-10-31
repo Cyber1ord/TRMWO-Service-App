@@ -1542,7 +1542,8 @@ const Index={ready:false,ids:null,map:null,vlen:null,total:0,short:null,memo:{k:
       const [bi,c,vs]=this.ids[id],vw=wordsOf(Bible.get(bi,c,vs));
       const L=lcs(qw,vw),ratio=L/Math.max(1,Math.min(qw.length,vw.length));
       const score=v*0.55+ratio*0.6+(L>=8?0.05:0);
-      const ok=(L>=5&&ratio>=0.6)||v>=0.62;
+      // a weak match must cover a fair part of the verse (stops "lift up holy hands to the lord" pointing at a long verse that shares a few words)
+      const ok=((L>=5&&ratio>=0.6)||v>=0.62)&&(score>=0.85||L>=9||L/Math.max(1,vw.length)>=0.45);
       if(ok&&score>bv){bv=score;best=id;}
     }
     if(best==null||bv<0.72)return null;
