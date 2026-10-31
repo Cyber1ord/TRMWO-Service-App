@@ -172,6 +172,18 @@ re-encoded; the others are a light copy.
 The stream helper address (under Advanced) is where the built-in sending
 program runs: always this computer. You never need to change it.
 
+RECORDING
+---------
+The recording is the program: exactly what goes to the stream, with all
+overlays, lyrics and verses, and the master sound. Press ⚙ next to Record:
+  Format ....... MP4 (H.264, plays everywhere) or WebM (VP9, VP8)
+  Video quality  4 to 40 Mbps · Audio quality 128 to 320 kbps
+  Frame rate ... 25, 30, 50 or 60 fps
+  File name, and Save to: Downloads, or a folder you choose (the file is
+  written to that folder while you record, so long services are safe)
+The picture size follows Stream setup → Resolution. While recording, the
+REC box shows the time and the file size.
+
 FONTS FOR EVERY KIND OF TEXT
 ----------------------------
 Overlays → Fonts. Pick a font, a weight (light to black) and italic for:
@@ -307,6 +319,10 @@ noise and echo clean-up on. The stream and recording are not affected.
 Detected list.
 
 QUOTED VERSES, RELATED VERSES AND THE WHOLE CHAPTER
+(Heard chapters and quoted verses also go on screen by themselves when
+"Auto-show heard verses" is ticked. "Show" on any list becomes "Hide"
+while that verse is on screen. "Clear" next to Related verses empties the
+list until the next verse.)
 When the preacher quotes a verse without saying where it is ("for God so
 loved the world…"), the app finds it and lists it as Quoted. The King
 James Bible comes with the app, so this works offline from the first
