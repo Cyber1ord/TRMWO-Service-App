@@ -37,6 +37,12 @@ const Q=[
  ["and ye shall know the truth and the truth shall make you free","John 8:32"],
  ["greater is he that is in you than he that is in the world","1 John 4:4"],
  ["let us come before his presence with thanksgiving","Psalms 95:2"],
+ ["for god so loved the world that he gave his one and only son","John 3:16"],
+ ["i can do all this through him who gives me strength","Philippians 4:13"],
+ ["do not be anxious about anything but in every situation by prayer and petition","Philippians 4:6"],
+ ["for i know the plans i have for you declares the lord plans to prosper you and not to harm you","Jeremiah 29:11"],
+ ["rejoice evermore pray without ceasing","1 Thessalonians 5:17"],
+ ["the lord is my shepherd i shall not want he maketh me to lie down in green pastures he leadeth me beside the still waters","Psalms 23:1-2"],
  ["we thank god for this morning and we are going to pray now","" ],
  ["the choir will now come and minister a song to us","" ],
  ["turn to your neighbour and tell them god is good all the time","" ],
@@ -58,9 +64,9 @@ const R=[
 ];
 Index.build(books,()=>{
   let ok=0,tq=0;
-  for(const [t,w] of Q){const t0=performance.now();const q=Index.findQuote(t);tq+=performance.now()-t0;const got=q?`${BOOKS[q.bi][0]} ${q.c}:${q.vs}`:"";if(got===w)ok++;else console.log(`::warning title=quote miss::${t.slice(0,70)} → ${got||"nothing"} (want ${w||"nothing"})${q?" score "+q.score.toFixed(2):""}`);}
+  for(const [t,w] of Q){const t0=performance.now();const q=Index.findQuote(t);tq+=performance.now()-t0;const got=q?`${BOOKS[q.bi][0]} ${q.c}:${q.vs}${q.ve&&q.ve!==q.vs?"-"+q.ve:""}`:"";if(got===w||(!w.includes("-")&&q&&`${BOOKS[q.bi][0]} ${q.c}:${q.vs}`===w)||(!w.includes("-")&&q&&`${BOOKS[q.bi][0]} ${q.c}:${q.ve}`===w))ok++;else console.log(`::warning title=quote miss::${t.slice(0,70)} → ${got||"nothing"} (want ${w||"nothing"})${q?" score "+q.score.toFixed(2):""}`);}
   console.log(`::notice title=quotes::${ok}/${Q.length}, avg ${(tq/Q.length).toFixed(1)} ms`);
   let ok2=0,tr=0;
-  for(const [t,w] of R){const t0=performance.now();const r=detectRefs(t);tr+=performance.now()-t0;const x=r&&r[0];const got=x?`${BOOKS[x.bi][0]} ${x.c}${x.vs?":"+x.vs:""}`:"";if(got===w)ok2++;else console.log(`::warning title=reference miss::${t} → ${got||JSON.stringify(r).slice(0,120)} (want ${w})`);}
+  for(const [t,w] of R){const t0=performance.now();const r=detectRefs(t,{final:true});tr+=performance.now()-t0;const x=r&&r[0];const got=x?`${BOOKS[x.bi][0]} ${x.c}${x.vs?":"+x.vs:""}`:"";if(got===w)ok2++;else console.log(`::warning title=reference miss::${t} → ${got||JSON.stringify(r).slice(0,120)} (want ${w})`);}
   console.log(`::notice title=references::${ok2}/${R.length}, avg ${(tr/R.length).toFixed(2)} ms`);
 });

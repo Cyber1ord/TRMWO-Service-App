@@ -1472,17 +1472,21 @@ function toBookArray(json){
 const STOP=new Set("a an and the of to in that is was be it for on as with his he him they them their i me my we us our you your ye thee thou thy thine shall will unto not but by from at or this which have hath had are were said saith so all also there then when what who whom upon into out if no do did even one".split(" "));
 function stem(w){w=w.replace(/'s$/,"");if(w.length>5)w=w.replace(/(eth|est|ing|ed|es|s)$/,"");else if(w.length>3)w=w.replace(/s$/,"");return w;}
 function terms(text){const m=String(text).toLowerCase().match(/[a-z']+/g)||[];const out=[];for(const w of m){if(STOP.has(w)||w.length<2)continue;out.push(stem(w));}return out;}
+// words compared in the speaker's order: old and modern forms count as the same word (thee/you, hath/has, loveth/loves…)
+const ARCH={thee:"you",thou:"you",thy:"your",thine:"your",ye:"you",hath:"has",hast:"has",doth:"does",dost:"do",saith:"says",art:"are",shalt:"shall",wilt:"will",unto:"to",whosoever:"whoever",cometh:"comes"};
+function wordsOf(t){return String(t||"").toLowerCase().replace(/[^a-z' ]+/g," ").split(/\s+/).filter(Boolean).map(w=>stem(ARCH[w]||w));}
 function lcs(a,b){if(!a.length||!b.length)return 0;let prev=new Array(b.length+1).fill(0);
   for(let i=1;i<=a.length;i++){const cur=new Array(b.length+1).fill(0);for(let j=1;j<=b.length;j++)cur[j]=a[i-1]===b[j-1]?prev[j-1]+1:Math.max(prev[j],cur[j-1]);prev=cur;}return prev[b.length];}
-const Index={ready:false,ids:null,map:null,vlen:null,total:0,
+const Index={ready:false,ids:null,map:null,vlen:null,total:0,short:null,memo:{k:"",v:null},
   build(books,onDone){
-    this.ready=false;const ids=[];const map=new Map();const vlen=[];let id=0;let bi=0;
+    this.ready=false;this.memo={k:"",v:null};const ids=[];const map=new Map();const vlen=[];const short=new Map();let id=0;let bi=0;
     const step=()=>{
       const end=Math.min(66,bi+6);
       for(;bi<end;bi++){books[bi].forEach((ch,ci)=>ch.forEach((v,vi)=>{
         ids.push([bi,ci+1,vi+1]);const u=new Set(terms(v));vlen.push(u.size);
+        {const sw=String(v).toLowerCase().replace(/[^a-z' ]+/g," ").trim().split(/\s+/);if(sw.length>=2&&sw.length<=4&&sw.join(" ").length>=9&&!short.has(sw.join(" ")))short.set(sw.join(" "),id);}   // very short verses ("Jesus wept") are matched word for word
         for(const w of u){let a=map.get(w);if(!a)map.set(w,a=[]);a.push(id);} id++;}));}
-      if(bi<66)setTimeout(step,0);else{this.ids=ids;this.map=map;this.vlen=vlen;this.total=id;this.ready=true;onDone&&onDone();}
+      if(bi<66)setTimeout(step,0);else{this.ids=ids;this.map=map;this.vlen=vlen;this.short=short;this.total=id;this.ready=true;onDone&&onDone();}
     };step();
   },
   idf(w){const a=this.map.get(w);return a?Math.log(1+this.total/a.length):0;},
@@ -1503,14 +1507,18 @@ const Index={ready:false,ids:null,map:null,vlen:null,total:0,
   // Finds a verse the speaker is quoting (no reference said). Conservative on purpose.
   // tries the words just spoken in several lengths, so a quote inside a longer sentence is still found
   findQuote(text){
-    const w=String(text||"").split(/\s+/).filter(Boolean);let best=null;
+    const w=String(text||"").split(/\s+/).filter(Boolean),key=w.slice(-32).join(" ");
+    if(key===this.memo.k)return this.memo.v;              // the same words again (interim results repeat a lot): no work
+    let best=null;
     for(const n of [10,14,18,24,32]){if(w.length<Math.min(n,6))break;const q=this.matchQuote(w.slice(-n).join(" "));if(q&&(!best||q.score>best.score))best=q;if(w.length<=n)break;}
-    return best;
+    if(!best&&this.short){const tail=" "+w.slice(-8).join(" ").toLowerCase().replace(/[^a-z' ]+/g," ")+" ";
+      for(let n=4;n>=2&&!best;n--)for(let i=Math.max(0,w.length-8);i+n<=w.length;i++){const ph=w.slice(i,i+n).join(" ").toLowerCase().replace(/[^a-z' ]+/g,"");const id=this.short.get(ph);if(id!=null&&tail.includes(" "+ph+" ")){const [bi,c,vs]=this.ids[id];best={bi,c,vs,ve:vs,kind:"quote",score:.9};break;}}}
+    this.memo={k:key,v:best};return best;
   },
   matchQuote(text){
     const qt=[...new Set(terms(text))];if(qt.length<3)return null;
     const qsum=qt.reduce((s,w)=>s+this.idf(w),0);if(!qsum)return null;
-    const qw=String(text).toLowerCase().replace(/[^a-z' ]+/g," ").split(/\s+/).filter(Boolean).slice(-32);
+    const qw=wordsOf(text).slice(-32);
     const sc=this.score(qt),cand=[];
     for(const [id,s] of sc){
       if(s.n<Math.min(4,qt.length))continue;const cov=s.n/Math.max(1,Math.min(qt.length,this.vlen[id]));
@@ -1521,14 +1529,19 @@ const Index={ready:false,ids:null,map:null,vlen:null,total:0,
     // word order decides between close candidates: the words the preacher said, in the same order as in the verse
     let best=null,bv=0;
     for(const [id,v] of cand.slice(0,25)){
-      const [bi,c,vs]=this.ids[id],vw=String(Bible.get(bi,c,vs)||"").toLowerCase().replace(/[^a-z' ]+/g," ").split(/\s+/).filter(Boolean);
+      const [bi,c,vs]=this.ids[id],vw=wordsOf(Bible.get(bi,c,vs));
       const L=lcs(qw,vw),ratio=L/Math.max(1,Math.min(qw.length,vw.length));
       const score=v*0.55+ratio*0.6+(L>=8?0.05:0);
       const ok=(L>=5&&ratio>=0.6)||v>=0.62;
       if(ok&&score>bv){bv=score;best=id;}
     }
     if(best==null||bv<0.72)return null;
-    const [bi,c,vs]=this.ids[best];return {bi,c,vs,ve:vs,kind:"quote",score:bv};
+    const [bi,c,vs]=this.ids[best];let s0=vs,e0=vs;
+    // the speaker ran on into the next verse (or started in the one before): show both
+    const one=lcs(qw,wordsOf(Bible.get(bi,c,vs)));
+    const nx=Bible.get(bi,c,vs+1);if(nx!=null&&qw.length>=12&&lcs(qw,wordsOf(Bible.get(bi,c,vs)+" "+nx))>=one+4)e0=vs+1;
+    const pv=vs>1?Bible.get(bi,c,vs-1):null;if(pv!=null&&qw.length>=12&&lcs(qw,wordsOf(pv+" "+Bible.get(bi,c,vs)))>=one+4)s0=vs-1;
+    return {bi,c,vs:s0,ve:e0,kind:"quote",score:bv};
   }
 };
 
