@@ -1282,13 +1282,19 @@ const Index={ready:false,ids:null,map:null,vlen:null,total:0,
     return top.slice(0,limit).map(([id])=>this.ids[id]);
   },
   // Finds a verse the speaker is quoting (no reference said). Conservative on purpose.
+  // tries the words just spoken in several lengths, so a quote inside a longer sentence is still found
+  findQuote(text){
+    const w=String(text||"").split(/\s+/).filter(Boolean);let best=null;
+    for(const n of [10,14,18,24,32]){if(w.length<Math.min(n,6))break;const q=this.matchQuote(w.slice(-n).join(" "));if(q&&(!best||q.score>best.score))best=q;if(w.length<=n)break;}
+    return best;
+  },
   matchQuote(text){
-    const qt=[...new Set(terms(text))];if(qt.length<5)return null;
+    const qt=[...new Set(terms(text))];if(qt.length<4)return null;
     const qsum=qt.reduce((s,w)=>s+this.idf(w),0);if(!qsum)return null;
     const sc=this.score(qt);let best=null,bv=0;
     for(const [id,s] of sc){
-      if(s.n<5)continue;const cov=s.n/Math.max(1,Math.min(qt.length,this.vlen[id]));
-      if(cov<0.55)continue;const v=s.sum/qsum*0.6+cov*0.4;if(v>bv){bv=v;best=id;}
+      if(s.n<4)continue;const cov=s.n/Math.max(1,Math.min(qt.length,this.vlen[id]));
+      if(cov<0.5)continue;const v=s.sum/qsum*0.6+cov*0.4+(s.n>=7?0.04:0);if(v>bv){bv=v;best=id;}
     }
     if(best==null||bv<0.62)return null;
     const [bi,c,vs]=this.ids[best];return {bi,c,vs,ve:vs,kind:"quote",score:bv};
@@ -2387,10 +2393,11 @@ function drawLyricsBox(ctx,W,H,k,bottom,a,s){
   const head=tag?40*k:14*k,bh=head+lines.length*size*1.2+16*k,top=bottom-bh,dy=(1-a)*20*k;
   rbb("ly",0,top,W,bh);ctx.globalAlpha=(a)*OPA;ctx.fillStyle=s.bg;ctx.fillRect(0,top+dy,W,bh);
   ctx.fillStyle=s.acc;ctx.fillRect(0,top+dy,8*k,bh);
-  ctx.textAlign="left";ctx.textBaseline="alphabetic";
-  if(tag){ctx.font=oFontC("lyrics",700,20*k,s.fam);ctx.fillStyle=s.acc;ctx.fillText(tag.toUpperCase(),pad+8*k,top+30*k+dy);}
+  ctx.textAlign="center";ctx.textBaseline="alphabetic";const cx=W/2+4*k;   // centred on the screen
+  if(tag){ctx.font=oFontC("lyrics",700,20*k,s.fam);ctx.fillStyle=s.acc;ctx.fillText(tag.toUpperCase(),cx,top+30*k+dy);}
   ctx.globalAlpha=(a*fresh)*OPA;ctx.font=oFontC("lyrics",600,size,s.fam);ctx.fillStyle=s.fg;
-  lines.forEach((l,i)=>ctx.fillText(l,pad+8*k,top+head+size*(i+1)*1.2-size*.2+dy));
+  lines.forEach((l,i)=>ctx.fillText(l,cx,top+head+size*(i+1)*1.2-size*.2+dy));
+  ctx.textAlign="left";
   ctx.globalAlpha=1;
   if(!OV.ly.on&&a<=0)OV.ly.last=null;
   return top;
@@ -2827,7 +2834,7 @@ function onRefs(refs,source){
     const item={bi:r.bi,c:r.c,vs:r.vs,ve:r.ve,kind:r.kind,time:Date.now()};
     detected.unshift(item);detected=detected.slice(0,60);store.set("detected",detected);
     S.last={bi:r.bi,c:r.c,vs:r.vs,ve:r.ve};
-    const auto=$("#optAuto").checked&&(r.kind==="heard"||r.kind==="context");
+    const auto=$("#optAuto").checked&&(r.kind==="heard"||r.kind==="context"||r.kind==="quote"||r.kind==="chapter");
     if(auto)showRef(item,{silent:true});
   }
   renderDetected();
@@ -2843,7 +2850,7 @@ function refRow(r,{showBtn=true,queueBtn=true,extra=""}={}){
   if(r.time){const tm=document.createElement("span");tm.className="tm";tm.textContent=new Date(r.time).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});rr.appendChild(tm);}
   el.querySelector(".t").textContent=txt??(Bible.loaded()?"Verse not found in this translation.":"Download the Bible to see this verse.");
   const b=el.querySelector(".b");
-  if(showBtn){const s=document.createElement("button");s.className="btn sm "+(isLive?"on":"primary");s.textContent=isLive?"Live":"Show";s.onclick=()=>showRef(r);b.appendChild(s);}
+  if(showBtn){const s=document.createElement("button");s.className="btn sm "+(isLive?"red":"primary");s.textContent=isLive?"Hide":"Show";s.title=isLive?"On screen now: click to take it off":"Put this verse on screen";s.onclick=()=>isLive?clearLive():showRef(r);b.appendChild(s);}
   if(queueBtn){const q=document.createElement("button");q.className="btn sm";q.textContent="+ Queue";q.onclick=()=>addQueue(r);b.appendChild(q);}
   if(extra)b.insertAdjacentHTML("beforeend",extra);
   return el;
@@ -2914,7 +2921,7 @@ function handleText(text,final){
 function quoteCheck(text,wider){
   if(!(Index.ready&&Bible.loaded()))return;
   const last=(t,n)=>String(t||"").split(" ").slice(-n).join(" ");
-  const q=Index.matchQuote(last(text,30))||(wider&&wider!==text?Index.matchQuote(last(wider,30)):null);
+  const q=Index.findQuote(text)||(wider&&wider!==text?Index.findQuote(last(wider,40)):null);
   if(q&&!(S.live&&S.live.bi===q.bi&&S.live.c===q.c&&S.live.vs===q.vs))onRefs([q]);
 }
 /* Speech engines:
