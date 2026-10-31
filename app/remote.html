@@ -133,7 +133,7 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;user-
       <div class="row" style="flex:1"><button class="big cut" id="bCut" type="button">Cut</button></div>
     </div>
   </div>
-  <div class="row" style="margin-top:8px"><button class="big autob" id="bAuto" type="button">Auto</button><button class="big cut" id="bPP" type="button" style="font-size:12px">PGM → Projector</button></div>
+  <div class="row" style="margin-top:8px"><button class="big autob" id="bAuto" type="button">Auto</button></div>
 
   <div class="sec">
     <div class="sech">Inputs <span class="sp"></span><button class="switch" id="direct" type="button" aria-pressed="false"><i></i>Tap cuts straight to program</button></div>
@@ -250,7 +250,7 @@ $$("#tabs button").forEach(b=>b.onclick=()=>{$$("#tabs button").forEach(x=>x.set
 let direct=store.get("direct",false);
 const setDirect=v=>{direct=v;$("#direct").setAttribute("aria-pressed",String(v));store.set("direct",v);};setDirect(direct);
 $("#direct").onclick=()=>setDirect(!direct);
-$("#bCut").onclick=()=>send("cut");$("#bAuto").onclick=()=>send("auto");$("#bPP").onclick=()=>send("pgmProj");
+$("#bCut").onclick=()=>send("cut");$("#bAuto").onclick=()=>send("auto");
 $("#bFade").onclick=()=>send("fadeAll");$("#ptPrev").onclick=()=>send("ptPrev");$("#ptNext").onclick=()=>send("ptNext");
 $("#vPrev").onclick=()=>send("versePrev");$("#vNext").onclick=()=>send("verseNext");$("#vClear").onclick=()=>send("verseClear");
 $("#bListen").onclick=()=>send("listen");$("#bAutoShow").onclick=()=>send("autoShow",!S.autoShow);
@@ -288,7 +288,6 @@ function render(s){
   if(sgr.dataset.sig!==ssig){sgr.dataset.sig=ssig;sgr.innerHTML="";sn.forEach(g=>{const b=document.createElement("button");b.type="button";b.className="tog";b.dataset.i=g.i;b.onclick=()=>send("snd",g.i);sgr.appendChild(b);});
     if(!sn.length)sgr.innerHTML='<div class="empty">No sounds set up in the app.</div>';}
   sn.forEach(g=>{const b=sgr.querySelector(`[data-i="${g.i}"]`);b&&tog(b,g.on,"♪ "+g.name,g.on?"Playing":null);});
-  $("#bPP").classList.toggle("autob",!!s.pgmToProj);$("#bPP").textContent=s.pgmToProj?"PGM on projector":"PGM → Projector";
   // bible
   $("#verse").innerHTML=s.verse?`<div class="ref">${esc(s.verse.label)} · ${esc(s.verse.ver)}${s.verse.slides>1?` <span class="muted">(${s.verse.slide}/${s.verse.slides})</span>`:""}</div><div class="vtext">${esc(s.verse.text)}</div>`:'<div class="empty">No verse on screen.</div>';
   tog($("#bListen"),s.listening,"Listening",s.listening?(s.hearing||"Listening"):"Off");tog($("#bAutoShow"),s.autoShow,"Auto-show","heard verses");

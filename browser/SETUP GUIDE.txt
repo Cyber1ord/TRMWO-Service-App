@@ -155,11 +155,43 @@ GRAPHICS (LOGO, FRAMES, QR CODES)
 4. On the main screen, the Graphics row in the On air card shows a button
    for each image. Click it to show or hide that image. Red means on air.
 
-PROGRAM TO PROJECTOR
---------------------
-"PGM → Projector" (key X), next to Auto, sends the program to the
-projector and covers whatever the projector was showing. Press it again
-to go back. The projector monitor shows "Showing program" while it's on.
+ADDING INPUTS (INPUT SELECT, LIKE VMIX)
+---------------------------------------
+Press "+ Add input" above the inputs. Pick the kind on the left:
+  Video ............ one or more video files (repeat on or off)
+  List ............. several videos played one after another as one input
+  Camera ........... USB cameras and HDMI capture cards (⚙ for settings)
+  Desktop capture .. a screen, window or browser tab
+  Stream (link) .... a web video link (MP4, WebM, or HLS .m3u8 where the
+                     browser supports it)
+  Image / Photos ... one picture, or a slideshow with seconds per photo
+  Colour ........... a plain colour
+  Audio ............ a music or sound file with its own mixer channel
+  Audio input ...... any microphone or sound device as its own input
+  Title ............ a full-screen title card (text, font, colours)
+  Picture-in-picture, Built-in (test pattern, scripture, black)
+Audio and Audio input are always heard (set their level in the mixer).
+The inputs sit right under Preview and Program. Click ▾ on an input to
+collapse it to just its number and name, ▸ to open it again; the header
+has Collapse all / Expand all.
+
+NETWORK OUTPUT (SRT, FOR VMIX OR OBS)
+-------------------------------------
+Stream setup → Network output. Choose "vMix / OBS connects to this
+computer" and a port (9000), tick it and press its Start button. The app
+shows what to type in vMix (Add Input → Stream / SRT → SRT Caller) or OBS.
+NDI itself needs NewTek's own software, which the app can't include, so
+SRT is used instead; vMix and OBS both receive it.
+
+QUALITY FOR EACH STREAM
+-----------------------
+Under each destination you can choose its own video quality (same as the
+main quality, or 1080p, 720p, 480p at a set bitrate) and audio quality
+(96–320 kbps). The main Quality section also has Audio quality and Audio
+channels (stereo or mono). Only destinations with different settings are
+re-encoded; the others are a light copy.
+The stream helper address (under Advanced) is where the built-in sending
+program runs: always this computer. You never need to change it.
 
 FONTS FOR EVERY KIND OF TEXT
 ----------------------------
@@ -370,6 +402,9 @@ The 📱 box at the top of the app shows how many phones are connected.
 
 IF SOMETHING GOES WRONG
 -----------------------
+"Offline speech files are missing" → an older TRMWO is still running. Close
+                             every TRMWO window and black helper window,
+                             then open TRMWO from its desktop icon.
 "Stream helper not found"  → the black window isn't open. Start it again.
 "ffmpeg is not installed"  → put ffmpeg.exe in this folder (step 2 above).
 Stream stops by itself     → check the internet, then choose a lower quality.

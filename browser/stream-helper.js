@@ -47,13 +47,21 @@ const server = http.createServer((req, res) => {
   let p = decodeURIComponent(new URL(req.url, "http://x").pathname);
   if (p === "/") p = "/index.html";
   if (p === "/alive") { lastAlive = Date.now(); res.writeHead(204, { "cache-control": "no-store" }); return res.end(); }
-  if (p === "/health") { res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ ok: true, ffmpeg: FFMPEG, live: !!session, desktop: DESKTOP, aliveAgo: lastAlive ? Date.now() - lastAlive : null, hw: hwEncoder === undefined ? "checking" : hwEncoder ? HW_NAMES[hwEncoder] : "" })); }
+  if (p === "/health") { res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ ok: true, app: "trmwo", root: ROOT, ips: lanIps().map(x => x.address || x).slice(0, 3), speech: fs.existsSync(path.join(ROOT, "speech", "model-en.tar.gz")), ffmpeg: FFMPEG, live: !!session, desktop: DESKTOP, aliveAgo: lastAlive ? Date.now() - lastAlive : null, hw: hwEncoder === undefined ? "checking" : hwEncoder ? HW_NAMES[hwEncoder] : "" })); }
+  // another copy of the app (for example a newer install) asks this one to step aside; the custom header keeps web pages from doing it
+  if (p === "/quit" && req.method === "POST" && req.headers["x-trmwo"] === "quit") {
+    res.writeHead(session ? 409 : 204); res.end();
+    if (!session) { log("Closing: another copy of TRMWO Service App is starting from " + (req.headers["x-trmwo-root"] || "another folder")); setTimeout(() => process.exit(0), 300); }
+    return;
+  }
   const file = path.normalize(path.join(ROOT, p));
   if (!file.startsWith(ROOT) || path.basename(file).startsWith(".") || /stream-helper/.test(file)) { res.writeHead(404); return res.end("Not found"); }
-  fs.readFile(file, (err, data) => {
-    if (err) { res.writeHead(404); return res.end("Not found"); }
-    res.writeHead(200, { "content-type": TYPES[path.extname(file).toLowerCase()] || "application/octet-stream", "cache-control": "no-cache" });
-    res.end(data);
+  const type = TYPES[path.extname(file).toLowerCase()] || "application/octet-stream";
+  if (req.method === "HEAD") { fs.stat(file, (err, st) => { if (err || !st.isFile()) { res.writeHead(404); return res.end(); } res.writeHead(200, { "content-type": type, "content-length": st.size, "cache-control": "no-cache" }); res.end(); }); return; }
+  fs.stat(file, (err, st) => {
+    if (err || !st.isFile()) { res.writeHead(404); return res.end("Not found"); }
+    res.writeHead(200, { "content-type": type, "content-length": st.size, "cache-control": "no-cache" });
+    fs.createReadStream(file).pipe(res);                       // streamed, so the large speech models don't fill the memory
   });
 });
 
@@ -151,7 +159,8 @@ function streamPlan(o) {
   const mode = ["auto", "browser", "hardware", "software"].includes(o.encoder) ? o.encoder : "auto";
   const copy = !!o.inputH264 && (mode === "auto" || mode === "browser");
   const encoder = mode === "software" ? "libx264" : (hwEncoder || "libx264");
-  return { vb, fps, h, copy, encoder, o };
+  const ak = [96, 128, 160, 192, 256, 320].includes(+o.audioKbps) ? +o.audioKbps : 160, ach = +o.audioCh === 1 ? 1 : 2;
+  return { vb, fps, h, copy, encoder, ak, ach, o };
 }
 function buildArgs(o) {
   const P = streamPlan(o);
@@ -159,21 +168,28 @@ function buildArgs(o) {
   const args = ["-hide_banner", "-loglevel", "info", "-stats_period", "1",
     "-fflags", "+genpts", "-thread_queue_size", "1024", "-i", "pipe:0",
     "-map", "0:v:0", "-map", "0:a:0?", ...v,
-    "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-ac", "2",
+    "-c:a", "aac", "-b:a", P.ak + "k", "-ar", "48000", "-ac", String(P.ach),
     "-f", "mpegts", "-mpegts_flags", "+resend_headers", "-muxdelay", "0", "-flush_packets", "1", "pipe:1"];
   args.info = `${P.h}p: ${P.copy ? "passed through from the browser" : (HW_NAMES[P.encoder] || "processor (x264)")}`;
   return args;
 }
+// each destination copies the main stream, unless it asked for a smaller picture, a lower bitrate or other audio
 function senderArgs(P, out) {
-  const scale = out.maxH && out.maxH < P.h;
-  const v = scale ? ["-vf", `scale=-2:${out.maxH}`, ...encArgs(P.encoder === "libx264" || !hwEncoder ? "libx264" : P.encoder, Math.min(P.vb, out.maxH >= 1080 ? 6000 : 4000), P.fps, out.maxH, P.o)] : ["-c:v", "copy"];
+  let th = out.h && out.h < P.h ? out.h : P.h;
+  if (out.maxH && out.maxH < th) th = out.maxH;
+  const kb = out.kbps ? Math.min(out.kbps, P.vb) : (th < P.h ? Math.min(P.vb, th >= 1080 ? 6000 : th >= 720 ? 4000 : 1500) : P.vb);
+  const reV = th < P.h || (out.kbps && out.kbps < P.vb * 0.95);
+  const enc = P.encoder === "libx264" || !hwEncoder ? "libx264" : P.encoder;
+  const v = reV ? [...(th < P.h ? ["-vf", `scale=-2:${th}`] : []), ...encArgs(enc, kb, P.fps, th, P.o)] : ["-c:v", "copy"];
+  const a = out.akbps && out.akbps !== P.ak ? ["-c:a", "aac", "-b:a", out.akbps + "k", "-ar", "48000"] : ["-c:a", "copy"];
+  const srt = /^srt:\/\//i.test(out.url);
   return ["-hide_banner", "-loglevel", "info", "-stats_period", "1",
     "-fflags", "+genpts+discardcorrupt", "-f", "mpegts", "-i", "pipe:0",
-    "-map", "0:v:0", "-map", "0:a:0?", ...v, "-c:a", "copy",
-    "-f", "flv", "-flvflags", "no_duration_filesize", out.url];
+    "-map", "0:v:0", "-map", "0:a:0?", ...v, ...a,
+    ...(srt ? ["-f", "mpegts", "-mpegts_flags", "+resend_headers"] : ["-f", "flv", "-flvflags", "no_duration_filesize"]), out.url];
 }
-function normOutput(u) { return typeof u === "string" ? { id: u, url: u, maxH: 0 } : (u && typeof u === "object" ? { id: String(u.id || u.url), name: String(u.name || ""), url: u.url, maxH: +u.maxH || 0 } : null); }
-function validOutput(o) { const u = o && o.url; return typeof u === "string" && (/^rtmps?:\/\/[^\s]+$/i.test(u) || (process.env.ALLOW_FILE_OUTPUT && /^[\w./-]+\.flv$/.test(u))); }
+function normOutput(u) { return typeof u === "string" ? { id: u, url: u, maxH: 0 } : (u && typeof u === "object" ? { id: String(u.id || u.url), name: String(u.name || ""), url: u.url, maxH: +u.maxH || 0, h: +u.h || 0, kbps: +u.kbps || 0, akbps: +u.akbps || 0 } : null); }
+function validOutput(o) { const u = o && o.url; return typeof u === "string" && (/^rtmps?:\/\/[^\s]+$/i.test(u) || /^srt:\/\/[\w.\-\[\]:]+(\?[\w=&%.\-]*)?$/i.test(u) || (process.env.ALLOW_FILE_OUTPUT && /^[\w./-]+\.(flv|ts)$/.test(u))); }
 const maskUrl = u => u.replace(/\/[^/]*$/, "/****");
 
 async function startSession(ws, o) {
@@ -526,6 +542,11 @@ server.on("error", async e => {
   if (e.code === "EADDRINUSE") {
     if (DESKTOP) {
       const h = await getJson(`http://127.0.0.1:${PORT}/health`);
+      if (h && h.ok && h.root && path.resolve(h.root) !== path.resolve(ROOT) && !h.live) {
+        // an older copy (another install, or the browser version's helper) is running: ask it to close and take over
+        const ok = await new Promise(r => { const q = http.request({ host: "127.0.0.1", port: PORT, path: "/quit", method: "POST", headers: { "x-trmwo": "quit", "x-trmwo-root": ROOT }, timeout: 3000 }, rs => { rs.resume(); r(rs.statusCode === 204); }); q.on("error", () => r(false)); q.end(); });
+        if (ok) { log("Took over from the copy in " + h.root); setTimeout(() => server.listen(PORT, HOST), 1200); return; }
+      }
       if (h && h.ok) {
         if (h.aliveAgo != null && h.aliveAgo < 12000) alertBox("TRMWO Service App is already open. Look for its window on the taskbar.");
         else openAppWindow(`http://localhost:${PORT}/`);

@@ -86,7 +86,12 @@ button{cursor:pointer}
 .tx label{font-size:11px;color:var(--muted);display:flex;flex-direction:column;gap:3px}
 
 /* inputs */
-.inputs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;padding:10px 12px}
+.inputs{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px;padding:8px 12px 10px}
+.tile .fold{flex:0 0 auto;background:none;border:0;color:var(--muted);font-size:12px;padding:0 2px;line-height:1;cursor:pointer}
+.tile .fold:hover{color:var(--fg)}
+.tile.mini .thumb,.tile.mini .acts{display:none}
+.tile.mini .meta{padding:6px}
+.tile.mini .meta::before{content:attr(data-n);font:600 11px var(--mono);color:var(--faint);margin-right:2px}
 .tile{background:var(--panel-2);border:2px solid var(--line);border-radius:6px;overflow:hidden;display:flex;flex-direction:column;cursor:pointer;position:relative}
 .tile.is-pvw{border-color:var(--pvw)} .tile.is-pgm{border-color:var(--pgm)}
 .tile .thumb{aspect-ratio:16/9;background:#000;position:relative;max-width:100%}
@@ -429,6 +434,25 @@ dialog.wide{width:min(640px,calc(100vw - 32px))}
 .frow b{grid-column:1/-1;font:600 12px var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .frow select{min-width:0}
 .frow .fsample{grid-column:1/-1;font-size:22px;line-height:1.25;color:var(--fg);background:#06080b;border-radius:6px;padding:6px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.dest .dq{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:6px}
+.dest .dq select{font-size:12px;padding:4px 6px}
+details.adv summary{cursor:pointer;color:var(--muted);font-size:13px;padding:4px 0}
+details.adv[open] summary{color:var(--fg)}
+
+dialog.addsel{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 40px)}
+.asel{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:440px;max-height:calc(100vh - 110px)}
+.acats{background:#0a0d12;border-right:1px solid var(--line-2);overflow-y:auto;padding:6px}
+.acats button{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;border-radius:6px;color:var(--fg);padding:8px 10px;font-size:14px;text-align:left}
+.acats button .ai{width:26px;text-align:center;font-size:18px}
+.acats button:hover{background:var(--panel-2)}
+.acats button[aria-selected="true"]{background:#1f8f4e;color:#fff}
+.apane{padding:14px 16px;overflow-y:auto;display:flex;flex-direction:column;gap:10px}
+.apane h3{margin:0;font:700 16px var(--cond);letter-spacing:.06em;text-transform:uppercase}
+.apane .hint{font-size:12.5px}
+.apane .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
+.apane .flist{background:#06080b;border:1px solid var(--line-2);border-radius:6px;padding:6px 8px;font-size:12.5px;max-height:150px;overflow:auto;color:var(--muted)}
+@media (max-width:700px){.asel{grid-template-columns:1fr}.acats{display:flex;flex-wrap:wrap;border-right:0;border-bottom:1px solid var(--line-2)}.acats button{width:auto}}
 </style>
 </head>
 <body>
@@ -711,10 +735,31 @@ Finish what God started in you</textarea></div>
             <label class="txf"><input id="txDur" type="number" min="100" max="5000" step="100" value="700" aria-label="Transition duration in milliseconds"> ms</label>
             <button class="btn big" id="btnCut" title="Cut (Space)">Cut <kbd>Space</kbd></button>
             <button class="btn primary big" id="btnAuto" title="Transition (Enter)">Auto <kbd>Enter</kbd></button>
-            <button class="btn big" id="btnPgmProj" type="button" aria-pressed="false" title="Send the program feed to the projector, over whatever the projector is showing (X)">PGM → Projector <kbd>X</kbd></button>
           </div>
         </div>
       </div>
+    </section>
+
+    <section class="panel">
+      <div class="ph">Inputs <span class="tm" id="inCount"></span><span class="spacer"></span><button class="btn sm" id="inFold" type="button" title="Show all inputs small or large">Collapse all</button>
+        <div class="addwrap"><button class="btn sm" id="btnAddInput" type="button" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Add input</button>
+          <div class="addpop" id="addPop" hidden>
+            <button class="btn sm" id="addCam">Camera</button>
+            <button class="btn sm" id="addScreen">Screen or window</button>
+            <button class="btn sm" id="addVideo">Video file</button>
+            <button class="btn sm" id="addImage">Image</button>
+            <button class="btn sm" id="addColor">Colour</button>
+            <button class="btn sm" id="addMulti" title="Picture-in-picture, side by side or a grid of several inputs">Picture-in-picture / side by side</button>
+            <span class="popsep" id="addBuiltinSep">Built-in</span>
+            <button class="btn sm" id="addPattern" data-builtin="pattern">Test pattern</button>
+            <button class="btn sm" id="addScripture" data-builtin="scripture">Scripture (full screen)</button>
+            <button class="btn sm" id="addBlack" data-builtin="black">Black</button>
+          </div>
+        </div>
+      </div>
+      <div class="inputs" id="inputs"></div>
+      <input type="file" id="fileVideo" accept="video/*" hidden><input type="file" id="aFiles" multiple hidden>
+      <input type="file" id="fileImage" accept="image/*" hidden>
     </section>
 
     <section class="panel">
@@ -756,28 +801,6 @@ Finish what God started in you</textarea></div>
           <button class="btn sm" type="button" data-open="outputs" title="Choose which screen the timer goes to">Choose screen</button>
         </div>
       </div>
-    </section>
-
-    <section class="panel">
-      <div class="ph">Inputs <span class="spacer"></span>
-        <div class="addwrap"><button class="btn sm" id="btnAddInput" type="button" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Add input</button>
-          <div class="addpop" id="addPop" hidden>
-            <button class="btn sm" id="addCam">Camera</button>
-            <button class="btn sm" id="addScreen">Screen or window</button>
-            <button class="btn sm" id="addVideo">Video file</button>
-            <button class="btn sm" id="addImage">Image</button>
-            <button class="btn sm" id="addColor">Colour</button>
-            <button class="btn sm" id="addMulti" title="Picture-in-picture, side by side or a grid of several inputs">Picture-in-picture / side by side</button>
-            <span class="popsep" id="addBuiltinSep">Built-in</span>
-            <button class="btn sm" id="addPattern" data-builtin="pattern">Test pattern</button>
-            <button class="btn sm" id="addScripture" data-builtin="scripture">Scripture (full screen)</button>
-            <button class="btn sm" id="addBlack" data-builtin="black">Black</button>
-          </div>
-        </div>
-      </div>
-      <div class="inputs" id="inputs"></div>
-      <input type="file" id="fileVideo" accept="video/*" hidden>
-      <input type="file" id="fileImage" accept="image/*" hidden>
     </section>
   </div>
 
@@ -876,6 +899,14 @@ Finish what God started in you</textarea></div>
   </div>
 </dialog>
 
+<dialog id="dlgAdd" class="addsel">
+  <div class="ph">Input select <span class="spacer"></span><button class="btn sm" data-close type="button">Close ✕</button></div>
+  <div class="asel">
+    <nav class="acats" id="aCats" aria-label="Kind of input"></nav>
+    <div class="apane" id="aPane"></div>
+  </div>
+</dialog>
+
 <dialog id="dlgOrient">
   <div class="ph" id="orTitle">Picture</div>
   <div class="pb">
@@ -923,18 +954,31 @@ Finish what God started in you</textarea></div>
       <input type="checkbox" id="dYtOn" aria-label="Stream to YouTube"><b>YouTube Live</b>
       <div class="line"><div class="field grow"><span>Server</span><input id="dYtUrl" value="rtmp://a.rtmp.youtube.com/live2"></div></div>
       <div class="line"><div class="field grow"><span>Stream key (YouTube Studio → Go live → Stream)</span><div class="keywrap"><input id="dYtKey" type="password" autocomplete="off" spellcheck="false"><button class="btn sm" data-reveal="dYtKey">Show</button></div></div></div>
+      <div class="line dq"><select class="inp" id="dYtQ" aria-label="Video quality for this stream"><option value="">Same as the main quality</option><option value="1080:6000">1080p · 6 Mbps</option><option value="1080:4500">1080p · 4.5 Mbps</option><option value="720:4000">720p · 4 Mbps</option><option value="720:2500">720p · 2.5 Mbps (mobile data)</option><option value="480:1500">480p · 1.5 Mbps (weak internet)</option></select><select class="inp" id="dYtA" aria-label="Audio quality for this stream"><option value="">Audio: same as main</option><option value="96">Audio 96 kbps</option><option value="128">Audio 128 kbps</option><option value="160">Audio 160 kbps</option><option value="192">Audio 192 kbps</option><option value="256">Audio 256 kbps</option><option value="320">Audio 320 kbps</option></select></div>
     </div>
     <div class="dest" data-dest="fb">
       <div class="sdctl"><span class="sdst" data-sdst="fb">Off</span><button class="btn sm" type="button" data-sdbtn="fb">▶ Start</button></div>
       <input type="checkbox" id="dFbOn" aria-label="Stream to Facebook"><b>Facebook Live</b>
       <div class="line"><div class="field grow"><span>Server</span><input id="dFbUrl" value="rtmps://live-api-s.facebook.com:443/rtmp/"></div></div>
       <div class="line"><div class="field grow"><span>Stream key (Facebook → Live video → Streaming software)</span><div class="keywrap"><input id="dFbKey" type="password" autocomplete="off" spellcheck="false"><button class="btn sm" data-reveal="dFbKey">Show</button></div></div></div>
+      <div class="line dq"><select class="inp" id="dFbQ" aria-label="Video quality for this stream"><option value="">Same as the main quality</option><option value="1080:6000">1080p · 6 Mbps</option><option value="1080:4500">1080p · 4.5 Mbps</option><option value="720:4000">720p · 4 Mbps</option><option value="720:2500">720p · 2.5 Mbps (mobile data)</option><option value="480:1500">480p · 1.5 Mbps (weak internet)</option></select><select class="inp" id="dFbA" aria-label="Audio quality for this stream"><option value="">Audio: same as main</option><option value="96">Audio 96 kbps</option><option value="128">Audio 128 kbps</option><option value="160">Audio 160 kbps</option><option value="192">Audio 192 kbps</option><option value="256">Audio 256 kbps</option><option value="320">Audio 320 kbps</option></select></div>
     </div>
     <div class="dest" data-dest="cu">
       <div class="sdctl"><span class="sdst" data-sdst="cu">Off</span><button class="btn sm" type="button" data-sdbtn="cu">▶ Start</button></div>
       <input type="checkbox" id="dCuOn" aria-label="Stream to another server"><b>Other RTMP server</b>
       <div class="line"><div class="field grow"><span>Server</span><input id="dCuUrl" placeholder="rtmp://…"></div></div>
       <div class="line"><div class="field grow"><span>Stream key</span><div class="keywrap"><input id="dCuKey" type="password" autocomplete="off" spellcheck="false"><button class="btn sm" data-reveal="dCuKey">Show</button></div></div></div>
+      <div class="line dq"><select class="inp" id="dCuQ" aria-label="Video quality for this stream"><option value="">Same as the main quality</option><option value="1080:6000">1080p · 6 Mbps</option><option value="1080:4500">1080p · 4.5 Mbps</option><option value="720:4000">720p · 4 Mbps</option><option value="720:2500">720p · 2.5 Mbps (mobile data)</option><option value="480:1500">480p · 1.5 Mbps (weak internet)</option></select><select class="inp" id="dCuA" aria-label="Audio quality for this stream"><option value="">Audio: same as main</option><option value="96">Audio 96 kbps</option><option value="128">Audio 128 kbps</option><option value="160">Audio 160 kbps</option><option value="192">Audio 192 kbps</option><option value="256">Audio 256 kbps</option><option value="320">Audio 320 kbps</option></select></div>
+    </div>
+    <div class="dest" data-dest="nw">
+      <div class="sdctl"><span class="sdst" data-sdst="nw">Off</span><button class="btn sm" type="button" data-sdbtn="nw">▶ Start</button></div>
+      <input type="checkbox" id="dNwOn" aria-label="Send the program over the network"><b>Network output (SRT, for vMix / OBS on this network)</b>
+      <div class="line"><div class="field grow"><span>How</span><select class="inp" id="dNwMode"><option value="listener">vMix / OBS connects to this computer</option><option value="caller">Send to another computer</option></select></div>
+        <div class="field" style="width:110px" id="dNwPortWrap"><span>Port</span><input id="dNwPort" type="number" min="1024" max="65535" value="9000"></div>
+        <div class="field grow" id="dNwHostWrap" hidden><span>Address (IP:port)</span><input id="dNwHost" placeholder="192.168.1.20:9000"></div></div>
+      <div class="hint" id="dNwHint"></div>
+      <input type="hidden" id="dNwUrl"><input type="hidden" id="dNwKey" value="-">
+      <div class="line dq"><select class="inp" id="dNwQ" aria-label="Video quality for the network output"><option value="">Same as the main quality</option><option value="1080:6000">1080p · 6 Mbps</option><option value="1080:4500">1080p · 4.5 Mbps</option><option value="720:4000">720p · 4 Mbps</option><option value="720:2500">720p · 2.5 Mbps (mobile data)</option><option value="480:1500">480p · 1.5 Mbps (weak internet)</option></select><select class="inp" id="dNwA" aria-label="Audio quality for the network output"><option value="">Audio: same as main</option><option value="96">Audio 96 kbps</option><option value="128">Audio 128 kbps</option><option value="160">Audio 160 kbps</option><option value="192">Audio 192 kbps</option><option value="256">Audio 256 kbps</option><option value="320">Audio 320 kbps</option></select></div>
     </div>
     <b class="sub" style="border:0;padding:0">Quality (also used for recording)</b>
     <div class="line">
@@ -947,6 +991,10 @@ Finish what God started in you</textarea></div>
       <div class="field grow"><span>Bitrate</span><select id="streamQ"></select></div>
       <div class="field" style="width:140px" id="customWrap" hidden><span>Custom (kbps)</span><input id="streamKbps" type="number" min="1000" max="60000" step="500" value="6000"></div>
     </div>
+    <div class="line">
+      <div class="field grow"><span>Audio quality</span><select id="streamAk"><option value="96">96 kbps</option><option value="128">128 kbps (YouTube minimum for stereo)</option><option value="160" selected>160 kbps (recommended)</option><option value="192">192 kbps</option><option value="256">256 kbps (music)</option><option value="320">320 kbps (best)</option></select></div>
+      <div class="field" style="width:150px"><span>Audio channels</span><select id="streamAch"><option value="2" selected>Stereo</option><option value="1">Mono</option></select></div>
+    </div>
     <div class="field"><span>Video encoding</span>
       <select id="streamEnc">
         <option value="auto" selected>Automatic: lightest that works (recommended)</option>
@@ -955,7 +1003,10 @@ Finish what God started in you</textarea></div>
         <option value="software">Processor only (most compatible, heaviest)</option>
       </select></div>
     <div class="hint" id="qualityHint"></div>
-    <div class="field"><span>Stream helper address</span><input id="relayUrl" value="ws://localhost:8090"></div>
+    <details class="adv"><summary>Advanced</summary>
+      <div class="field"><span>Stream helper address</span><input id="relayUrl" value="ws://localhost:8090"></div>
+      <div class="hint">The stream helper is the small built-in program that sends your stream to YouTube, Facebook and the network. It runs on this computer, so this address is always ws://localhost:8090. Change it only if you run the helper on another computer.</div>
+    </details>
     <div class="stats" id="streamStats">Not streaming.</div>
     <div class="hint">Stream keys are kept only on this computer and are never saved into templates.</div>
     <div class="line" style="justify-content:flex-end"><button class="btn" data-close>Close</button><button class="btn" id="btnLiveRest" hidden title="Start every ticked stream that isn't running yet">Start the others</button><button class="btn primary" id="btnLive2">Start all</button></div>
@@ -1513,6 +1564,10 @@ function removeInput(id){
   if(inp.url)URL.revokeObjectURL(inp.url);
   if(inp.gain)try{inp.gain.disconnect();}catch{}
   if(inp.aStream)inp.aStream.getTracks().forEach(t=>t.stop());
+  if(inp.astream)inp.astream.getTracks().forEach(t=>t.stop());
+  if(inp.media){try{inp.media.pause();}catch{}}
+  if(inp.list)inp.list.forEach(x=>URL.revokeObjectURL(x.url));
+  if(inp.ph)inp.ph.imgs.forEach(im=>URL.revokeObjectURL(im.src));
   if(inp.aSrc)try{inp.aSrc.disconnect();}catch{}
   if(inp.akey)dropStrip(inp.akey);
   inputs=inputs.filter(i=>i.id!==id);
@@ -1532,7 +1587,7 @@ function renderInputs(){
     let tile=old.get(inp.id);
     if(!tile){
       tile=document.createElement("div");tile.className="tile";tile.dataset.id=inp.id;tile.tabIndex=0;
-      tile.innerHTML=`<div class="thumb"><span class="num"></span></div><div class="meta"><span class="name"></span>${inp.el||inp.type==="multi"?'<button class="cfg" type="button"></button>':""}${inp.akey?'<button class="au" type="button"></button>':""}<button class="x" title="Close this input" aria-label="Close input">✕</button></div><div class="acts"><button class="btn pv">Preview</button><button class="btn red ct">Cut</button>${inp.type==="video"?'<button class="btn pl">❚❚</button>':""}</div>`;
+      tile.innerHTML=`<div class="thumb"><span class="num"></span></div><div class="meta"><button class="fold" type="button" title="Collapse or expand this input" aria-label="Collapse or expand"></button><span class="name"></span>${inp.el||inp.type==="multi"?'<button class="cfg" type="button"></button>':""}${inp.akey?'<button class="au" type="button"></button>':""}<button class="x" title="Close this input" aria-label="Close input">✕</button></div><div class="acts"><button class="btn pv">Preview</button><button class="btn red ct">Cut</button>${inp.type==="video"||inp.type==="audio"?'<button class="btn pl">❚❚</button>':""}</div>`;
       const th=tile.querySelector(".thumb");
       if(inp.el){th.appendChild(inp.el);}else{const c=document.createElement("canvas");c.width=320;c.height=180;inp.thumb=c;th.appendChild(c);}
       tile.addEventListener("click",e=>{if(e.target.closest("button"))return;setPreview(inp.id);});
@@ -1546,10 +1601,12 @@ function renderInputs(){
         removeInput(inp.id);
       };
       const au=tile.querySelector(".au");if(au)au.onclick=()=>inputAudioToggle(inp);
+      tile.querySelector(".fold").onclick=e=>{e.stopPropagation();inFold[inp.name]=!tileMini(inp);store.set("inFold",inFold);renderInputs();};
       const cfg=tile.querySelector(".cfg");if(cfg)cfg.onclick=()=>inp.type==="multi"?openMulti(inp):inp.type==="camera"?openCamCfg(inp):openOrient(inp);
-      const pl=tile.querySelector(".pl");if(pl)pl.onclick=()=>{if(inp.el.paused){inp.el.play();pl.textContent="❚❚";}else{inp.el.pause();pl.textContent="▶";}};
+      const pl=tile.querySelector(".pl");if(pl)pl.onclick=()=>{const m=inp.el||inp.media;if(m.paused){m.play();pl.textContent="❚❚";}else{m.pause();pl.textContent="▶";}};
     }
     tile.querySelector(".num").textContent=idx+1;
+    {const mini=tileMini(inp);tile.classList.toggle("mini",mini);tile.querySelector(".meta").dataset.n=idx+1;const f=tile.querySelector(".fold");f.textContent=mini?"▸":"▾";f.setAttribute("aria-expanded",String(!mini));}
     const cfg=tile.querySelector(".cfg");
     if(cfg){if(inp.type==="multi"){cfg.textContent="⚙";cfg.title="Change the layout and which inputs it shows";}
       else if(inp.type==="camera"){const o=inp.orient||"normal";cfg.textContent="⚙";cfg.classList.toggle("on",o!=="normal");cfg.title="Camera settings: camera, resolution, frame rate, picture, audio device";}
@@ -1565,16 +1622,22 @@ function renderInputs(){
     box.appendChild(tile);
   });
   let anyB=false;$$("[data-builtin]").forEach(b=>{const has=inputs.some(i=>i.type===b.dataset.builtin);b.hidden=has;if(!has)anyB=true;});$("#addBuiltinSep").hidden=!anyB;
+  foldUi();
   $("#pvwName").textContent=byId(previewId)?.name||"";
   $("#pgmName").textContent=byId(programId)?.name||"";
 }
 function setPreview(id){previewId=id;renderInputs();}
+// collapsed inputs show only their number and name; remembered by input name
+const inFold=store.get("inFold",{});
+function tileMini(inp){return inFold[inp.name]!=null?!!inFold[inp.name]:!!inFold.__all;}
+function foldUi(){const n=inputs.length,mini=inputs.filter(tileMini).length;setTxt($("#inCount"),n?`${n} input${n>1?"s":""}`:"");setTxt($("#inFold"),n&&mini===n?"Expand all":"Collapse all");}
+$("#inFold").onclick=()=>{const all=inputs.length&&inputs.every(tileMini);for(const k of Object.keys(inFold))delete inFold[k];inFold.__all=!all;store.set("inFold",inFold);renderInputs();};
 function updateAudioRouting(){
   const afv=$("#afv").checked,live=new Set();
   const addLive=id=>{const i=byId(id);if(!i)return;live.add(id);if(i.type==="multi"&&i.mv)i.mv.slots.forEach(x=>x!=null&&live.add(x));};
   addLive(programId);if(tx.active)addLive(tx.to);
   inputs.forEach(i=>{if(!i.gain)return;
-    let on=afv?live.has(i.id):true;
+    let on=afv&&!i.alwaysOn?live.has(i.id):true;
     i.gain.gain.setTargetAtTime(on?1:0,audio.ctx.currentTime,0.08);
   });
 }
@@ -1640,6 +1703,131 @@ $("#fileImage").onchange=e=>{const f=e.target.files[0];if(!f)return;const url=UR
 $("#addColor").onclick=()=>$("#dlgColor").showModal();
 $$("[data-builtin]").forEach(b=>b.onclick=()=>{const inp=addBuiltin(b.dataset.builtin);if(inp)setPreview(inp.id);});
 $("#colOk").onclick=()=>{addInput({type:"color",name:$("#colName").value||"Colour",color:$("#colVal").value});$("#dlgColor").close();};
+
+/* ---------- more input types: photo slideshow, video list, stream URL, audio file, audio input, title ---------- */
+function drawPhotos(ctx,inp,w,h,fit){
+  const P=inp.ph;if(!P||!P.imgs.length)return;
+  const n=P.imgs.length,per=P.secs*1000,el=now()-P.t0,k=Math.floor(el/per),i=P.loop?k%n:Math.min(n-1,k),pos=el-k*per,fade=Math.min(800,per*.3);
+  drawMedia(ctx,P.imgs[i],w,h,inp.orient,fit||P.fit);
+  if(pos<fade&&k>0){ctx.globalAlpha=1-pos/fade;drawMedia(ctx,P.imgs[(i-1+n)%n],w,h,inp.orient,fit||P.fit);ctx.globalAlpha=1;}
+}
+function drawTitleInput(ctx,inp,w,h){
+  const T=inp.tt,k=w/1920;if(!T)return;ctx.fillStyle=T.bg;ctx.fillRect(0,0,w,h);
+  const fam=famCss(T.fam||"Barlow"),cx=T.align==="left"?w*.08:w/2;ctx.textAlign=T.align==="left"?"left":"center";ctx.textBaseline="middle";
+  const tf=`700 {s}px ${fam}`,f=fit(ctx,T.text||" ",tf,w*.84,h*.5,150*k|0,40*k|0,1.15);
+  const lines=f.lines,bh=lines.length*f.size*1.15,sub=T.sub?52*k:0,top=h/2-(bh+sub*1.6)/2;
+  ctx.font=tf.replace("{s}",f.size);ctx.fillStyle=T.fg;lines.forEach((l,i)=>ctx.fillText(l,cx,top+f.size*1.15*(i+.5)));
+  if(T.sub){ctx.font=`500 ${sub|0}px ${fam}`;ctx.fillStyle=T.fg2||T.fg;ctx.globalAlpha=.85;ctx.fillText(T.sub,cx,top+bh+sub);ctx.globalAlpha=1;}
+}
+function drawAudioCard(ctx,inp,w,h){
+  const k=w/1920;const g=ctx.createLinearGradient(0,0,0,h);g.addColorStop(0,"#0d1320");g.addColorStop(1,"#05070b");ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+  const st=inp.akey&&strips.get(inp.akey);let lv=-90;if(st){const r=readDb(st.an);lv=r.pk;}
+  const bars=24,bw=w*.5/bars,f=Math.max(0,Math.min(1,(lv+60)/60));
+  for(let i=0;i<bars;i++){const on=i/bars<f,hh=h*.08+h*.3*Math.abs(Math.sin(i*1.7+now()/300))*f;ctx.fillStyle=on?(i/bars>.85?"#e5484d":i/bars>.65?"#f2b134":"#2fbf71"):"#1a212b";ctx.fillRect(w*.25+i*bw+2,h*.52-hh/2,bw-4,hh);}
+  ctx.fillStyle="#e7ebf1";ctx.textAlign="center";ctx.textBaseline="middle";ctx.font=`600 ${60*k|0}px "Barlow", system-ui, sans-serif`;
+  ctx.fillText((inp.type==="audioin"?"🎙 ":"♪ ")+inp.name,w/2,h*.24);
+  if(inp.media){const m=inp.media;ctx.font=`500 ${40*k|0}px "JetBrains Mono", monospace`;ctx.fillStyle="#8c96a6";ctx.fillText(m.paused?"Paused":mmss(m.currentTime)+" / "+mmss(m.duration||0),w/2,h*.8);}
+}
+// sound for audio-only inputs: a mixer channel that is always heard (not only when on the program)
+function addAudioStrip(inp,src){
+  ensureAudio();if(!audio.ctx)return;
+  let key="aud:"+inp.name,n=2;while(strips.has(key))key=key.replace(/ #\d+$/,"")+" #"+n++;inp.akey=key;inp.alwaysOn=true;
+  inp.gain=audio.ctx.createGain();inp.gain.gain.value=1;inp.gain.connect(audio.master);
+  const st=mkStrip(key,inp.name,{out:inp.gain,inp,kind:"input"});src.connect(st.in);renderInputs();renderMixerSoon();
+}
+function addVideoList(files,loop){
+  const list=files.map(f=>({url:URL.createObjectURL(f),name:f.name}));
+  const v=mkVideo();v.loop=false;v.src=list[0].url;v.play().catch(()=>{});
+  const inp=addInput({type:"video",name:`List (${list.length} videos)`,el:v});inp.list=list;inp.li=0;inp.listLoop=loop;
+  v.addEventListener("ended",()=>{if(!inp.list)return;let n=inp.li+1;if(n>=inp.list.length){if(!inp.listLoop)return;n=0;}inp.li=n;v.src=inp.list[n].url;v.play().catch(()=>{});});
+  return inp;
+}
+function addStreamUrl(url,name){
+  const v=mkVideo();v.crossOrigin="anonymous";v.loop=false;v.src=url;
+  const inp=addInput({type:"video",name:(name||url.replace(/^\w+:\/\//,"").split(/[/?#]/)[0]||"Stream").slice(0,28),el:v});
+  v.addEventListener("error",()=>toast(`“${inp.name}” couldn't be played. Use a direct MP4, WebM or HLS (.m3u8) link that allows other sites to show it.`,7000),{once:true});
+  v.play().catch(()=>{});return inp;
+}
+async function addPhotos(files,secs,loop,fitMode){
+  const imgs=[];for(const f of files){const im=new Image();im.src=URL.createObjectURL(f);try{await im.decode();imgs.push(im);}catch{}}
+  if(!imgs.length){toast("None of those files could be opened as pictures.");return null;}
+  const inp=addInput({type:"photos",name:`Photos (${imgs.length})`});inp.ph={imgs,secs:Math.max(1,secs),loop,fit:fitMode,t0:now()};return inp;
+}
+function addAudioFile(f,loop){
+  const a=new Audio();a.src=URL.createObjectURL(f);a.loop=loop;a.preload="auto";
+  const inp=addInput({type:"audio",name:f.name.replace(/\.[^.]+$/,"").slice(0,28)});inp.media=a;
+  ensureAudio();if(audio.ctx){addAudioStrip(inp,audio.ctx.createMediaElementSource(a));}
+  a.play().catch(()=>{});return inp;
+}
+async function addAudioInput(devId,label){
+  ensureAudio();
+  const s=await navigator.mediaDevices.getUserMedia({audio:{deviceId:devId?{exact:devId}:undefined,echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  const inp=addInput({type:"audioin",name:(label||s.getAudioTracks()[0].label||"Audio input").replace(/\s*\(.*\)$/,"").slice(0,28)});inp.astream=s;
+  addAudioStrip(inp,audio.ctx.createMediaStreamSource(s));return inp;
+}
+function addTitle(tt){const inp=addInput({type:"title",name:(tt.text||"Title").split("\n")[0].slice(0,28)});inp.tt=tt;inp._drawn=0;return inp;}
+
+/* ---------- the Input select window (like vMix) ---------- */
+const ACATS=[
+  ["video","▶","Video"],["list","☰","List"],["camera","🎥","Camera"],["screen","🖥","Desktop capture"],["stream","📡","Stream (link)"],
+  ["image","🖼","Image"],["photos","🗂","Photos"],["colour","■","Colour"],["audio","♪","Audio"],["audioin","🎙","Audio input"],
+  ["title","T","Title"],["multi","⧉","Picture-in-picture"],["builtin","★","Built-in"]];
+let aCat=store.get("aCat","video"),aPick=null;
+function openAddInput(cat){if(cat)aCat=cat;renderAddCats();renderAddPane();if(!$("#dlgAdd").open)$("#dlgAdd").showModal();}
+function renderAddCats(){const nav=$("#aCats");nav.innerHTML="";ACATS.forEach(([k,ic,name])=>{const b=document.createElement("button");b.type="button";b.setAttribute("aria-selected",String(k===aCat));b.innerHTML=`<span class="ai">${ic}</span><span></span>`;b.lastChild.textContent=name;b.onclick=()=>{aCat=k;store.set("aCat",k);renderAddCats();renderAddPane();};nav.appendChild(b);});}
+function pickFiles(accept,multi){return new Promise(res=>{const f=$("#aFiles");f.accept=accept;f.multiple=!!multi;f.value="";f.onchange=()=>res([...f.files]);f.click();});}
+const added=(inp)=>{if(inp){setPreview(inp.id);toast(`“${inp.name}” added and put on preview.`,2200);}$("#dlgAdd").close();};
+function renderAddPane(){
+  const P=$("#aPane");P.innerHTML="";const h=(t,hint)=>{P.insertAdjacentHTML("beforeend",`<h3></h3><div class="hint"></div>`);P.children[P.children.length-2].textContent=t;P.lastChild.textContent=hint;};
+  const btn=(label,fn,cls="primary")=>{const b=document.createElement("button");b.type="button";b.className="btn "+cls;b.textContent=label;b.onclick=fn;P.appendChild(b);return b;};
+  const html=x=>{const d=document.createElement("div");d.innerHTML=x;P.appendChild(d);return d;};
+  switch(aCat){
+    case "video":h("Video","Play a video file (MP4, WebM, MOV). It repeats by itself; use ❚❚ on the input to pause.");
+      html('<label class="check"><input type="checkbox" id="aLoop" checked> Repeat the video</label>');
+      btn("Choose video file(s)…",async()=>{const fs=await pickFiles("video/*",true);if(!fs.length)return;let last;for(const f of fs){const url=URL.createObjectURL(f),v=mkVideo();v.src=url;v.loop=$("#aLoop")?.checked!==false;v.play().catch(()=>{});last=addInput({type:"video",name:f.name.replace(/\.[^.]+$/,"").slice(0,28),el:v,url});}added(last);});break;
+    case "list":h("List","Several videos played one after another, as one input. Good for announcements or a countdown before service.");
+      html('<label class="check"><input type="checkbox" id="aLoop" checked> Start again from the first video at the end</label>');
+      btn("Choose the videos (in order)…",async()=>{const fs=await pickFiles("video/*",true);if(!fs.length)return;fs.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));added(addVideoList(fs,$("#aLoop").checked));});
+      html('<div class="hint">They play in name order (01 Welcome.mp4, 02 Notices.mp4…).</div>');break;
+    case "camera":h("Camera","USB cameras and HDMI capture cards. You can pick several at once, then set resolution, frame rate, picture and audio with ⚙ on each camera.");
+      btn("Choose cameras…",()=>{$("#dlgAdd").close();$("#addCam").click();});break;
+    case "screen":h("Desktop capture","Show a screen, a window or a browser tab: slides, a website, a Zoom call. Chrome asks which one to share.");
+      btn("Choose what to capture…",()=>{$("#dlgAdd").close();$("#addScreen").click();});break;
+    case "stream":h("Stream (link)","Play a video from a web link: a direct MP4 or WebM file, or an HLS stream (.m3u8) where the browser supports it. The site must allow other apps to show it.");
+      html('<div class="field"><span>Link</span><input class="inp" id="aUrl" placeholder="https://…/video.mp4 or …/live.m3u8"></div><div class="field"><span>Name (optional)</span><input class="inp" id="aUrlName" placeholder="e.g. Online guest"></div>');
+      btn("Add stream",()=>{const u=$("#aUrl").value.trim();if(!/^https?:\/\//i.test(u)){toast("Paste a link that starts with http:// or https://");return;}added(addStreamUrl(u,$("#aUrlName").value.trim()));});
+      html('<div class="hint">For SRT, RTMP or NDI sources (another vMix or OBS), receive them in OBS or vMix and share that screen with Desktop capture, or send them to this computer as a web stream.</div>');break;
+    case "image":h("Image","A picture, flyer or slide (PNG, JPG). For logos over the program use Graphics instead.");
+      btn("Choose image(s)…",async()=>{const fs=await pickFiles("image/*",true);let last;for(const f of fs){const url=URL.createObjectURL(f),im=new Image();im.src=url;last=addInput({type:"image",name:f.name.replace(/\.[^.]+$/,"").slice(0,28),el:im,url});}if(last)added(last);});break;
+    case "photos":h("Photos","A slideshow of many pictures as one input, with a soft fade between them.");
+      html('<div class="grid2"><label class="field"><span>Seconds per photo</span><input class="inp" id="aSecs" type="number" min="1" max="120" value="6"></label><label class="field"><span>Pictures</span><select class="inp" id="aFit"><option value="contain">Whole picture</option><option value="cover">Fill the screen</option></select></label></div><label class="check"><input type="checkbox" id="aLoop" checked> Start again at the end</label>');
+      btn("Choose photos…",async()=>{const fs=await pickFiles("image/*",true);if(!fs.length)return;fs.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));added(await addPhotos(fs,+$("#aSecs").value||6,$("#aLoop").checked,$("#aFit").value));});break;
+    case "colour":h("Colour","A plain colour, for example behind a speaker or between parts.");
+      html('<div class="grid2"><label class="field"><span>Name</span><input class="inp" id="aColName" value="Blue"></label><label class="field"><span>Colour</span><input type="color" id="aCol" value="#123a7a" style="height:34px;width:100%;padding:2px"></label></div>');
+      btn("Add colour",()=>added(addInput({type:"color",name:$("#aColName").value||"Colour",color:$("#aCol").value})));break;
+    case "audio":h("Audio","Play a music or sound file as its own input with a mixer channel. It is always heard (not only on the program); use the mixer to set its level or mute it.");
+      html('<label class="check"><input type="checkbox" id="aLoop"> Repeat</label>');
+      btn("Choose audio file(s)…",async()=>{const fs=await pickFiles("audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac",true);let last;for(const f of fs)last=addAudioFile(f,$("#aLoop").checked);if(last)added(last);});break;
+    case "audioin":{h("Audio input","A microphone, sound desk or any sound device as its own input with a mixer channel (always heard).");
+      const d=html('<label class="field"><span>Sound device</span><select class="inp" id="aDev"><option value="">Loading…</option></select></label>');
+      (async()=>{let devs=[];try{devs=(await navigator.mediaDevices.enumerateDevices()).filter(x=>x.kind==="audioinput"&&x.deviceId!=="communications");if(!devs.some(x=>x.label)){const t=await navigator.mediaDevices.getUserMedia({audio:true});t.getTracks().forEach(x=>x.stop());devs=(await navigator.mediaDevices.enumerateDevices()).filter(x=>x.kind==="audioinput"&&x.deviceId!=="communications");}}catch{}
+        const sel=$("#aDev");if(sel)sel.innerHTML=devs.map((x,i)=>`<option value="${x.deviceId}">${(x.label||"Sound input "+(i+1)).replace(/[<&]/g,"")}</option>`).join("")||'<option value="">No sound devices found</option>';})();
+      btn("Add audio input",async()=>{const sel=$("#aDev");try{added(await addAudioInput(sel.value,sel.selectedOptions[0]?.textContent));}catch(e){toast("Couldn't open that sound device: "+(e.message||e.name),5000);}});break;}
+    case "title":h("Title","A full-screen title card, for example the service name, a theme or “Please stand for prayer”.");
+      html(`<label class="field"><span>Title</span><textarea class="inp" id="aTt" rows="2">Sunday Service</textarea></label><label class="field"><span>Second line (optional)</span><input class="inp" id="aTs" value=""></label>
+        <div class="grid2"><label class="field"><span>Font</span><select class="inp" id="aTf">${[...WEB_FONTS,...SYS_FONTS,...localFonts].map(f=>`<option>${f.replace(/[<&]/g,"")}</option>`).join("")}</select></label>
+        <label class="field"><span>Text colour</span><input type="color" id="aTc" value="#ffffff" style="height:34px;width:100%;padding:2px"></label>
+        <label class="field"><span>Background</span><input type="color" id="aTb" value="#0b1f45" style="height:34px;width:100%;padding:2px"></label>
+        <label class="field"><span>Line up</span><select class="inp" id="aTa"><option value="center">Centre</option><option value="left">Left</option></select></label></div>`);
+      $("#aTf").value="Montserrat";
+      btn("Add title",()=>{const tt={text:$("#aTt").value.trim()||"Title",sub:$("#aTs").value.trim(),fam:$("#aTf").value,fg:$("#aTc").value,bg:$("#aTb").value,align:$("#aTa").value};fontReady(tt.fam,700);added(addTitle(tt));});break;
+    case "multi":h("Picture-in-picture / side by side","Show several inputs together: a small picture in a corner, side by side, or a grid.");
+      btn("Set up the layout…",()=>{$("#dlgAdd").close();openMulti(null);});break;
+    case "builtin":h("Built-in","Inputs that are always available. Each can be added once.");
+      for(const [k,name] of Object.entries(BUILTINS)){const has=inputs.some(i=>i.type===k);const b=btn(has?name+" (already added)":name,()=>{const inp=addBuiltin(k);added(inp);},has?"":"primary");b.disabled=has;}break;
+  }
+}
+
 /* ---------- picture orientation per input (remembered by input name) ---------- */
 const ORIENTS={normal:["Direct","As the camera sees it","F"],mirror:["Mirror","Swap left and right","F"],flip:["Upside down","Turn top to bottom","F"],rot180:["Rotate 180°","Upside down and swapped","F"]};
 const ORIENT_CSS={normal:"",mirror:"scaleX(-1)",flip:"scaleY(-1)",rot180:"scale(-1,-1)"};
@@ -1811,6 +1999,9 @@ function drawInput(ctx,inp,w,h,t,fit,depth){
   if(!inp)return;
   switch(inp.type){
     case "multi":if(!depth)drawMulti(ctx,inp.mv,w,h,t);break;
+    case "photos":drawPhotos(ctx,inp,w,h,fit);break;
+    case "title":drawTitleInput(ctx,inp,w,h);break;
+    case "audio":case "audioin":drawAudioCard(ctx,inp,w,h);break;
     case "color":ctx.fillStyle=inp.color;ctx.fillRect(0,0,w,h);break;
     case "pattern":drawPattern(ctx,w,h,t);break;
     case "scripture":drawScripture(ctx,w,h,t,true);break;
@@ -2276,7 +2467,7 @@ $("#stFont").addEventListener("change",()=>fitCache.clear());
 const PERSIST=["ltName","ltTitle","tpLabel","tpText","tpProj","ptText","ptMode","ptProj","tkText",
   "stBg","stFg","stAccent","stAccFg","stOpacity","stFont","sbCustom","sbBg","sbFg","sbRef","sbOpacity",
   "theme","projIdle","idleText","optProj","optBar","optAuto","txType","txDur","lang","afv",
-  "streamRes","streamFps","streamQ","streamKbps","streamEnc","relayUrl","dYtOn","dYtUrl","dFbOn","dFbUrl","dCuOn","dCuUrl","lyLines","lyProj","tmWarn","tmAuto","tmStageClock","tmStageMode","tmClockFmt","tmMsg","idleLogo"];
+  "streamRes","streamFps","streamQ","streamKbps","streamEnc","relayUrl","dYtOn","dYtUrl","dFbOn","dFbUrl","dCuOn","dCuUrl","dYtQ","dYtA","dFbQ","dFbA","dCuQ","dCuA","dNwOn","dNwMode","dNwPort","dNwHost","dNwQ","dNwA","streamAk","streamAch","lyLines","lyProj","tmWarn","tmAuto","tmStageClock","tmStageMode","tmClockFmt","tmMsg","idleLogo"];
 const SECRETS=["dYtKey","dFbKey","dCuKey"];   // stream keys: this computer only, never in templates
 function readField(el){return el.type==="checkbox"?el.checked:el.value;}
 function writeField(el,v){if(!el)return;if(el.type==="checkbox")el.checked=!!v;else el.value=v;el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));}
@@ -2787,7 +2978,12 @@ function offLoad(kind,quiet){
   if(OFF.models[kind])return Promise.resolve(OFF.models[kind]);
   if(!OFF.loading[kind])OFF.loading[kind]=(async()=>{
     if(location.protocol==="file:")throw new Error("open the app at http://localhost:8090");
-    if(!(await offHas(kind)))throw new Error("the speech files are missing. Install the full version from the Releases page");
+    if(!(await offHas(kind))){
+      // say exactly why: usually an older copy of TRMWO (or the browser version's helper) is still running and serving its own folder
+      let h=null;try{h=await (await fetch("/health",{cache:"no-store"})).json();}catch{}
+      if(h&&h.root&&h.speech===false)throw new Error(`this window is served from “${h.root}”, which has no offline speech files. Close every TRMWO window and any “Start TRMWO” black window, then open TRMWO from its desktop icon`);
+      throw new Error("the offline speech files weren't found. Install the full version from the Releases page");
+    }
     if(!window.Vosk)await loadScript("speech/vosk.js");
     if(!quiet){setTxt($("#lState"),"Loading offline speech…");toast(kind==="large"?"Loading the accurate offline speech engine (up to half a minute the first time)…":"Loading the offline speech engine…",5000);}
     const m=await Vosk.createModel(new URL(OFF_FILES[kind],location.href).href);
@@ -3118,7 +3314,7 @@ function setBars(){const r=document.documentElement.style;r.setProperty("--hdr",
 setBars();try{new ResizeObserver(setBars).observe($("#topbar"));new ResizeObserver(setBars).observe($("#rail"));}catch{window.addEventListener("resize",setBars);}
 
 /* add-input pop-up */
-$("#btnAddInput").onclick=e=>{e.stopPropagation();const p=$("#addPop");p.hidden=!p.hidden;$("#btnAddInput").setAttribute("aria-expanded",String(!p.hidden));};
+$("#btnAddInput").onclick=e=>{e.stopPropagation();openAddInput();};
 $("#addPop").addEventListener("click",()=>{$("#addPop").hidden=true;$("#btnAddInput").setAttribute("aria-expanded","false");});
 document.addEventListener("click",e=>{if(!e.target.closest(".addwrap")&&!$("#addPop").hidden){$("#addPop").hidden=true;$("#btnAddInput").setAttribute("aria-expanded","false");}});
 
@@ -3468,9 +3664,8 @@ snd.forEach((_,i)=>sndLoad(i));renderSnd();
 
 /* ---------- program feed to projector ---------- */
 let pgmToProj=false;
-function togglePgmProj(){pgmToProj=!pgmToProj;const b=$("#btnPgmProj");b.classList.toggle("onair",pgmToProj);b.setAttribute("aria-pressed",String(pgmToProj));$("#projPgmBadge").hidden=!pgmToProj;
-  toast(pgmToProj?"The projector is showing the program.":"The projector is back to its own content.",1800);}
-$("#btnPgmProj").onclick=togglePgmProj;
+function togglePgmProj(){pgmToProj=!pgmToProj;$("#projPgmBadge").hidden=!pgmToProj;}   // kept for older remotes; there is no button any more
+
 
 /* ---------- listening level meter ---------- */
 const LM={stream:null,an:null,lvl:-90,sound:false,speech:false,words:0,err:"",state:""};
@@ -3776,7 +3971,6 @@ function rmCommand(a,arg){
     case "tmPrev":tmGo(TM.idx-1,TM.running);break;
     case "tmPlus":tmAdjust(60000);break;
     case "tmMinus":tmAdjust(-60000);break;
-    case "pgmProj":togglePgmProj();break;
     case "mic":if(audio.mic)mixToggleMute("mic");else rmNote("No microphone is chosen on the computer (Audio panel).");break;
     case "goLive":if(live.state==="off")goLive();break;
     case "endLive":if(live.state==="live")endLive();break;
@@ -3809,7 +4003,6 @@ document.addEventListener("keydown",e=>{
   else if(k==="y"||k==="Y")toggleOv("ly");
   else if(k==="k"||k==="K")openOutput("stage");
   else if(k==="g"||k==="G")tmPlay();
-  else if(k==="x"||k==="X")togglePgmProj();
   else if(k==="ArrowDown"){e.preventDefault();stepLyric(1);}
   else if(k==="ArrowUp"){e.preventDefault();stepLyric(-1);}
 });
@@ -3869,10 +4062,26 @@ $("#tplFile").onchange=async e=>{
 
 /* ---------- live streaming through the stream helper ---------- */
 const live={ws:null,mr:null,state:"off",start:0,stats:null,warn:"",dests:[],ds:{}};
-const DESTS=[["Yt","YouTube"],["Fb","Facebook"],["Cu","your RTMP server"]];
-const SHORT={yt:"YouTube",fb:"Facebook",cu:"RTMP"};
-function destOf(k,name){const url=$("#d"+k+"Url").value.trim(),key=$("#d"+k+"Key").value.trim();
-  return {id:k.toLowerCase(),name,url,key,full:url&&key?url.replace(/\/+$/,"")+"/"+key:url,ok:/^rtmps?:\/\//i.test(url)};}
+const DESTS=[["Yt","YouTube"],["Fb","Facebook"],["Cu","your RTMP server"],["Nw","the network output"]];
+const SHORT={yt:"YouTube",fb:"Facebook",cu:"RTMP",nw:"Network"};
+function nwUrl(){const lat="latency=200000&pkt_size=1316";
+  if($("#dNwMode").value==="caller"){const h=$("#dNwHost").value.trim().replace(/^srt:\/\//i,"");return h?`srt://${h}?mode=caller&${lat}`:"";}
+  return `srt://0.0.0.0:${Math.max(1024,Math.min(65535,+$("#dNwPort").value||9000))}?mode=listener&${lat}`;}
+function destOf(k,name){
+  const id=k.toLowerCase(),q=($("#d"+k+"Q")?.value||"").split(":"),ak=+($("#d"+k+"A")?.value||0)||0;
+  const qual={h:+q[0]||0,kbps:+q[1]||0,akbps:ak};
+  if(id==="nw"){const u=nwUrl();return {id,name,url:u,key:"-",full:u,ok:!!u,...qual};}
+  const url=$("#d"+k+"Url").value.trim(),key=$("#d"+k+"Key").value.trim();
+  return {id,name,url,key,full:url&&key?url.replace(/\/+$/,"")+"/"+key:url,ok:/^rtmps?:\/\//i.test(url),...qual};}
+const destOut=x=>({id:x.id,name:x.name,url:x.full,maxH:x.id==="fb"?1080:0,h:x.h,kbps:x.kbps,akbps:x.akbps});
+// network output help text, with this computer's address for vMix
+async function nwUi(){
+  const caller=$("#dNwMode").value==="caller";$("#dNwPortWrap").hidden=caller;$("#dNwHostWrap").hidden=!caller;
+  if(caller){$("#dNwHint").textContent="On the other computer, set its SRT input to Listener on that port. vMix: Add Input → Stream / SRT → SRT (Listener).";return;}
+  let ip="this computer's address";try{const h=await (await fetch("/health",{cache:"no-store"})).json();if(h.ips&&h.ips.length)ip=h.ips[0];}catch{}
+  $("#dNwHint").textContent=`In vMix: Add Input → Stream / SRT → Type SRT (Caller), Hostname ${ip}, Port ${+$("#dNwPort").value||9000}, Latency 200. In OBS: Media Source → srt://${ip}:${+$("#dNwPort").value||9000}. Only computers on the same network can connect; Windows may ask to allow it.`;
+}
+["#dNwMode","#dNwPort"].forEach(id=>$(id).addEventListener("change",nwUi));
 function destinations(all){
   const out=[];
   for(const [k,name] of DESTS){if(all||$("#d"+k+"On").checked)out.push(destOf(k,name));}
@@ -3881,7 +4090,7 @@ function destinations(all){
 // state of each destination while a stream is on: off | connecting | live | retrying | error
 const dState=id=>live.ds[id]?.state||"off";
 const dActive=id=>["connecting","live","retrying"].includes(dState(id));
-function destReady(d){if(!d.ok||!d.key){toast(!d.ok?`The ${d.name} server address should start with rtmp:// or rtmps://.`:`Add the ${d.name} stream key.`);$("#dlgStream").open||openStreamDlg();return false;}return true;}
+function destReady(d){if(!d.ok||!d.key){toast(d.id==="nw"?"Type the other computer's address and port, for example 192.168.1.20:9000.":!d.ok?`The ${d.name} server address should start with rtmp:// or rtmps://.`:`Add the ${d.name} stream key.`);$("#dlgStream").open||openStreamDlg();return false;}return true;}
 function renderDests(){
   const top=$("#sdTop");if(!top)return;
   const ticked=destinations().map(d=>d.id),show=[...new Set([...ticked,...Object.keys(live.ds).filter(dActive)])];
@@ -3913,7 +4122,7 @@ function toggleDest(id){
   if(live.state==="off"){goLive([d]);return;}
   if(live.state!=="live"){toast("The stream is still starting. Try again in a moment.");return;}
   live.ds[id]={state:"connecting"};live.dests=[...live.dests.filter(x=>x.id!==id),d];renderDests();
-  live.ws.send(JSON.stringify({type:"dest",action:"start",id,name:d.name,url:d.full,maxH:id==="fb"?1080:0}));
+  live.ws.send(JSON.stringify({type:"dest",action:"start",...destOut(d)}));
   toast(`Starting ${d.name}…`,2500);
 }
 $$("[data-sdbtn]").forEach(b=>b.onclick=()=>toggleDest(b.dataset.sdbtn));
@@ -3953,7 +4162,7 @@ function goLive(only){
   live.ws=ws;
   const timer=setTimeout(()=>{if(live.state==="connecting")failLive("Can't reach the stream helper. Start it on this computer (see the setup guide), then press Go live again.");},6000);
   live.mime=pickStreamMime();
-  ws.onopen=()=>ws.send(JSON.stringify({type:"start",encoder:$("#streamEnc").value,inputH264:live.mime.h264&&canKeyframe(),outputs:d.map(x=>({id:x.id,name:x.name,url:x.full,maxH:x.id==="fb"?1080:0})),videoKbps:streamKbps(),fps:+$("#streamFps").value||30,width:pgm.width,height:pgm.height}));
+  ws.onopen=()=>ws.send(JSON.stringify({type:"start",encoder:$("#streamEnc").value,inputH264:live.mime.h264&&canKeyframe(),outputs:d.map(destOut),audioKbps:+$("#streamAk").value||160,audioCh:+$("#streamAch").value||2,videoKbps:streamKbps(),fps:+$("#streamFps").value||30,width:pgm.width,height:pgm.height}));
   ws.onmessage=e=>{
     if(typeof e.data!=="string")return;let m;try{m=JSON.parse(e.data);}catch{return;}
     if(m.type==="ready"){clearTimeout(timer);startEncoder();}
@@ -4051,7 +4260,7 @@ async function checkHelper(){
     msg.innerHTML=(j.desktop?"<b>Streaming is built in.</b> ":"<b>Stream helper is running.</b> ")+(j.live?"A stream is on air.":"Ready to go live.")+(j.hw&&j.hw!=="checking"?` Graphics-card encoding is available (${j.hw}).`:j.hw===""?" No graphics-card encoder found; the browser or processor will encode.":"");ban.style.borderColor="#2fbf7166";}
   catch{msg.innerHTML="<b>Stream helper not found.</b> Start it on this computer: double-click <b>Start TRMWO (Windows).bat</b>, or run <code>node stream-helper.js</code>. Then open the app at http://localhost:8090.";ban.style.borderColor="";}
 }
-function openStreamDlg(){$("#dlgStream").showModal();checkHelper();}
+function openStreamDlg(){$("#dlgStream").showModal();checkHelper();nwUi();}
 let helperT;$("#relayUrl").addEventListener("input",()=>{clearTimeout(helperT);helperT=setTimeout(checkHelper,500);});
 $("#btnStreamSet").onclick=openStreamDlg;
 $$("[data-reveal]").forEach(b=>b.onclick=()=>{const i=$("#"+b.dataset.reveal);i.type=i.type==="password"?"text":"password";b.textContent=i.type==="password"?"Show":"Hide";});
