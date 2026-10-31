@@ -20,7 +20,7 @@ This repository holds every version of the app and builds the installers.
 ### Easiest: build it on the Mac itself (no GitHub needed)
 1. Unzip this folder on the Mac.
 2. Right-click **Build Mac app.command** → **Open** → **Open** (macOS asks because the file came from the internet).
-3. Press Enter for version 1.13.2 and wait a few minutes (about 120 MB of downloads the first time).
+3. Press Enter for version 1.14.0 and wait a few minutes (about 120 MB of downloads the first time).
 4. Press Enter again to install it in **Applications**. It opens straight away. Drag it to the Dock to keep it handy.
 
 It builds for the kind of Mac it runs on: Intel for a MacBook Air 2017, Apple silicon for newer Macs. An app built on your own Mac opens without the "unidentified developer" warning.

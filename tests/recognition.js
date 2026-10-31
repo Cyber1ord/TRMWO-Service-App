@@ -3,7 +3,7 @@ const fs=require("fs"),vm=require("vm");const [html,kjv]=process.argv.slice(2);
 const src=/<script id="engine">([\s\S]*?)<\/script>/.exec(fs.readFileSync(html,"utf8"))[1];
 const ctx={console,setTimeout,Map,Set,performance};vm.createContext(ctx);
 vm.runInContext(src+"\nthis.E={Bible,Index,detectRefs,BOOKS,toBookArray};",ctx);
-const {Bible,Index,BOOKS,toBookArray,detectRefs}=ctx.E;
+const {Bible,Index,BOOKS,toBookArray,detectRefs}=ctx.E;vm.runInContext("setLearned([{h:'jogg',m:'john'}])",ctx);
 const books=toBookArray(JSON.parse(fs.readFileSync(kjv,"utf8").replace(/^﻿/,"")));Bible.books=books;Bible.code="kjv";
 const Q=[
  ["for god so loved the world that he gave his only begotten son","John 3:16"],
@@ -68,6 +68,7 @@ const R=[
  ["please turn with me to jog chapter free verse sixteen","John 3:16"],
  ["i went to my job three five times this week",""],
  ["philippines four thirteen","Philippians 4:13"],
+ ["jogg chapter three verse sixteen","John 3:16"],
  ["romance eight twenty eight","Romans 8:28"],
  ["second carinthians five seventeen","2 Corinthians 5:17"],
  ["hebrew eleven verse one","Hebrews 11:1"],
