@@ -145,6 +145,8 @@ const server = http.createServer((req, res) => {
     })();
     return;
   }
+  if (p === "/rec-info") { const ok = recAvailable(); res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ defaultDir: defaultRecDir(), presets: Object.entries(REC_PRESETS).map(([k, v]) => ({ id: k, label: v.label, ok: ok[k], audioOnly: !v.v })), hw: hwEncoder || "", free: (() => { try { const st = fs.statfsSync(defaultRecDir().replace(/TRMWO Recordings$/, "")); return st.bavail * st.bsize; } catch { return null; } })() })); }
+  if (p === "/pick-folder" && req.headers["x-trmwo"] === "pick") { pickFolder().then(f => { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify({ folder: f })); }); return; }
   // another copy of the app (for example a newer install) asks this one to step aside; the custom header keeps web pages from doing it
   if (p === "/quit" && req.method === "POST" && req.headers["x-trmwo"] === "quit") {
     res.writeHead(session ? 409 : 204); res.end();
@@ -289,67 +291,133 @@ function normOutput(u) { return typeof u === "string" ? { id: u, url: u, maxH: 0
 function validOutput(o) { const u = o && o.url; return typeof u === "string" && (/^rtmps?:\/\/[^\s]+$/i.test(u) || /^srt:\/\/[\w.\-\[\]:]+(\?[\w=&%.\-]*)?$/i.test(u) || (process.env.ALLOW_FILE_OUTPUT && /^[\w./-]+\.(flv|ts)$/.test(u))); }
 const maskUrl = u => u.replace(/\/[^/]*$/, "/****");
 
+/* A live session keeps going until the operator presses Stop:
+ *  - each destination reconnects by itself, forever, and reports how healthy it is;
+ *  - if the app's picture stops (window frozen, reloaded or closed), viewers see a standby picture and the
+ *    destinations stay connected; when the app comes back it takes over again;
+ *  - if the encoder itself stops, it is started again. */
+const sjson = (s, o) => { if (s.ws && !s.ws.closed) s.ws.json(o); };
+function fan(s, pk) {
+  for (const d of s.dests.values()) {
+    if (!d.proc || d.closed) continue;
+    if (d.proc.stdin.writableLength > 12e6) { d.lagCount = (d.lagCount || 0) + 1; if (!d.lagged) { d.lagged = true; destHealth(s, d); } continue; }
+    if (d.lagged && d.proc.stdin.writableLength < 2e6) { d.lagged = false; destHealth(s, d); }
+    d.proc.stdin.write(pk);
+  }
+}
+function tsAligned(s, key, chunk) {   // keep whole 188-byte MPEG-TS packets per source
+  const b = s[key] && s[key].length ? Buffer.concat([s[key], chunk]) : chunk, n = b.length - (b.length % 188);
+  s[key] = b.subarray(n); return n ? b.subarray(0, n) : null;
+}
+function startEncoder(s) {
+  const gen = (s.encGen || 0) + 1; s.encGen = gen;
+  let ff;
+  try { ff = spawn(FFMPEG, buildArgs(s.o), { stdio: ["pipe", "pipe", "pipe"], ...NOWIN }); }
+  catch (e) { sjson(s, { type: "log", level: "warn", message: "Could not start the encoder: " + e.message }); return null; }
+  s.enc = ff; s.encCarry = null; s.encTail = [];
+  ff.on("error", e => sjson(s, { type: "error", message: e.code === "ENOENT" ? "ffmpeg is not installed. Install it, or put ffmpeg.exe in the same folder as this helper." : "ffmpeg error: " + e.message }));
+  ff.stdin.on("error", () => {});
+  ff.stdout.on("data", chunk => {
+    const pk = tsAligned(s, "encCarry", chunk); if (!pk) return;
+    if (s.source === "standby" && !s.manualStandby && Date.now() - s.lastData < 1500) { s.source = "app"; stopSlate(s); sjson(s, { type: "standby", on: false }); log("The app's picture is back on the stream"); }
+    if (s.source === "app") fan(s, pk);
+  });
+  let lastStats = 0, slow = 0;
+  ff.stderr.setEncoding("utf8");
+  ff.stderr.on("data", chunk => {
+    for (const line of chunk.split(/\r|\n/)) {
+      if (!line.trim()) continue;
+      const m = line.match(/time=\s*(-?[\d:.]+).*?speed=\s*([\d.]+)/);
+      if (m) { const t = Date.now(); if (t - lastStats > 900) { lastStats = t; const f = line.match(/frame=\s*(\d+).*?fps=\s*([\d.]+)/), b = line.match(/bitrate=\s*([\d.]+)/);
+          slow = +m[2] < 0.93 ? slow + 1 : 0; if (slow === 5) sjson(s, { type: "log", level: "warn", message: "This computer can't encode fast enough. Lower the stream quality or close other programs." });
+          sjson(s, { type: "stats", frame: f ? +f[1] : null, fps: f ? +f[2] : null, time: m[1], kbps: b ? +b[1] : 0, speed: m[2] }); } continue; }
+      if (/^\s*(frame=|size=)/.test(line)) continue;
+      s.encTail.push(line); if (s.encTail.length > 30) s.encTail.shift();
+    }
+  });
+  ff.on("close", code => {
+    if (s.encGen !== gen) return;                     // an older encoder that was replaced
+    s.enc = null;
+    if (s.stopping || s.ended) { finishSession(s); return; }
+    // the encoder stopped by itself: viewers get the standby picture; it restarts with the app's next data
+    if (code !== 0) log("The encoder stopped (" + (s.encTail.filter(l => /error|invalid|failed/i.test(l)).slice(-2).join(" · ") || "code " + code) + "); starting it again");
+    goStandby(s);
+    s.restartHeader = true;
+  });
+  return ff;
+}
+// standby picture: the image the app sent (logo and "Please stay with us"), or the church logo, with silence
+function startSlate(s) {
+  if (s.slate || s.ended) return;
+  const P = s.P, img = fs.existsSync(path.join(DATA_DIR, "standby.png")) ? path.join(DATA_DIR, "standby.png") : path.join(ROOT, "icon-512.png");
+  const enc = hwEncoder && P.encoder !== "libx264" ? P.encoder : "libx264";
+  const args = ["-hide_banner", "-loglevel", "error", "-re", "-f", "lavfi", "-i", `color=c=0x0a1428:s=${P.w}x${P.h}:r=${P.fps}`, "-loop", "1", "-framerate", String(P.fps), "-i", img,
+    "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo",
+    "-filter_complex", `[1:v]scale=w='min(${P.w},iw*${P.h}/ih)':h='min(${P.h},ih)':force_original_aspect_ratio=decrease[l];[0:v][l]overlay=(W-w)/2:(H-h)/2:shortest=1,format=yuv420p[v]`,
+    "-map", "[v]", "-map", "2:a", ...encArgs(enc, Math.min(P.vb, 3000), P.fps, P.h, { preset: "ultrafast" }), "-c:a", "aac", "-b:a", "96k", "-ar", "48000", "-ac", "2",
+    "-f", "mpegts", "-mpegts_flags", "+resend_headers", "-muxdelay", "0", "-flush_packets", "1", "pipe:1"];
+  let p; try { p = spawn(FFMPEG, args, { stdio: ["ignore", "pipe", "pipe"], ...NOWIN }); } catch { return; }
+  s.slate = p; s.slateCarry = null;
+  p.stdout.on("data", chunk => { const pk = tsAligned(s, "slateCarry", chunk); if (pk && s.source === "standby") fan(s, pk); });
+  p.stderr.on("data", () => {}); p.on("error", () => {});
+  p.on("close", () => { if (s.slate === p) { s.slate = null; if (s.source === "standby" && !s.ended && !s.stopping) setTimeout(() => startSlate(s), 1000); } });
+}
+function stopSlate(s) { const p = s.slate; s.slate = null; if (p) try { p.kill(); } catch {} }
+function goStandby(s, manual) { if (!manual && !s.autoStandby) return; if (s.source === "standby" || s.ended || s.stopping) return; s.source = "standby"; startSlate(s); sjson(s, { type: "standby", on: true }); log("The app's picture stopped; viewers see the standby picture"); }
+
 async function startSession(ws, o) {
   if (session) { ws.json({ type: "error", message: "A stream is already running from another window. End it there first." }); return; }
   const outputs = (o.outputs || []).map(normOutput).filter(validOutput);
   if (o.encoder !== "software" && o.encoder !== "browser") await detectHw();
   if (o.encoder === "hardware" && !hwEncoder) ws.json({ type: "log", level: "warn", message: "No graphics-card encoder was found, so the processor is encoding instead." });
-  const P = streamPlan(o), args = buildArgs(o);
-  ws.json({ type: "info", message: args.info });
-  let ff;
-  try { ff = spawn(FFMPEG, args, { stdio: ["pipe", "pipe", "pipe"], ...NOWIN }); }
-  catch (e) { ws.json({ type: "error", message: "Could not start ffmpeg: " + e.message }); return; }
-  const s = session = { ws, ff, P, tail: [], started: Date.now(), ended: false, dests: new Map(), carry: Buffer.alloc(0) };
-  ff.on("error", e => {
-    ws.json({ type: "error", message: e.code === "ENOENT" ? "ffmpeg is not installed. Install it, or put ffmpeg.exe in the same folder as this helper." : "ffmpeg error: " + e.message });
-  });
-  ff.stdin.on("error", () => {});
-  // hand every finished MPEG-TS packet (188 bytes) to each sender that is running
-  ff.stdout.on("data", chunk => {
-    const b = s.carry.length ? Buffer.concat([s.carry, chunk]) : chunk, n = b.length - (b.length % 188);
-    s.carry = b.subarray(n); if (!n) return;
-    const pk = b.subarray(0, n);
-    for (const d of s.dests.values()) {
-      if (!d.proc || d.closed) continue;
-      if (d.proc.stdin.writableLength > 12e6) { if (!d.lagged) { d.lagged = true; destMsg(s, d, { warn: "This destination's internet is too slow; some video is being skipped." }); } continue; }
-      d.lagged = false; d.proc.stdin.write(pk);
-    }
-  });
-  let lastStats = 0;
-  ff.stderr.setEncoding("utf8");
-  ff.stderr.on("data", chunk => {
-    for (const line of chunk.split(/\r|\n/)) {
-      if (!line.trim()) continue;
-      const m = line.match(/time=\s*(-?[\d:.]+).*?speed=\s*([\d.]+)/);   // "frame=/fps=" only appear when ffmpeg encodes video itself
-      if (m) { const t = Date.now(); if (t - lastStats > 900) { lastStats = t; const f = line.match(/frame=\s*(\d+).*?fps=\s*([\d.]+)/), b = line.match(/bitrate=\s*([\d.]+)/); ws.json({ type: "stats", frame: f ? +f[1] : null, fps: f ? +f[2] : null, time: m[1], kbps: b ? +b[1] : 0, speed: m[2] }); } continue; }
-      if (/^\s*(frame=|size=)/.test(line)) continue;
-      s.tail.push(line); if (s.tail.length > 30) s.tail.shift();
-      if (/error|failed|Unable/i.test(line) && !/non monotonic/i.test(line)) ws.json({ type: "log", level: "warn", message: line.slice(0, 300) });
-    }
-  });
-  ff.on("close", code => {
-    s.ended = true; if (session === s) session = null;
-    for (const d of s.dests.values()) stopDest(s, d.id, true);
-    const why = code === 0 || s.stopping ? "" : s.tail.filter(l => /error|refused|failed|denied|invalid|unable/i.test(l)).slice(-3).join(" · ") || ("ffmpeg stopped (code " + code + ")");
-    ws.json({ type: "ended", code, message: why });
-    log(`Stream ended${why ? ": " + why : ""}`);
-  });
+  const P = streamPlan(o); P.w = +o.width || Math.round(P.h * 16 / 9); P.w -= P.w % 2;
+  const s = session = { ws, o, P, started: Date.now(), ended: false, dests: new Map(), source: "app", lastData: Date.now(), header: null, needHeader: true, autoStandby: !!o.autoStandby, manualStandby: false };
+  ws.json({ type: "info", message: buildArgs(o).info });
+  if (!startEncoder(s)) { session = null; return; }
+  s.watch = setInterval(() => { if (!s.ended && !s.stopping && s.source === "app" && Date.now() - s.lastData > 4000) goStandby(s); }, 1000);
   log(`Quality: ${o.width || "?"}x${o.height || "?"} @ ${o.fps || 30} fps, ${o.videoKbps} kbps`);
-  ws.json({ type: "ready" });
+  ws.json({ type: "ready", started: s.started });
   for (const out of outputs) startDest(s, out);
 }
-function destMsg(s, d, extra) { s.ws.json({ type: "dest", id: d.id, state: d.state, ...extra }); }
+// video from the app
+function sessionData(s, data) {
+  s.lastData = Date.now();
+  if (s.needHeader) { s.header = data; s.needHeader = false; }
+  if (!s.enc) { if (!startEncoder(s)) return; if (data !== s.header && s.header) s.enc.stdin.write(s.header); }
+  else if (s.restartHeader) { s.restartHeader = false; }
+  if (!s.enc.stdin.write(data)) sjson(s, { type: "log", level: "warn", message: "The computer is falling behind. Lower the stream quality." });
+}
+// the app window came back (reloaded, or a new window): it takes the session over with a fresh video stream
+function resumeSession(s, ws) {
+  s.ws = ws; s.needHeader = true; s.header = null;
+  const old = s.enc; if (old) { s.encGen++; s.enc = null; try { old.stdin.end(); } catch {} setTimeout(() => { try { old.kill(); } catch {} }, 3000); }
+  if (s.source === "app") goStandby(s);
+  ws.json({ type: "resumed", standby: s.source === "standby", manualStandby: s.manualStandby, started: s.started, dests: [...s.dests.values()].map(d => ({ id: d.id, name: d.name, state: d.state, health: d.health || "good", since: d.since || 0 })) });
+  log("The app reconnected to the running stream");
+}
+function destMsg(s, d, extra) { sjson(s, { type: "dest", id: d.id, state: d.state, health: d.health || "good", ...extra }); }
+// health: good · weak (internet too slow, falling behind) · bad (not connected)
+function destHealth(s, d, extra) {
+  let h = "good", note = "";
+  if (d.state !== "live") { h = "bad"; note = d.state === "retrying" ? "Reconnecting" : "Connecting"; }
+  else if (d.lagged) { h = "weak"; note = "Internet too slow for this quality: video is being skipped"; }
+  else if (d.slowCount >= 4) { h = "weak"; note = "Sending slower than real time"; }
+  else if (d.expected && d.kbps && d.kbps < d.expected * 0.55 && Date.now() - (d.since || 0) > 20000) { h = "weak"; note = "Sending much less than the set bitrate"; }
+  if (h !== d.health || note !== d.note) { d.health = h; d.note = note; destMsg(s, d, { note, ...(extra || {}) }); }
+  else if (extra) destMsg(s, d, { note, ...extra });
+}
 function startDest(s, out) {
   if (!s || s.ended) return;
   out = normOutput(out);
-  if (!validOutput(out)) { s.ws.json({ type: "dest", id: out && out.id, state: "error", message: "The server address should start with rtmp:// or rtmps://." }); return; }
+  if (!validOutput(out)) { sjson(s, { type: "dest", id: out && out.id, state: "error", message: "The server address should start with rtmp:// or rtmps://." }); return; }
   let d = s.dests.get(out.id);
   if (d && d.proc && !d.closed) return;                       // already running
-  d = { ...out, tries: d ? d.tries : 0, state: "connecting", stopping: false, tail: [], closed: false, live: false };
+  d = { ...out, tries: d && !d.stopping ? d.tries : 0, state: "connecting", stopping: false, tail: [], closed: false, live: false, slowCount: 0, health: "bad" };
+  d.expected = (out.kbps || s.P.vb) + (out.akbps || s.P.ak);
   s.dests.set(d.id, d);
   let p;
   try { p = spawn(FFMPEG, senderArgs(s.P, d), { stdio: ["pipe", "ignore", "pipe"], ...NOWIN }); }
-  catch (e) { d.state = "error"; destMsg(s, d, { message: "Could not start: " + e.message }); return; }
+  catch (e) { d.state = "retrying"; destMsg(s, d, { message: "Could not start: " + e.message }); d.retry = setTimeout(() => startDest(s, d), 5000); return; }
   d.proc = p; destMsg(s, d, {});
   log(`Starting ${d.name || "destination"}: ${maskUrl(d.url)}${d.maxH && d.maxH < s.P.h ? ` (${d.maxH}p)` : ""}`);
   p.stdin.on("error", () => {});
@@ -360,23 +428,21 @@ function startDest(s, out) {
     for (const line of chunk.split(/\r|\n/)) {
       if (!line.trim()) continue;
       const m = line.match(/time=\s*(-?[\d:.]+).*?bitrate=\s*([\d.]+|N\/A)/);
-      if (m) { const t = Date.now(); if (!d.live && /^\d/.test(m[1])) { d.live = true; d.state = "live"; d.tries = 0; d.since = t; destMsg(s, d, {}); }
-        if (t - last > 900) { last = t; destMsg(s, d, { time: m[1], kbps: parseFloat(m[2]) || 0 }); } continue; }
+      if (m) { const t = Date.now(); if (!d.live && /^\d/.test(m[1])) { d.live = true; d.state = "live"; d.tries = 0; d.since = t; destHealth(s, d); }
+        if (t - last > 900) { last = t; d.kbps = parseFloat(m[2]) || 0; const sp = line.match(/speed=\s*([\d.]+)/); d.slowCount = sp && +sp[1] < 0.9 ? d.slowCount + 1 : 0; destHealth(s, d, { time: m[1], kbps: d.kbps }); } continue; }
       if (/^\s*(frame=|size=)/.test(line)) continue;
       d.tail.push(line); if (d.tail.length > 20) d.tail.shift();
     }
   });
   p.on("close", code => {
     d.closed = true;
-    if (d.stopping || s.ended) { d.state = "stopped"; destMsg(s, d, {}); log(`Stopped ${d.name || "destination"}`); return; }
-    const why = d.tail.filter(l => /error|refused|failed|denied|invalid|unable|forbidden|timed out/i.test(l)).slice(-2).join(" · ") || `stopped (code ${code})`;
-    // lost connection: try again by itself, waiting a little longer each time
-    if (d.tries < 20) {
-      d.tries++; d.state = "retrying"; const wait = Math.min(30, 3 * d.tries);
-      destMsg(s, d, { message: `${why} — trying again in ${wait} s (attempt ${d.tries})` });
-      log(`${d.name || "Destination"} failed: ${why}; retrying in ${wait} s`);
-      d.retry = setTimeout(() => { if (!s.ended && s.dests.get(d.id) === d && !d.stopping) startDest(s, d); }, wait * 1000);
-    } else { d.state = "error"; destMsg(s, d, { message: why }); }
+    if (d.stopping || s.ended) { d.state = "stopped"; d.health = ""; destMsg(s, d, {}); log(`Stopped ${d.name || "destination"}`); return; }
+    const why = d.tail.filter(l => /error|refused|failed|denied|invalid|unable|forbidden|timed out|broken|reset/i.test(l)).slice(-2).join(" · ") || `connection ended (code ${code})`;
+    // never give up by itself: wait a little longer each time (up to 15 s) and connect again
+    d.tries++; d.state = "retrying"; d.live = false; const wait = Math.min(15, 2 + 2 * d.tries);
+    d.health = "bad"; destMsg(s, d, { message: `${why} — trying again in ${wait} s (attempt ${d.tries})`, note: "Reconnecting" });
+    log(`${d.name || "Destination"} dropped: ${why}; retrying in ${wait} s`);
+    d.retry = setTimeout(() => { if (!s.ended && !s.stopping && s.dests.get(d.id) === d && !d.stopping) startDest(s, d); }, wait * 1000);
   });
 }
 function stopDest(s, id, quiet) {
@@ -385,12 +451,110 @@ function stopDest(s, id, quiet) {
   if (d.proc && !d.closed) { try { d.proc.stdin.end(); } catch {} setTimeout(() => { if (!d.closed) try { d.proc.kill("SIGKILL"); } catch {} }, 4000); }
   else if (!quiet) { d.state = "stopped"; destMsg(s, d, {}); }
 }
-function stopSession(s, kill) {
-  if (!s || s.ended) return;
-  s.stopping = true;
+function finishSession(s) {
+  if (s.ended) return; s.ended = true; if (session === s) session = null;
+  clearInterval(s.watch); stopSlate(s);
   for (const d of s.dests.values()) stopDest(s, d.id, true);
-  try { s.ff.stdin.end(); } catch {}
-  setTimeout(() => { if (!s.ended) try { s.ff.kill("SIGKILL"); } catch {} }, kill ? 1500 : 6000);
+  sjson(s, { type: "ended", code: 0, message: "" }); log("Stream ended");
+}
+function stopSession(s) {
+  if (!s || s.ended) return;
+  s.stopping = true; stopSlate(s);
+  for (const d of s.dests.values()) stopDest(s, d.id, true);
+  if (s.enc) { try { s.enc.stdin.end(); } catch {} const e = s.enc; setTimeout(() => { try { e.kill("SIGKILL"); } catch {} }, 6000); setTimeout(() => finishSession(s), 6500); }
+  else finishSession(s);
+}
+
+
+/* ---------------- recording (through the helper, so it can save many formats) ----------------
+ * The app sends the program (video + sound) as it records; ffmpeg writes it straight to disk, in the chosen
+ * format, as one file until Stop, so even a 6-hour service never fills the memory. */
+const REC_PRESETS = {
+  "mp4-h264": { label: "MP4 · H.264 + AAC", ext: "mp4", v: "h264", a: "aac" },
+  "mp4-hevc": { label: "MP4 · H.265/HEVC + AAC (half the size)", ext: "mp4", v: "hevc", a: "aac" },
+  "mkv-h264": { label: "MKV · H.264 + AAC (safe if the power fails)", ext: "mkv", v: "h264", a: "aac" },
+  "mkv-hevc": { label: "MKV · H.265/HEVC + AAC (small, safe)", ext: "mkv", v: "hevc", a: "aac" },
+  "ts-h264": { label: "TS · H.264 + AAC (broadcast, safe if the power fails)", ext: "ts", v: "h264", a: "aac" },
+  "mov-h264": { label: "MOV · H.264 + AAC (Mac, Final Cut)", ext: "mov", v: "h264", a: "aac" },
+  "mov-prores": { label: "MOV · ProRes 422 + PCM (editing, very large)", ext: "mov", v: "prores", a: "pcm" },
+  "mxf-dnxhr": { label: "MXF · DNxHR HQ + PCM (Avid, Premiere, DaVinci; very large)", ext: "mxf", v: "dnxhr", a: "pcm" },
+  "avi-h264": { label: "AVI · H.264 + MP3 (older software)", ext: "avi", v: "h264", a: "mp3" },
+  "mp4-av1": { label: "MP4 · AV1 + AAC (smallest files, needs a strong computer)", ext: "mp4", v: "av1", a: "aac" },
+  "webm-vp9": { label: "WebM · VP9 + Opus (for the web)", ext: "webm", v: "vp9", a: "opus" },
+  "mp3": { label: "Sermon audio · MP3", ext: "mp3", v: null, a: "mp3" },
+  "m4a": { label: "Sermon audio · M4A (AAC)", ext: "m4a", v: null, a: "aac" },
+  "wav": { label: "Sermon audio · WAV (uncompressed)", ext: "wav", v: null, a: "pcm" },
+};
+let encList = null;
+function ffEncoders() {
+  if (encList) return encList;
+  try { encList = require("child_process").execFileSync(FFMPEG, ["-hide_banner", "-encoders"], { encoding: "utf8", windowsHide: true, timeout: 10000 }); } catch { encList = ""; }
+  return encList;
+}
+const hasEnc = n => new RegExp("\\s" + n + "\\s").test(ffEncoders());
+function hevcEncoder() { const hw = { h264_nvenc: "hevc_nvenc", h264_qsv: "hevc_qsv", h264_amf: "hevc_amf", h264_videotoolbox: "hevc_videotoolbox" }[hwEncoder]; return hw && hasEnc(hw) ? hw : hasEnc("libx265") ? "libx265" : null; }
+function av1Encoder() { const hw = { h264_nvenc: "av1_nvenc", h264_qsv: "av1_qsv", h264_amf: "av1_amf" }[hwEncoder]; return hw && hasEnc(hw) ? hw : hasEnc("libsvtav1") ? "libsvtav1" : hasEnc("libaom-av1") ? "libaom-av1" : null; }
+function recAvailable() {
+  const ok = {};
+  for (const [k, p] of Object.entries(REC_PRESETS)) {
+    ok[k] = !p.v || p.v === "h264" ? true : p.v === "hevc" ? !!hevcEncoder() : p.v === "av1" ? !!av1Encoder() : p.v === "prores" ? hasEnc("prores_ks") : p.v === "dnxhr" ? hasEnc("dnxhd") : p.v === "vp9" ? hasEnc("libvpx-vp9") : false;
+    if (p.a === "mp3" && !hasEnc("libmp3lame")) ok[k] = false;
+  }
+  return ok;
+}
+function defaultRecDir() { const base = path.join(os.homedir(), process.platform === "darwin" ? "Movies" : "Videos"); return path.join(fs.existsSync(base) ? base : os.homedir(), "TRMWO Recordings"); }
+function recArgs(o, out) {
+  const pr = REC_PRESETS[o.preset] || REC_PRESETS["mkv-h264"], fps = [24, 25, 30, 50, 60].includes(+o.fps) ? +o.fps : 30;
+  const kb = Math.max(1000, Math.min(80000, +o.videoKbps || 8000)), ak = Math.max(64, Math.min(320, Math.round((+o.audioBps || 192000) / 1000)));
+  const args = ["-hide_banner", "-loglevel", "info", "-stats_period", "2", "-fflags", "+genpts", "-thread_queue_size", "1024", "-i", "pipe:0"];
+  if (pr.v) {
+    args.push("-map", "0:v:0", "-map", "0:a:0?");
+    const rate = ["-b:v", kb + "k", "-maxrate", Math.round(kb * 1.3) + "k", "-bufsize", kb * 2 + "k", "-r", String(fps), "-g", String(fps * 2)];
+    if (pr.v === "h264") args.push(...(o.inputH264 ? ["-c:v", "copy", ...(pr.ext === "avi" || pr.ext === "ts" ? ["-bsf:v", "h264_mp4toannexb"] : [])] : encArgs(hwEncoder || "libx264", kb, fps, +o.height || 1080, { preset: "veryfast" })));
+    else if (pr.v === "hevc") { const e = hevcEncoder(); args.push("-c:v", e, ...(e === "libx265" ? ["-preset", "fast", "-x265-params", "log-level=error"] : []), ...rate, "-pix_fmt", e === "hevc_qsv" || e === "hevc_amf" ? "nv12" : "yuv420p", ...(pr.ext === "mp4" || pr.ext === "mov" ? ["-tag:v", "hvc1"] : [])); }
+    else if (pr.v === "av1") { const e = av1Encoder(); args.push("-c:v", e, ...(e === "libsvtav1" ? ["-preset", "10"] : e === "libaom-av1" ? ["-cpu-used", "8", "-row-mt", "1"] : []), ...rate, "-pix_fmt", "yuv420p"); }
+    else if (pr.v === "prores") args.push("-c:v", "prores_ks", "-profile:v", "2", "-vendor", "apl0", "-pix_fmt", "yuv422p10le", "-r", String(fps));
+    else if (pr.v === "dnxhr") args.push("-c:v", "dnxhd", "-profile:v", "dnxhr_hq", "-pix_fmt", "yuv422p", "-r", String(fps));
+    else if (pr.v === "vp9") args.push("-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "8", "-row-mt", "1", ...rate);
+  } else args.push("-map", "0:a:0", "-vn");
+  if (pr.a === "aac") args.push("-c:a", "aac", "-b:a", ak + "k", "-ar", "48000");
+  else if (pr.a === "mp3") args.push("-c:a", "libmp3lame", "-b:a", Math.min(320, ak) + "k", "-ar", "48000");
+  else if (pr.a === "opus") args.push("-c:a", "libopus", "-b:a", ak + "k");
+  else if (pr.a === "pcm") args.push("-c:a", pr.ext === "mxf" ? "pcm_s16le" : "pcm_s16le", "-ar", "48000");
+  if (pr.ext === "mp4" || pr.ext === "mov" || pr.ext === "m4a") args.push("-movflags", "+frag_keyframe+empty_moov+default_base_moof");   // still playable if the recording is cut off
+  args.push("-y", out);
+  return { args, pr };
+}
+const activeRecs = new Set();
+function startRecording(ws, o) {
+  const pr = REC_PRESETS[o.preset]; if (!pr) { ws.json({ type: "rec-error", message: "Unknown recording format." }); return null; }
+  const dir = o.folder && String(o.folder).trim() ? String(o.folder).trim() : defaultRecDir();
+  try { fs.mkdirSync(dir, { recursive: true }); fs.accessSync(dir, fs.constants.W_OK); } catch (e) { ws.json({ type: "rec-error", message: "Can't save in “" + dir + "”: " + e.message }); return null; }
+  const name = String(o.name || "TRMWO Service").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 80) || "TRMWO Service";
+  let out = path.join(dir, name + "." + pr.ext);
+  for (let i = 2; fs.existsSync(out) && i < 1000; i++) out = path.join(dir, `${name} (${i}).${pr.ext}`);   // never overwrite an earlier recording
+  const { args } = recArgs(o, out);
+  let ff; try { ff = spawn(FFMPEG, args, { stdio: ["pipe", "ignore", "pipe"], ...NOWIN }); } catch (e) { ws.json({ type: "rec-error", message: "Couldn't start the recorder: " + e.message }); return null; }
+  const r = { ws, ff, out, dir, tail: [], start: Date.now(), ended: false, bytes: 0 };
+  activeRecs.add(r);
+  ff.stdin.on("error", () => {}); ff.on("error", () => {});
+  ff.stderr.setEncoding("utf8");
+  ff.stderr.on("data", c => { for (const l of c.split(/\r|\n/)) { if (!l.trim()) continue; const m = l.match(/size=\s*(\d+)\s*[kK]i?B.*?time=\s*([\d:.]+)/); if (m) { r.bytes = +m[1] * 1024; if (!ws.closed) ws.json({ type: "rec-stats", bytes: r.bytes, time: m[2] }); continue; } r.tail.push(l); if (r.tail.length > 20) r.tail.shift(); } });
+  ff.on("close", code => { r.ended = true; activeRecs.delete(r); const ok = code === 0 || r.stopping; if (!ws.closed) ws.json({ type: "rec-ended", ok, path: r.out, message: ok ? "" : r.tail.filter(l => /error|invalid|failed/i.test(l)).slice(-2).join(" · ") }); log(`Recording ${ok ? "saved" : "stopped with a problem"}: ${r.out}`); });
+  log(`Recording to ${out} (${pr.label})`);
+  ws.json({ type: "rec-ready", path: out });
+  return r;
+}
+function recData(r, data) { if (r && !r.ended && !r.stopping) r.ff.stdin.write(data); }
+function stopRecording(r) { if (!r || r.ended || r.stopping) return; r.stopping = true; try { r.ff.stdin.end(); } catch {} setTimeout(() => { if (!r.ended) try { r.ff.kill("SIGKILL"); } catch {} }, 20000); }
+// a folder picker from the system, for "Save recordings in"
+function pickFolder() {
+  return new Promise(res => {
+    const { execFile } = require("child_process");
+    if (process.platform === "win32") execFile("powershell.exe", ["-NoProfile", "-STA", "-Command", "Add-Type -AssemblyName System.Windows.Forms; $f=New-Object System.Windows.Forms.FolderBrowserDialog; $f.Description='Where should TRMWO save recordings?'; $f.ShowNewFolderButton=$true; $w=New-Object System.Windows.Forms.Form; $w.TopMost=$true; if($f.ShowDialog($w) -eq 'OK'){ [Console]::Out.Write($f.SelectedPath) }"], { windowsHide: true, timeout: 600000 }, (e, out) => res(e ? null : String(out).trim() || null));
+    else if (process.platform === "darwin") execFile("/usr/bin/osascript", ["-e", 'POSIX path of (choose folder with prompt "Where should TRMWO save recordings?")'], { timeout: 600000 }, (e, out) => res(e ? null : String(out).trim().replace(/\/$/, "") || null));
+    else execFile("zenity", ["--file-selection", "--directory"], { timeout: 600000 }, (e, out) => res(e ? null : String(out).trim() || null));
+  });
 }
 
 /* ---------------- phone remote ----------------
@@ -536,19 +700,31 @@ server.on("upgrade", (req, socket) => {
   if (!key || (req.headers.upgrade || "").toLowerCase() !== "websocket") { socket.destroy(); return; }
   socket.setNoDelay(true);
   socket.write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + wsAccept(key) + "\r\n\r\n");
-  let mine = null;
+  let mine = null, recS = null;
   const ws = new WsConn(socket, (data, isText) => {
     if (isText) {
       let msg; try { msg = JSON.parse(data.toString("utf8")); } catch { return; }
-      if (msg.type === "hello") ws.json({ type: "hello", version: 1, busy: !!session });
-      else if (msg.type === "start" && !ACTIVATED) ws.json({ type: "error", message: "This computer isn't approved yet. Open the app from its icon to activate it." });
+      if (msg.type === "hello") ws.json({ type: "hello", version: 2, busy: !!session, live: !!(session && !session.ended), started: session ? session.started : 0 });
+      else if ((msg.type === "start" || msg.type === "resume" || msg.type === "rec-start") && !ACTIVATED) ws.json({ type: "error", message: "This computer isn't approved yet. Open the app from its icon to activate it." });
       else if (msg.type === "start") { startSession(ws, msg).then(() => { mine = session && session.ws === ws ? session : null; }); }
-      else if (msg.type === "stop") { stopSession(mine); }
+      else if (msg.type === "resume") { if (session && !session.ended && !session.stopping) { mine = session; resumeSession(session, ws); } else ws.json({ type: "ended", code: 0, message: "" }); }
+      else if (msg.type === "stop") { stopSession(mine || session); }
+      else if (msg.type === "standby-set" && (mine || session)) { const ss = mine || session;
+        if ("auto" in msg) ss.autoStandby = !!msg.auto;
+        if ("on" in msg) { ss.manualStandby = !!msg.on; if (msg.on) { goStandby(ss, true); log("Standby picture switched on by the operator"); } else if (ss.source === "standby") { log("Standby picture switched off by the operator"); if (Date.now() - ss.lastData < 1500) { ss.source = "app"; stopSlate(ss); sjson(ss, { type: "standby", on: false }); } } } }
       else if (msg.type === "dest" && mine && !mine.ended) { if (msg.action === "start") startDest(mine, msg); else if (msg.action === "stop") stopDest(mine, String(msg.id)); }
+      else if (msg.type === "standby-image" && typeof msg.png === "string" && msg.png.length < 6e6) { try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(path.join(DATA_DIR, "standby.png"), Buffer.from(msg.png.replace(/^data:image\/png;base64,/, ""), "base64")); } catch {} }
+      else if (msg.type === "rec-start") { recS = startRecording(ws, msg); }
+      else if (msg.type === "rec-stop") { stopRecording(recS); }
       return;
     }
-    if (mine && !mine.ended) { const ok = mine.ff.stdin.write(data); if (!ok) ws.json({ type: "log", level: "warn", message: "The computer is falling behind. Lower the stream quality." }); }
-  }, () => { if (mine) stopSession(mine, true); });
+    if (recS) { recData(recS, data); return; }
+    if (mine && !mine.ended && mine.ws === ws) sessionData(mine, data);
+  }, () => {
+    // the app window went away: the stream carries on with the standby picture until the app comes back or Stop is pressed
+    if (mine && mine.ws === ws) { mine.ws = null; if (mine.enc) { const e = mine.enc; mine.encGen++; mine.enc = null; try { e.stdin.end(); } catch {} } goStandby(mine); }
+    if (recS) stopRecording(recS);
+  });
 });
 
 let logFile = null;
@@ -620,7 +796,7 @@ function openAppWindow(url) {
 let appBrowser = null;
 function watchForExit() {
   setInterval(() => {
-    if (session) return;
+    if (session || activeRecs.size) return;
     const t = Date.now();
     const neverOpened = !lastAlive && browserGone && t - browserStarted > 60000;
     const closed = lastAlive && t - lastAlive > 45000;
