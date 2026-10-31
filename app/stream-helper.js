@@ -108,6 +108,13 @@ const server = http.createServer((req, res) => {
     const ask = qs => new Promise(r => {
       const g = https.get({ host: "lrclib.net", path: "/api/search?" + qs, headers: { "user-agent": "TRMWO Service App (church presentation software)" }, timeout: 12000 }, rs => {
         let d = ""; rs.setEncoding("utf8"); rs.on("data", c => { d += c; if (d.length > 8e6) rs.destroy(); });
+        rs.on("end", () => { try { r(rs.statusCode === 200 ? JSON.parse(d) : rs.statusCode === 503 ? "busy" : null); } catch { r(null); } });
+      });
+      g.on("timeout", () => g.destroy(new Error("timeout"))); g.on("error", () => r(null));
+    }).then(async r => { if (r !== "busy") return r; await new Promise(w => setTimeout(w, 1500)); return ask1(qs); });   // "busy": wait and try once more
+    const ask1 = qs => new Promise(r => {
+      const g = https.get({ host: "lrclib.net", path: "/api/search?" + qs, headers: { "user-agent": "TRMWO Service App (church presentation software)" }, timeout: 12000 }, rs => {
+        let d = ""; rs.setEncoding("utf8"); rs.on("data", c => { d += c; });
         rs.on("end", () => { try { r(rs.statusCode === 200 ? JSON.parse(d) : null); } catch { r(null); } });
       });
       g.on("timeout", () => g.destroy(new Error("timeout"))); g.on("error", () => r(null));
