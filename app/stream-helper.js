@@ -100,6 +100,22 @@ const server = http.createServer((req, res) => {
   }
   if (!ACTIVATED && (p === "/index.html" || p === "/remote.html")) { res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }); return res.end(ACTIVATE_PAGE.replace(/__ID__/g, MACHINE_ID)); }
   if (p === "/alive") { lastAlive = Date.now(); res.writeHead(204, { "cache-control": "no-store" }); return res.end(); }
+  // the app's own minimise / maximise / close buttons (desktop app only; the header keeps web pages out)
+  if (p === "/win" && req.method === "POST" && req.headers["x-trmwo"] === "win") {
+    const qs = new URL(req.url, "http://x").searchParams, act = qs.get("a") || "";
+    const done = (code, body) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(body || {})); };
+    if (act === "quit") {
+      const force = qs.get("force") === "1";
+      if (!force && (session && !session.ended || activeRecs.size)) return done(409, { busy: true, live: !!(session && !session.ended), rec: activeRecs.size });
+      done(200, { ok: true }); log("Closing (the operator pressed Close)");
+      setTimeout(() => { try { if (session && !session.ended) stopSession(session); } catch {} for (const r of activeRecs) { try { stopRecording(r); } catch {} }
+        setTimeout(() => { if (appBrowser && !browserGone) { try { appBrowser.kill(); } catch {} } setTimeout(() => process.exit(0), 400); }, activeRecs.size || session ? 4000 : 200); }, 100);
+      return;
+    }
+    if (!DESKTOP || !appBrowser) return done(200, { ok: false, reason: "not-desktop" });
+    winAction(act, appBrowser.pid).then(ok => done(200, { ok }));
+    return;
+  }
   if (p === "/net") { netTotals().then(t => { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" }); res.end(JSON.stringify({ ...t, at: Date.now() })); }); return; }
   if (p === "/health") { res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ ok: true, app: "trmwo", root: ROOT, version: APP_VERSION, activated: ACTIVATED, machine: MACHINE_ID, ips: lanIps().map(x => x.address || x).slice(0, 3), speech: fs.existsSync(path.join(ROOT, "speech", "model-en.tar.gz")), ffmpeg: FFMPEG, live: !!session, desktop: DESKTOP, aliveAgo: lastAlive ? Date.now() - lastAlive : null, hw: hwEncoder === undefined ? "checking" : hwEncoder ? HW_NAMES[hwEncoder] : "" })); }
   // lyrics search for the Lyrics panel (LRCLIB, a free online lyrics library); done here so the browser isn't blocked
@@ -525,6 +541,30 @@ function recArgs(o, out) {
   if (pr.ext === "mp4" || pr.ext === "mov" || pr.ext === "m4a") args.push("-movflags", "+frag_keyframe+empty_moov+default_base_moof");   // still playable if the recording is cut off
   args.push("-y", out);
   return { args, pr };
+}
+// minimise or maximise (toggle) the app's own window
+function winAction(act, pid) {
+  return new Promise(resolve => {
+    const run = (cmd, args) => require("child_process").execFile(cmd, args, { timeout: 8000, windowsHide: true }, err => resolve(!err));
+    if (process.platform === "win32") {
+      const n = act === "min" ? "6" : "max";
+      const ps = `Add-Type @'
+using System;using System.Runtime.InteropServices;
+public class TrmwoW{[DllImport("user32.dll")]public static extern bool ShowWindowAsync(IntPtr h,int n);[DllImport("user32.dll")]public static extern bool IsZoomed(IntPtr h);}
+'@
+$h=[IntPtr]::Zero;$p=Get-Process -Id ${+pid} -ErrorAction SilentlyContinue;if($p){$h=$p.MainWindowHandle}
+if($h -eq [IntPtr]::Zero){$q=Get-Process msedge,chrome -ErrorAction SilentlyContinue|Where-Object{$_.MainWindowTitle -eq 'TRMWO Service App'}|Select-Object -First 1;if($q){$h=$q.MainWindowHandle}}
+if($h -ne [IntPtr]::Zero){if('${n}' -eq 'max'){if([TrmwoW]::IsZoomed($h)){[void][TrmwoW]::ShowWindowAsync($h,9)}else{[void][TrmwoW]::ShowWindowAsync($h,3)}}else{[void][TrmwoW]::ShowWindowAsync($h,6)}}else{exit 1}`;
+      return run("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", ps]);
+    }
+    if (process.platform === "darwin") {
+      const w = `window 1 of (first process whose unix id is ${+pid})`;
+      const sc = act === "min" ? `tell application "System Events" to set value of attribute "AXMinimized" of ${w} to true`
+        : `tell application "System Events" to set value of attribute "AXFullScreen" of ${w} to (not (value of attribute "AXFullScreen" of ${w}))`;
+      return run("/usr/bin/osascript", ["-e", sc]);
+    }
+    resolve(false);
+  });
 }
 // bytes received and sent by this computer on all its network connections (for the speed meter)
 function netTotals() {
