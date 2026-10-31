@@ -27,6 +27,9 @@ jobs:
             r=$(curl -s "http://127.0.0.1:8090/lyrics-search?q=$(echo $q | sed 's/ /%20/g')")
             echo "::notice title=lyrics::$q → $(echo "$r" | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{const a=JSON.parse(d||"[]");console.log(a.length+" results; first: "+(a[0]?a[0].title+" – "+a[0].artist+" ("+a[0].lyrics.split("\n").length+" lines)":"none"))})')"
           done
+          for u in "https://lrclib.net/api/search?q=way%20maker" "https://lrclib.net/api/search?track_name=way%20maker" "https://api.lyrics.ovh/suggest/way%20maker"; do
+            echo "::notice title=raw::$u → HTTP $(curl -s -o /tmp/r.json -w '%{http_code}' -A 'TRMWO Service App' "$u") $(head -c 160 /tmp/r.json | tr '\n"' '  ')"
+          done
           pkill -f stream-helper.js || true
       - name: Make a test recording
         run: |

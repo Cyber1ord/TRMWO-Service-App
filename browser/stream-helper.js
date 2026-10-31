@@ -123,7 +123,17 @@ const server = http.createServer((req, res) => {
         for (const x of r || []) if (x.plainLyrics && !all.some(y => y.id === x.id)) all.push(x);
         if (all.length >= 5) break;
       }
-      const out = all.slice(0, 20).map(x => ({ title: x.trackName || x.name || "", artist: x.artistName || "", album: x.albumName || "", lyrics: x.plainLyrics || "" }));
+      let out = all.slice(0, 20).map(x => ({ title: x.trackName || x.name || "", artist: x.artistName || "", album: x.albumName || "", lyrics: x.plainLyrics || "" }));
+      // second library (lyrics.ovh): find likely songs by title, then fetch the words for the first few
+      if (out.length < 3) {
+        const get = (host, pth) => new Promise(r => { const g = https.get({ host, path: pth, headers: { "user-agent": "TRMWO Service App" }, timeout: 10000 }, rs => { let d = ""; rs.setEncoding("utf8"); rs.on("data", c => d += c); rs.on("end", () => { try { r(rs.statusCode === 200 ? JSON.parse(d) : null); } catch { r(null); } }); }); g.on("timeout", () => g.destroy()); g.on("error", () => r(null)); });
+        const sug = await get("api.lyrics.ovh", "/suggest/" + encodeURIComponent(q));
+        if (sug) reached = true;
+        const seen = new Set(out.map(x => (x.title + "|" + x.artist).toLowerCase()));
+        const picks = ((sug && sug.data) || []).filter(x => { const k = (x.title + "|" + (x.artist && x.artist.name)).toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 6);
+        const got = await Promise.all(picks.map(async x => { const l = await get("api.lyrics.ovh", "/v1/" + encodeURIComponent(x.artist.name) + "/" + encodeURIComponent(x.title)); return l && l.lyrics ? { title: x.title, artist: x.artist.name, album: (x.album && x.album.title) || "", lyrics: l.lyrics.replace(/\r/g, "").replace(/^Paroles de la chanson.*\n/i, "") } : null; }));
+        out = out.concat(got.filter(Boolean));
+      }
       res.writeHead(reached ? 200 : 502, { "content-type": "application/json", "cache-control": "no-store" }); res.end(JSON.stringify(out));
     })();
     return;
