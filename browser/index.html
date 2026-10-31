@@ -1513,6 +1513,11 @@ const Index={ready:false,ids:null,map:null,vlen:null,total:0,short:null,memo:{k:
     for(const n of [10,14,18,24,32]){if(w.length<Math.min(n,6))break;const q=this.matchQuote(w.slice(-n).join(" "));if(q&&(!best||q.score>best.score))best=q;if(w.length<=n)break;}
     if(!best&&this.short){const tail=" "+w.slice(-8).join(" ").toLowerCase().replace(/[^a-z' ]+/g," ")+" ";
       for(let n=4;n>=2&&!best;n--)for(let i=Math.max(0,w.length-8);i+n<=w.length;i++){const ph=w.slice(i,i+n).join(" ").toLowerCase().replace(/[^a-z' ]+/g,"");const id=this.short.get(ph);if(id!=null&&tail.includes(" "+ph+" ")){const [bi,c,vs]=this.ids[id];best={bi,c,vs,ve:vs,kind:"quote",score:.9};break;}}}
+    // the speaker ran on into the next verse (or started in the one before): show both
+    if(best&&best.score<.9||best&&best.score>=.9&&w.length>=12){const qw=wordsOf(key),{bi,c}=best,cur=Bible.get(bi,c,best.vs);
+      if(cur!=null&&qw.length>=12){const one=lcs(qw,wordsOf(cur));
+        const nx=Bible.get(bi,c,best.vs+1);if(nx!=null&&lcs(qw,wordsOf(cur+" "+nx))>=one+4)best={...best,ve:best.vs+1};
+        const pv=best.vs>1?Bible.get(bi,c,best.vs-1):null;if(pv!=null&&lcs(qw,wordsOf(pv+" "+cur))>=one+4)best={...best,vs:best.vs-1};}}
     this.memo={k:key,v:best};return best;
   },
   matchQuote(text){
@@ -1536,12 +1541,7 @@ const Index={ready:false,ids:null,map:null,vlen:null,total:0,short:null,memo:{k:
       if(ok&&score>bv){bv=score;best=id;}
     }
     if(best==null||bv<0.72)return null;
-    const [bi,c,vs]=this.ids[best];let s0=vs,e0=vs;
-    // the speaker ran on into the next verse (or started in the one before): show both
-    const one=lcs(qw,wordsOf(Bible.get(bi,c,vs)));
-    const nx=Bible.get(bi,c,vs+1);if(nx!=null&&qw.length>=12&&lcs(qw,wordsOf(Bible.get(bi,c,vs)+" "+nx))>=one+4)e0=vs+1;
-    const pv=vs>1?Bible.get(bi,c,vs-1):null;if(pv!=null&&qw.length>=12&&lcs(qw,wordsOf(pv+" "+Bible.get(bi,c,vs)))>=one+4)s0=vs-1;
-    return {bi,c,vs:s0,ve:e0,kind:"quote",score:bv};
+    const [bi,c,vs]=this.ids[best];return {bi,c,vs,ve:vs,kind:"quote",score:bv};
   }
 };
 
