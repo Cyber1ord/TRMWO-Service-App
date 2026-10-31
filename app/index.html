@@ -394,6 +394,11 @@ svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 .oachip.on{background:#3a0d10;border-color:var(--pgm);color:#fff}.oachip.on i{background:var(--pgm);box-shadow:0 0 0 3px #e5484d44;animation:oapulse 1.6s infinite}
 .oachip.gold.on{background:#2b2008;border-color:var(--gold)}.oachip.gold.on i{background:var(--gold);box-shadow:0 0 0 3px #f2b13444}
 .oachip.gone{opacity:.45}
+.pvmirror{position:relative;border:2px solid #2fbf71;border-radius:6px;overflow:hidden;margin:2px 0 6px}.pvmirror canvas{display:block;width:100%;aspect-ratio:16/9;background:#000}.pvmirror span{position:absolute;right:6px;bottom:5px;font:700 10px var(--mono);letter-spacing:.1em;color:#fff;background:#2fbf71;padding:2px 6px;border-radius:3px}
+.oachip.pv.on{background:#0b2a17;border-color:#2fbf71}.oachip.pv.on i{background:#2fbf71;box-shadow:0 0 0 3px #2fbf7144;animation:none}
+#onAir .oachip.pv{order:5}
+.btn.pvw{box-shadow:inset 0 0 0 2px #2fbf71;color:#9be7b0}
+.btn.green.pvfirst,.btn.green#btnOvPvw{background:#14532d;border-color:#2fbf71;color:#fff}
 @keyframes oapulse{50%{box-shadow:0 0 0 6px #e5484d11}}
 @media (max-width:1720px){#topbar{gap:8px}#streamSrc{max-width:128px}#bibleStatus{max-width:112px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#topbar .brand{font-size:15px}}
 @media (max-width:1500px){#topbar .vu{max-width:120px}#topbar .mvol input{width:58px}}
@@ -680,6 +685,8 @@ dialog.addsel{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 40px)}
             </div>
           </div>
           <div class="fxsec">Style <select class="inp" id="nmTarget" aria-label="Style for" style="height:24px;font-size:11.5px;padding:0 6px;max-width:220px;margin-left:8px;text-transform:none;letter-spacing:0"></select><button class="btn sm" id="nmAllSame" type="button" style="margin-left:6px;text-transform:none;letter-spacing:0" title="Everyone uses the service style">Same for all</button></div>
+          <div class="line" style="margin:2px 0 4px"><button class="btn sm pvfirst" data-k="lt" type="button"></button><button class="btn sm primary pvsend" data-k="lt" type="button" hidden>Send to program ▶</button></div>
+          <div class="pvmirror" data-k="lt" hidden><canvas width="640" height="360"></canvas><span>PREVIEW</span></div>
           <div class="nmstyles" id="nmStyles"></div>
           <div class="fxsec">Text</div>
           <div class="nmtext">
@@ -949,7 +956,7 @@ Finish what God started in you</textarea></div>
     </section>
 
     <section class="panel">
-      <div class="ph">Inputs <span class="tm" id="inCount"></span><span class="spacer"></span><button class="btn sm" id="inFold" type="button" title="Show all inputs small or large">Collapse all</button>
+      <div class="ph">Inputs <span class="tm" id="inCount"></span><span class="spacer"></span><button class="btn sm primary" id="btnAddIn2" type="button" title="Add a camera, video, picture, screen, title or other input">+ Add input</button><button class="btn sm" id="inFold" type="button" title="Show all inputs small or large">Collapse all</button>
         <div class="addwrap"><button class="btn sm" id="btnAddInput" type="button" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Add input</button>
           <div class="addpop" id="addPop" hidden>
             <button class="btn sm" id="addCam">Camera</button>
@@ -971,7 +978,7 @@ Finish what God started in you</textarea></div>
     </section>
 
     <section class="panel">
-      <div class="ph">On air <span class="spacer"></span><button class="btn sm" id="btnLayout" type="button" aria-pressed="false" title="Drag and resize overlays on the program monitor">✥ Move &amp; resize</button><button class="btn sm" id="btnFadeAll" type="button" title="Fade every overlay and graphic off the program">Fade all out</button><button class="btn sm" data-open="overlays" type="button">Edit overlays</button></div>
+      <div class="ph">On air <span class="spacer"></span><button class="btn sm" id="btnOvPvw" type="button" aria-pressed="false" title="Preview first: overlay buttons put overlays on the Preview screen; Take sends them to the program">👁 Preview first</button><button class="btn sm" id="btnOvTake" type="button" hidden title="Send the overlays on Preview, with their new looks, to the program">Take ▶ Program</button><button class="btn sm" id="btnLayout" type="button" aria-pressed="false" title="Drag and resize overlays on the program monitor">✥ Move &amp; resize</button><button class="btn sm" id="btnFadeAll" type="button" title="Fade every overlay and graphic off the program">Fade all out</button><button class="btn sm" data-open="overlays" type="button">Edit overlays</button></div>
       <div class="strip">
         <button class="btn" id="btnLT" type="button" aria-pressed="false">Now ministering <kbd>L</kbd></button>
         <button class="btn" id="btnTP" type="button" aria-pressed="false">Topic <kbd>O</kbd></button>
@@ -2848,7 +2855,8 @@ const LAY_DEF={dx:0,dy:0,scale:1,opacity:100,fade:350};
 let LAY=store.get("layout",{});
 function layFix(){for(const k of LAY_ORDER){LAY[k]={...LAY_DEF,...(LAY[k]||{})};if(OV[k])OV[k].fade=k==="lt"?700:LAY[k].fade;}}
 let OPA=1;const BB={};
-function rbb(key,x,y,w,h){BB[key]={x,y,w,h};}
+let PVPASS=false;   // drawing overlays on the Preview screen (not the program)
+function rbb(key,x,y,w,h){if(PVPASS)return;BB[key]={x,y,w,h};}
 function xf(ctx,key,W,H,fn){
   const L=LAY[key];OPA=(L?L.opacity:100)/100;
   if(!L||(!L.dx&&!L.dy&&L.scale===1)){const r=fn();OPA=1;(BB.__piv=BB.__piv||{})[key]=BB[key];return r;}
@@ -2907,9 +2915,9 @@ function drawBar(ctx,W,H,k,y,ba){
 }
 function drawOverlays(ctx,W,H,t){
   const k=W/1280,s=sty();
-  drawGfx(ctx,W,H,false);
+  if(!PVPASS){drawGfx(ctx,W,H,false);
   const barOn=!!(S.live&&$("#optBar").checked&&byId(programId)?.type!=="scripture"&&!S.slides[S.slide]?.missing);
-  if(barOn!==OV.bar.on){OV.bar.on=barOn;OV.bar.t=now();}
+  if(barOn!==OV.bar.on){OV.bar.on=barOn;OV.bar.t=now();}}
   for(const key of LAY_ORDER)BB[key]=null;
   const ba=ovAlpha(OV.bar),tkA=ovAlpha(OV.tk),tkH=ovsTkH(k);
   let y=H-(tkA>0&&OVC.tk.pos!=="top"?tkH*tkA:0);
@@ -2939,7 +2947,7 @@ const OVS_THEMES=[
 const OVS_KINDS={tp:"Topic",pt:"Points",tk:"Ticker"};
 const OVS_DEF={st:0,size:100,anim:"style",spot:-1,col:{},pos:"bottom",speed:100,label:""};
 let OVC=store.get("ovStyles",{});for(const k of Object.keys(OVS_KINDS))OVC[k]={...OVS_DEF,...(OVC[k]||{}),col:{...((OVC[k]||{}).col||{})}};
-const ovcSave=()=>{clearTimeout(ovcSave.t);ovcSave.t=setTimeout(()=>store.set("ovStyles",OVC),250);};
+const ovcSave=()=>{clearTimeout(ovcSave.t);ovcSave.t=setTimeout(()=>store.set("ovStyles",typeof STAGE!=="undefined"&&STAGE.on?STAGE.ovc:OVC),250);};
 let ovThumb=false;   // drawing a preview: do not move the drag boxes
 // colours of a look; Classic follows the Style tab (and the gold ticker) unless changed here
 function ovsCol(kind,st){
@@ -3065,21 +3073,22 @@ function ovsThumbDraw(kind,st,cv){
 function ovsUi(kind){
   const box=$(`.ovlook[data-kind="${kind}"]`);if(!box||box.closest("[hidden]"))return;const C=OVC[kind];
   if(!box.children.length){
-    box.innerHTML=`<div class="fxsec">Look</div><div class="ovsgrid"></div>
+    box.innerHTML=`<div class="fxsec">Look <span class="spacer"></span><button class="btn sm pvfirst" data-k="${kind}" type="button" style="text-transform:none;letter-spacing:0"></button><button class="btn sm primary pvsend" data-k="${kind}" type="button" hidden style="text-transform:none;letter-spacing:0">Send to program ▶</button></div><div class="pvmirror" data-k="${kind}" hidden><canvas width="640" height="360"></canvas><span>PREVIEW</span></div><div class="ovsgrid"></div>
       <div class="line nmcol"><span class="k">Colours for <b class="cfor"></b>:</span><label>Background <input type="color" data-c="bg"></label><label>Accent <input type="color" data-c="acc"></label><label>Text <input type="color" data-c="txt"></label><label>Label text <input type="color" data-c="lab"></label><button class="btn sm" data-a="colreset" type="button">Reset</button></div>
       <div class="ovsrow"><span class="k">Size</span><input type="range" data-f="size" min="60" max="180" step="5"><output></output>
       ${kind==="tk"?'<span class="k">Speed</span><input type="range" data-f="speed" min="30" max="250" step="10"><output></output>':""}</div>
       <div class="line"><div class="field grow"><span>Animation in and out</span><select data-f="anim"><option value="style">The look's own</option><option value="slide">Slide</option><option value="wipe">Wipe</option><option value="rise">Rise</option><option value="drop">Drop</option><option value="zoom">Zoom</option><option value="fade">Fade</option></select></div>
       ${kind==="tk"?'<div class="field" style="width:140px"><span>Place</span><select data-f="pos"><option value="bottom">Bottom</option><option value="top">Top</option></select></div><div class="field grow"><span>Label (optional)</span><input data-f="label" placeholder="e.g. ANNOUNCEMENTS"></div>':
         '<div class="field"><span>Place</span><div class="line" style="margin:0;gap:8px"><div class="nmspot ovspot">'+[0,1,2,3,4,5,6,7,8].map(i=>`<button type="button" data-s="${i}"></button>`).join("")+'</div><button class="btn sm" data-a="spotdef" type="button">Usual place</button></div></div>'}</div>`;
+    box.querySelector(".pvfirst").onclick=()=>pvFirst(kind);box.querySelector(".pvsend").onclick=()=>pvSend(kind);pvUi();
     const grid=box.querySelector(".ovsgrid");
     OVS_THEMES.forEach((T,i)=>{const b=document.createElement("button");b.type="button";b.className="nmst";b.dataset.s=i;b.innerHTML='<canvas width="320" height="180"></canvas><span></span>';b.querySelector("span").textContent=(i+1)+" · "+T.n;
-      b.onclick=()=>{C.st=i;ovcSave();ovsUi(kind);};grid.appendChild(b);});
-    box.querySelectorAll("input[type=color]").forEach(inp=>inp.addEventListener("input",()=>{C.col[C.st]={...(C.col[C.st]||{}),[inp.dataset.c]:inp.value};ovcSave();ovsThumbs(kind);}));
-    box.querySelector('[data-a="colreset"]').onclick=()=>{delete C.col[C.st];ovcSave();ovsUi(kind);};
-    box.querySelectorAll("[data-f]").forEach(el=>{const f=el.dataset.f,ev=el.tagName==="SELECT"?"change":"input";el.addEventListener(ev,()=>{C[f]=el.type==="range"?+el.value:el.value;ovcSave();ovsUi(kind);});});
-    box.querySelectorAll(".ovspot button").forEach(b=>b.onclick=()=>{C.spot=+b.dataset.s;LAY[kind]={...LAY_DEF,...(LAY[kind]||{}),dx:0,dy:0};store.set("layout",LAY);ovcSave();ovsUi(kind);});
-    const sd=box.querySelector('[data-a="spotdef"]');if(sd)sd.onclick=()=>{C.spot=-1;LAY[kind]={...LAY_DEF,...(LAY[kind]||{}),dx:0,dy:0};store.set("layout",LAY);ovcSave();ovsUi(kind);};
+      b.onclick=()=>{const C=OVC[kind];C.st=i;ovcSave();ovsUi(kind);};grid.appendChild(b);});
+    box.querySelectorAll("input[type=color]").forEach(inp=>inp.addEventListener("input",()=>{const C=OVC[kind];C.col[C.st]={...(C.col[C.st]||{}),[inp.dataset.c]:inp.value};ovcSave();ovsThumbs(kind);}));
+    box.querySelector('[data-a="colreset"]').onclick=()=>{const C=OVC[kind];delete C.col[C.st];ovcSave();ovsUi(kind);};
+    box.querySelectorAll("[data-f]").forEach(el=>{const f=el.dataset.f,ev=el.tagName==="SELECT"?"change":"input";el.addEventListener(ev,()=>{const C=OVC[kind];C[f]=el.type==="range"?+el.value:el.value;ovcSave();ovsUi(kind);});});
+    box.querySelectorAll(".ovspot button").forEach(b=>b.onclick=()=>{const C=OVC[kind];C.spot=+b.dataset.s;LAY[kind]={...LAY_DEF,...(LAY[kind]||{}),dx:0,dy:0};store.set("layout",LAY);ovcSave();ovsUi(kind);});
+    const sd=box.querySelector('[data-a="spotdef"]');if(sd)sd.onclick=()=>{OVC[kind].spot=-1;LAY[kind]={...LAY_DEF,...(LAY[kind]||{}),dx:0,dy:0};store.set("layout",LAY);ovcSave();ovsUi(kind);};
   }
   const col=ovsCol(kind,C.st);box.querySelector(".cfor").textContent=OVS_THEMES[C.st].n;box.querySelectorAll("input[type=color]").forEach(i=>i.value=col[i.dataset.c]);
   box.querySelectorAll("[data-f]").forEach(el=>{const f=el.dataset.f;if(document.activeElement!==el)el.value=C[f];if(el.type==="range")setTxt(el.nextElementSibling,C[f]+"%");});
@@ -3108,7 +3117,7 @@ if(!NMS||!Array.isArray(NMS.list)){   // first run: the old preacher name and ti
 }
 NMS.size={n:74,r:30,s:34,...(NMS.size||{})};NMS.col=NMS.col||{};
 const NM={drawId:null,ptr:0,hideT:0,swapT:0,sel:null,imgs:new Map()};
-const nmSave=()=>{clearTimeout(nmSave.t);nmSave.t=setTimeout(()=>store.set("ministers",NMS),250);};
+const nmSave=()=>{clearTimeout(nmSave.t);nmSave.t=setTimeout(()=>store.set("ministers",typeof STAGE!=="undefined"&&STAGE.on?STAGE.nms:NMS),250);};
 const nmById=id=>NMS.list.find(m=>m.id===id);
 const nmStyleOf=m=>(m&&m.style)||NMS.style||1;
 const nmCol=st=>({acc:NM_STY[st].acc,bar:NM_STY[st].bar,txt:NM_STY[st].txt,...(NMS.col[st]||{})});
@@ -3240,6 +3249,7 @@ function onAirList(){
     if(on){clearTimeout(OA.gone.get(key));OA.gone.set(key,0);}
     else if(OA.gone.has(key)){if(!OA.gone.get(key))OA.gone.set(key,setTimeout(()=>{OA.gone.delete(key);},4000));}else return;
     out.push({k:key,t:g.name||"Graphic "+(i+1),on,f:()=>gfxToggle(i),extra:true});});}catch{}
+  for(const k of PV)out.push({k:"pv"+k,t:"Preview: "+({lt:"Now ministering",tp:"Topic",pt:"Points",tk:"Ticker",ly:"Lyrics"}[k]),on:true,pv:true,f:()=>pvSet(k,false)});
   if(live.state==="live"&&live.standby)out.push({k:"sb",t:"Standby picture (stream)",on:true,gold:true,f:()=>$("#btnStandby").click()});
   if($("#streamSrc").value!=="program"){const inp=byId(+$("#streamSrc").value);if(inp)out.push({k:"sf",t:"Stream shows: "+inp.name,on:true,gold:true,f:()=>sfSet("program")});}
   return out;
@@ -3247,7 +3257,7 @@ function onAirList(){
 function renderOnAir(){
   const box=$("#onAir");if(!box)return;const list=onAirList(),sig=list.map(x=>x.k+(x.on?1:0)+x.t).join("|");if(box._sig===sig)return;box._sig=sig;
   [...box.querySelectorAll(".oachip")].forEach(c=>c.remove());
-  for(const x of list){const b=document.createElement("button");b.type="button";b.className="oachip"+(x.on?" on":"")+(x.gold?" gold":"")+(x.extra&&!x.on?" gone":"");
+  for(const x of list){const b=document.createElement("button");b.type="button";b.className="oachip"+(x.on?" on":"")+(x.gold?" gold":"")+(x.pv?" pv":"")+(x.extra&&!x.on?" gone":"");
     b.innerHTML="<i></i><span></span>";b.querySelector("span").textContent=x.t;b.title=x.on?"On the program: click to take it off":"Off: click to show it";b.onclick=()=>{x.f();box._sig="";setTimeout(renderOnAir,30);};box.appendChild(b);}
 }
 setInterval(renderOnAir,250);   // a graphic switched off stays grey for 4 seconds, then leaves the list
@@ -3286,6 +3296,51 @@ setInterval(netTick,2000);setTimeout(netTick,1500);
   sp.addEventListener("dblclick",()=>{set(0);store.set("rSplit",0);});
   addEventListener("resize",()=>{const h=store.get("rSplit",0);if(h)set(h);});})();
 $("#btnSimShow").onclick=()=>{const r=$("#simRow");r.hidden=!r.hidden;$("#btnSimShow").classList.toggle("primary",!r.hidden);if(!r.hidden)$("#simText").focus();};
+/* Preview first: overlays and their looks can be tried on the Preview screen, then taken to the program */
+const PV=new Set();let ovPvwMode=false;
+const STAGE={on:false,ovc:null,nms:null};   // while looks are being tried, the program keeps these
+const clone=o=>JSON.parse(JSON.stringify(o));
+function liveLooks(fn){if(!STAGE.on)return fn();const a=OVC,b=NMS;OVC=STAGE.ovc;NMS=STAGE.nms;try{return fn();}finally{OVC=a;NMS=b;}}
+function stageStart(){if(STAGE.on)return;STAGE.ovc=OVC;STAGE.nms=NMS;OVC=clone(OVC);NMS=clone(NMS);STAGE.on=true;}
+function stageEnd(keep){if(!STAGE.on)return;if(keep){STAGE.ovc=OVC;STAGE.nms=NMS;}else{OVC=STAGE.ovc;NMS=STAGE.nms;}STAGE.on=false;store.set("ovStyles",OVC);store.set("ministers",NMS);
+  for(const k of ["tp","pt","tk"])ovsUi(k);if(typeof nmPanel==="function"&&!$('[data-ovp="minister"]').hidden)nmPanel();}
+function drawPreviewOverlays(ctx,W,H,t){
+  if(!PV.size)return;const keys=["lt","tp","pt","tk","ly"],keep={},bar=OV.bar,id=NM.drawId;
+  for(const k of keys){keep[k]=OV[k];OV[k]={...OV[k],on:PV.has(k),t:-1e9};}
+  OV.bar={...bar,on:false,t:-1e9};
+  if(PV.has("lt"))NM.drawId=(keep.lt.on&&nmById(id)?id:(NMS.list[NM.ptr]||NMS.list[0]||{}).id)||null;
+  PVPASS=true;try{drawOverlays(ctx,W,H,t);}catch(e){console.warn(e);}finally{PVPASS=false;for(const k of keys)OV[k]=keep[k];OV.bar=bar;NM.drawId=id;}
+}
+// the Preview screen is under the open panel, so the panel shows a copy of it while looks are tried
+let pvMirT=0;function pvMirror(){cancelAnimationFrame(pvMirT);const ms=$$(".pvmirror").filter(m=>!m.hidden&&!m.closest("[hidden]"));if(!ms.length)return;
+  for(const m of ms){const c=m.querySelector("canvas");c.getContext("2d").drawImage(pvw,0,0,c.width,c.height);}pvMirT=requestAnimationFrame(pvMirror);}
+function pvSet(k,on){if(on)PV.add(k);else PV.delete(k);pvUi();}
+function pvUi(){
+  const map={lt:"#btnLT",tp:"#btnTP",pt:"#btnPT",tk:"#btnTK",ly:"#btnLY"};for(const [k,sel] of Object.entries(map))$(sel)?.classList.toggle("pvw",PV.has(k));
+  $("#btnOvPvw").classList.toggle("green",ovPvwMode);$("#btnOvPvw").setAttribute("aria-pressed",String(ovPvwMode));
+  $("#btnOvTake").hidden=!(PV.size||STAGE.on);$("#btnOvTake").classList.toggle("primary",!!(PV.size||STAGE.on));
+  $$(".pvfirst").forEach(b=>{const k=b.dataset.k;b.classList.toggle("green",STAGE.on&&PV.has(k));b.textContent=STAGE.on&&PV.has(k)?"👁 On Preview: click to stop":"👁 Try on Preview first";});
+  $$(".pvsend").forEach(b=>b.hidden=!(STAGE.on&&PV.has(b.dataset.k)));
+  $$(".pvmirror").forEach(m=>m.hidden=!(STAGE.on&&PV.has(m.dataset.k)));pvMirror();
+  const box=$("#onAir");if(box)box._sig="";
+}
+// Take: everything on Preview goes to the program, with the looks being tried
+function pvTake(){
+  const ks=[...PV];if(STAGE.on)stageEnd(true);
+  for(const k of ks){if(k==="lt"){if(!OV.lt.on)nmToggle();}else if(!OV[k].on)toggleOv(k);}
+  PV.clear();pvUi();toast(ks.length?"Sent to the program.":"The new looks are now on the program.",2200);
+}
+$("#btnOvPvw").onclick=()=>{ovPvwMode=!ovPvwMode;if(!ovPvwMode&&!STAGE.on){PV.clear();}pvUi();toast(ovPvwMode?"Preview first is on: the overlay buttons now put overlays on the Preview screen. Press Take to send them to the program.":"Overlay buttons go straight to the program again.",4000);};
+$("#btnOvTake").onclick=pvTake;
+// the overlay buttons: in Preview-first mode they put the overlay on Preview instead
+setTimeout(()=>{for(const [k,sel] of Object.entries({lt:"#btnLT",tp:"#btnTP",pt:"#btnPT",tk:"#btnTK",ly:"#btnLY"})){const b=$(sel),orig=b.onclick;
+  b.onclick=e=>{if(!ovPvwMode){orig&&orig.call(b,e);return;}if(k==="ly"&&!curLyric()){toast("Load a song first.");return;}if(k==="lt"&&!NMS.list.length){orig&&orig.call(b,e);return;}pvSet(k,!PV.has(k));};}},0);
+// in the Look editors: try a look on Preview, then send it
+function pvFirst(k){
+  if(STAGE.on&&PV.has(k)){PV.delete(k);if(!PV.size){stageEnd(false);toast("Stopped trying looks; the program kept its look.",3000);}pvUi();return;}
+  stageStart();PV.add(k);pvUi();toast("Look changes now show only on the Preview screen. Press “Send to program” when you are happy.",4500);
+}
+function pvSend(k){stageEnd(true);if(k==="lt"){if(!OV.lt.on)nmToggle();}else if(!OV[k].on)toggleOv(k);PV.delete(k);pvUi();toast("Sent to the program.",2000);}
 function nmTab(){$('.subtabs [data-ov="minister"]')?.click();}
 /* the panel */
 function nmRenderList(){
@@ -3337,6 +3392,7 @@ function nmFontsUi(){
   }
 }
 function nmPanel(){nmRenderList();nmFontsUi();nmPosUi();nmColUi();$("#nmAnim").value=NMS.anim;$("#nmHideAfter").value=String(NMS.hide);$("#nmProj").checked=!!NMS.proj;}
+$$('.pvfirst[data-k="lt"]').forEach(b=>b.onclick=()=>pvFirst("lt"));$$('.pvsend[data-k="lt"]').forEach(b=>b.onclick=()=>pvSend("lt"));setTimeout(pvUi,0);
 $("#nmAdd").onclick=()=>{const m={id:"m"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:"",role:"Now ministering",sub:"",style:0};NMS.list.push(m);nmSave();nmEdit(m.id);};
 $("#nmPrev").onclick=()=>nmStep(-1);$("#nmNextB").onclick=()=>nmStep(1);$("#nmHideB").onclick=()=>nmHide();
 $("#nmName").oninput=()=>nmUpd({name:$("#nmName").value});$("#nmSub").oninput=()=>nmUpd({sub:$("#nmSub").value});
@@ -3503,10 +3559,10 @@ let frame=0;
 const PERF={n:0,ms:0,last:performance.now(),fps:0};
 function render(){
   const t0=performance.now(),t=now();frame++;
-  drawProgramBase(t);drawOverlays(pgx,pgm.width,pgm.height,t);
+  drawProgramBase(t);liveLooks(()=>drawOverlays(pgx,pgm.width,pgm.height,t));
   if(layEdit)drawGuides();
-  drawInput(pvx,byId(previewId),640,360,t);
-  if(projNeedsDraw(t)){drawProjector(t);if(NMS.proj&&NM.drawId&&(OV.lt.on||now()-OV.lt.t<NM_DUR))nmDraw(pjx,1920,1080);}
+  drawInput(pvx,byId(previewId),640,360,t);drawPreviewOverlays(pvx,640,360,t);
+  if(projNeedsDraw(t))liveLooks(()=>{drawProjector(t);if(NMS.proj&&NM.drawId&&(OV.lt.on||now()-OV.lt.t<NM_DUR))nmDraw(pjx,1920,1080);});
   if(frame%2===0&&(listen.on||LM.state!=="Not listening"))drawListenMeter();
   tmTick();if(frame%5===0)tmRender();
   const stgShown=!$("#drawer").hidden&&drawerKey==="timer";
@@ -4440,6 +4496,7 @@ setBars();try{new ResizeObserver(setBars).observe($("#topbar"));new ResizeObserv
 /* add-input pop-up */
 $("#btnAddInput").onclick=e=>{e.stopPropagation();openAddInput();};
 $("#railAdd").onclick=()=>{closeDrawer();openAddInput();};
+$("#btnAddIn2").onclick=()=>{closeDrawer();openAddInput();};
 $("#addPop").addEventListener("click",()=>{$("#addPop").hidden=true;$("#btnAddInput").setAttribute("aria-expanded","false");});
 document.addEventListener("click",e=>{if(!e.target.closest(".addwrap")&&!$("#addPop").hidden){$("#addPop").hidden=true;$("#btnAddInput").setAttribute("aria-expanded","false");}});
 
@@ -5214,7 +5271,7 @@ $("#keyImport").onclick=()=>$("#keyFile").click();
 $("#keyFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;try{const j=JSON.parse(await f.text()),k=j.keys||j;if(typeof k!=="object")throw new Error("not a keys file");
   const ok={};for(const [id,v] of Object.entries(k))if(KEY_ACTIONS.some(a=>a[0]===id)&&Array.isArray(v))ok[id]=v.filter(x=>typeof x==="string").slice(0,2);KEYMAP=ok;keySave();toast("Keys imported.",2500);}catch(err){toast("Import failed: "+err.message,4000);}};
 keyBuild();
-window.TRMWO_DEBUG={get NMS(){return NMS;},NM,OV,nmById,closeDrawer,OVC,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
+window.TRMWO_DEBUG={get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
 
 
 /* ---------- templates ---------- */
