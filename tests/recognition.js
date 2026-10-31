@@ -43,6 +43,10 @@ const Q=[
  ["for i know the plans i have for you declares the lord plans to prosper you and not to harm you","Jeremiah 29:11"],
  ["rejoice evermore pray without ceasing","1 Thessalonians 5:17"],
  ["the lord is my shepherd i shall not want he maketh me to lie down in green pastures he leadeth me beside the still waters","Psalms 23:1-2"],
+ ["now turn to romans chapter eight verse twenty eight for god so loved the world","John 3:16"],
+ ["and he said the steadfast love of the lord never ceases","" ],
+ ["i want to thank god for his goodness and his mercy over our lives","" ],
+ ["let us all stand to our feet and lift up holy hands to the lord","" ],
  ["we thank god for this morning and we are going to pray now","" ],
  ["the choir will now come and minister a song to us","" ],
  ["turn to your neighbour and tell them god is good all the time","" ],
@@ -61,6 +65,9 @@ const R=[
  ["the book of genesis chapter one verse one","Genesis 1:1"],
  ["second timothy three sixteen","2 Timothy 3:16"],
  ["matthew six thirty three","Matthew 6:33"],
+ ["please turn with me to jog chapter free verse sixteen","John 3:16"],
+ ["rooms chapter eight verse one","Romans 8:1"],
+ ["sam chapter twenty three","Psalms 23"],
 ];
 Index.build(books,()=>{
   let ok=0,tq=0;
