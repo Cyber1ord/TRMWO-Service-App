@@ -20,6 +20,14 @@ jobs:
           bash scripts/get-bible-data.sh browser/data
       - name: Quoted verses (full KJV)
         run: node tests/quotes.js browser/index.html browser/data/kjv.json
+      - name: Online lyrics search (through the helper)
+        run: |
+          (cd browser && node stream-helper.js > ../helper.log 2>&1 &) ; sleep 2
+          for q in "amazing grace" "way maker" "how great is our god"; do
+            r=$(curl -s "http://127.0.0.1:8090/lyrics-search?q=$(echo $q | sed 's/ /%20/g')")
+            echo "::notice title=lyrics::$q → $(echo "$r" | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{const a=JSON.parse(d||"[]");console.log(a.length+" results; first: "+(a[0]?a[0].title+" – "+a[0].artist+" ("+a[0].lyrics.split("\n").length+" lines)":"none"))})')"
+          done
+          pkill -f stream-helper.js || true
       - name: Make a test recording
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng >/dev/null

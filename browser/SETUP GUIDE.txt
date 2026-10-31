@@ -91,6 +91,12 @@ SONG LYRICS (CHOIR MINISTRATION)
    Use the arrow keys up and down (or the ▲ ▼ buttons) to move line by line.
 5. "Lines on screen" sets how many lines show at once.
 6. Export songs to a file to keep a backup or copy them to another computer.
+7. Quick search: the "Search songs…" box on the On air card finds a saved
+   song by title, choir or words; press Enter (or click) to load it.
+8. Find lyrics online: Lyrics panel → "Find lyrics online", type the song
+   title (and singer), Search online, View to check, Save to keep it on
+   this computer for good. Needs internet. Showing lyrics in church
+   usually needs a licence such as CCLI.
 
 THE SCREEN
 ----------
@@ -157,7 +163,7 @@ GRAPHICS (LOGO, FRAMES, QR CODES)
 
 ADDING INPUTS (INPUT SELECT, LIKE VMIX)
 ---------------------------------------
-Press "+ Add input" above the inputs. Pick the kind on the left:
+Press "Add input" at the top of the left menu. Pick the kind on the left:
   Video ............ one or more video files (repeat on or off)
   List ............. several videos played one after another as one input
   Camera ........... USB cameras and HDMI capture cards (⚙ for settings)
@@ -269,7 +275,8 @@ shows several inputs together:
   Side by side ......... two halves, or two 16:9 boxes
   Big + 2, Three across, Four (2 × 2)
 Choose which input goes in each box, the corner and size of the small
-picture, "Fill each box" (trims the edges) or "Show the whole picture",
+picture (10–70%) and move it left/right and up/down with the sliders
+(other layouts have "Size of the boxes"), "Fill each box" (trims the edges) or "Show the whole picture",
 the space between the boxes, a background colour and a thin border.
 The preview at the bottom of the window shows the result live.
 The new input goes on Preview: press Cut or Auto like any other input.

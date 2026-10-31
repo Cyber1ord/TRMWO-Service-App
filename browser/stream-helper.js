@@ -17,7 +17,7 @@
  *   window is closed. Only one copy runs at a time.
  */
 "use strict";
-const http = require("http");
+const http = require("http"), https = require("https");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
@@ -48,6 +48,21 @@ const server = http.createServer((req, res) => {
   if (p === "/") p = "/index.html";
   if (p === "/alive") { lastAlive = Date.now(); res.writeHead(204, { "cache-control": "no-store" }); return res.end(); }
   if (p === "/health") { res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ ok: true, app: "trmwo", root: ROOT, ips: lanIps().map(x => x.address || x).slice(0, 3), speech: fs.existsSync(path.join(ROOT, "speech", "model-en.tar.gz")), ffmpeg: FFMPEG, live: !!session, desktop: DESKTOP, aliveAgo: lastAlive ? Date.now() - lastAlive : null, hw: hwEncoder === undefined ? "checking" : hwEncoder ? HW_NAMES[hwEncoder] : "" })); }
+  // lyrics search for the Lyrics panel (LRCLIB, a free online lyrics library); done here so the browser isn't blocked
+  if (p === "/lyrics-search") {
+    const q = String(new URL(req.url, "http://x").searchParams.get("q") || "").slice(0, 200);
+    if (!q.trim()) { res.writeHead(400); return res.end("[]"); }
+    const r2 = https.get({ host: "lrclib.net", path: "/api/search?q=" + encodeURIComponent(q), headers: { "user-agent": "TRMWO Service App (church presentation software)" }, timeout: 12000 }, rs => {
+      let d = ""; rs.setEncoding("utf8"); rs.on("data", c => { d += c; if (d.length > 8e6) rs.destroy(); });
+      rs.on("end", () => {
+        let out = []; try { out = JSON.parse(d).slice(0, 20).map(x => ({ title: x.trackName || x.name || "", artist: x.artistName || "", album: x.albumName || "", lyrics: x.plainLyrics || "" })); } catch {}
+        res.writeHead(rs.statusCode === 200 ? 200 : 502, { "content-type": "application/json", "cache-control": "no-store" }); res.end(JSON.stringify(out));
+      });
+    });
+    r2.on("timeout", () => r2.destroy(new Error("timeout")));
+    r2.on("error", () => { if (!res.headersSent) { res.writeHead(502, { "content-type": "application/json" }); res.end("[]"); } });
+    return;
+  }
   // another copy of the app (for example a newer install) asks this one to step aside; the custom header keeps web pages from doing it
   if (p === "/quit" && req.method === "POST" && req.headers["x-trmwo"] === "quit") {
     res.writeHead(session ? 409 : 204); res.end();

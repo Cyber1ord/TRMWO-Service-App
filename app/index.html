@@ -501,6 +501,15 @@ dialog.addsel{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 40px)}
   .app>.col:last-child .rellist{flex:1;max-height:none;min-height:50px}
 }
 .reltabs .relclr{margin-left:6px;padding:2px 8px;font-size:11px}
+
+.lyrow{position:relative}
+.lyq{position:relative;flex:0 1 220px;min-width:140px}
+.lyq .inp{width:100%;height:100%;min-height:36px}
+.lyqres{position:absolute;left:0;right:0;bottom:calc(100% + 4px);z-index:30;background:var(--panel-2);border:1px solid var(--line-2);border-radius:8px;box-shadow:0 12px 30px #000a;max-height:260px;overflow:auto;padding:4px}
+.lyqres button{display:block;width:100%;text-align:left;background:none;border:0;border-radius:5px;color:var(--fg);padding:6px 8px;font-size:13px}
+.lyqres button small{display:block;color:var(--muted);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lyqres button:hover,.lyqres button.sel{background:#2a3442}
+.lyonitem pre{grid-column:1/-1;white-space:pre-wrap;font:12.5px/1.45 var(--ui);color:var(--muted);max-height:180px;overflow:auto;margin:4px 0 0;background:#06080b;border-radius:6px;padding:6px 8px}
 </style>
 <script>
 /* If this browser is too old for the app, say so plainly instead of showing buttons that do nothing. */
@@ -534,6 +543,7 @@ dialog.addsel{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 40px)}
 
 <div class="shell">
 <nav class="rail" id="rail" aria-label="Setup">
+  <button type="button" id="railAdd" title="Add an input: camera, video, pictures, audio, title…"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/></svg><span>Add input</span></button>
   <button type="button" data-open="overlays" aria-expanded="false" title="Overlays"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5-10-5z"/><path d="m2 13 10 5 10-5"/><path d="m2 17.5 10 5 10-5" opacity=".5"/></svg><span>Overlays</span></button>
   <button type="button" data-open="graphics" aria-expanded="false" title="Graphics: logo, frames and other images"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg><span>Graphics</span></button>
   <button type="button" data-open="lyrics" aria-expanded="false" title="Lyrics"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span>Lyrics</span></button>
@@ -639,6 +649,10 @@ Finish what God started in you</textarea></div>
     <div class="pb">
       <div class="line"><input class="inp grow" id="lySearch" placeholder="Search by title, choir or words" aria-label="Search songs"><button class="btn primary sm" id="lyNew">+ New song</button></div>
       <div class="list" id="lyList"></div>
+      <div class="sub">Find lyrics online</div>
+      <div class="line"><input class="inp grow" id="lyOnQ" placeholder="Song title (and singer, if you know it)" aria-label="Search lyrics online"><button class="btn sm" id="lyOnGo" type="button">Search online</button></div>
+      <div class="list" id="lyOnList"></div>
+      <div class="hint">Searches LRCLIB, a free online lyrics library (needs internet). Press Save and the song is kept on this computer, so it works offline next time. Showing song lyrics in church usually needs a licence such as CCLI.</div>
       <div id="lyEditor" class="editor" hidden>
         <div class="line"><div class="field grow"><span>Song title</span><input id="lyTitle"></div><div class="field grow"><span>Choir / ministers</span><input id="lyBy" placeholder="e.g. TRMWO Mass Choir"></div></div>
         <div class="field"><span>Lyrics. Leave a blank line between verses. A line like [Chorus] or Verse 2 becomes a label.</span><textarea id="lyText" rows="10" spellcheck="false"></textarea></div>
@@ -810,7 +824,7 @@ Finish what God started in you</textarea></div>
 
     <section class="panel">
       <div class="ph">Inputs <span class="tm" id="inCount"></span><span class="spacer"></span><button class="btn sm" id="inFold" type="button" title="Show all inputs small or large">Collapse all</button>
-        <div class="addwrap"><button class="btn sm" id="btnAddInput" type="button" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Add input</button>
+        <div class="addwrap"><button class="btn sm" id="btnAddInput" type="button" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Add input</button>
           <div class="addpop" id="addPop" hidden>
             <button class="btn sm" id="addCam">Camera</button>
             <button class="btn sm" id="addScreen">Screen or window</button>
@@ -841,6 +855,7 @@ Finish what God started in you</textarea></div>
       <div class="lyrow">
         <div class="grp"><button class="btn" id="btnLY" type="button" aria-pressed="false">Lyrics <kbd>Y</kbd></button><button class="btn sm" id="lyPrev" aria-label="Previous lyric">▲</button><span class="tm" id="lyPos"></span><button class="btn sm" id="lyNext" aria-label="Next lyric">▼</button></div>
         <button class="lynow" id="lyNow" type="button" data-open="lyrics"><b>No song loaded</b><span>Open Lyrics to pick a song</span></button>
+        <div class="lyq"><input class="inp" id="lyQuick" placeholder="🔍 Search songs…" aria-label="Search saved songs" autocomplete="off"><div class="lyqres" id="lyQuickRes" hidden></div></div>
       </div>
       <div class="gfxrow">
         <span class="gfxlbl">Graphics</span>
@@ -1008,7 +1023,14 @@ Finish what God started in you</textarea></div>
     <div class="mvslots" id="mvSlots"></div>
     <div class="line wrap" id="mvPipOpts">
       <label class="field" style="flex:1"><span>Small picture position</span><select class="inp" id="mvPos"><option value="br">Bottom right</option><option value="bl">Bottom left</option><option value="tr">Top right</option><option value="tl">Top left</option></select></label>
-      <label class="field" style="flex:1"><span>Small picture size <output id="mvSizeV">30%</output></span><input type="range" id="mvSize" min="15" max="50" value="30"></label>
+      <label class="field" style="flex:1"><span>Small picture size <output id="mvSizeV">30%</output></span><input type="range" id="mvSize" min="10" max="70" value="30"></label>
+    </div>
+    <div class="line wrap" id="mvPipMove">
+      <label class="field" style="flex:1"><span>Move left / right <output id="mvOxV">0</output></span><input type="range" id="mvOx" min="-50" max="50" value="0"></label>
+      <label class="field" style="flex:1"><span>Move up / down <output id="mvOyV">0</output></span><input type="range" id="mvOy" min="-50" max="50" value="0"></label>
+    </div>
+    <div class="line wrap" id="mvScaleRow">
+      <label class="field" style="flex:1"><span>Size of the boxes <output id="mvScaleV">100%</output></span><input type="range" id="mvScale" min="40" max="100" value="100"></label>
     </div>
     <div class="line wrap">
       <label class="field" style="flex:1"><span>Pictures</span><select class="inp" id="mvFit"><option value="cover">Fill each box (trim the edges)</option><option value="contain">Show the whole picture</option></select></label>
@@ -1922,6 +1944,47 @@ function renderAddPane(){
   }
 }
 
+
+/* ---------- quick song search (On air card) ---------- */
+{const q=$("#lyQuick"),box=$("#lyQuickRes");let sel=0,list=[];
+ const render=()=>{const t=q.value.trim();if(!t){box.hidden=true;return;}
+   list=songs.map(s=>[s,songMatches(s,t)]).filter(([,m])=>m).sort((a,b)=>b[1]-a[1]||a[0].title.localeCompare(b[0].title)).slice(0,8).map(([s])=>s);
+   box.innerHTML="";sel=Math.min(sel,Math.max(0,list.length-1));
+   list.forEach((s,i)=>{const b=document.createElement("button");b.type="button";b.className=i===sel?"sel":"";b.innerHTML="<b></b><small></small>";b.firstChild.textContent=s.title;b.lastChild.textContent=(s.by?s.by+" · ":"")+((s.lyrics.split("\n").find(l=>l.trim()&&!SECTION_RE.test(l.trim()))||"").trim());b.onmousedown=e=>{e.preventDefault();pick(s);};box.appendChild(b);});
+   const on=document.createElement("button");on.type="button";on.innerHTML=`<b>🌐 Search online for “${t.replace(/[<&]/g,"")}”</b><small>Find the lyrics on the internet and save them</small>`;on.onmousedown=e=>{e.preventDefault();q.blur();openDrawer("lyrics");$("#lyOnQ").value=t;lyOnline();};box.appendChild(on);
+   box.hidden=false;};
+ const pick=s=>{loadSong(s.id);q.value="";box.hidden=true;q.blur();};
+ q.addEventListener("input",()=>{sel=0;render();});
+ q.addEventListener("focus",render);q.addEventListener("blur",()=>setTimeout(()=>box.hidden=true,150));
+ q.addEventListener("keydown",e=>{if(e.key==="ArrowDown"){sel=Math.min(list.length-1,sel+1);render();e.preventDefault();}else if(e.key==="ArrowUp"){sel=Math.max(0,sel-1);render();e.preventDefault();}
+   else if(e.key==="Enter"){if(list[sel])pick(list[sel]);e.preventDefault();}else if(e.key==="Escape"){q.value="";box.hidden=true;q.blur();}e.stopPropagation();});}
+
+/* ---------- lyrics online (LRCLIB), through the built-in helper ---------- */
+async function lyOnline(){
+  const t=$("#lyOnQ").value.trim(),box=$("#lyOnList");if(!t)return;
+  box.innerHTML='<div class="hint">Searching…</div>';
+  let res=null;
+  try{const r=await fetch("/lyrics-search?q="+encodeURIComponent(t),{cache:"no-store"});if(r.ok)res=await r.json();}catch{}
+  if(!res){try{const r=await fetch("https://lrclib.net/api/search?q="+encodeURIComponent(t));if(r.ok)res=(await r.json()).map(x=>({title:x.trackName,artist:x.artistName,album:x.albumName,lyrics:x.plainLyrics||""}));}catch{}}
+  if(!res){box.innerHTML='<div class="hint">Couldn\'t reach the lyrics library. Check the internet connection and try again.</div>';return;}
+  res=res.filter(x=>x.lyrics&&x.lyrics.trim());
+  box.innerHTML=res.length?"":`<div class="hint">No lyrics found for “${t.replace(/[<&]/g,"")}”. Try fewer words, or add the singer's name.</div>`;
+  res.slice(0,12).forEach(x=>{
+    const el=document.createElement("div");el.className="item lyonitem";
+    el.innerHTML='<div class="r"></div><div class="b"><button class="btn sm" data-a="v">View</button><button class="btn sm primary" data-a="s">Save</button></div><div class="t"></div>';
+    el.querySelector(".r").textContent=x.title;el.querySelector(".t").textContent=[x.artist,x.album].filter(Boolean).join(" · ")+" — "+(x.lyrics.split("\n").find(l=>l.trim())||"");
+    el.querySelector('[data-a="v"]').onclick=()=>{let pre=el.querySelector("pre");if(pre){pre.remove();return;}pre=document.createElement("pre");pre.textContent=x.lyrics;el.appendChild(pre);};
+    el.querySelector('[data-a="s"]').onclick=e=>{
+      const id="s"+Date.now().toString(36);
+      const lyrics=x.lyrics.replace(/\r/g,"").replace(/\n{3,}/g,"\n\n").trim();
+      songs.push({id,title:x.title||t,by:x.artist||"",lyrics,updated:Date.now()});saveSongs();renderLyrics();
+      e.target.textContent="Saved ✓";e.target.disabled=true;toast(`“${x.title}” is saved on this computer. Press Load to use it.`,3000);
+    };
+    box.appendChild(el);
+  });
+}
+$("#lyOnGo").onclick=lyOnline;$("#lyOnQ").addEventListener("keydown",e=>{if(e.key==="Enter")lyOnline();e.stopPropagation();});
+
 /* ---------- picture orientation per input (remembered by input name) ---------- */
 const ORIENTS={normal:["Direct","As the camera sees it","F"],mirror:["Mirror","Swap left and right","F"],flip:["Upside down","Turn top to bottom","F"],rot180:["Rotate 180°","Upside down and swapped","F"]};
 const ORIENT_CSS={normal:"",mirror:"scaleX(-1)",flip:"scaleY(-1)",rot180:"scale(-1,-1)"};
@@ -2020,11 +2083,14 @@ function mvRender(){
     const sel=f.querySelector("select");sel.innerHTML='<option value="">(empty)</option>'+src.map(i=>`<option value="${i.id}">${inputs.indexOf(i)+1}. ${i.name.replace(/[<&]/g,"")}</option>`).join("");
     sel.value=d.slots[k]!=null&&src.some(i=>i.id===d.slots[k])?String(d.slots[k]):"";sel.onchange=()=>{d.slots[k]=sel.value?+sel.value:null;};box.appendChild(f);
   }
-  $("#mvPipOpts").hidden=!d.layout.startsWith("pip");
+  $("#mvPipOpts").hidden=!d.layout.startsWith("pip");$("#mvPipMove").hidden=!d.layout.startsWith("pip");$("#mvScaleRow").hidden=d.layout.startsWith("pip");
+  $("#mvOx").value=d.ox||0;$("#mvOxV").textContent=d.ox||0;$("#mvOy").value=d.oy||0;$("#mvOyV").textContent=d.oy||0;$("#mvScale").value=d.scale||100;$("#mvScaleV").textContent=(d.scale||100)+"%";
   $("#mvPos").value=d.pos;$("#mvSize").value=d.size;$("#mvSizeV").textContent=d.size+"%";$("#mvFit").value=d.fit;$("#mvGap").value=String(d.gap);$("#mvBorder").checked=d.border;$("#mvBg").value=d.bg;
 }
+let mvOrig=null,mvSaved=false;
+$("#dlgMulti").addEventListener("close",()=>{if(mvEdit&&!mvSaved&&mvOrig){mvEdit.mv=mvOrig;mvEdit._drawn=0;}});   // Cancel puts it back
 function openMulti(inp){
-  mvEdit=inp||null;
+  mvEdit=inp||null;mvOrig=inp?JSON.parse(JSON.stringify(inp.mv)):null;mvSaved=false;
   if(inp){mvDraft=JSON.parse(JSON.stringify(inp.mv));$("#mvName").value=inp.name;$("#mvTitle").textContent="Edit "+inp.name;$("#mvOk").textContent="Save";}
   else{mvDraft=mvDefault();const src=mvSources().filter(i=>i.type==="camera"||i.type==="video"||i.type==="screen"||i.type==="image");const pool=src.length?src:mvSources();
     mvDraft.slots=pool.slice(0,4).map(i=>i.id);
@@ -2034,7 +2100,13 @@ function openMulti(inp){
   const loop=()=>{if(!$("#dlgMulti").open)return;drawMulti(x,mvDraft,c.width,c.height,now());mvRaf=requestAnimationFrame(loop);};loop();
 }
 $("#mvPos").onchange=e=>{mvDraft.pos=e.target.value;};
-$("#mvSize").oninput=e=>{mvDraft.size=+e.target.value;$("#mvSizeV").textContent=e.target.value+"%";};
+$("#mvSize").oninput=e=>{mvDraft.size=+e.target.value;$("#mvSizeV").textContent=e.target.value+"%";mvLive();};
+$("#mvOx").oninput=e=>{mvDraft.ox=+e.target.value;$("#mvOxV").textContent=e.target.value;mvLive();};
+$("#mvOy").oninput=e=>{mvDraft.oy=+e.target.value;$("#mvOyV").textContent=e.target.value;mvLive();};
+$("#mvScale").oninput=e=>{mvDraft.scale=+e.target.value;$("#mvScaleV").textContent=e.target.value+"%";mvLive();};
+// while changing an input that is already in use, the program follows the sliders live
+function mvLive(){if(mvEdit){mvEdit.mv={...mvDraft,slots:mvDraft.slots.slice()};mvEdit._drawn=0;}}
+["#mvPos","#mvFit","#mvGap","#mvBorder","#mvBg"].forEach(id=>$(id).addEventListener("input",()=>setTimeout(mvLive,0)));
 $("#mvFit").onchange=e=>{mvDraft.fit=e.target.value;};
 $("#mvGap").onchange=e=>{mvDraft.gap=+e.target.value;};
 $("#mvBorder").onchange=e=>{mvDraft.border=e.target.checked;};
@@ -2044,7 +2116,7 @@ $("#mvOk").onclick=()=>{
   const name=($("#mvName").value.trim()||"Multi-view").slice(0,28);mvDraft.slots=mvDraft.slots.slice(0,MV_LAYOUTS[mvDraft.layout].n);
   if(mvEdit){mvEdit.mv=mvDraft;mvEdit.name=name;mvEdit._drawn=0;renderInputs();updateAudioRouting();}
   else{const inp=addInput({type:"multi",name});inp.mv=mvDraft;setPreview(inp.id);toast(`“${name}” is on preview. Press Cut or Auto to put it on the program.`,3000);}
-  store.set("mvLast",mvDraft);$("#dlgMulti").close();
+  store.set("mvLast",mvDraft);mvSaved=true;$("#dlgMulti").close();
 };
 
 
@@ -2117,14 +2189,19 @@ function mvRects(mv,W,H){
   const g=(+mv.gap||0)*W/1920,L=mv.layout,out=[];
   if(L==="pip"||L==="pip2"){
     out.push({x:0,y:0,w:W,h:H,full:true});
-    const sc=(+mv.size||30)/100,w=W*sc,h=H*sc,m=W*.03,right=mv.pos!=="tl"&&mv.pos!=="bl",x=right?W-w-m:m;
-    if(L==="pip"){const y=mv.pos==="tl"||mv.pos==="tr"?m:H-h-m;out.push({x,y,w,h});}
-    else{const gg=Math.max(g,m/2);out.push({x,y:H/2-h-gg/2,w,h},{x,y:H/2+gg/2,w,h});}
+    const sc=(+mv.size||30)/100,w=W*sc,h=H*sc,m=W*.03,right=mv.pos!=="tl"&&mv.pos!=="bl";
+    // move the small pictures with the sliders (−50…50 = across the free space), kept on the screen
+    const ox=(+mv.ox||0)/50*(W-w-2*m)*.5,oy=(+mv.oy||0)/50*(H-h-2*m)*.5,cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+    const x=cl((right?W-w-m:m)+ox,0,W-w);
+    if(L==="pip"){const y=cl((mv.pos==="tl"||mv.pos==="tr"?m:H-h-m)+oy,0,H-h);out.push({x,y,w,h});}
+    else{const gg=Math.max(g,m/2);out.push({x,y:cl(H/2-h-gg/2+oy,0,H-h*2-gg),w,h},{x,y:cl(H/2+gg/2+oy,h+gg,H-h),w,h});}
   }else if(L==="sbs"){const w=(W-g)/2;out.push({x:0,y:0,w,h:H},{x:w+g,y:0,w,h:H});}
   else if(L==="sbs169"){const w=(W-3*Math.max(g,W*.012))/2,gg=(W-2*w)/3,h=w*9/16,y=(H-h)/2;out.push({x:gg,y,w,h},{x:2*gg+w,y,w,h});}
   else if(L==="three"){const w=(W-2*g)/3;for(let i=0;i<3;i++)out.push({x:i*(w+g),y:0,w,h:H});}
   else if(L==="main2"){const bw=(W-g)*2/3,sw=W-bw-g,sh=(H-g)/2;out.push({x:0,y:0,w:bw,h:H},{x:bw+g,y:0,w:sw,h:sh},{x:bw+g,y:sh+g,w:sw,h:sh});}
   else{const w=(W-g)/2,h=(H-g)/2;out.push({x:0,y:0,w,h},{x:w+g,y:0,w,h},{x:0,y:h+g,w,h},{x:w+g,y:h+g,w,h});}
+  // "size of the boxes": shrink every box around its centre (side by side, grids)
+  const k=(+mv.scale||100)/100;if(k<1&&!L.startsWith("pip"))for(const r of out){if(r.full)continue;const cx=r.x+r.w/2,cy=r.y+r.h/2;r.w*=k;r.h*=k;r.x=cx-r.w/2;r.y=cy-r.h/2;}
   return out;
 }
 function drawMulti(ctx,mv,W,H,t){
@@ -3437,6 +3514,7 @@ setBars();try{new ResizeObserver(setBars).observe($("#topbar"));new ResizeObserv
 
 /* add-input pop-up */
 $("#btnAddInput").onclick=e=>{e.stopPropagation();openAddInput();};
+$("#railAdd").onclick=()=>{closeDrawer();openAddInput();};
 $("#addPop").addEventListener("click",()=>{$("#addPop").hidden=true;$("#btnAddInput").setAttribute("aria-expanded","false");});
 document.addEventListener("click",e=>{if(!e.target.closest(".addwrap")&&!$("#addPop").hidden){$("#addPop").hidden=true;$("#btnAddInput").setAttribute("aria-expanded","false");}});
 
