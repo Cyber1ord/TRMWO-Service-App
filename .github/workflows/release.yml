@@ -15,39 +15,46 @@ permissions:
   contents: write
 
 jobs:
+  # the release starts as a hidden draft; each build adds its file straight to it (no temporary storage needed)
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Start a draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete "v${{ inputs.version }}" --yes --repo "${{ github.repository }}" 2>/dev/null || true
+          gh release create "v${{ inputs.version }}" --draft --target "${{ github.sha }}" --title "TRMWO Service App ${{ inputs.version }}" --notes "Building…" --repo "${{ github.repository }}"
   windows:
+    needs: prepare
     uses: ./.github/workflows/build-windows.yml
+    secrets: inherit
     with:
       version: ${{ inputs.version }}
+      upload_to: v${{ inputs.version }}
   mac:
+    needs: prepare
     uses: ./.github/workflows/build-mac.yml
+    secrets: inherit
     with:
       version: ${{ inputs.version }}
+      upload_to: v${{ inputs.version }}
   browser:
+    needs: prepare
     uses: ./.github/workflows/build-browser.yml
+    secrets: inherit
     with:
       version: ${{ inputs.version }}
+      upload_to: v${{ inputs.version }}
 
   publish:
     needs: [windows, mac, browser]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: dist
-          merge-multiple: true
-
-      - name: List the files
-        run: ls -la dist
-
-      - name: Publish the Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v${{ inputs.version }}
-          target_commitish: ${{ github.sha }}
-          name: TRMWO Service App ${{ inputs.version }}
-          make_latest: true
-          body: |
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NOTES: |
             **Which file do I need?**
             - **Windows 10/11 PC:** `TRMWO-Service-App-Setup-${{ inputs.version }}.exe`. Run it; if "Windows protected your PC" appears, click *More info* → *Run anyway*.
             - **Intel Mac** (e.g. MacBook Air 2017 on macOS Monterey): the `.dmg` with **mac-intel** in its name.
@@ -56,7 +63,6 @@ jobs:
             - **Browser version** (Chrome/Edge, any computer): the `-browser.zip`. Unzip and read *SETUP GUIDE.txt*.
 
             Installing a new version over an old one keeps your songs, templates, sounds and settings.
-          files: |
-            dist/*.exe
-            dist/*.dmg
-            dist/*-browser.zip
+        run: |
+          gh release view "v${{ inputs.version }}" --repo "${{ github.repository }}" --json assets -q '.assets[].name'
+          gh release edit "v${{ inputs.version }}" --draft=false --latest --notes "$NOTES" --repo "${{ github.repository }}"
