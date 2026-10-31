@@ -66,6 +66,10 @@ const R=[
  ["second timothy three sixteen","2 Timothy 3:16"],
  ["matthew six thirty three","Matthew 6:33"],
  ["please turn with me to jog chapter free verse sixteen","John 3:16"],
+ ["i went to my job three five times this week",""],
+ ["make a mark two times on the paper",""],
+ ["turn with me to job three five","Job 3:5"],
+ ["mark chapter two verse five","Mark 2:5"],
  ["rooms chapter eight verse one","Romans 8:1"],
  ["sam chapter twenty three","Psalms 23"],
 ];

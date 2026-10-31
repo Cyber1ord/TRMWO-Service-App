@@ -565,6 +565,10 @@ dialog.addsel{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 40px)}
   .app>.col:last-child .relbox{flex:1;min-height:0;display:flex;flex-direction:column}
   .app>.col:last-child .rellist{flex:1;max-height:none;min-height:50px}
 }
+.rsplit{flex:none;height:10px;margin:-5px 0;cursor:row-resize;display:flex;align-items:center;justify-content:center;touch-action:none;position:relative;z-index:2}
+.rsplit i{width:46px;height:4px;border-radius:2px;background:var(--line-2);transition:background .15s}.rsplit:hover i,.rsplit.drag i{background:var(--gold)}
+@media (max-width:1180px){.rsplit{display:none}}
+.app>.col:last-child .transcript{resize:vertical;min-height:40px;max-height:50vh}
 .reltabs .relclr{margin-left:6px;padding:2px 8px;font-size:11px}
 
 .lyrow{position:relative}
@@ -1031,11 +1035,11 @@ Finish what God started in you</textarea></div>
         <label class="check" style="font-size:12px" title="Lifts a quiet or distant microphone and pulls back a loud one, only for verse detection (the stream is not affected)"><input type="checkbox" id="lAuto" checked> Automatic listening level <span class="tm" id="lGain"></span></label>
         <div class="trwrap"><button class="btn sm trclear" id="btnClearTr" type="button" title="Clear the transcript">Clear</button>
         <div class="transcript" id="transcript"><span class="hint">The sermon transcript shows here. When the preacher says a reference like “John chapter three verse sixteen”, “Romans 8:28” or “verse 17”, it is detected and put on screen.</span></div></div>
-        <div class="line">
+        <div class="line" id="simRow" hidden>
           <input class="inp grow" id="simText" value="Please turn with me to John chapter three verse sixteen" aria-label="Test sentence">
           <button class="btn" id="btnSim">Test</button>
         </div>
-        <div class="ph" style="padding:4px 0;border:0">Detected <span class="spacer"></span><button class="btn sm" id="btnClearDet">Clear list</button><button class="btn sm" id="btnClearAll" title="Clear the transcript and the detected list">Clear all</button></div>
+        <div class="ph" style="padding:4px 0;border:0">Detected <span class="spacer"></span><button class="btn sm" id="btnSimShow" type="button" title="Type a sentence to test the detection">Test…</button><button class="btn sm" id="btnClearDet">Clear list</button><button class="btn sm" id="btnClearAll" title="Clear the transcript and the detected list">Clear all</button></div>
         <div class="list" id="detList"></div>
       </div>
 
@@ -1051,6 +1055,7 @@ Finish what God started in you</textarea></div>
       </div>
     </section>
 
+    <div class="rsplit" id="rSplit" role="separator" aria-orientation="horizontal" title="Drag up or down to give more room to listening or to the live verse (double-click to reset)"><i></i></div>
     <section class="panel">
       <div class="ph">Live verse <span class="spacer"></span><span class="tm" id="slideCount"></span></div>
       <div class="pb">
@@ -1578,6 +1583,8 @@ function detectRefs(raw,opts={}){
   while((m=REF_RE.exec(t))){
     const bi=ALIAS_MAP.get(m[1].replace(/\s+/g," "));if(bi==null)continue;
     const end=m.index+m[0].length;
+    // "my job three five", "mark two", "acts one" are everyday talk: these book names need "chapter", "verse", a colon or a cue like "turn to"
+    if(/^(?:job|mark|acts|numbers|judges|kings|james|amos|joel|ruth|titus|hosea|lamentations|jude)$/.test(m[1])&&!/chapter|verses?|\bvs?\b|:/.test(m[0])&&!/(?:turn(?:ing)?\s+(?:with\s+me\s+)?to|open(?:ing)?\s+(?:your\s+bibles?\s+)?to|book\s+of|reads?|reading|says?|from|in)\s*(?:the\s+book\s+of\s+)?$/.test(t.slice(Math.max(0,m.index-40),m.index).trim()))continue;
     spans.push([m.index,end]);
     if(!endOk(end))continue;
     const r=resolveRef(bi,m[2],m[3],m[4]);if(!r)continue;
@@ -3269,6 +3276,16 @@ setInterval(netTick,2000);setTimeout(netTick,1500);
     p.title=`Battery ${pc}%`+(b.charging?", charging":mins?`, about ${mins>=60?Math.floor(mins/60)+" h "+mins%60+" min":mins+" min"} left`:", on battery")+(!b.charging&&pc<20?". Plug in the charger now.":"");
     if(!b.charging&&pc<20&&!show.warned){show.warned=true;toast(`Battery is at ${pc}%. Plug in the charger so the service isn't interrupted.`,8000);}if(b.charging)show.warned=false;};
   ["levelchange","chargingchange","dischargingtimechange"].forEach(ev=>b.addEventListener(ev,show));show();}catch{}})();
+/* drag the bar between Listen and Live verse to share the right column the way you like */
+(()=>{const sp=$("#rSplit");if(!sp)return;const top=sp.previousElementSibling,col=sp.parentElement;
+  const set=h=>{if(!h){top.style.flex="";return;}const max=col.clientHeight-170;h=Math.max(190,Math.min(max>190?max:h,h));top.style.flex=`0 0 ${h}px`;};
+  const saved=store.get("rSplit",0);if(saved)requestAnimationFrame(()=>set(saved));
+  sp.addEventListener("pointerdown",e=>{e.preventDefault();sp.setPointerCapture(e.pointerId);sp.classList.add("drag");const y0=e.clientY,h0=top.getBoundingClientRect().height;
+    const mv=ev=>set(h0+ev.clientY-y0),up=()=>{sp.classList.remove("drag");sp.removeEventListener("pointermove",mv);sp.removeEventListener("pointerup",up);store.set("rSplit",Math.round(top.getBoundingClientRect().height));};
+    sp.addEventListener("pointermove",mv);sp.addEventListener("pointerup",up);});
+  sp.addEventListener("dblclick",()=>{set(0);store.set("rSplit",0);});
+  addEventListener("resize",()=>{const h=store.get("rSplit",0);if(h)set(h);});})();
+$("#btnSimShow").onclick=()=>{const r=$("#simRow");r.hidden=!r.hidden;$("#btnSimShow").classList.toggle("primary",!r.hidden);if(!r.hidden)$("#simText").focus();};
 function nmTab(){$('.subtabs [data-ov="minister"]')?.click();}
 /* the panel */
 function nmRenderList(){
