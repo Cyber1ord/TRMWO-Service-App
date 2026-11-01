@@ -9,6 +9,10 @@ on:
         description: "Version number, e.g. 1.22.0"
         required: true
         default: "1.22.0"
+      upload_to:
+        description: "Add the downloads to this release (e.g. v1.22.0); leave empty to keep them as run artifacts"
+        required: false
+        default: ""
   workflow_call:
     inputs:
       version:

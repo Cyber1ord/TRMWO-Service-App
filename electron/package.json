@@ -15,11 +15,31 @@
     "productName": "TRMWO Service App",
     "copyright": "The Revivalist Ministries World Outreach",
     "asar": false,
-    "files": ["main.js", "package.json", "app/**/*"],
-    "directories": { "output": "dist" },
-    "protocols": [{ "name": "TRMWO Service App", "schemes": ["trmwo"] }],
+    "files": [
+      "main.js",
+      "package.json",
+      "app/**/*"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "protocols": [
+      {
+        "name": "TRMWO Service App",
+        "schemes": [
+          "trmwo"
+        ]
+      }
+    ],
     "win": {
-      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
       "icon": "build/icon.ico",
       "artifactName": "TRMWO-Service-App-Desktop-Setup-${version}.${ext}"
     },
@@ -33,7 +53,11 @@
       "deleteAppDataOnUninstall": false
     },
     "mac": {
-      "target": [{ "target": "dmg" }],
+      "target": [
+        {
+          "target": "dmg"
+        }
+      ],
       "icon": "build/icon.icns",
       "category": "public.app-category.video",
       "identity": null,
@@ -44,6 +68,18 @@
       },
       "artifactName": "TRMWO-Service-App-Desktop-${version}-mac-${arch}.${ext}"
     },
-    "afterPack": "build/after-pack.js"
+    "afterPack": "build/after-pack.js",
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Cyber1ord",
+        "repo": "TRMWO-Service-App",
+        "releaseType": "release"
+      }
+    ]
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Cyber1ord/TRMWO-Service-App.git"
   }
 }
