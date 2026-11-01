@@ -14,7 +14,7 @@
        (Inno Setup is installed for the current user if it isn't there)
   Downloads are cached in build\downloads, so the next build is quicker.
 #>
-param([string]$Version = "1.22.0", [switch]$AppOnly)   # -AppOnly: stop after the sealed app folder (used by the desktop/Electron build)
+param([string]$Version = "1.23.0", [switch]$AppOnly)   # -AppOnly: stop after the sealed app folder (used by the desktop/Electron build)
 
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"   # makes Invoke-WebRequest much faster

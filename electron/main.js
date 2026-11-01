@@ -33,6 +33,12 @@ function openWindow(url) {
   wireContents(win.webContents);
   win.on("close", e => {
     const H = global.TRMWO_HELPER;
+    // closed with the window's own button: show the closing credits for a moment first
+    if (!quitting && !(H && H.busy()) && !win._credits) {
+      e.preventDefault(); win._credits = true; const w = win;
+      w.webContents.executeJavaScript("window.TRMWO_DEBUG&&TRMWO_DEBUG.showCredits&&TRMWO_DEBUG.showCredits()").catch(() => {});
+      setTimeout(() => { if (!w.isDestroyed()) w.close(); }, 3200); return;
+    }
     if (!quitting && H && H.busy()) {   // a stream or recording is running: keep it going, hide the window
       e.preventDefault(); win.hide(); trayUp(); tray && tray.displayBalloon && tray.displayBalloon({ title: "TRMWO is still streaming", content: "The stream or recording keeps going. Open TRMWO from the tray icon." });
     }
