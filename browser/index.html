@@ -61,12 +61,12 @@ button{cursor:pointer}
 .pb{padding:10px 12px;display:flex;flex-direction:column;gap:10px}
 
 /* monitors */
-.monitors{display:grid;grid-template-columns:minmax(0,1fr) 66px minmax(0,1fr);gap:10px 10px;align-items:stretch}
+.monitors{display:grid;grid-template-columns:minmax(0,1fr) 84px minmax(0,1fr);gap:10px 10px;align-items:stretch}
 .tbarcol{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
 .tbarcol .tlbl{font:600 11px var(--cond);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);line-height:18px}
 .tbarcol .tbar{flex:1;height:auto;min-height:90px;width:32px;margin:0}
 .tbarrow{flex:1;display:flex;gap:4px;align-items:stretch;min-height:90px}
-.tvu{width:18px;height:auto;align-self:stretch;background:#05070a;border:1px solid var(--line-2);border-radius:4px}
+.tvu{width:44px;height:auto;align-self:stretch;background:#05070a;border:1px solid var(--line-2);border-radius:4px}
 .txrow{grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 10px;padding-top:2px}
 .txrow .big{padding:8px 22px;min-width:118px;justify-content:center;font:700 15px var(--cond);letter-spacing:.12em;text-transform:uppercase}
 .txrow .big kbd{letter-spacing:0;text-transform:none}
@@ -188,6 +188,7 @@ kbd{font:500 11px var(--mono);background:var(--panel-2);border:1px solid var(--l
 .rail button:hover{color:var(--fg);background:var(--panel-2)}
 .rail{overflow-y:auto;overflow-x:hidden;scrollbar-width:none}.rail::-webkit-scrollbar{display:none}   /* short screens (a MacBook Air): the menu scrolls, nothing is cut off */
 @media (max-height:860px){.rail{gap:1px;padding-top:6px}.rail button{padding:5px 2px}}
+.rail button.vready #railVer{color:var(--pvw)}.rail button[aria-expanded="true"] #railVer{color:inherit}
 .rail button[aria-expanded="true"]{color:var(--gold);background:var(--panel-2);border-color:#f2b13455}
 .rail .dot{position:absolute;top:5px;right:13px;width:8px;height:8px;border-radius:50%;background:var(--pgm);box-shadow:0 0 0 2px var(--panel)}
 .rail .sep{height:1px;background:var(--line);margin:6px 6px;flex:none}
@@ -196,6 +197,7 @@ svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 .drawer{position:fixed;left:76px;top:var(--hdr,52px);bottom:0;width:min(440px,calc(100vw - 76px));background:var(--panel);border-right:1px solid var(--line-2);box-shadow:16px 0 40px #000a;z-index:40;overflow-y:auto;overscroll-behavior:contain}
 .drawer-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--panel);border-bottom:1px solid var(--line);font:700 15px var(--cond);letter-spacing:.08em;text-transform:uppercase}
 .drawer .spacer{flex:1}
+.drawer.wide{width:min(540px,calc(100vw - 76px))}
 .sub{display:flex;align-items:center;gap:8px;font:600 12px var(--cond);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding-top:6px;border-top:1px dashed var(--line)}
 
 /* header meter */
@@ -754,8 +756,6 @@ dialog.addsel{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 40px)}
   <div class="clock" id="clock">00:00:00</div>
   <span class="pill" id="livePill" title="Live stream status">OFF AIR</span>
   <span class="pill" id="recPill" hidden>REC 00:00:00</span>
-  <span class="pill" id="bibleStatus">Bible: sample</span>
-  <button class="vu" id="vuTop" type="button" title="Master audio: what goes to the stream and recording. Click for audio settings." aria-label="Master audio level"><span class="vulbl">Master<br>audio</span><canvas id="vuCanvas" width="400" height="48"></canvas></button>
   <label class="mvol" title="Master volume: what goes to the stream and recording. Double-click for 100%."><span>Vol</span><input type="range" id="mVolTop" min="0" max="200" value="100" aria-label="Master volume"><output id="mVolTopV">100%</output></label>
   <button class="pill rmpill" id="rmPill" type="button" data-open="remote" hidden title="Phones connected to the remote">📱 0</button>
   <span class="pill" id="perfPill" title="How smoothly the app is running">-- fps</span><button type="button" class="pill syspill" id="sysPill" title="System monitor: processor, memory, encoders, disk">CPU --</button><button type="button" class="pill syspill" id="diskPill" title="Space left where recordings are saved">DISK --</button><span class="pill netpill" id="netPill" hidden title="This computer's internet speed right now: upload ↑ and download ↓"><b class="up">↑ --</b><b class="dn">↓ --</b></span><span class="pill batpill" id="batPill" hidden title="Battery"><i class="bat"><i></i></i><span></span></span>
@@ -776,7 +776,7 @@ dialog.addsel{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 40px)}
   <button type="button" data-open="lyrics" aria-expanded="false" title="Lyrics"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span>Lyrics</span></button>
   <button type="button" data-open="audio" aria-expanded="false" title="Audio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3"/><path d="M1 14h6M9 8h6M17 16h6"/></svg><span>Audio</span></button>
   <button type="button" data-open="display" aria-expanded="false" title="Projector"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span>Projector</span></button>
-  <button type="button" data-open="bible" aria-expanded="false" title="Bible"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14z"/><path d="M20 17v4H6.5A2.5 2.5 0 0 1 4 18.5"/><path d="M12 6v7M9.5 8.5h5"/></svg><span>Bible</span></button>
+  <button type="button" data-open="bible" aria-expanded="false" title="Bible"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14z"/><path d="M20 17v4H6.5A2.5 2.5 0 0 1 4 18.5"/><path d="M12 6v7M9.5 8.5h5"/></svg><span id="railVer">Bible</span></button>
   <button type="button" data-open="timer" aria-expanded="false" title="Service timer"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6M12 2v3"/></svg><span>Timer</span></button>
   <button type="button" data-open="outputs" aria-expanded="false" title="Outputs and screens"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="4" width="13" height="9" rx="1.5"/><rect x="9.5" y="9" width="13" height="9" rx="1.5"/><path d="M5 17h5M16 21h3"/></svg><span>Outputs</span></button>
   <button type="button" data-open="remote" aria-expanded="false" title="Control the app from a phone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M10.5 18h3"/><path d="M2.5 9a8 8 0 0 0 0 6M21.5 9a8 8 0 0 1 0 6" opacity=".7"/></svg><span>Remote</span></button>
@@ -1056,9 +1056,93 @@ Finish what God started in you</textarea></div>
     </div>
   </section>
 
+<section data-drawer="stream" hidden>
+        <div class="subtabs" role="tablist" aria-label="Stream settings">
+          <button role="tab" aria-selected="true" data-ov="sdest">Destinations</button>
+          <button role="tab" aria-selected="false" data-ov="squal">Quality &amp; standby</button>
+        </div>
+        <div class="pb" data-ovp="sdest">
+    <div class="banner" id="helperBanner"><span id="helperMsg">Checking for the stream helper…</span></div>
+    <label class="check" title="The helper runs in the background from when the computer starts, so streaming, recording and the app installed from Chrome always work"><input type="checkbox" id="hlpAuto"> Start the helper with the computer</label>
+    <div class="dest" data-dest="yt">
+      <div class="sdctl"><span class="sdst" data-sdst="yt">Off</span><button class="btn sm" type="button" data-sdbtn="yt">▶ Start</button></div>
+      <input type="checkbox" id="dYtOn" aria-label="Stream to YouTube"><b>YouTube Live</b>
+      <div class="line"><div class="field grow"><span>Server</span><input id="dYtUrl" value="rtmp://a.rtmp.youtube.com/live2"></div></div>
+      <div class="line"><div class="field grow"><span>Stream key (YouTube Studio → Go live → Stream)</span><div class="keywrap"><input id="dYtKey" type="password" autocomplete="off" spellcheck="false"><button class="btn sm" data-reveal="dYtKey">Show</button></div></div></div>
+      <div class="line dq"><select class="inp" id="dYtQ" aria-label="Video quality for this stream"><option value="">Same as the main quality</option><option value="1080:6000">1080p · 6 Mbps</option><option value="1080:4500">1080p · 4.5 Mbps</option><option value="720:4000">720p · 4 Mbps</option><option value="720:2500">720p · 2.5 Mbps (mobile data)</option><option value="480:1500">480p · 1.5 Mbps (weak internet)</option></select><select class="inp" id="dYtA" aria-label="Audio quality for this stream"><option value="">Audio: same as main</option><option value="96">Audio 96 kbps</option><option value="128">Audio 128 kbps</option><option value="160">Audio 160 kbps</option><option value="192">Audio 192 kbps</option><option value="256">Audio 256 kbps</option><option value="320">Audio 320 kbps</option></select></div>
+    </div>
+    <div class="dest" data-dest="fb">
+      <div class="sdctl"><span class="sdst" data-sdst="fb">Off</span><button class="btn sm" type="button" data-sdbtn="fb">▶ Start</button></div>
+      <input type="checkbox" id="dFbOn" aria-label="Stream to Facebook"><b>Facebook Live</b>
+      <div class="line"><div class="field grow"><span>Server</span><input id="dFbUrl" value="rtmps://live-api-s.facebook.com:443/rtmp/"></div></div>
+      <div class="line"><div class="field grow"><span>Stream key (Facebook → Live video → Streaming software)</span><div class="keywrap"><input id="dFbKey" type="password" autocomplete="off" spellcheck="false"><button class="btn sm" data-reveal="dFbKey">Show</button></div></div></div>
+      <div class="line dq"><select class="inp" id="dFbQ" aria-label="Video quality for this stream"><option value="">Same as the main quality</option><option value="1080:6000">1080p · 6 Mbps</option><option value="1080:4500">1080p · 4.5 Mbps</option><option value="720:4000">720p · 4 Mbps</option><option value="720:2500">720p · 2.5 Mbps (mobile data)</option><option value="480:1500">480p · 1.5 Mbps (weak internet)</option></select><select class="inp" id="dFbA" aria-label="Audio quality for this stream"><option value="">Audio: same as main</option><option value="96">Audio 96 kbps</option><option value="128">Audio 128 kbps</option><option value="160">Audio 160 kbps</option><option value="192">Audio 192 kbps</option><option value="256">Audio 256 kbps</option><option value="320">Audio 320 kbps</option></select></div>
+    </div>
+    <div class="dest" data-dest="cu">
+      <div class="sdctl"><span class="sdst" data-sdst="cu">Off</span><button class="btn sm" type="button" data-sdbtn="cu">▶ Start</button></div>
+      <input type="checkbox" id="dCuOn" aria-label="Stream to another server"><b>Other RTMP server</b>
+      <div class="line"><div class="field grow"><span>Server</span><input id="dCuUrl" placeholder="rtmp://…"></div></div>
+      <div class="line"><div class="field grow"><span>Stream key</span><div class="keywrap"><input id="dCuKey" type="password" autocomplete="off" spellcheck="false"><button class="btn sm" data-reveal="dCuKey">Show</button></div></div></div>
+      <div class="line dq"><select class="inp" id="dCuQ" aria-label="Video quality for this stream"><option value="">Same as the main quality</option><option value="1080:6000">1080p · 6 Mbps</option><option value="1080:4500">1080p · 4.5 Mbps</option><option value="720:4000">720p · 4 Mbps</option><option value="720:2500">720p · 2.5 Mbps (mobile data)</option><option value="480:1500">480p · 1.5 Mbps (weak internet)</option></select><select class="inp" id="dCuA" aria-label="Audio quality for this stream"><option value="">Audio: same as main</option><option value="96">Audio 96 kbps</option><option value="128">Audio 128 kbps</option><option value="160">Audio 160 kbps</option><option value="192">Audio 192 kbps</option><option value="256">Audio 256 kbps</option><option value="320">Audio 320 kbps</option></select></div>
+    </div>
+    <div id="xDests" class="xdests"></div>
+    <div class="line" style="align-items:center"><button class="btn" id="xdAdd" type="button">+ Add server</button><span class="hint" id="upNeed" style="margin:0"></span></div>
+    <div class="stats" id="streamStats">Not streaming.</div>
+    <div class="hint">Stream keys are kept only on this computer and are never saved into templates.</div>
+    <div class="line" style="justify-content:flex-end"><button class="btn" id="btnLiveRest" hidden title="Start every ticked stream that isn't running yet">Start the others</button><button class="btn primary" id="btnLive2">Start all</button></div>
+  </div>
+        <div class="pb" data-ovp="squal" hidden><b class="sub" style="border:0;padding:0">Quality (also used for recording)</b>
+    <div class="line">
+      <div class="field grow"><span>Resolution</span>
+        <select id="streamRes"><option value="640x360">360p · 640×360 (very slow internet)</option><option value="854x480">480p · 854×480 (slow internet)</option><option value="1280x720">HD · 1280×720 (720p)</option><option value="1920x1080" selected>Full HD · 1920×1080 (1080p)</option><option value="2560x1440">2K · 2560×1440 (1440p)</option><option value="3840x2160">4K · 3840×2160 (2160p)</option></select></div>
+      <div class="field" style="width:120px"><span>Frame rate</span>
+        <select id="streamFps"><option value="30" selected>30 fps</option><option value="60">60 fps</option></select></div>
+    </div>
+    <div class="line">
+      <div class="field grow"><span>Bitrate</span><select id="streamQ"></select></div>
+      <div class="field" style="width:140px" id="customWrap" hidden><span>Custom (kbps)</span><input id="streamKbps" type="number" min="1000" max="60000" step="500" value="6000"></div>
+    </div>
+    <div class="line">
+      <div class="field grow"><span>Audio quality</span><select id="streamAk"><option value="96">96 kbps</option><option value="128">128 kbps (YouTube minimum for stereo)</option><option value="160" selected>160 kbps (recommended)</option><option value="192">192 kbps</option><option value="256">256 kbps (music)</option><option value="320">320 kbps (best)</option></select></div>
+      <div class="field" style="width:150px"><span>Audio channels</span><select id="streamAch"><option value="2" selected>Stereo</option><option value="1">Mono</option></select></div>
+    </div>
+    <div class="field"><span>Streaming engine</span>
+      <select id="streamEng" title="Both are free. Standard ffmpeg has every feature (x264 on the processor). LGPL ffmpeg leaves out the GPL parts: on Windows it uses OpenH264 on the processor, on a Mac Apple's own encoder; both use the graphics card when there is one.">
+        <option value="std" selected>Standard ffmpeg (x264 · all features)</option>
+        <option value="lgpl">LGPL ffmpeg (OpenH264 on Windows · Apple encoder on Mac)</option>
+      </select></div>
+    <div class="field"><span>Video encoding</span>
+      <select id="streamEnc">
+        <option value="auto" selected>Automatic: lightest that works (recommended)</option>
+        <option value="browser">Browser encodes, helper passes it on (lightest)</option>
+        <option value="hardware">Graphics card (NVIDIA, Intel, AMD)</option>
+        <option value="software">Processor only (most compatible, heaviest)</option>
+      </select></div>
+    <div class="hint" id="qualityHint"></div>
+    <div class="fxsec" style="margin-top:6px">Standby picture</div>
+    <label class="check"><input type="checkbox" id="sbAuto"> Show it automatically if the app's picture stops (window freezes, closes or crashes)</label>
+    <div class="field"><span>Message on the standby picture</span><input id="sbText" value="Please stay with us. We'll be right back."></div>
+    <div class="line">
+      <div class="field grow"><span>Stream shows</span><select id="streamSrc2" aria-label="Stream shows"></select></div>
+      <div class="field" style="width:220px"><span>Stream sound</span><select id="sfSnd"><option value="on" selected>Program sound</option><option value="off">Silent (nothing from the church)</option></select></div>
+    </div>
+    <div class="hint">Send any input to the stream on its own (a flyer, a holding video, a camera) while the screens in church keep showing the program. The standby picture also only goes to the stream; people in church never see it.</div>
+    <div class="hint">The stream itself never stops on its own. If a stream's internet drops, it keeps reconnecting until you press Stop; its light turns amber (weak) or red (not connected) so you can lower its quality or restart it. With the box unticked, the standby picture shows only when you press <b>Standby</b> at the top.</div>
+    <details class="adv"><summary>Advanced</summary>
+      <div class="field"><span>Stream helper address</span><input id="relayUrl" value="ws://localhost:8090"></div>
+      <div class="hint">The stream helper is the small built-in program that sends your stream to YouTube, Facebook and the network. It runs on this computer, so this address is always ws://localhost:8090. Change it only if you run the helper on another computer.</div>
+    </details>
+    </div>
+  </section>
   <section data-drawer="bible" hidden>
-      <div class="pb">
-        <b class="ph" style="padding:0;border:0">Full versions (work offline)</b>
+      <div class="subtabs" role="tablist" aria-label="Bible">
+        <button role="tab" aria-selected="true" data-ov="bver">Version</button>
+        <button role="tab" aria-selected="false" data-ov="bmore">More versions</button>
+      </div>
+      <div class="pb" data-ovp="bver">
+        <div class="field"><span>Version shown on screen</span>
+          <select id="verSel2" aria-label="Bible version shown on screen"></select></div>
+        <b class="ph" style="padding:0;border:0;margin-top:4px">Full versions (work offline)</b>
         <div class="field"><span>Version used for listening and search</span>
           <select id="transSel"></select></div>
         <div id="bibleInfo" class="hint"></div>
@@ -1068,7 +1152,9 @@ Finish what God started in you</textarea></div>
           <input type="file" id="fileBible" accept=".json,application/json" multiple hidden>
         </div>
         <div class="hint">Downloads once and stays on this computer. Import accepts common Bible JSON layouts: one file with the whole Bible, or <b>many files at once</b>, one per book or per chapter (for example “John 3.json” or files that say which book and chapter they hold). Importing more files later adds to the same version.</div>
-        <b class="ph" style="padding:0;border:0;margin-top:4px">More versions (need internet the first time)</b>
+      </div>
+      <div class="pb" data-ovp="bmore" hidden>
+        <b class="ph" style="padding:0;border:0">More versions (need internet the first time)</b>
         <div class="hint">World English Bible, American Standard Version, Young's Literal, Darby and Douay-Rheims. Pick one in the version list above the live verse. Each chapter is fetched once, then kept for offline use.</div>
         <div class="banner"><span><b>NIV, AMP, NKJV, ESV</b> and other modern versions are copyrighted, so they can't be downloaded here. If your church has a licensed file of one, import it above.</span></div>
       </div>
@@ -1432,80 +1518,7 @@ Finish what God started in you</textarea></div>
   </div>
 </dialog>
 
-<dialog id="dlgStream" style="width:min(600px,calc(100vw - 32px))">
-  <div class="ph">Stream settings</div>
-  <div class="pb">
-    <div class="banner" id="helperBanner"><span id="helperMsg">Checking for the stream helper…</span></div>
-    <label class="check" title="The helper runs in the background from when the computer starts, so streaming, recording and the app installed from Chrome always work"><input type="checkbox" id="hlpAuto"> Start the helper with the computer</label>
-    <div class="dest" data-dest="yt">
-      <div class="sdctl"><span class="sdst" data-sdst="yt">Off</span><button class="btn sm" type="button" data-sdbtn="yt">▶ Start</button></div>
-      <input type="checkbox" id="dYtOn" aria-label="Stream to YouTube"><b>YouTube Live</b>
-      <div class="line"><div class="field grow"><span>Server</span><input id="dYtUrl" value="rtmp://a.rtmp.youtube.com/live2"></div></div>
-      <div class="line"><div class="field grow"><span>Stream key (YouTube Studio → Go live → Stream)</span><div class="keywrap"><input id="dYtKey" type="password" autocomplete="off" spellcheck="false"><button class="btn sm" data-reveal="dYtKey">Show</button></div></div></div>
-      <div class="line dq"><select class="inp" id="dYtQ" aria-label="Video quality for this stream"><option value="">Same as the main quality</option><option value="1080:6000">1080p · 6 Mbps</option><option value="1080:4500">1080p · 4.5 Mbps</option><option value="720:4000">720p · 4 Mbps</option><option value="720:2500">720p · 2.5 Mbps (mobile data)</option><option value="480:1500">480p · 1.5 Mbps (weak internet)</option></select><select class="inp" id="dYtA" aria-label="Audio quality for this stream"><option value="">Audio: same as main</option><option value="96">Audio 96 kbps</option><option value="128">Audio 128 kbps</option><option value="160">Audio 160 kbps</option><option value="192">Audio 192 kbps</option><option value="256">Audio 256 kbps</option><option value="320">Audio 320 kbps</option></select></div>
-    </div>
-    <div class="dest" data-dest="fb">
-      <div class="sdctl"><span class="sdst" data-sdst="fb">Off</span><button class="btn sm" type="button" data-sdbtn="fb">▶ Start</button></div>
-      <input type="checkbox" id="dFbOn" aria-label="Stream to Facebook"><b>Facebook Live</b>
-      <div class="line"><div class="field grow"><span>Server</span><input id="dFbUrl" value="rtmps://live-api-s.facebook.com:443/rtmp/"></div></div>
-      <div class="line"><div class="field grow"><span>Stream key (Facebook → Live video → Streaming software)</span><div class="keywrap"><input id="dFbKey" type="password" autocomplete="off" spellcheck="false"><button class="btn sm" data-reveal="dFbKey">Show</button></div></div></div>
-      <div class="line dq"><select class="inp" id="dFbQ" aria-label="Video quality for this stream"><option value="">Same as the main quality</option><option value="1080:6000">1080p · 6 Mbps</option><option value="1080:4500">1080p · 4.5 Mbps</option><option value="720:4000">720p · 4 Mbps</option><option value="720:2500">720p · 2.5 Mbps (mobile data)</option><option value="480:1500">480p · 1.5 Mbps (weak internet)</option></select><select class="inp" id="dFbA" aria-label="Audio quality for this stream"><option value="">Audio: same as main</option><option value="96">Audio 96 kbps</option><option value="128">Audio 128 kbps</option><option value="160">Audio 160 kbps</option><option value="192">Audio 192 kbps</option><option value="256">Audio 256 kbps</option><option value="320">Audio 320 kbps</option></select></div>
-    </div>
-    <div class="dest" data-dest="cu">
-      <div class="sdctl"><span class="sdst" data-sdst="cu">Off</span><button class="btn sm" type="button" data-sdbtn="cu">▶ Start</button></div>
-      <input type="checkbox" id="dCuOn" aria-label="Stream to another server"><b>Other RTMP server</b>
-      <div class="line"><div class="field grow"><span>Server</span><input id="dCuUrl" placeholder="rtmp://…"></div></div>
-      <div class="line"><div class="field grow"><span>Stream key</span><div class="keywrap"><input id="dCuKey" type="password" autocomplete="off" spellcheck="false"><button class="btn sm" data-reveal="dCuKey">Show</button></div></div></div>
-      <div class="line dq"><select class="inp" id="dCuQ" aria-label="Video quality for this stream"><option value="">Same as the main quality</option><option value="1080:6000">1080p · 6 Mbps</option><option value="1080:4500">1080p · 4.5 Mbps</option><option value="720:4000">720p · 4 Mbps</option><option value="720:2500">720p · 2.5 Mbps (mobile data)</option><option value="480:1500">480p · 1.5 Mbps (weak internet)</option></select><select class="inp" id="dCuA" aria-label="Audio quality for this stream"><option value="">Audio: same as main</option><option value="96">Audio 96 kbps</option><option value="128">Audio 128 kbps</option><option value="160">Audio 160 kbps</option><option value="192">Audio 192 kbps</option><option value="256">Audio 256 kbps</option><option value="320">Audio 320 kbps</option></select></div>
-    </div>
-    <div id="xDests" class="xdests"></div>
-    <div class="line" style="align-items:center"><button class="btn" id="xdAdd" type="button">+ Add server</button><span class="hint" id="upNeed" style="margin:0"></span></div>
-    <b class="sub" style="border:0;padding:0">Quality (also used for recording)</b>
-    <div class="line">
-      <div class="field grow"><span>Resolution</span>
-        <select id="streamRes"><option value="640x360">360p · 640×360 (very slow internet)</option><option value="854x480">480p · 854×480 (slow internet)</option><option value="1280x720">HD · 1280×720 (720p)</option><option value="1920x1080" selected>Full HD · 1920×1080 (1080p)</option><option value="2560x1440">2K · 2560×1440 (1440p)</option><option value="3840x2160">4K · 3840×2160 (2160p)</option></select></div>
-      <div class="field" style="width:120px"><span>Frame rate</span>
-        <select id="streamFps"><option value="30" selected>30 fps</option><option value="60">60 fps</option></select></div>
-    </div>
-    <div class="line">
-      <div class="field grow"><span>Bitrate</span><select id="streamQ"></select></div>
-      <div class="field" style="width:140px" id="customWrap" hidden><span>Custom (kbps)</span><input id="streamKbps" type="number" min="1000" max="60000" step="500" value="6000"></div>
-    </div>
-    <div class="line">
-      <div class="field grow"><span>Audio quality</span><select id="streamAk"><option value="96">96 kbps</option><option value="128">128 kbps (YouTube minimum for stereo)</option><option value="160" selected>160 kbps (recommended)</option><option value="192">192 kbps</option><option value="256">256 kbps (music)</option><option value="320">320 kbps (best)</option></select></div>
-      <div class="field" style="width:150px"><span>Audio channels</span><select id="streamAch"><option value="2" selected>Stereo</option><option value="1">Mono</option></select></div>
-    </div>
-    <div class="field"><span>Streaming engine</span>
-      <select id="streamEng" title="Both are free. Standard ffmpeg has every feature (x264 on the processor). LGPL ffmpeg leaves out the GPL parts: on Windows it uses OpenH264 on the processor, on a Mac Apple's own encoder; both use the graphics card when there is one.">
-        <option value="std" selected>Standard ffmpeg (x264 · all features)</option>
-        <option value="lgpl">LGPL ffmpeg (OpenH264 on Windows · Apple encoder on Mac)</option>
-      </select></div>
-    <div class="field"><span>Video encoding</span>
-      <select id="streamEnc">
-        <option value="auto" selected>Automatic: lightest that works (recommended)</option>
-        <option value="browser">Browser encodes, helper passes it on (lightest)</option>
-        <option value="hardware">Graphics card (NVIDIA, Intel, AMD)</option>
-        <option value="software">Processor only (most compatible, heaviest)</option>
-      </select></div>
-    <div class="hint" id="qualityHint"></div>
-    <div class="fxsec" style="margin-top:6px">Standby picture</div>
-    <label class="check"><input type="checkbox" id="sbAuto"> Show it automatically if the app's picture stops (window freezes, closes or crashes)</label>
-    <div class="field"><span>Message on the standby picture</span><input id="sbText" value="Please stay with us. We'll be right back."></div>
-    <div class="line">
-      <div class="field grow"><span>Stream shows</span><select id="streamSrc2" aria-label="Stream shows"></select></div>
-      <div class="field" style="width:220px"><span>Stream sound</span><select id="sfSnd"><option value="on" selected>Program sound</option><option value="off">Silent (nothing from the church)</option></select></div>
-    </div>
-    <div class="hint">Send any input to the stream on its own (a flyer, a holding video, a camera) while the screens in church keep showing the program. The standby picture also only goes to the stream; people in church never see it.</div>
-    <div class="hint">The stream itself never stops on its own. If a stream's internet drops, it keeps reconnecting until you press Stop; its light turns amber (weak) or red (not connected) so you can lower its quality or restart it. With the box unticked, the standby picture shows only when you press <b>Standby</b> at the top.</div>
-    <details class="adv"><summary>Advanced</summary>
-      <div class="field"><span>Stream helper address</span><input id="relayUrl" value="ws://localhost:8090"></div>
-      <div class="hint">The stream helper is the small built-in program that sends your stream to YouTube, Facebook and the network. It runs on this computer, so this address is always ws://localhost:8090. Change it only if you run the helper on another computer.</div>
-    </details>
-    <div class="stats" id="streamStats">Not streaming.</div>
-    <div class="hint">Stream keys are kept only on this computer and are never saved into templates.</div>
-    <div class="line" style="justify-content:flex-end"><button class="btn" data-close>Close</button><button class="btn" id="btnLiveRest" hidden title="Start every ticked stream that isn't running yet">Start the others</button><button class="btn primary" id="btnLive2">Start all</button></div>
-  </div>
-</dialog>
+
 
 <dialog id="dlgEnd">
   <div class="ph">End the live stream?</div>
@@ -1646,6 +1659,7 @@ function normalize(text){
   t=t.replace(/\s+/g," ");
   t=fixHeard(t);
   t=wordsToDigits(t);
+  t=fixBooks(t);
   t=t.replace(new RegExp("\\b(?:first|1st)\\s+"+NUMBOOK,"g"),"1 ")
      .replace(new RegExp("\\b(?:second|2nd|ii)\\s+"+NUMBOOK,"g"),"2 ")
      .replace(new RegExp("\\b(?:third|3rd|iii)\\s+"+NUMBOOK,"g"),"3 ");
@@ -1654,6 +1668,20 @@ function normalize(text){
   t=t.replace(/(\d)\s*:\s*(\d)/g,"$1:$2").replace(/(\d)\s*-\s*(\d)/g,"$1-$2");
   t=spokenOrder(t);
   return t.replace(/\s+/g," ");
+}
+// a book name the speech engine spelt wrong ("isaya", "jeremy", "filipians", "deutronomy"), fixed only right before
+// "chapter 5" or "53 verse 5", so ordinary speech is never changed
+const BOOK_FULL=BOOKS.map((b,bi)=>[b[0].toLowerCase().replace(/^[123] /,""),bi]).filter(([n])=>!/ /.test(n));
+const NOT_BOOK=new Set("this that next last same whole previous first second third chapter verse read reading said says from with turn open book the and".split(" "));
+function fuzzyBook(w){
+  if(w.length<4||NOT_BOOK.has(w)||ALIAS_MAP.has(w))return null;const k=phon(w);let best=null,bd=99;
+  for(const [n] of BOOK_FULL){const d=editDist(w,n);const ok=d<=Math.max(1,Math.floor(n.length/4))||(k.length>=2&&phon(n)===k&&d<=Math.ceil(n.length/2));if(ok&&d<bd){bd=d;best=n;}}
+  return best;
+}
+function fixBooks(t){
+  t=t.replace(/\b(?:fast|fist|fest|frist|furst|forst)\s+(?=(?:samuel|kings|chronicles|corinthians|thessalonians|timothy|peter|john)\b)/g,"1 ")
+     .replace(/\b(?:secon|sekond|segun)\s+(?=(?:samuel|kings|chronicles|corinthians|thessalonians|timothy|peter|john)\b)/g,"2 ");
+  return t.replace(/\b([a-z]{4,})(?=\s+(?:chapter\s+\d|\d{1,3}\s*(?::|verses?\b|vs\b|and\s+verses?\b)))/g,(m,w)=>fuzzyBook(w)||w);
 }
 // how preachers also say it: "the third chapter of John", "John three from verse sixteen", "the sixteenth verse of John chapter three"
 const ORDN={first:1,second:2,third:3,fourth:4,fifth:5,sixth:6,seventh:7,eighth:8,ninth:9,tenth:10,eleventh:11,twelfth:12,thirteenth:13,fourteenth:14,fifteenth:15,sixteenth:16,seventeenth:17,eighteenth:18,nineteenth:19,twentieth:20,thirtieth:30,fortieth:40,fiftieth:50,sixtieth:60,seventieth:70,eightieth:80,ninetieth:90,hundredth:100};
@@ -1751,6 +1779,19 @@ function editDist(a,b){if(a===b)return 0;const m=a.length,n=b.length;if(!m||!n)r
 function wordsOf(t){return String(t||"").toLowerCase().replace(/[^a-z' ]+/g," ").split(/\s+/).filter(Boolean).map(w=>stem(ARCH[w]||w));}
 function lcs(a,b){if(!a.length||!b.length)return 0;let prev=new Array(b.length+1).fill(0);
   for(let i=1;i<=a.length;i++){const cur=new Array(b.length+1).fill(0);for(let j=1;j<=b.length;j++)cur[j]=a[i-1]===b[j-1]?prev[j-1]+1:Math.max(prev[j],cur[j-1]);prev=cur;}return prev[b.length];}
+// well-known lines in modern wording (NIV, NKJV, ESV…) that preachers quote from memory: a few words each, matched as said
+const MODERN=[["plans i have for you","Jeremiah 29:11"],["steadfast love of the lord never ceases","Lamentations 3:22"],["his mercies never come to an end","Lamentations 3:22"],
+ ["mercies are new every morning","Lamentations 3:23"],["do not be anxious about anything","Philippians 4:6"],["be anxious for nothing","Philippians 4:6"],
+ ["in all things god works for the good","Romans 8:28"],["all things work together for the good","Romans 8:28"],["do not fear for i am with you","Isaiah 41:10"],
+ ["fear not for i am with you","Isaiah 41:10"],["did not give us a spirit of fear","2 Timothy 1:7"],["has not given us a spirit of fear","2 Timothy 1:7"],
+ ["cast all your anxiety on him","1 Peter 5:7"],["come to me all you who are weary","Matthew 11:28"],["your word is a lamp to my feet","Psalms 119:105"],
+ ["through him who gives me strength","Philippians 4:13"],["close to the brokenhearted","Psalms 34:18"],["nothing will be impossible with god","Luke 1:37"],
+ ["nothing is impossible with god","Luke 1:37"],["no weapon forged against you","Isaiah 54:17"],["those who hope in the lord will renew their strength","Isaiah 40:31"],
+ ["do not conform to the pattern of this world","Romans 12:2"],["the wages of sin is death","Romans 6:23"],["for god so loved the world","John 3:16"],
+ ["fearfully and wonderfully made","Psalms 139:14"],["love is patient love is kind","1 Corinthians 13:4"],["be strong and courageous","Joshua 1:9"],
+ ["the lord is my light and my salvation","Psalms 27:1"],["seek first his kingdom","Matthew 6:33"],["his divine power has given us everything","2 Peter 1:3"],
+ ["god is faithful and just to forgive","1 John 1:9"],["he is faithful and just to forgive","1 John 1:9"],["if we confess our sins","1 John 1:9"]]
+  .map(([p,r])=>{const m=/^(.+) (\d+):(\d+)$/.exec(r);return {p:" "+p+" ",bi:BOOKS.findIndex(b=>b[0]===m[1]),c:+m[2],vs:+m[3]};});
 const Index={ready:false,ids:null,map:null,vlen:null,total:0,short:null,memo:{k:"",v:null},books:null,
   txt(bi,c,vs){if(this.books){const ch=this.books[bi]&&this.books[bi][c-1];return ch&&ch[vs-1]!=null?ch[vs-1]:null;}return Bible.get(bi,c,vs);},
   build(books,onDone){
@@ -1763,7 +1804,7 @@ const Index={ready:false,ids:null,map:null,vlen:null,total:0,short:null,memo:{k:
         {const sw=String(v).toLowerCase().replace(/[^a-z' ]+/g," ").trim().split(/\s+/);if(sw.length>=2&&sw.length<=4&&sw.join(" ").length>=9&&!short.has(sw.join(" ")))short.set(sw.join(" "),id);}   // very short verses ("Jesus wept") are matched word for word
         for(const w of u){let a=map.get(w);if(!a)map.set(w,a=[]);a.push(id);} id++;}));}
       if(bi<66)setTimeout(step,0);else{this.books=books;this.ids=ids;this.map=map;this.vlen=vlen;this.short=short;this.open=open;this.total=id;
-        const ph=new Map();for(const [w,a] of map){const k=phon(w);if(k.length<2)continue;const o=ph.get(k);if(!o||a.length>map.get(o).length)ph.set(k,w);}this.ph=ph;   // sound → the commonest Bible word with that sound
+        const ph=new Map(),pha=new Map();for(const [w,a] of map){const k=phon(w);if(k.length<2)continue;const o=ph.get(k);if(!o||a.length>map.get(o).length)ph.set(k,w);let l=pha.get(k);if(!l)pha.set(k,l=[]);l.push(w);}this.ph=ph;this.pha=pha;this.slm=null;   // sound → the commonest Bible word with that sound
         this.ready=true;onDone&&onDone();}
     };step();
   },
@@ -1790,9 +1831,18 @@ const Index={ready:false,ids:null,map:null,vlen:null,total:0,short:null,memo:{k:
     let best=null;
     for(const n of [10,14,18,24,32]){if(w.length<Math.min(n,6))break;const q=this.matchQuote(w.slice(-n).join(" "));if(q&&(!best||q.score>best.score))best=q;if(w.length<=n)break;}
     // the opening words of a verse, said word for word, that only one verse starts with ("for god so loved the world")
-    if(!best&&this.open&&w.length>=6){const ws=wordsOf(w.slice(-14).join(" "));for(let i=ws.length-6;i>=0&&!best;i--){const id=this.open.get(ws.slice(i,i+6).join(" "));if(id!=null&&id>=0){const [bi,c,vs]=this.ids[id];best={bi,c,vs,ve:vs,kind:"quote",score:.88};}}}
+    const opening=ww=>{if(!this.open||ww.length<6)return null;const ws=wordsOf(ww.slice(-14).join(" "));for(let i=ws.length-6;i>=0;i--){const id=this.open.get(ws.slice(i,i+6).join(" "));if(id!=null&&id>=0){const [bi,c,vs]=this.ids[id];return {bi,c,vs,ve:vs,kind:"quote",score:.88};}}return null;};
+    if(!best)best=opening(w);
+    // not found: try again with misheard words swapped for Bible words that sound the same
+    if(!best&&w.length>=6){const {fixed,subs}=this.soundFix(w.slice(-32).join(" "));
+      if(subs.length){const fw=fixed.split(/\s+/).filter(Boolean);
+        for(const n of [10,14,18,24,32]){const q=this.matchQuote(fw.slice(-n).join(" "));if(q&&q.score>=.8&&(!best||q.score>best.score))best=q;if(fw.length<=n)break;}
+        if(!best)best=opening(fw);if(best)best={...best,score:Math.min(best.score,.86),subs};}}
     if(!best&&this.short){const tail=" "+w.slice(-8).join(" ").toLowerCase().replace(/[^a-z' ]+/g," ")+" ";
       for(let n=4;n>=2&&!best;n--)for(let i=Math.max(0,w.length-8);i+n<=w.length;i++){const ph=w.slice(i,i+n).join(" ").toLowerCase().replace(/[^a-z' ]+/g,"");const id=this.short.get(ph);if(id!=null&&tail.includes(" "+ph+" ")){const [bi,c,vs]=this.ids[id];best={bi,c,vs,ve:vs,kind:"quote",score:.9};break;}}}
+    // a well-known line in modern wording
+    if(!best){const tail=" "+w.slice(-24).join(" ").toLowerCase().replace(/[^a-z' ]+/g," ").replace(/'/g,"").replace(/\s+/g," ")+" ";
+      for(const M of MODERN)if(tail.includes(M.p)&&this.txt(M.bi,M.c,M.vs)!=null){best={bi:M.bi,c:M.c,vs:M.vs,ve:M.vs,kind:"quote",score:.87};break;}}
     // the speaker ran on into the next verse (or started in the one before): show both
     if(best&&best.score<.9||best&&best.score>=.9&&w.length>=12){const qw=wordsOf(key),{bi,c}=best,cur=this.txt(bi,c,best.vs);
       if(cur!=null&&qw.length>=12){const one=lcs(qw,wordsOf(cur));
@@ -1801,17 +1851,26 @@ const Index={ready:false,ids:null,map:null,vlen:null,total:0,short:null,memo:{k:
     this.memo={k:key,v:best};return best;
   },
   // a Bible word that sounds like this one: same sound key, or one sound away for longer words ("sheppard" → "shepherd")
+  // a Bible word that sounds like this one and is spelt closest to it ("sheppard" → "shepherd", not "shewbread"; "fullness" → "fulness")
   soundsLike(t){
-    if(!this.ph)return null;const k=phon(t);let m=this.ph.get(k);if(m||k.length<3||t.length<5)return m||null;
+    if(!this.pha)return null;const k=phon(t);if(k.length<2)return null;
     const memo=this.slm||(this.slm=new Map());if(memo.has(t))return memo.get(t);
-    let best=null,bf=0;for(const [k2,w] of this.ph){if(k2[0]!==k[0]||Math.abs(k2.length-k.length)>1||editDist(k,k2)>1)continue;if(editDist(t,w)>Math.max(2,t.length/3))continue;const f=this.map.get(w).length;if(f>bf){bf=f;best=w;}}
+    let best=null,bs=1e9,bf=0;const lim=Math.max(2,t.length/3);
+    const consider=(w,exact)=>{const d=editDist(t,w);if(d>(exact?Math.max(lim,3):lim))return;const sc=d+(exact?0:.5),f=this.map.get(w).length;if(sc<bs||(sc===bs&&f>bf)){bs=sc;bf=f;best=w;}};
+    for(const w of this.pha.get(k)||[])consider(w,true);
+    if(k.length>=3&&t.length>=5)for(const [k2,ws] of this.pha){if(k2===k||k2[0]!==k[0]||Math.abs(k2.length-k.length)>1||editDist(k,k2)>1)continue;for(const w of ws)consider(w,false);}
     if(memo.size>2000)memo.clear();memo.set(t,best);return best;
+  },
+  // words the speech engine misheard, swapped for Bible words that sound the same ("sheppard" → "shepherd", "fullness" → "fulness")
+  soundFix(text){
+    const raw=String(text||"").toLowerCase().match(/[a-z']+/g)||[];const subs=[];
+    const fixed=raw.map(w=>{if(STOP.has(w)||w.length<3)return w;const t=stem(w);if(this.map.has(t))return w;let m=this.soundsLike(t);if(m&&m!==t){if(stem(m)!==m)m=["","s","es","eth","ed","ing","est"].map(e=>m+e).find(c=>stem(c)===m)||m;subs.push([w,m]);return m;}return w;}).join(" ");
+    return {fixed,subs};
   },
   // the closest verses when nothing is certain: unknown words are swapped for Bible words that sound the same
   nearQuotes(text,lo=.55,max=3){
     if(!this.ready)return [];
-    const raw=String(text||"").toLowerCase().match(/[a-z']+/g)||[];const subs=[];
-    const fixed=raw.map(w=>{if(STOP.has(w)||w.length<3)return w;const t=stem(w);if(this.map.has(t))return w;const m=this.soundsLike(t);if(m&&m!==t){subs.push([w,m]);return m;}return w;}).join(" ");
+    const {fixed,subs}=this.soundFix(text);
     const qt=[...new Set(terms(fixed))];if(qt.length<3)return [];
     const qsum=qt.reduce((s,w)=>s+this.idf(w),0);if(!qsum)return [];
     const qw=wordsOf(fixed).slice(-32),sc=this.score(qt),cand=[];
@@ -1839,7 +1898,12 @@ const Index={ready:false,ids:null,map:null,vlen:null,total:0,short:null,memo:{k:
       const L=lcs(qw,vw),ratio=L/Math.max(1,Math.min(qw.length,vw.length));
       const score=v*0.55+ratio*0.6+(L>=8?0.05:0);
       // a weak match must cover a fair part of the verse (stops "lift up holy hands to the lord" pointing at a long verse that shares a few words)
-      const ok=((L>=5&&ratio>=0.6)||v>=0.62)&&(score>=0.85||L>=9||L/Math.max(1,vw.length)>=0.45);
+      let ok=((L>=5&&ratio>=0.6)||v>=0.62)&&(score>=0.85||L>=9||L/Math.max(1,vw.length)>=0.45);
+      // only three different words, all common ("the lord is good all the time"): they must make up most of the verse
+      // unless they were said word for word in the verse's order ("the joy of the lord is your strength")
+      if(ok&&qt.length<4&&L/Math.max(1,vw.length)<0.6&&!(qw.length>=6&&L/qw.length>=0.85))ok=false;
+      // a short verse with two of its own words missing and a word it doesn't have ("lift up your hands and praise the lord")
+      if(ok&&score<0.9&&vw.length<=14){const vt=new Set(terms(this.txt(bi,c,vs))),qs=new Set(qt);let miss=0,extra=0;for(const x of vt)if(!qs.has(x)&&this.idf(x)>5)miss++;for(const x of qs)if(!vt.has(x))extra++;if(miss>=2&&extra>=1)ok=false;}
       if(ok&&score>bv){bv=score;best=id;}
     }
     if(best==null||bv<0.72)return null;
@@ -2133,7 +2197,7 @@ function detectRefs(raw,opts={}){
     spans.push([m.index,end]);
     if(!endOk(end))continue;
     const r=resolveRef(bi,m[2],m[3],m[4]);if(!r)continue;
-    if(!m[3]&&!/chapter/.test(m[0])&&bi!==18&&!/(?:turn(?:ing)?\s+(?:with\s+me\s+)?to|open(?:ing)?\s+(?:your\s+bibles?\s+)?to|book\s+of|reads?|reading|says?|from|in)\s*(?:the\s+book\s+of\s+)?$/.test(t.slice(Math.max(0,m.index-40),m.index).trim()))continue;
+    if(!m[3]&&!(m[2].length>=3&&r.vs)&&!/chapter/.test(m[0])&&bi!==18&&!/(?:turn(?:ing)?\s+(?:with\s+me\s+)?to|open(?:ing)?\s+(?:your\s+bibles?\s+)?to|book\s+of|reads?|reading|says?|from|in)\s*(?:the\s+book\s+of\s+)?$/.test(t.slice(Math.max(0,m.index-40),m.index).trim()))continue;
     out.push({...r,kind:r.vs?"heard":"chapter",at:m.index});
   }
   const last=opts.last;
@@ -4561,8 +4625,9 @@ function stepPoint(d){const n=points().length;if(!n)return;const i=Math.max(0,Ma
 $("#ptPrev").onclick=()=>stepPoint(-1);$("#ptNext").onclick=()=>stepPoint(1);
 $("#ptText").addEventListener("input",updatePtPos);
 $$(".subtabs button").forEach(b=>b.onclick=()=>{
-  $$(".subtabs button").forEach(x=>x.setAttribute("aria-selected",x===b));
-  $$("[data-ovp]").forEach(p=>p.hidden=p.dataset.ovp!==b.dataset.ov);
+  const sec=b.closest("section")||document;   // each panel's tabs only switch that panel
+  sec.querySelectorAll(".subtabs button").forEach(x=>x.setAttribute("aria-selected",x===b));
+  sec.querySelectorAll("[data-ovp]").forEach(p=>p.hidden=p.dataset.ovp!==b.dataset.ov);
 });
 const STYLE_DEFAULTS={stBg:"#0a0e14",stFg:"#ffffff",stAccent:"#f2b134",stAccFg:"#1a1200",stOpacity:"90",stFont:"Barlow",sbCustom:false,sbBg:"#08142b",sbFg:"#ffffff",sbRef:"#f2c45a",sbOpacity:"88"};
 const opOut=()=>{$("#stOpOut").textContent=$("#stOpacity").value+"%";$("#sbOpOut").textContent=$("#sbOpacity").value+"%";};
@@ -4678,7 +4743,7 @@ $("#sysPill").onclick=()=>{$("#dlgSys").showModal();sysUi();sysPoll();};
 $("#perfPill").style.cursor="pointer";$("#perfPill").onclick=()=>$("#sysPill").click();
 /* ---------- audio meters ---------- */
 const VU={L:{lvl:-90,peak:-90,pt:0},R:{lvl:-90,peak:-90,pt:0},clip:0};
-const vuTop=$("#vuCanvas"),vuBig=$("#vuBig");
+const vuBig=$("#vuBig");
 const fbuf=new Float32Array(1024);
 function readDb(an){an.getFloatTimeDomainData(fbuf);let pk=0,s=0;for(let i=0;i<fbuf.length;i++){const v=Math.abs(fbuf[i]);if(v>pk)pk=v;s+=v*v;}return {pk:pk>0?20*Math.log10(pk):-90,rms:s>0?20*Math.log10(Math.sqrt(s/fbuf.length)):-90};}
 function updateMeters(){
@@ -4691,7 +4756,7 @@ function updateMeters(){
       if(r.pk>-0.5)VU.clip=t;
     }
   }
-  drawVU(vuTop,false);drawTVu();
+  drawTVu();
   if(!$("#drawer").hidden&&!$('[data-drawer="audio"]').hidden){
     drawVU(vuBig,true);
     const sc=db=>Math.max(0,Math.min(1,(db+60)/60)).toFixed(3);
@@ -4701,17 +4766,31 @@ function updateMeters(){
   }
 }
 const dbx=(db,w0,w)=>w0+Math.max(0,Math.min(1,(db+60)/60))*w;
-// the tall master meter beside the T-bar: left and right, green → amber → red, with a peak line
+// the tall master meter beside the T-bar: left and right, green → amber → red, with a peak line,
+// a dB scale down the side and the loudest level as a number at the top
+const TVU_MARKS=[0,-6,-12,-18,-24,-36,-48];
 function drawTVu(){
-  const cv=$("#tVu");if(!cv||!cv.offsetParent)return;const r=cv.getBoundingClientRect(),H=Math.max(60,Math.round(r.height*devicePixelRatio)),W=Math.round(r.width*devicePixelRatio)||22;
+  const cv=$("#tVu");if(!cv||!cv.offsetParent)return;const dpr=devicePixelRatio||1,r=cv.getBoundingClientRect(),H=Math.max(80,Math.round(r.height*dpr)),W=Math.round(r.width*dpr)||44;
   if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;}
-  const c=cv.getContext("2d");c.clearRect(0,0,W,H);const pad=2*devicePixelRatio,bw=(W-pad*3)/2;
-  const lv=db=>Math.max(0,Math.min(1,(db+60)/60));
-  [["L",0],["R",1]].forEach(([k,i])=>{const ch=VU[k],x=pad+i*(bw+pad),h=lv(ch.lvl)*(H-pad*2),y=H-pad-h;
-    const g=c.createLinearGradient(0,H,0,0);g.addColorStop(0,"#2fbf71");g.addColorStop(.7,"#2fbf71");g.addColorStop(.72,"#f2b134");g.addColorStop(.88,"#f2b134");g.addColorStop(.9,"#e5484d");
-    c.fillStyle="#141a22";c.fillRect(x,pad,bw,H-pad*2);c.fillStyle=g;c.fillRect(x,y,bw,h);
-    const py=H-pad-lv(ch.peak)*(H-pad*2);c.fillStyle="#fff";c.fillRect(x,py,bw,Math.max(1,devicePixelRatio));});
-  if(now()-VU.clip<1200){c.fillStyle="#e5484d";c.fillRect(0,0,W,4*devicePixelRatio);}
+  const c=cv.getContext("2d");c.clearRect(0,0,W,H);
+  const pad=2*dpr,top=15*dpr,bot=H-pad,mh=bot-top,labW=17*dpr,bw=(W-labW-pad*3)/2;
+  const lv=db=>Math.max(0,Math.min(1,(db+60)/60)),yOf=db=>bot-lv(db)*mh;
+  // number at the top: the louder side, held for a moment so it can be read
+  const t=now(),pk=Math.max(VU.L.peak,VU.R.peak);
+  if(!drawTVu.h||pk>=drawTVu.v||t-drawTVu.h>700){drawTVu.v=pk;drawTVu.h=t;}
+  const v=drawTVu.v,clip=t-VU.clip<1200;
+  c.fillStyle=clip?"#e5484d":"#0b0f14";c.fillRect(0,0,W,top-2*dpr);
+  c.font=`700 ${10.5*dpr}px "JetBrains Mono", monospace`;c.textAlign="center";c.textBaseline="middle";
+  c.fillStyle=clip?"#fff":v>-3?"#e5484d":v>-12?"#f2b134":v>-59?"#2fbf71":"#5d6878";
+  c.fillText(!audio.anL?"OFF":clip?"CLIP":v>-59?(v>-0.5?"0":Math.round(v)+""):"-∞",W/2,(top-2*dpr)/2+dpr);
+  const g=c.createLinearGradient(0,bot,0,top);g.addColorStop(0,"#2fbf71");g.addColorStop(lv(-18),"#2fbf71");g.addColorStop(lv(-12),"#c9c437");g.addColorStop(lv(-6),"#f2b134");g.addColorStop(lv(-3),"#f07b32");g.addColorStop(1,"#e5484d");
+  [["L",0],["R",1]].forEach(([k,i])=>{const ch=VU[k],x=pad+i*(bw+pad),y=yOf(ch.lvl);
+    c.fillStyle="#141a22";c.fillRect(x,top,bw,mh);c.fillStyle=g;c.fillRect(x,y,bw,bot-y);
+    if(ch.peak>-59){c.fillStyle=ch.peak>-3?"#e5484d":"#fff";c.fillRect(x,yOf(ch.peak),bw,Math.max(1,dpr));}});
+  // scale: tick lines across the bars and the dB numbers on the right
+  const lx=pad*2+bw*2+pad;c.font=`600 ${8.5*dpr}px "JetBrains Mono", monospace`;c.textAlign="right";
+  for(const d of TVU_MARKS){const y=Math.round(yOf(d));c.fillStyle="#06080b";c.fillRect(pad,y,bw*2+pad,Math.max(1,dpr*.8));
+    c.fillStyle=d>=-6?"#c9a24a":"#7d8898";c.fillText(String(d),W-dpr,Math.min(bot-4*dpr,Math.max(top+4*dpr,y)));}
 }
 function drawVU(cv,big){
   const c=cv.getContext("2d"),W=cv.width,H=cv.height;c.clearRect(0,0,W,H);
@@ -4736,9 +4815,6 @@ function drawVU(cv,big){
   c.fillStyle=clipping?"#fff":"#5d6878";c.textAlign="center";c.font=`700 ${big?18:12}px "Barlow Condensed", sans-serif`;
   c.fillText(audio.anL?"CLIP":"OFF",W-clipW/2-(big?3:1),(rows[0][0]+rows[1][0]+rows[1][1])/2+1);
 }
-$("#vuTop").onclick=()=>openDrawer("audio");
-function fitVu(){const r=vuTop.getBoundingClientRect();if(!r.width)return;const h=48,w=Math.max(200,Math.round(h*r.width/r.height));if(vuTop.width!==w)vuTop.width=w;}
-try{new ResizeObserver(fitVu).observe(vuTop);}catch{window.addEventListener("resize",fitVu);}fitVu();
 
 // While the window is visible, draw in step with the screen refresh (smoothest, least work).
 // When it is hidden or minimised, a background timer keeps the outputs and stream running.
@@ -5183,6 +5259,8 @@ async function setVersion(code){
   if(ONLINE[code]&&!Bible.versions.has(code))toast(ONLINE[code]+" selected. Each chapter loads from the internet the first time.",3500);
 }
 $("#verSel").onchange=e=>setVersion(e.target.value);
+function syncVerSel2(){const a=$("#verSel"),b=$("#verSel2");if(!a||!b)return;b.innerHTML=a.innerHTML;b.value=a.value;}
+$("#verSel2").onchange=async e=>{await setVersion(e.target.value);syncVerSel2();};
 function bibleInfo(){
   const c=$("#transSel").value;const has=offlineKeys().includes(c);const src=SOURCES[c];
   $("#bibleInfo").innerHTML=has?`<b style="color:var(--pvw)">Saved in this browser.</b> ${Bible.code===c?"Used for listening and search now.":"Press the button to use it."}`:src?`Not downloaded yet (${src.size}).`:"Imported version.";
@@ -5190,9 +5268,10 @@ function bibleInfo(){
   $("#btnDownload").disabled=(!src||src.builtIn)&&!has;
 }
 function setBibleStatus(){
-  const el=$("#bibleStatus");
-  if(Bible.loaded()){el.textContent="Bible: "+translation.toUpperCase()+(Index.ready?"":" (indexing…)");el.className="pill ok";}
-  else{el.textContent="Bible: sample only";el.className="pill";}
+  // the left rail shows the active version (KJV, NIV, AMP…) instead of a pill in the top bar
+  const el=$("#railVer"),b=el&&el.closest("button");
+  if(el){const v=Bible.loaded()?String(translation||Bible.code||"").toUpperCase():"";el.textContent=v||"Bible";
+    if(b){b.title=Bible.loaded()?`Bible: ${v} on screen${Bible.code&&Bible.code.toUpperCase()!==v?" · listening uses "+Bible.code.toUpperCase():""}${Index.ready?"":" (getting ready…)"}`:"Bible: sample only. Click to download a full version.";b.classList.toggle("vready",!!Bible.loaded()&&!!Index.ready);}}
   renderBanner();
 }
 function useBooks(code,books,{show=true}={}){
@@ -5600,13 +5679,19 @@ async function startEngines(){
   if(offOk&&mode==="auto"&&SR&&navigator.onLine&&listen.on)startOnline(true);
   engineBadge();
 }
+// the speech engine gives a few guesses for each sentence: when its first guess has no Bible reference but
+// another guess does ("john 3 16" behind "join three sixteen"), use that one
+function bestAlt(r){const a0=(r[0]&&r[0].transcript||"").trim();if(!r.isFinal||r.length<2)return a0;
+  try{if(detectRefs(applyLearned(a0),{final:true,last:S.last}).length)return a0;
+    for(let k=1;k<r.length;k++){const t=(r[k].transcript||"").trim();if(t&&detectRefs(applyLearned(t),{final:true}).length)return t;}}catch{}
+  return a0;}
 function startOnline(helper){
   if(listen.rec){try{listen.rec.onend=null;listen.rec.abort();}catch{}listen.rec=null;}
-  const rec=new SR();rec.lang=lang.value;rec.continuous=true;rec.interimResults=true;rec._helper=helper;
+  const rec=new SR();rec.lang=lang.value;rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=4;rec._helper=helper;
   if(!helper){rec.onsoundstart=()=>{LM.sound=true;};rec.onsoundend=()=>{LM.sound=false;};rec.onspeechstart=()=>{LM.speech=true;};rec.onspeechend=()=>{LM.speech=false;};}
   rec.onresult=e=>{
     let interim="";
-    for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];const txt=r[0].transcript.trim();
+    for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];const txt=bestAlt(r);
       if(r.isFinal){if(txt)(helper?onHelperSpeech:onSpeech)(txt,true);}else interim+=" "+txt;}
     if(helper){if(interim.trim())onHelperSpeech(interim,false);}else onSpeech(interim,false);
   };
@@ -6066,7 +6151,7 @@ $("#lyFile").onchange=async e=>{
 };
 
 /* ---------- slide-out setup panels ---------- */
-const DRAWER_TITLES={overlays:"Overlays",lyrics:"Lyrics",audio:"Audio mixer and sounds",display:"Projector",bible:"Bible",timer:"Service timer",outputs:"Outputs & screens",graphics:"Graphics",remote:"Phone remote"};
+const DRAWER_TITLES={overlays:"Overlays",lyrics:"Lyrics",audio:"Audio mixer and sounds",display:"Projector",bible:"Bible",timer:"Service timer",outputs:"Outputs & screens",graphics:"Graphics",remote:"Phone remote",stream:"Stream settings"};
 let drawerKey=null;
 function openDrawer(key,{toggle=false}={}){
   const d=$("#drawer");
@@ -6074,7 +6159,7 @@ function openDrawer(key,{toggle=false}={}){
   drawerKey=key;d.hidden=false;if(key==="overlays")setTimeout(()=>{if(typeof nmPanel==="function")nmPanel();},0);
   $$("[data-drawer]").forEach(s=>s.hidden=s.dataset.drawer!==key);
   $("#drawerTitle").textContent=DRAWER_TITLES[key]||"Setup";
-  $$(".rail [data-open]").forEach(b=>b.setAttribute("aria-expanded",String(b.dataset.open===key)));
+  $$(".rail [data-open]").forEach(b=>b.setAttribute("aria-expanded",String(b.dataset.open===key)));$("#btnStreamSet")?.setAttribute("aria-expanded",String(key==="stream"));
   d.scrollTop=0;
   if(key==="lyrics")renderLyrics();
   if(key==="audio"){ensureAudio();listMics();renderMixer();renderSndDrawer();}
@@ -6082,8 +6167,11 @@ function openDrawer(key,{toggle=false}={}){
   if(key==="outputs"){findScreens(false);outStatus();renderOutCfg();nwUi();}
   if(key==="graphics")renderGfxDrawer();
   if(key==="remote")rmRender();
+  if(key==="bible")syncVerSel2();
+  if(key==="stream"){checkHelper();nwUi();autostartUi();engineUi();upNeed();}
+  d.classList.toggle("wide",key==="stream");
 }
-function closeDrawer(){$("#drawer").hidden=true;drawerKey=null;$$(".rail [data-open]").forEach(b=>b.setAttribute("aria-expanded","false"));}
+function closeDrawer(){$("#drawer").hidden=true;drawerKey=null;$$(".rail [data-open]").forEach(b=>b.setAttribute("aria-expanded","false"));$("#btnStreamSet")?.setAttribute("aria-expanded","false");}
 $$("[data-open]").forEach(b=>b.addEventListener("click",()=>openDrawer(b.dataset.open,{toggle:!!b.closest(".rail")})));
 $("#drawerClose").onclick=closeDrawer;
 function setBars(){const r=document.documentElement.style;r.setProperty("--hdr",$("#topbar").offsetHeight+"px");r.setProperty("--railh",$("#rail").offsetHeight+"px");}
@@ -6879,7 +6967,7 @@ $("#keyImport").onclick=()=>$("#keyFile").click();
 $("#keyFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;try{const j=JSON.parse(await f.text()),k=j.keys||j;if(typeof k!=="object")throw new Error("not a keys file");
   const ok={};for(const [id,v] of Object.entries(k))if(KEY_ACTIONS.some(a=>a[0]===id)&&Array.isArray(v))ok[id]=v.filter(x=>typeof x==="string").slice(0,2);KEYMAP=ok;keySave();toast("Keys imported.",2500);}catch(err){toast("Import failed: "+err.message,4000);}};
 keyBuild();
-window.TRMWO_DEBUG={get audio(){return audio;},keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
+window.TRMWO_DEBUG={get audio(){return audio;},VU,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
 
 
 /* ---------- templates ---------- */
@@ -6972,7 +7060,7 @@ function destinations(all){
 // state of each destination while a stream is on: off | connecting | live | retrying | error
 const dState=id=>live.ds[id]?.state||"off";
 const dActive=id=>["connecting","live","retrying"].includes(dState(id));
-function destReady(d){if(!d.ok||!d.key){toast(d.id==="nw"?"Type the other computer's address and port, for example 192.168.1.20:9000.":!d.ok?`The ${d.name} server address should start with rtmp:// or rtmps://.`:`Add the ${d.name} stream key.`);$("#dlgStream").open||openStreamDlg();return false;}return true;}
+function destReady(d){if(!d.ok||!d.key){toast(d.id==="nw"?"Type the other computer's address and port, for example 192.168.1.20:9000.":!d.ok?`The ${d.name} server address should start with rtmp:// or rtmps://.`:`Add the ${d.name} stream key.`);streamOpen()||openStreamDlg();return false;}return true;}
 function renderDests(){
   const top=$("#sdTop");if(!top)return;
   const ticked=destinations().map(d=>d.id),show=[...new Set([...ticked,...Object.keys(live.ds).filter(dActive)])];
@@ -7040,9 +7128,9 @@ function goLive(only){
   if(live.state==="connecting")return;
   if(live.state!=="off"&&!Array.isArray(only)){$("#dlgEnd").showModal();return;}
   const d=Array.isArray(only)?only:destinations();
-  if(!d.length){toast("Turn on YouTube, Facebook or another destination first.");$("#dlgStream").open||openStreamDlg();return;}
+  if(!d.length){toast("Turn on YouTube, Facebook or another destination first.");streamOpen()||openStreamDlg();return;}
   const bad=d.find(x=>!x.ok||!x.key);
-  if(bad){toast(!bad.ok?`The ${bad.name} server address should start with rtmp:// or rtmps://.`:`Add the ${bad.name} stream key.`);$("#dlgStream").open||openStreamDlg();return;}
+  if(bad){toast(!bad.ok?`The ${bad.name} server address should start with rtmp:// or rtmps://.`:`Add the ${bad.name} stream key.`);streamOpen()||openStreamDlg();return;}
   if(!window.MediaRecorder||!pgm.captureStream){toast("Streaming needs Chrome or Edge on a computer.");return;}
   ensureAudio();if(!audio.dest){toast("Audio couldn't start, so the stream can't begin. Reload the page and try again.");return;}
   live.dests=d;live.ds={};d.forEach(x=>live.ds[x.id]={state:"connecting"});setLive("connecting");$("#streamStats").textContent="Connecting to the stream helper…";
@@ -7229,7 +7317,7 @@ function upNeed(){const el=$("#upNeed");if(!el)return;const ds=destinations(),ak
   el.classList.toggle("warn",n>1&&live.state==="live"&&have>0&&have<kb*.9);}
 ["#streamQ","#streamKbps","#streamAk"].forEach(id=>$(id).addEventListener("change",upNeed));
 DESTS.forEach(([k])=>{const c=$("#d"+k+"On");c&&c.addEventListener("change",upNeed);});
-setInterval(()=>{if($("#dlgStream").open)upNeed();},3000);upNeed();
+setInterval(()=>{if(streamOpen())upNeed();},3000);upNeed();
 
 $("#btnEndOk").onclick=()=>{$("#dlgEnd").close();endLive();};
 /* stream quality: resolution, frame rate, bitrate */
@@ -7324,12 +7412,13 @@ setTimeout(async()=>{
 },6000);
 async function autostartUi(){const el=$("#hlpAuto");if(!el)return;try{const j=await (await fetch(helperHttp()+"/autostart",{cache:"no-store"})).json();el.checked=!!j.on;el.disabled=!j.supported;}catch{el.disabled=true;}}
 $("#hlpAuto")&&$("#hlpAuto").addEventListener("change",async e=>{try{const j=await (await fetch(helperHttp()+"/autostart?on="+(e.target.checked?1:0),{method:"POST",headers:{"x-trmwo":"autostart"}})).json();e.target.checked=!!j.on;toast(j.on?"The helper will start with the computer, in the background.":"The helper won't start with the computer.",3000);}catch{toast("The helper isn't running, so this can't be changed now.",3000);autostartUi();}});
-function openStreamDlg(){$("#dlgStream").showModal();checkHelper();nwUi();autostartUi();engineUi();}
+function streamOpen(){return drawerKey==="stream"&&!$("#drawer").hidden;}
+function openStreamDlg(tab){openDrawer("stream");if(tab)$(`[data-drawer="stream"] .subtabs [data-ov="${tab}"]`)?.click();}
 async function engineUi(){try{const h=await (await fetch(helperHttp()+"/health",{cache:"no-store"})).json(),L=h.lgpl||{},o=$('#streamEng option[value="lgpl"]');
   o.disabled=!L.available;o.textContent=L.available?`LGPL ffmpeg (${L.openh264?"OpenH264":""}${L.openh264&&L.videotoolbox?" · ":""}${L.videotoolbox?"Apple encoder":""}${!L.openh264&&!L.videotoolbox?"graphics card only":""})`:"LGPL ffmpeg (not included in this copy)";
   if(!L.available&&$("#streamEng").value==="lgpl")$("#streamEng").value="std";}catch{}}
 let helperT;$("#relayUrl").addEventListener("input",()=>{clearTimeout(helperT);helperT=setTimeout(checkHelper,500);});
-$("#btnStreamSet").onclick=openStreamDlg;
+$("#btnStreamSet").onclick=()=>streamOpen()?closeDrawer():openStreamDlg();
 $$("[data-reveal]").forEach(b=>b.onclick=()=>{const i=$("#"+b.dataset.reveal);i.type=i.type==="password"?"text":"password";b.textContent=i.type==="password"?"Show":"Hide";});
 setInterval(()=>{
   if(live.state==="live"){$("#livePill").textContent="LIVE "+fmtTime((now()-live.start)/1000);

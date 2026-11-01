@@ -12,7 +12,7 @@
 # Downloads are cached in build/downloads-mac, so the next build is quicker.
 set -euo pipefail
 
-VERSION="${1:-1.24.0}"
+VERSION="${1:-1.25.0}"
 ARCH="${TRMWO_ARCH:-x64}"                     # x64 = Intel, arm64 = Apple silicon
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 WORK="$ROOT/build/mac"

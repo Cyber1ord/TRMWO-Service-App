@@ -44,7 +44,7 @@ const Q=[
  ["rejoice evermore pray without ceasing","1 Thessalonians 5:17"],
  ["the lord is my shepherd i shall not want he maketh me to lie down in green pastures he leadeth me beside the still waters","Psalms 23:1-2"],
  ["now turn to romans chapter eight verse twenty eight for god so loved the world","John 3:16"],
- ["and he said the steadfast love of the lord never ceases","" ],
+ ["and he said the steadfast love of the lord never ceases","Lamentations 3:22"],
  ["i want to thank god for his goodness and his mercy over our lives","" ],
  ["let us all stand to our feet and lift up holy hands to the lord","" ],
  ["we thank god for this morning and we are going to pray now","" ],
