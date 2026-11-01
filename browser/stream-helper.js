@@ -199,7 +199,7 @@ const server = http.createServer((req, res) => {
     if (act === "quit") {
       const force = qs.get("force") === "1";
       if (!force && (session && !session.ended || activeRecs.size)) return done(409, { busy: true, live: !!(session && !session.ended), rec: activeRecs.size });
-      done(200, { ok: true }); log("Closing (the operator pressed Close)");
+      done(200, { ok: true }); log("Closing (the operator pressed Close)"); endRun("closed with the app's Close button");
       const wait = Math.max(0, Math.min(5000, +qs.get("wait") || 0));   // time for the closing screen (credits) before the window goes
       setTimeout(() => { try { if (session && !session.ended) stopSession(session); } catch {} for (const r of activeRecs) { try { stopRecording(r); } catch {} }
         setTimeout(() => { if (appBrowser && !browserGone) { try { appBrowser.kill(); } catch {} } setTimeout(() => process.exit(0), 400); }, activeRecs.size || session ? 4000 : 200); }, 100 + wait);
@@ -210,7 +210,7 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (p === "/net") { netTotals().then(t => { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" }); res.end(JSON.stringify({ ...t, at: Date.now() })); }); return; }
-  if (p === "/health") { res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ ok: true, app: "trmwo", root: ROOT, version: APP_VERSION, activated: ACTIVATED, machine: MACHINE_ID, ips: lanIps().map(x => x.address || x).slice(0, 3), speech: fs.existsSync(path.join(ROOT, "speech", "model-en.tar.gz")), ffmpeg: FFMPEG, live: !!session, desktop: DESKTOP, aliveAgo: lastAlive ? Date.now() - lastAlive : null, hw: hwEncoder === undefined ? "checking" : hwEncoder ? HW_NAMES[hwEncoder] : "" })); }
+  if (p === "/health") { res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ ok: true, app: "trmwo", root: ROOT, version: APP_VERSION, activated: ACTIVATED, machine: MACHINE_ID, ips: lanIps().map(x => x.address || x).slice(0, 3), speech: fs.existsSync(path.join(ROOT, "speech", "model-en.tar.gz")), ffmpeg: FFMPEG, live: !!session, desktop: DESKTOP, aliveAgo: lastAlive ? Date.now() - lastAlive : null, hw: hwEncoder === undefined ? "checking" : hwEncoder ? HW_NAMES[hwEncoder] : "", issues: issueReport(), watch: !!(cdp && cdp.ok) })); }
   // lyrics search for the Lyrics panel (LRCLIB, a free online lyrics library); done here so the browser isn't blocked
   if (p === "/lyrics-search") {
     const q = String(new URL(req.url, "http://x").searchParams.get("q") || "").slice(0, 200).trim();
@@ -958,7 +958,7 @@ function findBrowser() {
   return c.find(p => { try { return fs.existsSync(p); } catch { return false; } }) || null;
 }
 let browserGone = false, browserStarted = 0;
-function openAppWindow(url) {
+function openAppWindow(url, opt = {}) {
   const exe = findBrowser();
   browserStarted = Date.now();
   if (!exe) {
@@ -978,10 +978,74 @@ function openAppWindow(url) {
     "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding", "--disable-background-timer-throttling", "--disable-background-media-suspend",
     "--disable-features=msEdgeSidebarV2,msUndersideButton,Translate,msEdgeTranslate,msShoppingExp,msEdgeShoppingUI,HardwareMediaKeyHandling,CalculateNativeWinOcclusion,IntensiveWakeUpThrottling"];
   if (process.env.TRMWO_BROWSER_ARGS) args.push(...process.env.TRMWO_BROWSER_ARGS.split(" ").filter(Boolean));
+  // a private line to the browser (no network port): it tells us when the app page crashes or its window really closes
+  const watch = opt.watch !== false;
+  if (watch) args.push("--remote-debugging-pipe");
   log(`Opening the app window with ${exe}`);
-  const b = appBrowser = spawn(exe, args, { stdio: "ignore" });
+  const b = appBrowser = spawn(exe, args, { stdio: watch ? ["ignore", "ignore", "ignore", "pipe", "pipe"] : "ignore" });
   b.on("error", e => { log("Couldn't open the app window: " + e.message); browserGone = true; });
-  b.on("exit", () => { browserGone = true; log("App window closed"); });
+  b.on("exit", (code, sig) => { browserGone = true; log("App window closed" + (code ? " (browser exit code " + code + ")" : sig ? " (" + sig + ")" : "")); });
+  if (watch) { try { cdp = cdpStart(b); } catch (e) { log("Window watch not available: " + e.message); cdp = null; } }
+}
+/* ---------------- watching the app window (Chrome DevTools protocol over the pipe) ---------------- */
+let cdp = null, lastRecover = 0;
+const oursUrl = u => !!u && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(u) && !/\/remote/.test(u);
+function cdpStart(proc) {
+  const out = proc.stdio[3], inp = proc.stdio[4]; if (!out || !inp) return null;
+  const c = { id: 0, wait: new Map(), pages: new Map(), ok: false, seen: false, closed: false };
+  let buf = "";
+  inp.on("data", d => { buf += d.toString("utf8"); let i; while ((i = buf.indexOf("\0")) >= 0) { const m = buf.slice(0, i); buf = buf.slice(i + 1); let j; try { j = JSON.parse(m); } catch { continue; } cdpMsg(c, j); } });
+  const gone = () => { c.ok = false; c.closed = true; };
+  inp.on("error", gone); inp.on("close", gone); out.on("error", gone);
+  c.send = (method, params = {}, sessionId) => new Promise(res => {
+    if (c.closed) return res(null);
+    const id = ++c.id; c.wait.set(id, res);
+    try { out.write(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }) + "\0"); } catch { c.wait.delete(id); return res(null); }
+    setTimeout(() => { if (c.wait.has(id)) { c.wait.delete(id); res(null); } }, 5000);
+  });
+  c.send("Target.setDiscoverTargets", { discover: true }).then(r => { c.ok = !!r && !r.error; log(c.ok ? "Watching the app window for crashes" : "Window watch not available (the window is checked by its heartbeat only)"); });
+  return c;
+}
+function cdpMsg(c, j) {
+  if (j.id) { const w = c.wait.get(j.id); if (w) { c.wait.delete(j.id); w(j.error ? { error: j.error } : (j.result || {})); } return; }
+  const p = j.params || {};
+  if (j.method === "Target.targetCreated" || j.method === "Target.targetInfoChanged") {
+    const t = p.targetInfo; if (t && t.type === "page") { if (oursUrl(t.url)) { c.pages.set(t.targetId, t); c.seen = true; } else c.pages.delete(t.targetId); }
+  } else if (j.method === "Target.targetDestroyed") c.pages.delete(p.targetId);
+  else if (j.method === "Target.targetCrashed" && c.pages.has(p.targetId)) {
+    const why = crashWhy(p.status, p.errorCode);
+    log("The app page crashed: " + why + ". Reloading it (streams and recordings keep running).");
+    noteIssue("crash", why); cdpReload(c, p.targetId);
+  }
+}
+function crashWhy(status, code) {
+  const s = String(status || "");
+  if (/oom/i.test(s) || code === -536870904 || code === -1073741801) return "the computer ran out of memory";
+  if (/kill/i.test(s)) return "the page was stopped by the computer";
+  return "the page crashed" + (s ? " (" + s + (code != null ? ", code " + code : "") + ")" : "");
+}
+async function cdpReload(c, targetId) {
+  lastAlive = Date.now(); lastRecover = Date.now();
+  const a = await c.send("Target.attachToTarget", { targetId, flatten: true });
+  if (a && a.sessionId) { await c.send("Page.reload", { ignoreCache: false }, a.sessionId); c.send("Target.detachFromTarget", { sessionId: a.sessionId }); }
+}
+/* what went wrong, kept so the app can say so when it opens again */
+const ISSUE_FILE = () => path.join(DATA_DIR, "last-run.json");
+let thisRun = { started: new Date().toISOString(), state: "running", issues: [] }, prevRun = null;
+function saveRun() { if (!DESKTOP) return; try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(ISSUE_FILE(), JSON.stringify(thisRun)); } catch {} }
+function noteIssue(kind, why) { thisRun.issues.push({ at: new Date().toISOString(), kind, why }); thisRun.issues = thisRun.issues.slice(-20); saveRun(); }
+function endRun(why) { thisRun.state = "closed"; thisRun.ended = new Date().toISOString(); thisRun.why = why; saveRun(); }
+if (DESKTOP) {
+  try { prevRun = JSON.parse(fs.readFileSync(ISSUE_FILE(), "utf8")); } catch {}
+  if (prevRun && prevRun.state === "running") log("The last run did not close normally (started " + prevRun.started + ")");
+  saveRun();
+}
+function issueReport() {
+  const out = [];
+  if (prevRun && prevRun.state === "running") out.push({ at: prevRun.started, kind: "unexpected", why: "Last time the app stopped without being closed (the computer may have shut down, slept for a long time, or the program was stopped)." });
+  if (prevRun && prevRun.issues) for (const i of prevRun.issues.slice(-3)) out.push({ ...i, prev: true });
+  for (const i of thisRun.issues) out.push(i);
+  return out;
 }
 // Quit when the app page has stopped checking in (its window was closed) and nothing is streaming.
 // The page checks in every 5 s from a background worker, so a minimised window still counts as open.
@@ -989,15 +1053,20 @@ function openAppWindow(url) {
 let appBrowser = null;
 function watchForExit() {
   setInterval(() => {
-    if (session || activeRecs.size) return;
-    const t = Date.now();
-    const neverOpened = !lastAlive && browserGone && t - browserStarted > 60000;
-    const closed = lastAlive && t - lastAlive > 45000;
-    if (neverOpened || closed) {
-      log("Closing");
-      if (appBrowser && !browserGone) { try { appBrowser.kill(); } catch {} }
-      setTimeout(() => process.exit(0), 300);
+    const t = Date.now(), busy = !!(session && !session.ended) || activeRecs.size > 0, silent = lastAlive ? t - lastAlive : 0;
+    const quit = why => { log("Closing: " + why); endRun(why); if (appBrowser && !browserGone) { try { appBrowser.kill(); } catch {} } setTimeout(() => process.exit(0), 300); };
+    if (cdp && cdp.ok) {
+      // the browser tells us exactly whether the app window is open
+      if (cdp.seen && cdp.pages.size === 0) { if (!busy) quit("the app window was closed"); return; }
+      if (cdp.pages.size && silent > 90000 && t - lastRecover > 120000) {
+        log(`The app page has not answered for ${Math.round(silent / 1000)} s; reloading it`); noteIssue("frozen", "the page stopped responding for " + Math.round(silent / 1000) + " seconds");
+        for (const id of cdp.pages.keys()) cdpReload(cdp, id);
+      }
+      return;
     }
+    if (busy) return;
+    if (!lastAlive && browserGone && t - browserStarted > 60000) return quit("the app window never opened");
+    if (lastAlive && silent > 120000) return quit("the app window stopped answering for 2 minutes (closed)");
   }, 5000);
 }
 function getJson(url) {
@@ -1018,7 +1087,7 @@ server.on("error", async e => {
       }
       if (h && h.ok) {
         if (h.aliveAgo != null && h.aliveAgo < 12000) alertBox("TRMWO Service App is already open. Look for its window on the taskbar.");
-        else openAppWindow(`http://localhost:${PORT}/`);
+        else openAppWindow(`http://localhost:${PORT}/`, { watch: false });
         setTimeout(() => process.exit(0), 1500); return;
       }
       alertBox(`Another program is using port ${PORT}, which TRMWO Service App needs. Close that program, or restart the computer, then try again.`);

@@ -446,6 +446,8 @@ svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 .brand .bshort{display:none}
 .brand .bname{display:flex;flex-direction:column;line-height:1;gap:3px}
 .brand .bver{font:500 10px/1 var(--mono);letter-spacing:.06em;color:var(--muted);text-transform:none}.brand .bver:empty{display:none}
+.issuebar{position:fixed;left:50%;top:58px;transform:translateX(-50%);z-index:9999;max-width:min(820px,calc(100vw - 32px));display:flex;gap:10px;align-items:center;background:#3a1d0d;border:1px solid #f2b134;color:#ffe2b0;border-radius:8px;padding:10px 12px;font-size:13.5px;box-shadow:0 10px 30px #0009}
+.issuebar b{white-space:nowrap;color:#f2b134}
 .winbtns{display:flex;gap:2px;margin-left:auto;padding-left:6px;border-left:1px solid var(--line-2)}
 .winbtns button{width:30px;height:28px;border:0;border-radius:5px;background:transparent;color:var(--muted);font:600 14px/1 var(--ui);cursor:pointer}
 .winbtns button:hover{background:#1c2633;color:#fff}.winbtns .wclose:hover{background:#c42b1c;color:#fff}.winbtns .wclose.armed{background:#c42b1c;color:#fff;width:auto;padding:0 10px;font-size:12px}
@@ -642,7 +644,17 @@ dialog.addsel{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 40px)}
 .lvsearch{display:flex;flex-direction:column;gap:6px;min-height:0}
 .lvres:empty{display:none}
 .lssearch{position:relative}.lsres{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:30;max-height:min(420px,55vh);overflow:auto;background:var(--panel);border:1px solid var(--line-2);border-radius:8px;box-shadow:0 14px 40px #000c;padding:6px}
-.item.story{border-left:3px solid #8b6cf6}.item.story .st{font:700 14px var(--cond);display:flex;align-items:center;gap:6px}.item.story .chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.item.story{border-left:3px solid #8b6cf6;display:flex;flex-direction:column;align-items:stretch;gap:4px}
+.item.story .st{font:700 15px var(--cond);display:flex;align-items:center;gap:7px;min-width:0}.item.story .st b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.02em}
+.item.story .st .sp{display:flex;align-items:center;gap:6px;flex:0 0 auto}.item.story .si{font-size:15px}
+.item.story .slist{display:flex;flex-direction:column;gap:3px;padding-left:6px}
+.item.story .srow{display:grid;grid-template-columns:14px auto minmax(0,1fr) auto;gap:4px 8px;align-items:center;padding:3px 4px;border-radius:5px}
+.item.story .srow:hover{background:#ffffff08}
+.item.story .sbr{color:#8b6cf6;font:600 13px var(--mono,monospace);line-height:1}
+.item.story .sref{font:700 13.5px var(--cond);color:var(--gold);white-space:nowrap;cursor:pointer}
+.item.story .stx{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.item.story .sbt{display:flex;gap:4px}.item.story .sbt .btn{padding:2px 7px;font-size:11.5px}
+.item.story .sfoot{display:flex;justify-content:flex-end}.item.story .sfoot:empty{display:none}
 .item.story .chip{background:#1c2633;border:1px solid var(--line-2);color:#e6edf3;border-radius:14px;padding:2px 9px;font-size:12px;cursor:pointer}.item.story .chip:hover{border-color:var(--gold);color:var(--gold)}
 .tag.story{background:#2a1f4d;color:#c4b5fd}.lvres .hint{padding:2px 2px}
 @media (min-width:1181px){.app>.col:last-child .lvsearch{flex:1;min-height:0}.app>.col:last-child .lvres{flex:1;min-height:40px;max-height:none;overflow:auto}}
@@ -1160,7 +1172,7 @@ Finish what God started in you</textarea></div>
         </div>
         <div class="line">
           <label class="check"><input type="checkbox" id="optProj" checked> On projector</label>
-          <label class="check"><input type="checkbox" id="optBar" checked> On program as</label><select class="inp" id="verseMode" aria-label="How verses show on the program" style="width:auto;height:28px;padding:0 6px;font-size:12.5px"><option value="bar">Lower bar</option><option value="full">Full screen</option><option value="sbs">Side by side (camera left)</option><option value="sbsr">Side by side (camera right)</option></select>
+          <label class="check"><input type="checkbox" id="optBar" checked> On program as</label><select class="inp" id="verseMode" aria-label="How verses show on the program" style="width:auto;height:28px;padding:0 6px;font-size:12.5px"><option value="bar">Lower bar</option><option value="full">Full screen</option><option value="sbs">Side by side: camera left ⅓, verse ⅔</option><option value="sbsr">Side by side: verse ⅔, camera right ⅓</option></select>
           <label class="check"><input type="checkbox" id="optAuto" checked> Auto-show heard verses</label>
           <label class="check" title="Heard and quoted verses appear on the Preview screen first; press Show on program when it is the right one"><input type="checkbox" id="optPvwVerse" checked> …on Preview first</label>
         </div>
@@ -3941,13 +3953,35 @@ function pvFirst(k){
 }
 function pvSend(k){stageEnd(true);if(k==="lt"){if(!OV.lt.on)nmToggle();}else if(!OV[k].on)toggleOv(k);PV.delete(k);pvUi();toast("Sent to the program.",2000);}
 /* app version, and the window's own minimise / maximise / close buttons */
-(async()=>{try{const h=await (await fetch("/health",{cache:"no-store"})).json();
-  if(h.version){$("#appVer").textContent="v"+h.version;$(".brand").title="TRMWO Service App, version "+h.version;}
-  if(!h.desktop){$("#winMin").hidden=true;$("#winClose").hidden=true;$("#winMax").title="Full screen (press again to leave)";}
-  APPWIN.desktop=!!h.desktop;}catch{$("#winMin").hidden=true;$("#winClose").hidden=true;}})();
-const APPWIN={desktop:false};
+// window buttons: shown from the start; the built-in server is asked until it answers (a busy start no longer hides them)
+(async()=>{
+  const served=location.protocol==="http:"&&/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  for(let n=0;n<60;n++){
+    try{const h=await (await fetch("/health",{cache:"no-store"})).json();
+      if(h.version){$("#appVer").textContent="v"+h.version;$(".brand").title="TRMWO Service App, version "+h.version;}
+      APPWIN.desktop=!!h.desktop;APPWIN.checked=true;
+      if(!h.desktop){$("#winMax").title="Full screen (press again to leave)";$("#winMin").title="Minimise: use your browser's own minimise button";$("#winClose").title="Close this page";}
+      issueNotice(h.issues||[]);return;
+    }catch{}
+    if(!served)break;
+    await new Promise(r=>setTimeout(r,n<10?1500:5000));
+  }
+  APPWIN.checked=true;
+})();
+// tell the operator once what went wrong last time (or just now), from the built-in server's notes
+function issueNotice(list){
+  const seen=store.get("issuesSeen",[]),fresh=list.filter(i=>!seen.includes(i.at+i.kind));if(!fresh.length)return;
+  const i=fresh[fresh.length-1],when=new Date(i.at),t=when.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}),d=when.toDateString()===new Date().toDateString()?"":" on "+when.toLocaleDateString();
+  const msg=i.kind==="crash"?`The app page crashed at ${t}${d} because ${i.why}. It was reopened by itself and streams and recordings kept running.${/memory/.test(i.why)?" Close other programs, use fewer large videos, or a lower output size.":""}`:
+    i.kind==="frozen"?`The app stopped responding at ${t}${d} (${i.why}) and was reloaded by itself.`:
+    `${i.why} (${t}${d})`;
+  const b=document.createElement("div");b.className="issuebar";b.setAttribute("role","alert");b.innerHTML=`<b>⚠ What happened:</b> <span></span> <button class="btn sm" type="button">OK</button>`;
+  b.querySelector("span").textContent=msg;document.body.appendChild(b);
+  b.querySelector("button").onclick=()=>{store.set("issuesSeen",[...seen,...fresh.map(x=>x.at+x.kind)].slice(-60));b.remove();};
+}
+const APPWIN={desktop:false,checked:false};
 const winPost=(a,extra="")=>fetch(`/win?a=${a}${extra}`,{method:"POST",headers:{"x-trmwo":"win"},cache:"no-store"});
-$("#winMin").onclick=async()=>{try{const r=await (await winPost("min")).json();if(!r.ok)toast(navigator.platform.startsWith("Mac")?"The Mac needs permission first: System Settings → Privacy & Security → Accessibility → turn on TRMWO Service App. Or press ⌘M.":"Couldn't minimise the window. Use the taskbar button.",5500);}catch{}};
+$("#winMin").onclick=async()=>{if(APPWIN.checked&&!APPWIN.desktop){toast("In a browser tab, use the browser's own minimise button (top right of the browser window).",3500);return;}try{const r=await (await winPost("min")).json();if(!r.ok)toast(navigator.platform.startsWith("Mac")?"The Mac needs permission first: System Settings → Privacy & Security → Accessibility → turn on TRMWO Service App. Or press ⌘M.":"Couldn't minimise the window. Use the taskbar button.",5500);}catch{}};
 $("#winMax").onclick=async()=>{
   if(!APPWIN.desktop||navigator.platform.startsWith("Mac")){try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{}return;}
   try{const r=await (await winPost("max")).json();if(!r.ok){if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>{});}}catch{}};
@@ -3985,6 +4019,7 @@ $("#winClose").onclick=async()=>{
   const b=$("#winClose");
   if(!b.dataset.armed){b.dataset.armed=1;b.classList.add("armed");b.textContent="Close app?";setTimeout(()=>{if(b.dataset.armed){delete b.dataset.armed;b.classList.remove("armed");b.innerHTML="&#x2715;";}},3500);return;}
   delete b.dataset.armed;b.classList.remove("armed");b.innerHTML="&#x2715;";
+  if(APPWIN.checked&&!APPWIN.desktop){showCredits();setTimeout(()=>{try{window.close();}catch{}setTimeout(()=>toast("You can now close this browser tab.",5000),400);},3200);return;}
   try{let r=await winPost("quit","&wait=3200");
     if(r.status===409){const j=await r.json();
       if(!confirm(`${j.live?"A live stream":""}${j.live&&j.rec?" and ":""}${j.rec?"a recording":""} ${j.live&&j.rec?"are":"is"} still running. Close anyway? The ${j.live?"stream will end":""}${j.live&&j.rec?" and the ":""}${j.rec?"recording will be saved":""}.`))return;
@@ -4135,9 +4170,10 @@ function drawVerseFrame(ctx,W,H,t,a){
     else{
       if(!vfTmp)vfTmp=document.createElement("canvas");if(vfTmp.width!==W||vfTmp.height!==H){vfTmp.width=W;vfTmp.height=H;}
       vfTmp.getContext("2d").drawImage(ctx.canvas,0,0);       // the camera picture as it is now
-      const right=mode==="sbsr",half=W/2,cw=W-(W-half)*q,chh=H-(H-H/2)*q,cx=right?(W-cw):0,cy=(H-chh)/2;
-      ctx.save();ctx.fillStyle="#000";ctx.fillRect(0,0,W,H);ctx.drawImage(vfTmp,cx,cy,cw,chh);
-      const vx=right?-half*(1-q):half+half*(1-q);ctx.globalAlpha=q;ctx.beginPath();ctx.rect(vx,0,half,H);ctx.clip();ctx.translate(vx,0);drawScripture(ctx,half,H,t,H/1080*.82);ctx.restore();
+      // the camera keeps one third of the screen (full height, the middle of its picture); the verse takes the other two thirds
+      const right=mode==="sbsr",camT=Math.round(W/3),vw=W-camT,cw=W-(W-camT)*q,cx=right?(W-cw):0;
+      ctx.save();ctx.fillStyle="#000";ctx.fillRect(0,0,W,H);ctx.drawImage(vfTmp,(W-cw)/2,0,cw,H,cx,0,cw,H);
+      const vx=right?-vw*(1-q):camT+vw*(1-q);ctx.globalAlpha=q;ctx.beginPath();ctx.rect(vx,0,vw,H);ctx.clip();ctx.translate(vx,0);drawScripture(ctx,vw,H,t,H/1080*.92);ctx.restore();
     }
   }finally{if(!keep.live)Object.assign(S,keep);}
 }
@@ -4618,13 +4654,16 @@ $("#btnRec").onclick=async()=>{
   const name=`${($("#rcName").value||"TRMWO Service").replace(/[\\/:*?"<>|]+/g," ").trim()} ${stamp()}.${ext}`;
   // straight to the chosen folder, or kept in memory for Downloads
   rec.writer=null;rec.queue=Promise.resolve();rec.bytes=0;
+  // a recording kept in memory can use gigabytes and crash the app: ask for a folder so it goes straight to disk
+  if(!recDir&&window.showDirectoryPicker){toast("Choose a folder for recordings: they are written straight to it, so a long recording can't fill the memory.",5000);
+    try{const h=await showDirectoryPicker({id:"trmwo-rec",mode:"readwrite",startIn:"videos"});recDir=h;await idb.put("recDir",h).catch(()=>{});recDirUi();}catch{}}
   if(recDir){try{if((await recDir.queryPermission({mode:"readwrite"}))!=="granted"&&(await recDir.requestPermission({mode:"readwrite"}))!=="granted")throw new Error("permission");
       const fh=await recDir.getFileHandle(name,{create:true});rec.writer=await fh.createWritable();}
     catch(e){toast("Couldn't write to “"+recDir.name+"”, so this recording goes to Downloads.",5000);rec.writer=null;}}
   try{rec.mr=new MediaRecorder(new MediaStream(tracks),{mimeType:type,videoBitsPerSecond:(+$("#rcVq").value||8000)*1000,audioBitsPerSecond:+$("#rcAq").value||192000});}
   catch(e){toast("Recording couldn't start: "+e.message);recFinish(btn);return;}
   rec.chunks=[];rec.start=now();
-  rec.mr.ondataavailable=e=>{if(!e.data.size)return;rec.bytes+=e.data.size;if(rec.writer){const w=rec.writer,d=e.data;rec.queue=rec.queue.then(()=>w.write(d)).catch(err=>{console.warn(err);});}else rec.chunks.push(e.data);};
+  rec.mr.ondataavailable=e=>{if(!e.data.size)return;rec.bytes+=e.data.size;if(!rec.writer&&rec.bytes>(rec.warnAt||(rec.warnAt=1.5e9))){rec.warnAt+=1e9;toast(`⚠ This recording is kept in memory (${(rec.bytes/1e9).toFixed(1)} GB). Stop it soon to save it, or choose a recordings folder, so the app doesn't run out of memory.`,9000);}if(rec.writer){const w=rec.writer,d=e.data;rec.queue=rec.queue.then(()=>w.write(d)).catch(err=>{console.warn(err);});}else rec.chunks.push(e.data);};
   rec.mr.onstop=async()=>{
     const w=rec.writer;
     if(w){await rec.queue;try{await w.close();toast(`Recording saved in “${recDir.name}” as ${name}.`,6000);}catch(e){toast("The recording file couldn't be finished: "+e.message,6000);}}
@@ -4911,14 +4950,28 @@ $("#searchBox").addEventListener("keydown",e=>{if(e.key==="Enter"){const first=$
 /* a story or a name, with the places in the Bible where it is told */
 function storyCard(st){
   const el=document.createElement("div");el.className="item story";
-  el.innerHTML='<div class="st"><span>📖</span><b></b></div><div class="chips"></div><div class="b"></div>';
+  el.innerHTML='<div class="st"><span class="si" aria-hidden="true">📖</span><b></b><span class="sp"></span></div><div class="slist"></div><div class="sfoot"></div>';
   el.querySelector("b").textContent=st.title;
-  if(st.time){const tg=document.createElement("span");tg.className="tag story";tg.textContent="Heard";el.querySelector(".st").appendChild(tg);const tm=document.createElement("span");tm.className="tm";tm.textContent=new Date(st.time).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});el.querySelector(".st").appendChild(tm);}
-  const ch=el.querySelector(".chips");
-  for(const r of st.refs){const b=document.createElement("button");b.type="button";b.className="chip";b.textContent=r.label;b.title="Show "+r.label+(r.whole?" from verse 1 (Next goes through the chapter)":"");
-    b.onclick=()=>{const x=r.whole?{bi:r.bi,c:r.c,vs:1,ve:1}:{bi:r.bi,c:r.c,vs:r.vs,ve:Math.min(r.ve,r.vs+12)};if(showRef(x))toast(r.label+" is on screen.",1600);};ch.appendChild(b);}
-  const q=document.createElement("button");q.className="btn sm";q.textContent="+ Queue all";q.onclick=()=>{for(const r of st.refs)queue.push({bi:r.bi,c:r.c,vs:r.whole?1:r.vs,ve:r.whole?1:r.ve});store.set("queue",queue);renderQueue();toast(`${st.refs.length} passage${st.refs.length>1?"s":""} added to the queue.`,2000);};
-  el.querySelector(".b").appendChild(q);return el;
+  if(st.time){const tg=document.createElement("span");tg.className="tag story";tg.textContent="Heard";const tm=document.createElement("span");tm.className="tm";tm.textContent=new Date(st.time).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});el.querySelector(".sp").append(tg,tm);}
+  const list=el.querySelector(".slist"),pick=r=>r.whole?{bi:r.bi,c:r.c,vs:1,ve:1}:{bi:r.bi,c:r.c,vs:r.vs,ve:Math.min(r.ve,r.vs+12)};
+  // each passage on its own line, under the story: reference, the first words, Show and + Queue
+  st.refs.forEach((r,n)=>{
+    const row=document.createElement("div");row.className="srow";
+    row.innerHTML=`<span class="sbr" aria-hidden="true">${n===st.refs.length-1?"└":"├"}</span><span class="sref"></span><span class="stx"></span><span class="sbt"><button class="btn sm primary" type="button">Show</button><button class="btn sm" type="button">+ Queue</button></span>`;
+    row.querySelector(".sref").textContent=r.label;
+    let tx="";try{tx=cleanVerse(dispText(r.bi,r.c,r.whole?1:r.vs)||"");}catch{}
+    row.querySelector(".stx").textContent=tx?tx:"";row.title=r.label+(tx?": "+tx:"");
+    const [sh,qu]=row.querySelectorAll("button");
+    sh.title="Show "+r.label+(r.whole?" from verse 1 (Next goes through the chapter)":"");
+    sh.onclick=()=>{if(showRef(pick(r)))toast(r.label+" is on screen.",1600);};
+    qu.title="Add "+r.label+" to the queue";
+    qu.onclick=()=>{queue.push({bi:r.bi,c:r.c,vs:r.whole?1:r.vs,ve:r.whole?1:r.ve});store.set("queue",queue);renderQueue();toast(r.label+" added to the queue.",1500);};
+    row.querySelector(".sref").onclick=row.querySelector(".stx").onclick=()=>sh.click();
+    list.appendChild(row);
+  });
+  if(st.refs.length>1){const q=document.createElement("button");q.className="btn sm";q.type="button";q.textContent="+ Queue all";q.onclick=()=>{for(const r of st.refs)queue.push({bi:r.bi,c:r.c,vs:r.whole?1:r.vs,ve:r.whole?1:r.ve});store.set("queue",queue);renderQueue();toast(`${st.refs.length} passage${st.refs.length>1?"s":""} added to the queue.`,2000);};
+    el.querySelector(".sfoot").appendChild(q);}
+  return el;
 }
 /** One search for every box: references, stories, names and words. Returns the verses found (first = best). */
 function searchInto(box,q,{jump=false,info=null}={}){
@@ -6311,7 +6364,7 @@ $("#keyImport").onclick=()=>$("#keyFile").click();
 $("#keyFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;try{const j=JSON.parse(await f.text()),k=j.keys||j;if(typeof k!=="object")throw new Error("not a keys file");
   const ok={};for(const [id,v] of Object.entries(k))if(KEY_ACTIONS.some(a=>a[0]===id)&&Array.isArray(v))ok[id]=v.filter(x=>typeof x==="string").slice(0,2);KEYMAP=ok;keySave();toast("Keys imported.",2500);}catch(err){toast("Import failed: "+err.message,4000);}};
 keyBuild();
-window.TRMWO_DEBUG={get audio(){return audio;},showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
+window.TRMWO_DEBUG={get audio(){return audio;},issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
 
 
 /* ---------- templates ---------- */
