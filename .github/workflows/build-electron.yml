@@ -13,12 +13,20 @@ on:
         description: "Add the downloads to this release (e.g. v1.22.0); leave empty to keep them as run artifacts"
         required: false
         default: ""
+      only:
+        description: "Build only these (comma-separated: windows, mac-intel, mac-apple-silicon); empty = all"
+        required: false
+        default: ""
   workflow_call:
     inputs:
       version:
         type: string
         required: true
       upload_to:
+        type: string
+        required: false
+        default: ""
+      only:
         type: string
         required: false
         default: ""
@@ -39,16 +47,24 @@ jobs:
     timeout-minutes: 45
     name: desktop (${{ matrix.name }})
     steps:
+      - name: Skip targets not asked for
+        id: want
+        shell: bash
+        run: |
+          if [ -z "${{ inputs.only }}" ] || [[ ",${{ inputs.only }}," == *",${{ matrix.name }},"* ]]; then echo "go=1" >> "$GITHUB_OUTPUT"; else echo "go=0" >> "$GITHUB_OUTPUT"; echo "Not building ${{ matrix.name }} this time"; fi
       - uses: actions/checkout@v4
+        if: steps.want.outputs.go == '1'
       - uses: actions/setup-node@v4
+        if: steps.want.outputs.go == '1'
         with:
           node-version: 20
 
       - name: Tamper-protection tools
+        if: steps.want.outputs.go == '1'
         run: npm install --no-save --no-package-lock javascript-obfuscator@4
 
       - name: Prepare the app files (Windows)
-        if: runner.os == 'Windows'
+        if: steps.want.outputs.go == '1' && runner.os == 'Windows'
         shell: pwsh
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -62,7 +78,7 @@ jobs:
           Copy-Item installer/icon.ico electron/build/icon.ico
 
       - name: Prepare the app files (Mac, ${{ matrix.arch }})
-        if: runner.os == 'macOS'
+        if: steps.want.outputs.go == '1' && runner.os == 'macOS'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TRMWO_ARCH: ${{ matrix.arch }}
@@ -73,6 +89,7 @@ jobs:
           mkdir -p electron/build && cp mac/icon.icns electron/build/icon.icns
 
       - name: Build the desktop app
+        if: steps.want.outputs.go == '1'
         shell: bash
         working-directory: electron
         env:
@@ -86,7 +103,7 @@ jobs:
           ls -la dist
 
       - name: Keep the download (from this run's Artifacts)
-        if: inputs.upload_to == ''
+        if: steps.want.outputs.go == '1' && inputs.upload_to == ''
         uses: actions/upload-artifact@v4
         with:
           name: TRMWO-Desktop-${{ matrix.name }}
@@ -96,7 +113,7 @@ jobs:
           if-no-files-found: error
 
       - name: Add to the release being prepared
-        if: inputs.upload_to != ''
+        if: steps.want.outputs.go == '1' && inputs.upload_to != ''
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

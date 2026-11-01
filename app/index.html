@@ -97,6 +97,7 @@ button{cursor:pointer}
 .tile .thumb{aspect-ratio:16/9;background:#000;position:relative;max-width:100%}
 .tile .thumb>*{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
 .tile .num{position:absolute;left:6px;top:6px;font:700 12px var(--mono);background:#000a;padding:1px 6px;border-radius:3px;z-index:2}
+.tile .thumb>.num{inset:auto;left:6px;top:6px;width:auto;height:auto}   /* only the little number badge, never a cover over the picture */
 .tile .meta{display:flex;align-items:center;gap:6px;padding:5px 6px}
 .tile .name{flex:1;min-width:0;font-weight:600;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tile .acts{display:flex;gap:4px;padding:0 6px 6px}
@@ -183,6 +184,8 @@ kbd{font:500 11px var(--mono);background:var(--panel-2);border:1px solid var(--l
 .rail{position:sticky;top:var(--hdr,52px);align-self:start;height:calc(100vh - var(--hdr,52px));display:flex;flex-direction:column;gap:4px;padding:10px 6px;border-right:1px solid var(--line);background:var(--panel);overflow-y:auto;z-index:41}
 .rail button{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:1px solid transparent;border-radius:8px;padding:8px 2px;color:var(--muted);font:600 10.5px var(--cond);letter-spacing:.06em;text-transform:uppercase;flex:none}
 .rail button:hover{color:var(--fg);background:var(--panel-2)}
+.rail{overflow-y:auto;overflow-x:hidden;scrollbar-width:none}.rail::-webkit-scrollbar{display:none}   /* short screens (a MacBook Air): the menu scrolls, nothing is cut off */
+@media (max-height:860px){.rail{gap:1px;padding-top:6px}.rail button{padding:5px 2px}}
 .rail button[aria-expanded="true"]{color:var(--gold);background:var(--panel-2);border-color:#f2b13455}
 .rail .dot{position:absolute;top:5px;right:13px;width:8px;height:8px;border-radius:50%;background:var(--pgm);box-shadow:0 0 0 2px var(--panel)}
 .rail .sep{height:1px;background:var(--line);margin:6px 6px;flex:none}
@@ -354,6 +357,17 @@ svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 .sysr .b{grid-column:1/-1;height:6px;background:#0b0f15;border-radius:3px;overflow:hidden}.sysr .b i{display:block;height:100%;width:0;background:#2fbf71;transition:width .4s}
 .sysr.warn .b i{background:var(--gold)}.sysr.bad .b i{background:#e5484d}
 .sysr .n{grid-column:1/-1;font-size:12px;color:var(--muted)}
+.credits-dlg{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;padding:26px 22px 20px;background:radial-gradient(ellipse at 50% 20%,#16305f 0%,#0b1630 60%,#08101f 100%);border-radius:inherit}
+.credits-dlg img{border-radius:50%;box-shadow:0 8px 28px #0008;margin-bottom:10px}
+.credits-dlg .c1{font:700 22px/1.2 var(--ui);letter-spacing:.12em;text-transform:uppercase}
+.credits-dlg .cver{font:600 13px var(--mono,monospace);color:#9fc3ff;margin-top:2px}
+.credits-dlg .c2{font:italic 16px Georgia,serif;color:#f2c14e;margin-top:4px}
+.credits-dlg .cline{width:200px;height:1px;background:linear-gradient(90deg,transparent,#f2c14e,transparent);margin:16px 0 10px}
+.credits-dlg .c4{font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#8b97a8}
+.credits-dlg .c5{font:700 20px var(--ui)}
+.credits-dlg .c6{font:500 14px var(--mono,monospace);color:#9fc3ff;text-decoration:none}.credits-dlg .c6:hover{text-decoration:underline}
+.credits-dlg .c7{font:600 14px var(--ui);color:#f2c14e;letter-spacing:.05em;margin-top:4px}
+.credits-dlg .c8{font-size:11.5px;color:#8b97a8;margin:14px 0 12px;line-height:1.5}
 .gpuinfo{font-size:12px;color:#7fe486;margin:2px 0 6px}.gpuinfo.bad{color:#ff8a8a;font-weight:600}
 .trlist{height:min(52vh,520px);overflow:auto;background:#0b0f15;border:1px solid var(--line-2);border-radius:8px;padding:6px 8px;margin:8px 0}
 .trl{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px;padding:3px 2px;border-bottom:1px solid #ffffff08;font-size:13.5px;line-height:1.45}
@@ -755,6 +769,7 @@ dialog.addsel{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 40px)}
   <div class="sep"></div>
   <button type="button" id="btnStreamSet" title="Stream"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5"/></svg><span>Stream</span></button>
   <button type="button" id="btnTemplates" title="Templates"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg><span>Templates</span></button>
+  <button type="button" id="btnCredits" title="About this app: version and credits"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r=".6" fill="currentColor"/></svg><span>Credits</span></button>
   <button type="button" id="btnHelp" title="Keys"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg><span>Keys</span></button>
 </nav>
 
@@ -1185,11 +1200,11 @@ Finish what God started in you</textarea></div>
 
     <div class="rsplit" id="rSplit" role="separator" aria-orientation="horizontal" title="Drag up or down to give more room to listening or to the live verse (double-click to reset)"><i></i></div>
     <section class="panel">
-      <div class="ph">Live verse <span class="spacer"></span><span class="tm" id="slideCount"></span></div>
+      <div class="ph">Verse controls <span class="spacer"></span><span class="tm" id="slideCount"></span></div>
       <div class="pb">
         <div class="pendbox" id="pendBox" hidden><div class="pl"><span class="pk"></span> waiting on Preview</div><div class="pr"></div><div class="pt"></div>
           <div class="line" style="margin:4px 0 0"><button class="btn primary" id="pendTake" type="button">▶ Show on program</button><button class="btn" id="pendDrop" type="button">✕ Not this one</button></div></div>
-        <div id="liveBox"><div class="live-empty">No verse on screen. Verses appear here when heard, searched or picked from the queue.</div></div>
+        <div id="liveBox" hidden style="display:none!important"><div class="live-empty">No verse on screen. Verses appear here when heard, searched or picked from the queue.</div></div>
         <div class="line">
           <button class="btn" id="btnPrev">◀ Prev</button>
           <button class="btn" id="btnNext">Next ▶</button>
@@ -1261,6 +1276,22 @@ Finish what God started in you</textarea></div>
     <div class="syslist" id="sysList"></div>
     <div class="hint">Green is fine, amber is getting close, red needs attention. Encoder speed should stay at about 1.00x; below that the stream or recording stutters. The graphics card shows on computers that report it.</div>
     <div class="line" style="justify-content:flex-end"><button class="btn primary" data-close>Close</button></div>
+  </div>
+</dialog>
+
+<dialog id="dlgCredits" style="width:min(460px,calc(100vw - 32px))">
+  <div class="credits-dlg">
+    <img id="crLogo" alt="" width="96" height="96">
+    <div class="c1">TRMWO Service App</div>
+    <div class="cver" id="crVer">Version …</div>
+    <div class="c2">Showcasing Jesus to the World</div>
+    <div class="cline"></div>
+    <div class="c4">Software developed by</div>
+    <div class="c5">Adeyemo Raphael</div>
+    <a class="c6" href="mailto:rooda43@gmail.com">rooda43@gmail.com</a>
+    <div class="c7">for The Revivalists Media</div>
+    <div class="c8" id="crSys"></div>
+    <button class="btn primary" data-close type="button">Close</button>
   </div>
 </dialog>
 
@@ -2230,6 +2261,8 @@ document.addEventListener("pointerdown",()=>{ensureAudio();audio.ctx&&audio.ctx.
 /* mixer settings, remembered: key → {v: volume %, p: balance −100…100, m: muted, a: camera sound on, dev: sound device} */
 const MIX=store.get("mix",{});
 const mixCfg=k=>MIX[k]||(MIX[k]={v:100,p:0,m:false});
+// once: videos remembered from before start muted too
+if(!store.get("vidMuted1",false)){for(const k of Object.keys(MIX))if(k.startsWith("vid:"))MIX[k].m=true;store.set("mix",MIX);store.set("vidMuted1",true);}
 let mixSaveT;const mixSave=()=>{clearTimeout(mixSaveT);mixSaveT=setTimeout(()=>store.set("mix",MIX),300);};
 const strips=new Map();
 function mkStrip(key,name,o={}){
@@ -2540,6 +2573,8 @@ function addInput(def){
       if(audio.ctx&&hasA){
         inp.deviceId=def.deviceId||"";inp.groupId=def.groupId||"";
         let k=(inp.type==="camera"?"cam:":inp.type==="video"?"vid:":"scr:")+inp.name,n=2;while(strips.has(k))k=k.replace(/ #\d+$/,"")+" #"+n++;inp.akey=k;
+        // a video's own sound starts muted, so it never plays into the master by surprise; press 🔊 on the input to hear it
+        if(inp.type==="video"&&!MIX[k]){MIX[k]={v:100,p:0,m:true};mixSave();}
         inp.gain=audio.ctx.createGain();inp.gain.gain.value=0;inp.gain.connect(audio.master);   // follows-program gate
         const st=mkStrip(inp.akey,inp.name,{out:inp.gain,inp,kind:inp.type==="camera"?"cam":"input"});
         if(inp.type==="video"){const src=audio.ctx.createMediaElementSource(inp.el);src.connect(st.in);inp.el.muted=false;}
@@ -4065,6 +4100,16 @@ $("#winMin").onclick=async()=>{if(APPWIN.checked&&!APPWIN.desktop){toast("In a b
 $("#winMax").onclick=async()=>{
   if(!APPWIN.desktop||navigator.platform.startsWith("Mac")){try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{}return;}
   try{const r=await (await winPost("max")).json();if(!r.ok){if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>{});}}catch{}};
+// the Credits menu: version, who made it, and what it runs on
+$("#btnCredits").onclick=async()=>{
+  $("#crLogo").src=$("#splash img")?.src||"icon-192.png";
+  let ver=($("#appVer").textContent||"").replace(/^v/,"");let h=null;try{h=await (await fetch("/health",{cache:"no-store"})).json();if(h&&h.version)ver=h.version;}catch{}
+  $("#crVer").textContent="Version "+(ver||"—");
+  const g=typeof gpuInfo==="function"?gpuInfo():null;
+  $("#crSys").innerHTML="";const lines=[(h&&h.desktop?(navigator.userAgent.includes("Electron")?"Desktop app":"Installed app"):"Browser version"),g?"Graphics: "+g.name+(g.soft?" (acceleration off)":""):"",h&&h.machine?"Computer ID: "+h.machine:"",h&&h.licenceEnds?"Access until "+new Date(h.licenceEnds).toLocaleDateString():""].filter(Boolean);
+  lines.forEach(t=>{const d=document.createElement("div");d.textContent=t;$("#crSys").appendChild(d);});
+  $("#dlgCredits").showModal();
+};
 // the closing screen, with the credits
 function showCredits(){
   const logo=$("#splash img")?.src||"";
