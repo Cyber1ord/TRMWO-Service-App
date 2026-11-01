@@ -346,6 +346,42 @@ svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 .mixlist{display:flex;flex-direction:column;gap:6px}
 .mx{background:var(--panel-2);border:1px solid var(--line-2);border-radius:8px;padding:7px 8px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:5px 8px;align-items:center}
 .mx.master{border-color:#f2b13466}
+.syspill{background:none;cursor:pointer}
+.syslist{display:flex;flex-direction:column;gap:8px;margin:6px 0 10px}
+.sysr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;padding:8px 10px;background:var(--panel-2);border:1px solid var(--line-2);border-left:3px solid #2fbf71;border-radius:6px}
+.sysr.warn{border-left-color:var(--gold)}.sysr.bad{border-left-color:#e5484d;background:#e5484d14}.sysr:not(.ok):not(.warn):not(.bad){border-left-color:var(--line-2)}
+.sysr .k{font-weight:600;font-size:13.5px}.sysr .v{font:600 13px var(--mono,monospace);text-align:right}
+.sysr .b{grid-column:1/-1;height:6px;background:#0b0f15;border-radius:3px;overflow:hidden}.sysr .b i{display:block;height:100%;width:0;background:#2fbf71;transition:width .4s}
+.sysr.warn .b i{background:var(--gold)}.sysr.bad .b i{background:#e5484d}
+.sysr .n{grid-column:1/-1;font-size:12px;color:var(--muted)}
+.trlist{height:min(52vh,520px);overflow:auto;background:#0b0f15;border:1px solid var(--line-2);border-radius:8px;padding:6px 8px;margin:8px 0}
+.trl{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px;padding:3px 2px;border-bottom:1px solid #ffffff08;font-size:13.5px;line-height:1.45}
+.trl .tm{font:500 11.5px var(--mono,monospace);color:var(--muted);padding-top:2px;white-space:nowrap}
+.trl .tx{outline:none;border-radius:3px}
+.trl .tx[contenteditable]:hover{background:#ffffff08}.trl .tx[contenteditable]:focus{background:#ffffff12;box-shadow:0 0 0 1px var(--gold)}
+.trl:not(.speech) .tx{color:var(--gold);font-weight:600}
+.trl.minister .tx{color:#7fc8ff}.trl.story .tx{color:#d7a6ff}
+.mxgrid{display:grid;grid-template-columns:120px repeat(var(--mxc,2),58px) 70px;gap:6px;align-items:center;justify-content:start;margin:10px 0;padding:10px;background:#0b0f15;border:1px solid var(--line-2);border-radius:8px;overflow-x:auto}
+.mxgrid .mxh{text-align:center;font:700 14px var(--cond);color:var(--muted)}
+.mxgrid .mxl{font-size:13px;font-weight:600;text-align:right;padding-right:6px}
+.mxgrid .mxl.hp,.mxgrid .mxc.hp,.mxgrid .mxpost.hp{margin-top:8px}
+.mxgrid .mxc{height:40px;border:1px solid #2b3442;background:#151b24;border-radius:4px;cursor:pointer}
+.mxgrid .mxc.on{background:#3cb043;border-color:#5fd466}
+.mxgrid .mxc:hover{border-color:var(--gold)}
+.mxgrid .mxpre,.mxgrid .mxpost{display:flex;flex-direction:column;align-items:center;gap:3px}
+.mxgrid .mxpost{flex-direction:row;gap:6px}
+.mxgrid .mxv{width:20px;height:110px;background:#000;border-radius:3px;overflow:hidden;display:flex;align-items:flex-end}
+.mxgrid .mxv.h{height:40px;width:12px}
+.mxgrid .mxv i{display:block;width:100%;height:100%;background:linear-gradient(to top,#2fbf4a 0 70%,#e6c229 70% 90%,#e5484d 90%);clip-path:inset(100% 0 0 0)}
+.mxgrid .mxpre .mxv i{background:linear-gradient(to top,#23c4d8 0 70%,#e6c229 70% 90%,#e5484d 90%)}
+.mxgrid output{font:600 11px var(--mono,monospace);color:var(--muted)}
+.hpbox{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(80px,140px) 42px;gap:6px 8px;align-items:center}
+.hpbox select{min-width:0}
+.hpbox .hpm{grid-column:1/3;height:6px;border-radius:3px;background:#151b23;overflow:hidden}
+.hpbox .hpm i{display:block;height:100%;width:100%;transform-origin:left;transform:scaleX(0);background:linear-gradient(90deg,#2fbf71 0 65%,#f2b134 65% 86%,#e5484d 86%)}
+.hpbox .hpstat{grid-column:3/5;font-size:12px;color:var(--muted)}
+.hpstat.ok{color:#5fd466}.hpstat.bad{color:#ff8a8a}
+.mxbtn.fxon{border-color:#3cb043;color:#7fe486}
 .mx.off{opacity:.62}
 .mx .mxn{grid-column:1/3;display:flex;align-items:center;gap:6px;min-width:0;font-weight:600;font-size:13px}
 .mx .mxn b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
@@ -416,7 +452,7 @@ svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 @media (max-width:1760px){.brand .bfull{display:none}.brand .bshort{display:inline}#topbar{gap:8px}}
 @media (max-width:1640px){.top .olbl{display:none}#streamSrc{max-width:118px!important}#topbar .vu{max-width:118px}#topbar .mvol input{width:56px}.netpill{gap:5px!important}}
 @media (max-width:1560px){#topbar .clock{display:none}}@media (max-width:1400px){#topbar{gap:6px}.top #perfPill{padding:5px 6px}.top .btn{padding-left:9px;padding-right:9px}}
-@media (max-width:1300px){#bibleStatus{display:none}}@media (max-width:1240px){#topbar .vu{display:none}.top #perfPill{display:none}}
+@media (max-width:1300px){#bibleStatus{display:none}}@media (max-width:1120px){#sysPill{display:none}}@media (max-width:1240px){#topbar .vu{display:none}.top #perfPill{display:none}}
 .netpill{display:inline-flex;gap:8px;font-variant-numeric:tabular-nums;text-transform:none;white-space:nowrap}.netpill b{font-weight:600}.netpill .up{color:#8fd4ff}.netpill .dn{color:#9be7b0}
 .netpill.busy .up{color:var(--gold)}.netpill.slow{border-color:var(--pgm)}.netpill.slow .up{color:var(--pgm)}
 .batpill{display:inline-flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
@@ -499,6 +535,9 @@ dialog.wide{width:min(640px,calc(100vw - 32px))}
 
 .dest{position:relative}
 .sdctl{position:absolute;right:10px;top:7px;display:flex;align-items:center;gap:6px}
+.xdests{display:flex;flex-direction:column;gap:8px}
+.dest .xdname{max-width:220px;height:28px;padding:0 8px;font:700 14px var(--cond);letter-spacing:.04em}
+#upNeed.warn{color:#ff8a8a}
 .sdst{font:600 11px var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 .sdst.live{color:#fff;background:var(--pgm);border-radius:4px;padding:1px 6px}
 .sdst.wait{color:var(--gold)}
@@ -655,7 +694,7 @@ dialog.addsel{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 40px)}
   <button class="vu" id="vuTop" type="button" title="Master audio: what goes to the stream and recording. Click for audio settings." aria-label="Master audio level"><span class="vulbl">Master<br>audio</span><canvas id="vuCanvas" width="400" height="48"></canvas></button>
   <label class="mvol" title="Master volume: what goes to the stream and recording. Double-click for 100%."><span>Vol</span><input type="range" id="mVolTop" min="0" max="200" value="100" aria-label="Master volume"><output id="mVolTopV">100%</output></label>
   <button class="pill rmpill" id="rmPill" type="button" data-open="remote" hidden title="Phones connected to the remote">📱 0</button>
-  <span class="pill" id="perfPill" title="How smoothly the app is running">-- fps</span><span class="pill netpill" id="netPill" hidden title="This computer's internet speed right now: upload ↑ and download ↓"><b class="up">↑ --</b><b class="dn">↓ --</b></span><span class="pill batpill" id="batPill" hidden title="Battery"><i class="bat"><i></i></i><span></span></span>
+  <span class="pill" id="perfPill" title="How smoothly the app is running">-- fps</span><button type="button" class="pill syspill" id="sysPill" title="System monitor: processor, memory, encoders, disk">CPU --</button><span class="pill netpill" id="netPill" hidden title="This computer's internet speed right now: upload ↑ and download ↓"><b class="up">↑ --</b><b class="dn">↓ --</b></span><span class="pill batpill" id="batPill" hidden title="Battery"><i class="bat"><i></i></i><span></span></span>
   <button class="btn" id="btnInstall" type="button" hidden title="Install TRMWO Service App on this computer, with its own icon">⤓ Install app</button>
   <span class="sdbtns" id="sdTop" aria-label="Start or stop each stream"></span><select class="inp" id="streamSrc" title="What the live stream viewers see. The screens in church keep showing the program." aria-label="Stream shows"><option value="program">Stream: program</option></select><button class="btn sm" id="btnStandby" hidden title="Show the standby picture to viewers instead of the program (press again to go back)">Standby</button>
   <button class="btn primary" id="btnLive" title="Start every ticked stream at once">Go live</button>
@@ -835,6 +874,13 @@ Finish what God started in you</textarea></div>
       <span class="hint">Volume: drag the slider, double-click it for 100%. Balance: left ◀ ▶ right, double-click it for the centre. Camera sound is off until you switch it on (🔈 on the input or here).</span>
       <label class="check"><input type="checkbox" id="afv" checked> Video and camera sound follows the program</label>
       <label class="check"><input type="checkbox" id="monitor"> Monitor through speakers (use headphones)</label>
+      <div class="sub">Headphones</div>
+      <div class="hpbox">
+        <select class="inp" id="hpDev" aria-label="Headphone device"><option value="">Headphones: off</option></select>
+        <span class="k">Vol</span><input type="range" id="hpVol" min="0" max="150" value="80" aria-label="Headphones volume"><output id="hpVolV">80%</output>
+        <div class="mxm hpm" id="hpMeter"><i></i></div><span class="hpstat" id="hpStat">Off</span>
+      </div>
+      <span class="hint">Pick your headset, a USB sound card or a second output. What goes to the headphones is set with <b>Matrix</b> on each mixer channel (Headphones L / R rows). It never changes the stream or the recording.</span>
       <div class="sub" id="sndSetup">Sound overlays</div>
       <div class="sndslots" id="sndSlots"></div>
       <input type="file" id="sndFile" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac" hidden>
@@ -1050,7 +1096,6 @@ Finish what God started in you</textarea></div>
     <section class="panel">
       <div class="tabs" role="tablist">
         <button role="tab" aria-selected="true" data-tab="listen">Listen</button>
-        <button role="tab" aria-selected="false" data-tab="search">Search</button>
         <button role="tab" aria-selected="false" data-tab="queue">Queue <span id="qCount"></span></button>
       </div>
 
@@ -1073,11 +1118,12 @@ Finish what God started in you</textarea></div>
           <input class="inp grow" id="simText" value="Please turn with me to John chapter three verse sixteen" aria-label="Test sentence">
           <button class="btn" id="btnSim">Test</button>
         </div>
-        <div class="ph" style="padding:4px 0;border:0">Detected <span class="spacer"></span><button class="btn sm" id="btnTeach" type="button" title="Teach the listener words it gets wrong in your church">Teach…</button><button class="btn sm" id="btnSimShow" type="button" title="Type a sentence to test the detection">Test…</button><button class="btn sm" id="btnClearDet">Clear list</button><button class="btn sm" id="btnClearAll" title="Clear the transcript and the detected list">Clear all</button></div>
+        <div class="ph" style="padding:4px 0;border:0;flex-wrap:wrap;row-gap:4px">Detected <span class="spacer"></span><button class="btn sm" id="btnTr" type="button" title="The full sermon transcript with times: saved as the service goes; export as text, subtitles or Word">Transcript…</button><button class="btn sm" id="btnTeach" type="button" title="Teach the listener words it gets wrong in your church">Teach…</button><button class="btn sm" id="btnSimShow" type="button" title="Type a sentence to test the detection">Test…</button><button class="btn sm" id="btnClearDet">Clear list</button><button class="btn sm" id="btnClearAll" title="Clear the transcript and the detected list">Clear all</button></div>
         <div class="list" id="detList"></div>
       </div>
 
-      <div class="tabpanel" data-panel="search" hidden>
+      <!-- the old Search tab: removed from view (the search box under "Automatic listening level" does the same search) -->
+      <div class="tabpanel" data-panel="search" hidden style="display:none!important">
         <input class="inp" id="searchBox" placeholder="Reference (Jn 3:16, 1 Cor 13) or words (love is patient)" aria-label="Search the Bible">
         <div class="hint" id="searchInfo">Type a reference or any words from a verse.</div>
         <div class="list" id="searchList"></div>
@@ -1158,6 +1204,46 @@ Finish what God started in you</textarea></div>
     <div class="fxwrap" id="fxBody"></div>
     <div class="hint">Double-click a slider to reset it. Changes are heard straight away, on the stream and the recording too.</div>
     <div class="line" style="justify-content:flex-end"><button class="btn" id="fxReset" type="button">Reset all</button><button class="btn primary" data-close>Done</button></div>
+  </div>
+</dialog>
+
+<dialog id="dlgSys" style="width:min(620px,calc(100vw - 32px))">
+  <div class="ph">System monitor <span class="spacer"></span><span class="tm" id="sysAt"></span></div>
+  <div class="pb">
+    <div class="syslist" id="sysList"></div>
+    <div class="hint">Green is fine, amber is getting close, red needs attention. Encoder speed should stay at about 1.00x; below that the stream or recording stutters. The graphics card shows on computers that report it.</div>
+    <div class="line" style="justify-content:flex-end"><button class="btn primary" data-close>Close</button></div>
+  </div>
+</dialog>
+
+<dialog id="dlgTr" class="wide">
+  <div class="ph">Sermon transcript <span class="spacer"></span><span class="tm" id="trName"></span></div>
+  <div class="pb">
+    <div class="line"><input class="inp grow" id="trFind" type="search" placeholder="Find words in the transcript…" aria-label="Find in the transcript"></div>
+    <div class="trlist" id="trList"></div>
+    <div class="line" style="align-items:center"><span class="hint" id="trStat" style="margin:0"></span></div>
+    <div class="line">
+      <label class="check"><input type="checkbox" id="trOn" checked> Write the transcript while listening</label>
+      <label class="check"><input type="checkbox" id="trAuto" checked> Save it automatically (every 15 seconds)</label>
+      <label class="check"><input type="checkbox" id="trDocxOn" checked> Also save a Word copy</label>
+    </div>
+    <div class="line"><span class="k" style="font-size:12px;color:var(--muted)">Export:</span>
+      <button class="btn sm" type="button" data-ex="txt">Text (.txt)</button><button class="btn sm" type="button" data-ex="srt">Subtitles (.srt)</button><button class="btn sm" type="button" data-ex="vtt">Subtitles (.vtt)</button><button class="btn sm" type="button" data-ex="docx">Word (.docx)</button>
+      <span class="spacer"></span><button class="btn sm" id="trOpen" type="button">Open folder</button><button class="btn sm" id="trNew" type="button" title="Save this one and start a new transcript">New transcript</button><button class="btn sm primary" id="trSaveNow" type="button">Save now</button></div>
+    <div class="hint">Saved in the recordings folder as <b>Service (date) Transcript</b>, in text, subtitles (.srt / .vtt, timed to the recording for YouTube or Facebook captions) and Word. Click a line to correct it. Verses heard or put on screen, stories and “Now ministering” are marked.</div>
+    <div class="line" style="justify-content:flex-end"><button class="btn primary" data-close>Close</button></div>
+  </div>
+</dialog>
+
+<dialog id="dlgMx" class="wide">
+  <div class="ph"><span id="mxTitle">Channel Matrix</span></div>
+  <div class="pb">
+    <div class="line" id="mxQuick"><span class="k" style="font-size:12px;color:var(--muted)">Quick:</span>
+      <button class="btn sm" type="button" data-q="normal">Normal stereo</button><button class="btn sm" type="button" data-q="left">Left to both</button><button class="btn sm" type="button" data-q="right">Right to both</button><button class="btn sm" type="button" data-q="mono">Mono mix</button><button class="btn sm" type="button" data-q="swap">Swap L / R</button></div>
+    <div class="mxgrid" id="mxGrid"></div>
+    <div class="hint" id="mxInfo"></div>
+    <div class="hint">Green = that incoming channel goes to that output. If your microphone only shows on <b>1</b> (or only on <b>2</b>), press <b>Left to both</b> (or <b>Right to both</b>) so it is heard on both sides of the stream. Master goes to the stream and the recording; Headphones only to your headset.</div>
+    <div class="line" style="justify-content:flex-end"><button class="btn primary" data-close>Done</button></div>
   </div>
 </dialog>
 
@@ -1275,6 +1361,8 @@ Finish what God started in you</textarea></div>
       <div class="line"><div class="field grow"><span>Stream key</span><div class="keywrap"><input id="dCuKey" type="password" autocomplete="off" spellcheck="false"><button class="btn sm" data-reveal="dCuKey">Show</button></div></div></div>
       <div class="line dq"><select class="inp" id="dCuQ" aria-label="Video quality for this stream"><option value="">Same as the main quality</option><option value="1080:6000">1080p · 6 Mbps</option><option value="1080:4500">1080p · 4.5 Mbps</option><option value="720:4000">720p · 4 Mbps</option><option value="720:2500">720p · 2.5 Mbps (mobile data)</option><option value="480:1500">480p · 1.5 Mbps (weak internet)</option></select><select class="inp" id="dCuA" aria-label="Audio quality for this stream"><option value="">Audio: same as main</option><option value="96">Audio 96 kbps</option><option value="128">Audio 128 kbps</option><option value="160">Audio 160 kbps</option><option value="192">Audio 192 kbps</option><option value="256">Audio 256 kbps</option><option value="320">Audio 320 kbps</option></select></div>
     </div>
+    <div id="xDests" class="xdests"></div>
+    <div class="line" style="align-items:center"><button class="btn" id="xdAdd" type="button">+ Add server</button><span class="hint" id="upNeed" style="margin:0"></span></div>
     <b class="sub" style="border:0;padding:0">Quality (also used for recording)</b>
     <div class="line">
       <div class="field grow"><span>Resolution</span>
@@ -2048,6 +2136,7 @@ function ensureAudio(){
     audio.sGain=ctx.createGain();audio.sDest=ctx.createMediaStreamDestination();audio.mFader.connect(audio.sGain);audio.sGain.connect(audio.sDest);
     const out=audio.mFader;out.connect(audio.dest);out.connect(audio.analyser);out.connect(audio.monitor);audio.monitor.connect(ctx.destination);
     audio.split=ctx.createChannelSplitter(2);out.connect(audio.split);
+    hpInit(ctx);
     audio.anL=ctx.createAnalyser();audio.anR=ctx.createAnalyser();audio.anL.fftSize=audio.anR.fftSize=1024;
     audio.split.connect(audio.anL,0);audio.split.connect(audio.anR,1);
     applyMaster();
@@ -2066,13 +2155,14 @@ function mkStrip(key,name,o={}){
   const ctx=audio.ctx;if(!ctx)return null;
   if(strips.has(key)){const st=strips.get(key);st.name=name;renderMixerSoon();return st;}
   const st={key,name,kind:o.kind||"input",inp:o.inp||null,in:ctx.createGain(),pan:ctx.createStereoPanner(),fader:ctx.createGain(),an:ctx.createAnalyser(),lvl:-90,bar:null};
-  st.an.fftSize=1024;st.fx=fxChain(ctx);st.in.connect(st.fx.in);st.fx.out.connect(st.pan);fxApply(st,fxOf(key));st.pan.connect(st.fader);st.fader.connect(st.an);st.fader.connect(o.out||audio.master);
+  st.an.fftSize=1024;st.fx=fxChain(ctx);mxBuild(st,o);st.fx.out.connect(st.pan);fxApply(st,fxOf(key));st.pan.connect(st.fader);st.fader.connect(st.an);st.fader.connect(o.out||audio.master);
   strips.set(key,st);applyStrip(st,true);renderMixerSoon();return st;
 }
-function dropStrip(key){const st=strips.get(key);if(!st)return;try{st.fader.disconnect();st.in.disconnect();}catch{}strips.delete(key);renderMixerSoon();}
+function dropStrip(key){const st=strips.get(key);if(!st)return;try{st.fader.disconnect();st.in.disconnect();st.hpg&&st.hpg.disconnect();st.hgate&&st.hgate.disconnect();}catch{}strips.delete(key);hpFallback();renderMixerSoon();}
 function applyStrip(st,now0){
   if(!st||!audio.ctx)return;const cf=mixCfg(st.key),t=audio.ctx.currentTime,v=cf.m?0:cf.v/100;
   if(now0){st.fader.gain.value=v;st.pan.pan.value=cf.p/100;}else{st.fader.gain.setTargetAtTime(v,t,.03);st.pan.pan.setTargetAtTime(cf.p/100,t,.03);}
+  if(st.hpg)st.hpg.gain.setTargetAtTime(v,t,.03);   // headphones follow the channel's volume and mute
 }
 function applyMaster(){
   const cf=mixCfg("master");
@@ -2117,6 +2207,7 @@ async function connectMic(id,quiet){
     const t=s.getAudioTracks()[0];audio.micDev=t.getSettings?.().deviceId||(id==="__ask"?"":id);
     t.onended=()=>{toast("The microphone was unplugged or switched off.",4000);audio.mic=null;renderMixerSoon();};
     store.set("micDev",audio.micDev);store.set("micLabel",t.label||"");
+    mxChannels(strips.get("mic"),t.getSettings?.().channelCount||2);
     await listMics();micSel.value=audio.micDev;
   }catch(err){if(!quiet)toast("Microphone blocked. Allow microphone access in the browser's address bar.");micSel.value="";}
   renderMixerSoon();
@@ -2163,6 +2254,108 @@ function camRoute(inp,st){
   else{const g=ctx.createGain();g.gain.value=.5;sp.connect(g,0);sp.connect(g,1);g.connect(mg,0,0);g.connect(mg,0,1);inp.aRoute=[sp,mg,g];mg.connect(st.in);return;}
   mg.connect(st.in);inp.aRoute=[sp,mg];
 }
+
+/* ---------- Channel Matrix: which incoming sound channels go to Master L/R and Headphones L/R (like vMix) ---------- */
+const MXN=8,MXROWS=["Master L","Master R","Headphones L","Headphones R"];
+const mxDefault=()=>[0,1,2,3].map(r=>Array.from({length:MXN},(_,c)=>c===r%2?1:0));
+const MX_QUICK={normal:["Normal stereo",(r,c)=>c===r%2?1:0],left:["Left to both",(r,c)=>c===0?1:0],right:["Right to both",(r,c)=>c===1?1:0],mono:["Mono mix",(r,c)=>c<2?1:0],swap:["Swap L / R",(r,c)=>c===1-r%2?1:0]};
+function mxOf(key){const cf=mixCfg(key);if(!Array.isArray(cf.mx)||cf.mx.length!==4)cf.mx=mxDefault();cf.mx.forEach((row,i)=>{while(row.length<MXN)row.push(0);});return cf.mx;}
+function mxCustom(key){const m=mixCfg(key).mx;if(!m)return false;const d=mxDefault();return m.some((row,r)=>row.some((v,c)=>!!v!==!!d[r][c]));}
+function mxBuild(st,o){
+  const ctx=audio.ctx;st.chN=2;
+  st.up=ctx.createGain();st.up.channelCount=2;st.up.channelCountMode="explicit";st.up.channelInterpretation="speakers";   // a mono source feeds both channels 1 and 2
+  st.in.connect(st.up);st.msp=ctx.createChannelSplitter(MXN);st.up.connect(st.msp);
+  st.mmM=ctx.createChannelMerger(2);st.mmH=ctx.createChannelMerger(2);
+  st.mg=[0,1,2,3].map(r=>Array.from({length:MXN},(_,c)=>{const g=ctx.createGain();g.gain.value=0;st.msp.connect(g,c);g.connect(r<2?st.mmM:st.mmH,0,r%2);return g;}));
+  st.mmM.connect(st.fx.in);
+  st.pre=null;st.post=null;   // meters are made when the matrix window opens
+  st.hpg=ctx.createGain();st.mmH.connect(st.hpg);
+  if(o&&o.inp){st.hgate=ctx.createGain();st.hgate.gain.value=0;st.hpg.connect(st.hgate);st.hgate.connect(audio.hp);}else st.hpg.connect(audio.hp);
+  mxApply(st);
+}
+// how many channels the source has: 2 for normal stereo or mono; more for multi-channel audio interfaces
+function mxChannels(st,n){if(!st||!st.up)return;n=Math.max(2,Math.min(MXN,n|0||2));if(n===st.chN)return;st.chN=n;
+  st.up.channelCount=n;st.up.channelInterpretation=n>2?"discrete":"speakers";if($("#dlgMx").open&&mxKey===st.key)renderMx();}
+function mxApply(st){if(!st||!st.mg)return;const m=mxOf(st.key),t=audio.ctx.currentTime;st.mg.forEach((row,r)=>row.forEach((g,c)=>g.gain.setTargetAtTime(m[r][c]?1:0,t,.02)));hpFallback();}
+function mxSet(key,r,c,v){const m=mxOf(key);m[r][c]=v?1:0;mixSave();mxApply(strips.get(key));}
+function mxQuick(key,q){const f=MX_QUICK[q][1],m=mxOf(key);for(let r=0;r<4;r++)for(let c=0;c<MXN;c++)m[r][c]=f(r,c);mixSave();mxApply(strips.get(key));}
+let mxKey=null,mxRaf=0;
+function mxMeters(st){const ctx=audio.ctx;if(st.pre)return;
+  st.pre=Array.from({length:MXN},(_,c)=>{const a=ctx.createAnalyser();a.fftSize=1024;st.msp.connect(a,c);return a;});
+  const sm=ctx.createChannelSplitter(2),sh=ctx.createChannelSplitter(2);st.mmM.connect(sm);st.mmH.connect(sh);
+  st.post=[[sm,0],[sm,1],[sh,0],[sh,1]].map(([sp,i])=>{const a=ctx.createAnalyser();a.fftSize=1024;sp.connect(a,i);return a;});}
+function openMx(key,name){
+  ensureAudio();const st=strips.get(key);if(!st){toast("Start the sound for this input first.");return;}
+  mxKey=key;$("#mxTitle").textContent=name+": Channel Matrix";mxMeters(st);renderMx();
+  if(!$("#dlgMx").open)$("#dlgMx").showModal();
+  cancelAnimationFrame(mxRaf);const lv={};
+  const tick=()=>{if(!$("#dlgMx").open||mxKey!==key)return;const s2=strips.get(key);if(!s2)return;
+    $$("#mxGrid [data-m]").forEach(el=>{const [k,i]=el.dataset.m.split(":"),an=(k==="pre"?s2.pre:s2.post)[+i];if(!an)return;const r=readDb(an),id=el.dataset.m;
+      lv[id]=r.pk>(lv[id]??-90)?r.pk:Math.max(r.pk,(lv[id]??-90)-1.4);const v=Math.max(0,Math.min(1,(lv[id]+60)/60));
+      el.firstElementChild.style.clipPath=`inset(${((1-v)*100).toFixed(1)}% 0 0 0)`;el.classList.toggle("hot",lv[id]>-3);setTxt(el.nextElementSibling,lv[id]<=-89?"−∞":lv[id].toFixed(1));});
+    mxRaf=requestAnimationFrame(tick);};
+  tick();
+}
+function renderMx(){
+  const key=mxKey,st=strips.get(key);if(!st)return;const m=mxOf(key),N=st.chN||2,box=$("#mxGrid");
+  box.style.setProperty("--mxc",N);
+  let h=`<div class="mxh"></div>`+Array.from({length:N},(_,c)=>`<div class="mxh">${c+1}</div>`).join("")+`<div class="mxh">Out</div>`;
+  h+=`<div class="mxl">Pre (coming in)</div>`+Array.from({length:N},(_,c)=>`<div class="mxpre"><div class="mxv" data-m="pre:${c}"><i></i></div><output>−∞</output></div>`).join("")+`<div></div>`;
+  for(let r=0;r<4;r++){h+=`<div class="mxl${r===2?" hp":""}">${MXROWS[r]}</div>`;
+    for(let c=0;c<N;c++)h+=`<button type="button" class="mxc${m[r][c]?" on":""}${r===2?" hp":""}" data-r="${r}" data-c="${c}" aria-pressed="${!!m[r][c]}" aria-label="Channel ${c+1} to ${MXROWS[r]}"></button>`;
+    h+=`<div class="mxpost${r===2?" hp":""}"><div class="mxv h" data-m="post:${r}"><i></i></div><output>−∞</output></div>`;}
+  box.innerHTML=h;
+  box.querySelectorAll(".mxc").forEach(b=>b.onclick=()=>{const r=+b.dataset.r,c=+b.dataset.c,on=!mxOf(key)[r][c];mxSet(key,r,c,on);b.classList.toggle("on",on);b.setAttribute("aria-pressed",on);renderMixerSoon();});
+  $("#mxInfo").textContent=N>2?`This source sends ${N} channels.`:"Channels 1 and 2 are left and right. A mono microphone shows the same sound on both.";
+}
+$$("#mxQuick [data-q]").forEach(b=>b.onclick=()=>{if(!mxKey)return;mxQuick(mxKey,b.dataset.q);renderMx();renderMixerSoon();toast(MX_QUICK[b.dataset.q][0]+" for "+(strips.get(mxKey)?.name||"this input"),1800);});
+
+/* ---------- headphone output: its own sound device, fed by the Headphones rows of every Channel Matrix ---------- */
+const HP={el:null,dev:store.get("hpDev",""),label:store.get("hpLabel",""),vol:store.get("hpVol",80),missing:false,lvl:-90};
+function hpInit(ctx){
+  audio.hp=ctx.createGain();audio.hpOut=ctx.createGain();audio.hp.connect(audio.hpOut);
+  audio.hpMaster=ctx.createGain();audio.hpMaster.gain.value=0;audio.mFader.connect(audio.hpMaster);audio.hpMaster.connect(audio.hpOut);
+  audio.hpAn=ctx.createAnalyser();audio.hpAn.fftSize=1024;audio.hpOut.connect(audio.hpAn);
+  audio.hpDest=ctx.createMediaStreamDestination();audio.hpOut.connect(audio.hpDest);
+  HP.el=new Audio();HP.el.srcObject=audio.hpDest.stream;HP.el.autoplay=false;
+  hpVolApply();hpStart();
+}
+// nothing ticked for headphones anywhere → the headphones hear the full master mix, so a headset is never silent by mistake
+function hpFallback(){if(!audio.hpMaster)return;let any=false;for(const st of strips.values()){const m=mxOf(st.key);if(m[2].some(Boolean)||m[3].some(Boolean)){any=true;break;}}
+  audio.hpMaster.gain.setTargetAtTime(any?0:1,audio.ctx.currentTime,.05);HP.fromMaster=!any;hpStatus();}
+function hpVolApply(){if(audio.hpOut)audio.hpOut.gain.setTargetAtTime(HP.vol/100,audio.ctx.currentTime,.03);setTxt($("#hpVolV"),HP.vol+"%");}
+async function hpStart(){
+  if(!HP.el)return;
+  if(!HP.dev){HP.el.pause();hpStatus();return;}
+  if(typeof HP.el.setSinkId!=="function"){HP.el.pause();hpStatus("This browser can't choose a separate headphone device. Use Edge or Chrome.");return;}
+  try{await HP.el.setSinkId(HP.dev==="default"?"":HP.dev);HP.missing=false;await HP.el.play();hpStatus();}
+  catch(e){HP.el.pause();HP.missing=true;hpStatus("The headphone device isn't available. Plug it in or choose another.");}
+}
+let outDevs=[];
+async function hpList(){
+  try{const devs=await navigator.mediaDevices.enumerateDevices();outDevs=devs.filter(d=>d.kind==="audiooutput");}catch{outDevs=[];}
+  const sel=$("#hpDev");if(!sel)return;
+  sel.innerHTML='<option value="">Headphones: off</option>'+outDevs.filter(d=>d.deviceId!=="communications").map((d,i)=>`<option value="${d.deviceId}">${(d.deviceId==="default"?"Computer default: ":"")+(d.label||"Sound output "+(i+1)).replace(/[<&]/g,"")}</option>`).join("");
+  if(HP.dev&&HP.dev!=="default"){
+    const d=outDevs.find(d=>d.deviceId===HP.dev)||(HP.label&&outDevs.find(d=>d.label===HP.label));
+    if(d){if(d.deviceId!==HP.dev){HP.dev=d.deviceId;store.set("hpDev",HP.dev);}if(HP.missing){HP.missing=false;toast("Headphones are back: "+(d.label||"headphone device"),2500);hpStart();}}
+    else if(outDevs.length&&outDevs.some(x=>x.label)&&!HP.missing){HP.missing=true;HP.el&&HP.el.pause();toast("⚠ The headphone device was unplugged. The stream and recording are not affected.",5000);}
+  }
+  sel.value=[...sel.options].some(o=>o.value===HP.dev)?HP.dev:(HP.missing?"":HP.dev?"":"");
+  if(HP.missing&&HP.label){const o=document.createElement("option");o.value=HP.dev;o.textContent="⚠ "+HP.label+" (not connected)";sel.appendChild(o);sel.value=HP.dev;}
+  hpStatus();
+}
+function hpStatus(msg){const el=$("#hpStat");if(!el)return;
+  el.className="hpstat"+(msg||HP.missing?" bad":HP.dev?" ok":"");
+  el.textContent=msg||(HP.missing?"Not connected":!HP.dev?"Off":HP.fromMaster?"Hearing the full master mix":"Hearing the Headphones rows of each Matrix");}
+$("#hpDev").addEventListener("change",async e=>{ensureAudio();HP.dev=e.target.value;HP.label=outDevs.find(d=>d.deviceId===HP.dev)?.label||"";HP.missing=false;store.set("hpDev",HP.dev);store.set("hpLabel",HP.label);await hpStart();
+  if(HP.dev&&!outDevs.some(d=>d.label))toast("Allow the microphone once so the headphone devices show their names.",4000);});
+$("#hpDev").addEventListener("focus",()=>hpList());
+$("#hpVol").value=HP.vol;$("#hpVol").addEventListener("input",e=>{HP.vol=+e.target.value;store.set("hpVol",HP.vol);ensureAudio();hpVolApply();});
+$("#hpVol").addEventListener("dblclick",e=>{e.target.value=80;e.target.dispatchEvent(new Event("input"));});
+try{navigator.mediaDevices.addEventListener("devicechange",()=>hpList());}catch{}
+hpList();setTxt($("#hpVolV"),HP.vol+"%");
+
 // on/off button on an input: camera sound on/off; video and screen sound mute
 function inputAudioToggle(inp){if(!inp.akey)return;if(inp.type==="camera")camAudioSet(inp,!mixCfg(inp.akey).a);else mixToggleMute(inp.akey);}
 function inputAudioOn(inp){if(!inp.akey)return false;const cf=mixCfg(inp.akey);return inp.type==="camera"?!!(cf.a&&inp.aSrc)&&!cf.m:!cf.m;}
@@ -2207,6 +2400,7 @@ function renderMixer(){
     }
     if(kind==="snd"){const i=+key.split(":")[1];const pb=document.createElement("button");pb.className="btn sm "+(sndRt[i].on?"red":"");pb.textContent=sndRt[i].on?"■ Stop":"▶ Play";pb.onclick=()=>sndToggle(i);bx.appendChild(pb);}
     const fb=document.createElement("button");fb.className="btn sm fxb"+(fxActive(fxOf(key))?" fxon":"");fb.textContent="FX";fb.title="Audio effects: EQ, gate, compressor, reverb, delay"+(key==="master"?", limiter":"");fb.onclick=()=>openFx(key,name);bx.appendChild(fb);
+    if(kind!=="master"){const mb=document.createElement("button");mb.className="btn sm mxbtn"+(mxCustom(key)?" fxon":"");mb.textContent="Matrix";mb.title="Channel Matrix: which sound channels go to the master (stream and recording) and to the headphones";mb.onclick=()=>openMx(key,name);bx.appendChild(mb);}
     const mu=document.createElement("button");mu.className="btn sm"+(cf.m?" muted":"");mu.textContent=cf.m?"Muted":"Mute";mu.setAttribute("aria-pressed",String(!!cf.m));mu.onclick=()=>mixToggleMute(key);bx.appendChild(mu);
     if(st.an)st.bar=el.querySelector(".mxm i");else if(kind==="master")MIXBAR.master=el.querySelector(".mxm i");
     box.appendChild(el);
@@ -2362,6 +2556,7 @@ function updateAudioRouting(){
   inputs.forEach(i=>{if(!i.gain)return;
     let on=afv&&!i.alwaysOn?live.has(i.id):true;
     i.gain.gain.setTargetAtTime(on?1:0,audio.ctx.currentTime,0.08);
+    const hs=i.akey&&strips.get(i.akey);if(hs&&hs.hgate)hs.hgate.gain.setTargetAtTime(on?1:0,audio.ctx.currentTime,0.08);
   });
 }
 
@@ -3139,6 +3334,7 @@ function showRef(ref,{silent=false}={}){
   const slides=makeSlides(ref);
   if(!slides.length){if(!silent)toast(Bible.loaded()||translation!==Bible.code?`That verse isn't in ${translation.toUpperCase()}.`:"That verse isn't in the sample. Download the Bible from the Bible tab.");return false;}
   S.live={...ref};S.slides=slides;S.slide=0;S.changedAt=now();S.last={bi:ref.bi,c:ref.c,vs:ref.vs,ve:ref.ve};
+  try{trAdd("verse",Bible.label(ref.bi,ref.c,ref.vs,ref.ve)+" ("+String(translation).toUpperCase()+")");}catch{}
   renderLive();renderDetected();renderQueue();return true;
 }
 /* a heard verse waiting on the Preview screen until it is confirmed */
@@ -3606,7 +3802,7 @@ function nmShow(i){
   const m=NMS.list[i];if(!m)return;clearTimeout(NM.swapT);clearTimeout(NM.hideT);
   if(OV.lt.on&&NM.drawId===m.id){nmHide();return;}
   NM.ptr=i;
-  const go=()=>{NM.drawId=m.id;OV.lt.on=true;OV.lt.t=now();ovButtons();nmRenderList();RM.lastState="";
+  const go=()=>{try{trAdd("minister",[m.name,m.sub].filter(Boolean).join(", ")||m.role||"Minister");}catch{}NM.drawId=m.id;OV.lt.on=true;OV.lt.t=now();ovButtons();nmRenderList();RM.lastState="";
     if(NMS.hide>0)NM.hideT=setTimeout(()=>{if(OV.lt.on&&NM.drawId===m.id)nmHide();},NMS.hide*1000);};
   if(OV.lt.on){OV.lt.on=false;OV.lt.t=now();ovButtons();nmRenderList();NM.swapT=setTimeout(go,NM_DUR+60);}else go();
 }
@@ -4045,12 +4241,63 @@ function render(){
 // how smoothly things run, shown next to the meter
 setInterval(()=>{
   const n=performance.now(),secs=(n-PERF.last)/1000,fps=Math.round(PERF.n/secs),avg=PERF.n?PERF.ms/PERF.n:0,target=targetFps;
-  PERF.last=n;PERF.n=0;PERF.ms=0;PERF.fps=fps;
+  PERF.last=n;PERF.n=0;PERF.ms=0;PERF.fps=fps;PERF.avg=avg;(PERF.drops||(PERF.drops=[])).push(Math.max(0,target-fps));if(PERF.drops.length>60)PERF.drops.shift();
   const p=$("#perfPill"),cls=fps<target*.6?"slow":fps<target*.88?"busy":"ok";
   setTxt(p,`${fps} fps`);if(p._c!==cls){p.className="pill "+cls;p._c=cls;}
   p.title=cls==="ok"?`Running smoothly: ${fps} of ${target} frames a second, ${avg.toFixed(1)} ms each.`:
     `The computer is struggling: ${fps} of ${target} frames a second. Close other programs, use a lower stream resolution or 30 fps, or turn off inputs you don't need.`;
 },1000);
+
+/* ---------- system monitor: processor, memory, frames, encoders, disk, graphics card ---------- */
+const SYS={j:null,ok:false,fail:0,warn:""};
+let sysBase=null;
+async function sysPoll(){
+  const detail=$("#dlgSys").open?1:0,folder=encodeURIComponent(($("#rcHDir")?.value||"").trim());
+  for(const base of sysBase!=null?[sysBase]:["",helperHttp()]){
+    try{const r=await fetch(`${base}/sys?detail=${detail}&folder=${folder}`,{cache:"no-store"});if(r.ok){SYS.j=await r.json();SYS.ok=true;SYS.fail=0;sysBase=base;sysUi();return;}}catch{}
+  }
+  SYS.fail++;if(SYS.fail>2){SYS.ok=false;sysBase=null;}sysUi();
+}
+setInterval(sysPoll,2000);setTimeout(sysPoll,800);
+const gb=b=>b>=1e9?(b/1e9).toFixed(1)+" GB":(b/1e6).toFixed(0)+" MB";
+const hm=sec=>{sec=Math.max(0,sec|0);const h=sec/3600|0,m=(sec/60|0)%60;return h?`${h} h ${m} min`:`${m} min`;};
+function sysRows(){
+  const j=SYS.j,rows=[],lvl=(v,a,r)=>v==null?"":v>=r?"bad":v>=a?"warn":"ok";
+  const tgt=typeof targetFps!=="undefined"?targetFps:30,drops=(PERF.drops||[]).reduce((a,b)=>a+b,0);
+  if(SYS.ok&&j){
+    rows.push({k:"Processor (whole computer)",v:j.cpu==null?"…":Math.round(j.cpu)+"%",bar:j.cpu,c:lvl(j.cpu,70,85),note:j.cpu>=85?"Very busy: lower the stream size or frame rate, or close other programs.":j.model?`${j.model}, ${j.cores} cores`:""});
+    const tr=j.procs.reduce((a,p)=>a+(p.cpu||0),0)+(j.helper||0);
+    rows.push({k:"TRMWO encoding and streaming",v:Math.round(tr)+"%",bar:tr,c:"",note:j.procs.length?"The helper and its "+j.procs.length+" encoder"+(j.procs.length>1?"s":"")+" (ffmpeg)":"Nothing encoding right now"});
+    const used=1-j.mem.free/j.mem.total;rows.push({k:"Memory",v:`${gb(j.mem.total-j.mem.free)} of ${gb(j.mem.total)}`,bar:used*100,c:lvl(used*100,85,93),note:used>.93?"Almost full: close other programs.":`${gb(j.mem.free)} free`});
+    if(j.gpu)rows.push({k:"Graphics card"+(j.gpu.name?" ("+j.gpu.name+")":""),v:(j.gpu.util!=null?Math.round(j.gpu.util)+"%":"")+(j.gpu.temp?` · ${j.gpu.temp} °C`:""),bar:j.gpu.util,c:lvl(Math.max(j.gpu.util||0,(j.gpu.temp||0)>=85?100:0),80,92),note:(j.gpu.temp||0)>=85?"Running hot: check the computer's fans.":""});
+    for(const p of j.procs)rows.push({k:p.label,v:(p.speed!=null?p.speed.toFixed(2)+"x":"…")+(p.cpu!=null?` · CPU ${Math.round(p.cpu)}%`:""),bar:p.speed!=null?Math.min(100,p.speed*100):null,c:p.speed==null?"":p.speed<.9?"bad":p.speed<.98?"warn":"ok",note:p.speed!=null&&p.speed<.98?"Can't keep up: the stream or recording will stutter. Lower the quality or use the graphics card for encoding.":"1.00x = keeping up"});
+    if(j.disk){const kb=(streamKbps?streamKbps():6000)+(+$("#streamAk")?.value||160),left=j.disk.free*8/1000/kb;
+      rows.push({k:"Recording space",v:gb(j.disk.free)+" free",bar:100*(1-j.disk.free/j.disk.total),c:left<1200?"bad":left<3600?"warn":"ok",note:`About ${hm(left)} of recording left at the current quality`});}
+  }
+  rows.push({k:"Picture: frames per second",v:`${PERF.fps||0} of ${tgt}`,bar:100*(PERF.fps||0)/tgt,c:(PERF.fps||0)<tgt*.6?"bad":(PERF.fps||0)<tgt*.88?"warn":"ok",note:drops?`${Math.round(drops)} frames dropped in the last minute`:"No dropped frames in the last minute"});
+  rows.push({k:"Render time per frame",v:(PERF.avg||0).toFixed(1)+" ms",bar:100*(PERF.avg||0)/(1000/tgt),c:lvl(100*(PERF.avg||0)/(1000/tgt),60,90),note:`A frame has ${(1000/tgt).toFixed(0)} ms at ${tgt} fps`});
+  if(performance.memory)rows.push({k:"App memory (browser)",v:gb(performance.memory.usedJSHeapSize),bar:100*performance.memory.usedJSHeapSize/performance.memory.jsHeapSizeLimit,c:"",note:""});
+  if(!SYS.ok)rows.push({k:"Processor, memory and encoders",v:"—",bar:null,c:"",note:"Shown when the app runs with its built-in server (the installed app)."});
+  return rows;
+}
+function sysUi(){
+  const p=$("#sysPill"),j=SYS.j;
+  const rows=sysRows(),bad=rows.filter(r=>r.c==="bad"),warn=rows.filter(r=>r.c==="warn");
+  const cls=bad.length?"slow":warn.length?"busy":"";
+  setTxt(p,SYS.ok&&j&&j.cpu!=null?"CPU "+Math.round(j.cpu)+"%":"CPU --");if(p._c!==cls){p.className="pill syspill "+cls;p._c=cls;}
+  p.title=(bad[0]||warn[0])?(bad[0]||warn[0]).k+": "+((bad[0]||warn[0]).note||(bad[0]||warn[0]).v)+". Click for the system monitor.":"System monitor: click for processor, memory, encoders and disk";
+  // a short warning when something turns red
+  const w=bad[0]?bad[0].k:"";if(w&&w!==SYS.warn&&!$("#dlgSys").open)toast("⚠ "+bad[0].k+": "+(bad[0].note||bad[0].v),5000);SYS.warn=w;
+  if($("#dlgSys").open){const box=$("#sysList");box.innerHTML="";
+    for(const r of rows){const el=document.createElement("div");el.className="sysr "+r.c;
+      el.innerHTML=`<div class="k"></div><div class="v"></div><div class="b"><i></i></div><div class="n"></div>`;
+      el.querySelector(".k").textContent=r.k;el.querySelector(".v").textContent=r.v;el.querySelector(".n").textContent=r.note||"";
+      const bi=el.querySelector(".b i");if(r.bar==null)el.querySelector(".b").style.visibility="hidden";else bi.style.width=Math.max(0,Math.min(100,r.bar)).toFixed(1)+"%";
+      box.appendChild(el);}
+    setTxt($("#sysAt"),SYS.ok?"Updated "+new Date().toLocaleTimeString([], {hour12:false}):"");}
+}
+$("#sysPill").onclick=()=>{$("#dlgSys").showModal();sysUi();sysPoll();};
+$("#perfPill").style.cursor="pointer";$("#perfPill").onclick=()=>$("#sysPill").click();
 /* ---------- audio meters ---------- */
 const VU={L:{lvl:-90,peak:-90,pt:0},R:{lvl:-90,peak:-90,pt:0},clip:0};
 const vuTop=$("#vuCanvas"),vuBig=$("#vuBig");
@@ -4071,6 +4318,7 @@ function updateMeters(){
     drawVU(vuBig,true);
     const sc=db=>Math.max(0,Math.min(1,(db+60)/60)).toFixed(3);
     for(const st of strips.values()){if(!st.bar||!st.bar.isConnected)continue;const r=readDb(st.an);st.lvl=r.pk>st.lvl?r.pk:Math.max(r.pk,st.lvl-1.6);const v=sc(st.lvl);if(st.bar._v!==v){st.bar._v=v;st.bar.style.transform=`scaleX(${v})`;}}
+    if(audio.hpAn){const hb=$("#hpMeter i");if(hb){const r=readDb(audio.hpAn);HP.lvl=r.pk>HP.lvl?r.pk:Math.max(r.pk,HP.lvl-1.6);hb.style.transform=`scaleX(${sc(HP.lvl)})`;}}
     const mb=MIXBAR.master;if(mb&&mb.isConnected){const v=sc(Math.max(VU.L.lvl,VU.R.lvl));if(mb._v!==v){mb._v=v;mb.style.transform=`scaleX(${v})`;}}
   }
 }
@@ -4557,6 +4805,7 @@ function onRefs(refs,source){
     const k=keyOf(r);const last=seen.get(k);if(last&&now()-last<20000)continue;seen.set(k,now());
     const item={bi:r.bi,c:r.c,vs:r.vs,ve:r.ve,kind:r.kind,time:Date.now()};
     detected.unshift(item);detected=detected.slice(0,60);store.set("detected",detected);
+    try{trAdd("heard",Bible.label(r.bi,r.c,r.vs,r.ve)+(r.kind==="quote"?" (quoted)":""));}catch{}
     S.last={bi:r.bi,c:r.c,vs:r.vs,ve:r.ve};
     const auto=$("#optAuto").checked&&(r.kind==="heard"||r.kind==="context"||r.kind==="quote"||r.kind==="chapter");
     if(auto){if($("#optPvwVerse").checked)verseToPreview(item);else showRef(item,{silent:true});}
@@ -4667,7 +4916,7 @@ function renderTranscript(){
 function storyCheck(text){
   if(!Bible.loaded())return;
   for(const st of findStories(text,{heard:true})){const k="story:"+st.title,last=seen.get(k);if(last&&now()-last<300000)continue;seen.set(k,now());
-    detected.unshift({kind:"story",title:st.title,refs:st.refs,time:Date.now()});detected=detected.slice(0,60);store.set("detected",detected);renderDetected();}
+    detected.unshift({kind:"story",title:st.title,refs:st.refs,time:Date.now()});trAdd("story",st.title);detected=detected.slice(0,60);store.set("detected",detected);renderDetected();}
 }
 function handleText(text,final){
   if(final)try{storyCheck(listen.finals.slice(-2).join(" "));}catch(e){console.warn(e);}
@@ -4699,7 +4948,7 @@ lEngine.onchange=()=>{store.set("lEngine",lEngine.value);if(listen.on){stopListe
 const engineMode=()=>!SR&&lEngine.value==="online"?"offline":lEngine.value;   // auto | offline | accurate | online
 function onSpeech(text,final){
   LM.words=now();text=applyLearned((text||"").trim());
-  if(final){if(text){listen.finals.push(text);handleText(text,true);}listen.interim="";}
+  if(final){if(text){listen.finals.push(text);trAdd("speech",text);handleText(text,true);}listen.interim="";}
   else{listen.interim=text;if(text)handleText(text,false);}
   if(listen.finals.length>200)listen.finals=listen.finals.slice(-100);
   renderTranscript();
@@ -4835,6 +5084,119 @@ function offStop(){
 function recStart(rec){const tr=(LM.track&&LM.track.readyState==="live"&&lAuto())?LM.track:LM.stream&&LM.stream.getAudioTracks()[0];
   try{if(tr&&tr.readyState==="live")rec.start(tr);else rec.start();}catch(e){try{rec.start();}catch{}}}
 function stopListening(){listen.on=false;stopEngine();engineBadge();stopListenMeter();$("#btnListen").innerHTML='<span class="listen-dot"></span> Start listening';$("#btnListen").classList.add("green");}
+
+/* ---------- sermon transcript: every line heard, with the time of day and the time into the recording; saved as the service goes ---------- */
+const TR=store.get("trCur",null)||{};
+const trNew=()=>{const d=new Date(),day=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  const n=(store.get("trDay","")===day?store.get("trDayN",1):0)+1;store.set("trDay",day);store.set("trDayN",n);
+  Object.assign(TR,{name:"Service "+day+" Transcript"+(n>1?" "+n:""),t0:Date.now(),lines:[],saved:0});TR.dirty=true;trKeep();};
+const TRK={speech:"",heard:"Heard",story:"Story mentioned",verse:"On screen",minister:"Now ministering"};
+let trKeepT=0;function trKeep(){clearTimeout(trKeepT);trKeepT=setTimeout(()=>{try{store.set("trCur",TR);}catch{}},500);}
+function trAdd(k,x){
+  x=String(x||"").trim();if(!x||store.get("trOn",true)===false)return;
+  if(!TR.lines||!TR.t0||Date.now()-((TR.lines.at(-1)||{}).t||TR.t0)>6*3600e3||new Date(TR.t0).toDateString()!==new Date().toDateString())trNew();
+  const ln={t:Date.now(),k,x};
+  if(rec.mr&&rec.start)ln.r=Math.max(0,(now()-rec.start)/1000);
+  if(live.state==="live"&&live.start)ln.s=Math.max(0,(now()-live.start)/1000);
+  TR.lines.push(ln);TR.dirty=true;trKeep();
+  if($("#dlgTr").open)trRenderSoon();
+}
+const hms=sec=>{sec=Math.max(0,sec|0);return [sec/3600|0,(sec/60|0)%60,sec%60].map(v=>String(v).padStart(2,"0")).join(":");};
+const clock=t=>new Date(t).toLocaleTimeString([], {hour12:false});
+const trRel=l=>l.r!=null?"rec "+hms(l.r):"+"+hms((l.t-TR.t0)/1000);
+function trText(){
+  const d=new Date(TR.t0);
+  let o=`TRMWO Service App: sermon transcript\n${d.toLocaleDateString([], {weekday:"long",year:"numeric",month:"long",day:"numeric"})}, started ${clock(TR.t0)}\n`;
+  o+=`Times: time of day | time into the recording ("rec") or since the transcript started ("+")\n\n`;
+  for(const l of TR.lines)o+=`[${clock(l.t)} | ${trRel(l)}] ${l.k==="speech"?"":"## "+TRK[l.k]+": "}${l.x}\n`;
+  return o;
+}
+// subtitles line up with the recording when it was recording; otherwise with the start of the transcript
+function trCues(){
+  const sp=TR.lines.filter(l=>l.k==="speech"),useRec=sp.some(l=>l.r!=null),list=useRec?sp.filter(l=>l.r!=null):sp;
+  const at=l=>useRec?l.r:(l.t-TR.t0)/1000;   // a line arrives when the words have just been said
+  const cues=list.map(l=>{const en=at(l)+.5,dur=Math.max(1.2,Math.min(7,l.x.split(/\s+/).length*.4));return {st:Math.max(0,en-dur),en,x:l.x};});
+  for(let i=1;i<cues.length;i++){const a=cues[i-1],c=cues[i];if(c.st<a.en){if(c.en-a.en>=.8)c.st=a.en;else{c.st=Math.max(a.st+.4,c.en-.8);a.en=c.st;}}}
+  return cues;
+}
+const tc=(sec,sep)=>{const ms=Math.round(sec*1000);return hms(ms/1000)+sep+String(ms%1000).padStart(3,"0");};
+const wrap2=x=>{const w=x.split(/\s+/);if(x.length<=42)return x;const h=Math.ceil(w.length/2);return w.slice(0,h).join(" ")+"\n"+w.slice(h).join(" ");};
+function trSrt(){return trCues().map((c,i)=>`${i+1}\n${tc(c.st,",")} --> ${tc(c.en,",")}\n${wrap2(c.x)}\n`).join("\n");}
+function trVtt(){return "WEBVTT\n\n"+trCues().map(c=>`${tc(c.st,".")} --> ${tc(c.en,".")}\n${wrap2(c.x)}\n`).join("\n");}
+// a small Word file, built here (no extra library)
+function crc32(b){let c,t=crc32.t;if(!t){t=crc32.t=new Uint32Array(256);for(let n=0;n<256;n++){c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}}c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=t[(c^b[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0;}
+function zipStore(files){const enc=new TextEncoder(),parts=[],cd=[];let off=0;
+  for(const [name,data] of files){const nb=enc.encode(name),db=typeof data==="string"?enc.encode(data):data,crc=crc32(db);
+    const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint32(14,crc,true);h.setUint32(18,db.length,true);h.setUint32(22,db.length,true);h.setUint16(26,nb.length,true);
+    parts.push(new Uint8Array(h.buffer),nb,db);
+    const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint32(16,crc,true);c.setUint32(20,db.length,true);c.setUint32(24,db.length,true);c.setUint16(28,nb.length,true);c.setUint32(42,off,true);
+    cd.push(new Uint8Array(c.buffer),nb);off+=30+nb.length+db.length;}
+  const cdl=cd.reduce((a,x)=>a+x.length,0),e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cdl,true);e.setUint32(16,off,true);
+  return new Blob([...parts,...cd,new Uint8Array(e.buffer)],{type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"});}
+function trDocx(){
+  const x=v=>String(v).replace(/[<&>"]/g,c=>({"<":"&lt;","&":"&amp;",">":"&gt;",'"':"&quot;"}[c]));
+  const para=(t,o={})=>`<w:p>${o.h?`<w:pPr><w:pStyle w:val="Title"/></w:pPr>`:""}${o.tm?`<w:r><w:rPr><w:color w:val="808080"/><w:sz w:val="18"/></w:rPr><w:t xml:space="preserve">${x(o.tm)}  </w:t></w:r>`:""}<w:r>${o.b||o.i?`<w:rPr>${o.b?"<w:b/>":""}${o.i?"<w:i/>":""}${o.c?`<w:color w:val="${o.c}"/>`:""}</w:rPr>`:""}<w:t xml:space="preserve">${x(t)}</w:t></w:r></w:p>`;
+  const d=new Date(TR.t0);
+  let body=para("Sermon transcript",{h:1,b:1})+para(d.toLocaleDateString([], {weekday:"long",year:"numeric",month:"long",day:"numeric"})+", started "+clock(TR.t0),{i:1});
+  for(const l of TR.lines)body+=l.k==="speech"?para(l.x,{tm:clock(l.t)+" · "+trRel(l)}):para(TRK[l.k]+": "+l.x,{tm:clock(l.t)+" · "+trRel(l),b:1,c:"9A6B00"});
+  const doc=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  return zipStore([["[Content_Types].xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`],
+    ["_rels/.rels",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`],
+    ["word/document.xml",doc]]);
+}
+const b64=async blob=>{const u=new Uint8Array(await blob.arrayBuffer());let s="";for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s);};
+function trFolder(){return ($("#rcHDir")?.value||"").trim();}
+// saved into the recordings folder through the built-in server; in a plain browser, into the folder chosen for recordings
+async function trSave(quiet){
+  if(!TR.lines||!TR.lines.length){if(!quiet)toast("Nothing in the transcript yet.");return false;}
+  const files={txt:trText(),srt:trSrt(),vtt:trVtt()};if(store.get("trDocx",true))files.docx=await b64(trDocx());
+  for(const base of ["",helperHttp()]){
+    try{const r=await fetch(base+"/transcript",{method:"POST",headers:{"content-type":"application/json","x-trmwo":"transcript"},body:JSON.stringify({folder:trFolder(),name:TR.name,files})});
+      if(r.ok){const j=await r.json();TR.dirty=false;TR.saved=Date.now();TR.where=j.folder;trKeep();trStatus();if(!quiet)toast("Transcript saved in “"+j.folder+"”.",3000);return true;}}catch{}
+  }
+  if(recDir){try{
+      if(await recDir.queryPermission?.({mode:"readwrite"})!=="granted"&&quiet)throw 0;
+      for(const [ext,c] of Object.entries(files)){const fh=await recDir.getFileHandle(TR.name+"."+ext,{create:true}),w=await fh.createWritable();await w.write(ext==="docx"?trDocx():c);await w.close();}
+      TR.dirty=false;TR.saved=Date.now();TR.where=recDir.name;trKeep();trStatus();if(!quiet)toast("Transcript saved in “"+recDir.name+"”.",3000);return true;}catch{}}
+  trStatus(true);if(!quiet)toast("Couldn't save the file here. The transcript is kept in the app: use the Export buttons.",4500);return false;
+}
+setInterval(()=>{if(TR.dirty&&store.get("trAuto",true))trSave(true);},15000);
+addEventListener("beforeunload",()=>{try{store.set("trCur",TR);}catch{}});
+function trStatus(fail){const el=$("#trStat");if(!el)return;const n=(TR.lines||[]).length;
+  el.textContent=!n?"Nothing heard yet.":fail?`${n} lines · kept in the app (no folder to save to)`:TR.saved?`${n} lines · saved ${clock(TR.saved)}${TR.where?" in “"+TR.where+"”":""}${TR.dirty?" · saving soon":""}`:`${n} lines · not saved yet`;}
+function trDl(ext){
+  if(!TR.lines||!TR.lines.length){toast("Nothing in the transcript yet.");return;}
+  const blob=ext==="docx"?trDocx():new Blob([ext==="txt"?trText():ext==="srt"?trSrt():trVtt()],{type:"text/plain;charset=utf-8"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=TR.name+"."+ext;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},2000);
+}
+let trRT=0;function trRenderSoon(){if(trRT)return;trRT=requestAnimationFrame(()=>{trRT=0;trRender();});}
+function trRender(){
+  const box=$("#trList"),q=$("#trFind").value.trim().toLowerCase(),atEnd=box.scrollTop+box.clientHeight>=box.scrollHeight-30;
+  $("#trName").textContent=TR.name||"No transcript yet";
+  const rows=(TR.lines||[]).map((l,i)=>[l,i]).filter(([l])=>!q||l.x.toLowerCase().includes(q));
+  box.innerHTML="";
+  for(const [l,i] of rows.slice(-1500)){
+    const r=document.createElement("div");r.className="trl "+l.k;
+    r.innerHTML=`<span class="tm"></span><span class="tx"></span>`;r.firstChild.textContent=clock(l.t)+"  "+trRel(l);
+    const tx=r.lastChild;tx.textContent=(l.k==="speech"?"":TRK[l.k]+": ")+l.x;
+    if(l.k==="speech"){tx.contentEditable="plaintext-only";tx.spellcheck=true;tx.title="Click to correct this line";
+      tx.onblur=()=>{const v=tx.textContent.trim();if(v!==l.x){if(v)l.x=v;else TR.lines.splice(TR.lines.indexOf(l),1);TR.dirty=true;trKeep();trStatus();if(!v)trRender();}};
+      tx.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();tx.blur();}};}
+    box.appendChild(r);
+  }
+  if(!rows.length)box.innerHTML=`<div class="hint" style="padding:10px">${q?"No line has those words.":"Start listening: everything heard is written here with the time, and saved as the service goes."}</div>`;
+  if(atEnd||!q)box.scrollTop=box.scrollHeight;trStatus();
+}
+function openTr(){trRender();$("#trAuto").checked=store.get("trAuto",true);$("#trOn").checked=store.get("trOn",true);$("#trDocxOn").checked=store.get("trDocx",true);$("#dlgTr").showModal();const b=$("#trList");b.scrollTop=b.scrollHeight;}
+$("#btnTr").onclick=openTr;
+$("#trFind").addEventListener("input",()=>trRenderSoon());
+$$("#dlgTr [data-ex]").forEach(b=>b.onclick=()=>trDl(b.dataset.ex));
+$("#trSaveNow").onclick=()=>trSave(false);
+$("#trOpen").onclick=async()=>{for(const base of ["",helperHttp()]){try{const r=await fetch(base+"/open-folder",{method:"POST",headers:{"content-type":"application/json","x-trmwo":"transcript"},body:JSON.stringify({folder:trFolder()})});if(r.ok)return;}catch{}}toast(recDir?"The transcript is in your recordings folder “"+recDir.name+"”.":"Opening folders needs the app's built-in server. Use Export instead.",4000);};
+$("#trNew").onclick=async()=>{if(TR.lines&&TR.lines.length){await trSave(true);}trNew();trRender();toast("A new transcript has started. The last one was saved.",3000);};
+$("#trAuto").onchange=e=>store.set("trAuto",e.target.checked);
+$("#trOn").onchange=e=>store.set("trOn",e.target.checked);
+$("#trDocxOn").onchange=e=>store.set("trDocx",e.target.checked);
 function clearTranscript(){listen.finals=[];listen.interim="";$("#transcript").innerHTML=listen.on?'<span class="hint">Listening…</span>':'';}
 $("#btnClearTr").onclick=clearTranscript;
 $("#btnListen").onclick=()=>listen.on?stopListening():startListening();
@@ -5892,7 +6254,7 @@ $("#keyImport").onclick=()=>$("#keyFile").click();
 $("#keyFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;try{const j=JSON.parse(await f.text()),k=j.keys||j;if(typeof k!=="object")throw new Error("not a keys file");
   const ok={};for(const [id,v] of Object.entries(k))if(KEY_ACTIONS.some(a=>a[0]===id)&&Array.isArray(v))ok[id]=v.filter(x=>typeof x==="string").slice(0,2);KEYMAP=ok;keySave();toast("Keys imported.",2500);}catch(err){toast("Import failed: "+err.message,4000);}};
 keyBuild();
-window.TRMWO_DEBUG={get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
+window.TRMWO_DEBUG={get audio(){return audio;},onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
 
 
 /* ---------- templates ---------- */
@@ -5951,7 +6313,7 @@ $("#tplFile").onchange=async e=>{
 
 /* ---------- live streaming through the stream helper ---------- */
 const live={ws:null,mr:null,state:"off",start:0,stats:null,warn:"",dests:[],ds:{},standby:false,resuming:false,rcTimer:null};
-const DESTS=[["Yt","YouTube"],["Fb","Facebook"],["Cu","your RTMP server"],["Nw","the network output"]];
+const DESTS=[["Yt","YouTube"],["Fb","Facebook"],["Cu","your RTMP server"],["Nw","the network output"]];   // extra servers added by the operator are pushed here (X1, X2…)
 const SHORT={yt:"YouTube",fb:"Facebook",cu:"RTMP",nw:"Network"};
 function nwUrl(){const lat="latency=200000&pkt_size=1316";
   if($("#dNwMode").value==="caller"){const h=$("#dNwHost").value.trim().replace(/^srt:\/\//i,"");return h?`srt://${h}?mode=caller&${lat}`:"";}
@@ -6188,6 +6550,55 @@ $("#btnLive").onclick=()=>goLive();$("#btnLive2").onclick=()=>goLive();
 $("#btnLiveRest").onclick=()=>{const add=destinations().filter(x=>!dActive(x.id));if(!add.length){toast("Every ticked stream is already running.");return;}add.forEach(x=>toggleDest(x.id));};
 $("#dNwOn").checked=false;   // the network output is started on its own (Outputs), never by Go live
 DESTS.forEach(([k])=>$("#d"+k+"On").addEventListener("change",renderDests));renderDests();
+/* ---------- more RTMP servers: as many as needed, each with its own name, key, quality, light and Start/Stop ---------- */
+let XD=store.get("xDests",[]);
+const xdSave=()=>store.set("xDests",XD);
+function xdBlock(x){
+  const k=x.k,id=k.toLowerCase(),tpl=$('.dest[data-dest="cu"]').cloneNode(true);
+  tpl.dataset.dest=id;tpl.classList.add("xd");
+  tpl.querySelectorAll("[id]").forEach(el=>{el.id=el.id.replace(/^dCu/,"d"+k);});
+  tpl.querySelectorAll("[data-reveal]").forEach(el=>el.dataset.reveal=el.dataset.reveal.replace(/^dCu/,"d"+k));
+  tpl.querySelector("[data-sdst]").dataset.sdst=id;tpl.querySelector("[data-sdst]").textContent="Off";
+  const sb=tpl.querySelector("[data-sdbtn]");sb.dataset.sdbtn=id;sb.textContent="▶ Start";sb.classList.remove("red");
+  const nm=document.createElement("input");nm.className="inp xdname";nm.id="d"+k+"Name";nm.value=x.name;nm.placeholder="Name, e.g. Mixlr";nm.setAttribute("aria-label","Server name");
+  tpl.querySelector("b").replaceWith(nm);
+  const cb=tpl.querySelector("#d"+k+"On");cb.setAttribute("aria-label","Stream to "+x.name);
+  const del=document.createElement("button");del.type="button";del.className="btn sm xddel";del.textContent="Remove";del.title="Remove this server";
+  tpl.querySelector(".sdctl").appendChild(del);
+  const url=tpl.querySelector("#d"+k+"Url"),key=tpl.querySelector("#d"+k+"Key"),q=tpl.querySelector("#d"+k+"Q"),a=tpl.querySelector("#d"+k+"A");
+  url.value=store.get("f:d"+k+"Url","");url.placeholder="rtmp://… or rtmps://…";key.value=store.get("k:d"+k+"Key","");key.type="password";
+  cb.checked=!!store.get("f:d"+k+"On",true);if(q)q.value=store.get("f:d"+k+"Q","");if(a)a.value=store.get("f:d"+k+"A","");
+  for(const [el,sk] of [[url,"f:d"+k+"Url"],[q,"f:d"+k+"Q"],[a,"f:d"+k+"A"]])if(el){const sv=()=>store.set(sk,el.value);el.addEventListener("input",sv);el.addEventListener("change",sv);}
+  key.addEventListener("input",()=>store.set("k:d"+k+"Key",key.value));
+  cb.addEventListener("change",()=>{store.set("f:d"+k+"On",cb.checked);renderDests();upNeed();});
+  q&&q.addEventListener("change",upNeed);
+  nm.addEventListener("input",()=>{x.name=nm.value.trim()||"Server";xdSave();const e=DESTS.find(d=>d[0]===k);if(e)e[1]=x.name;SHORT[id]=x.name;cb.setAttribute("aria-label","Stream to "+x.name);$("#sdTop")._sig="";renderDests();});
+  tpl.querySelector("[data-reveal]").onclick=e=>{const i=key;i.type=i.type==="password"?"text":"password";e.target.textContent=i.type==="password"?"Show":"Hide";};
+  sb.onclick=()=>toggleDest(id);
+  del.onclick=()=>{if(dActive(id)){toast("Stop this stream first, then remove it.");return;}
+    if(!confirmInline(del,"Remove?"))return;
+    XD=XD.filter(y=>y.k!==k);xdSave();const i=DESTS.findIndex(d=>d[0]===k);if(i>=0)DESTS.splice(i,1);delete SHORT[id];
+    ["f:d"+k+"Url","f:d"+k+"On","f:d"+k+"Q","f:d"+k+"A","k:d"+k+"Key"].forEach(sk=>store.set(sk,null));tpl.remove();$("#sdTop")._sig="";renderDests();upNeed();};
+  return tpl;
+}
+// two clicks to remove (no browser pop-up)
+function confirmInline(b,txt){if(b._arm&&Date.now()-b._arm<3000)return true;b._arm=Date.now();const old=b.textContent;b.textContent=txt;b.classList.add("red");setTimeout(()=>{b.textContent=old;b.classList.remove("red");b._arm=0;},3000);return false;}
+function xdMount(x){DESTS.splice(DESTS.length-1,0,[x.k,x.name]);SHORT[x.k.toLowerCase()]=x.name;$("#xDests").appendChild(xdBlock(x));}
+XD.forEach(xdMount);
+$("#xdAdd").onclick=()=>{const n=1+XD.reduce((m,x)=>Math.max(m,+x.k.slice(1)||0),0),x={k:"X"+n,name:"Server "+(XD.length+1)};
+  XD.push(x);xdSave();store.set("f:d"+x.k+"On",true);xdMount(x);renderDests();upNeed();
+  const el=$("#d"+x.k+"Name");el.focus();el.select();el.closest(".dest").scrollIntoView({block:"nearest"});};
+// how much upload the ticked servers need together
+function upNeed(){const el=$("#upNeed");if(!el)return;const ds=destinations(),ak=+$("#streamAk").value||160;
+  const kb=ds.reduce((t,d)=>t+(d.kbps||streamKbps())+(d.akbps||ak),0),n=ds.length;
+  if(!n){el.textContent="";return;}
+  const have=NET&&NET.up?NET.up*8/1000:0;
+  el.textContent=`${n} stream${n>1?"s":""} ticked: about ${(kb/1000).toFixed(1)} Mbps of upload needed together${n>2?". If your internet is slow, stream once to a service like Restream and let it send to the others":""}.`;
+  el.classList.toggle("warn",n>1&&live.state==="live"&&have>0&&have<kb*.9);}
+["#streamQ","#streamKbps","#streamAk"].forEach(id=>$(id).addEventListener("change",upNeed));
+DESTS.forEach(([k])=>{const c=$("#d"+k+"On");c&&c.addEventListener("change",upNeed);});
+setInterval(()=>{if($("#dlgStream").open)upNeed();},3000);upNeed();
+
 $("#btnEndOk").onclick=()=>{$("#dlgEnd").close();endLive();};
 /* stream quality: resolution, frame rate, bitrate */
 const RATES={360:[[600,"Low · 0.6 Mbps"],[900,"Recommended · 0.9 Mbps"],[1300,"High · 1.3 Mbps"]],480:[[1000,"Low · 1 Mbps"],[1500,"Recommended · 1.5 Mbps"],[2200,"High · 2.2 Mbps"]],720:[[2500,"Low · 2.5 Mbps (mobile data)"],[4000,"Recommended · 4 Mbps"],[6000,"High · 6 Mbps"]],

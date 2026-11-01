@@ -22,7 +22,7 @@ const APP_VERSION = (() => { try { return require("fs").readFileSync(require("pa
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
-const { spawn } = require("child_process");
+const { spawn, execFile } = require("child_process");
 
 const PORT = +(process.env.PORT || 8090);
 const HOST = process.env.HOST || "127.0.0.1";   // only this computer can connect
@@ -109,6 +109,67 @@ function findFfmpeg() {
 }
 const FFMPEG = findFfmpeg();
 
+
+/* ---------------- system monitor ---------------- */
+const PROCS = new Map();   // ffmpeg processes the helper runs: pid → { label, speed }
+function trackProc(p, label) {
+  if (!p || !p.pid) return;
+  const e = { label, speed: null, at: 0 }; PROCS.set(p.pid, e);
+  if (p.stderr) p.stderr.on("data", c => { const m = String(c).match(/speed=\s*([\d.]+)x/g); if (m) { e.speed = parseFloat(m[m.length - 1].replace(/speed=\s*/, "")); e.at = Date.now(); } });
+  p.on("exit", () => PROCS.delete(p.pid));
+}
+let cpuLast = null, selfLast = { t: process.hrtime.bigint(), u: process.cpuUsage() }, procLast = new Map(), sysPs = null, sysPsT = 0, gpuSmi = undefined, gpuCache = null, gpuAt = 0;
+function cpuTotal() {
+  const cs = os.cpus(); let idle = 0, tot = 0; for (const c of cs) { for (const v of Object.values(c.times)) tot += v; idle += c.times.idle; }
+  const r = cpuLast ? Math.max(0, Math.min(100, 100 * (1 - (idle - cpuLast.idle) / Math.max(1, tot - cpuLast.tot)))) : null; cpuLast = { idle, tot }; return r;
+}
+function selfCpu() { const t = process.hrtime.bigint(), u = process.cpuUsage(), ms = Number(t - selfLast.t) / 1e6, used = (u.user - selfLast.u.user + u.system - selfLast.u.system) / 1000; selfLast = { t, u }; return ms > 0 ? 100 * used / ms / os.cpus().length : 0; }
+// CPU seconds used so far by each pid (Windows: a small PowerShell kept open while the monitor is on screen)
+function procSeconds(pids, wantGpu) {
+  return new Promise(resolve => {
+    if (!pids.length && !(wantGpu && process.platform === "win32")) return resolve({ cpu: {}, gpu: null });
+    if (process.platform === "linux") { const out = {}; for (const pid of pids) { try { const f = fs.readFileSync("/proc/" + pid + "/stat", "utf8").split(") ")[1].split(" "); out[pid] = (+f[11] + +f[12]) / 100; } catch {} } return resolve({ cpu: out, gpu: null }); }
+    if (process.platform === "darwin") { execFile("ps", ["-o", "pid=,time=", "-p", pids.join(",")], { timeout: 3000 }, (e, so) => { const out = {}; String(so || "").trim().split("\n").forEach(l => { const m = l.trim().match(/^(\d+)\s+(?:(\d+)-)?(?:(\d+):)?(\d+):([\d.]+)$/); if (m) out[m[1]] = (+(m[2] || 0)) * 86400 + (+(m[3] || 0)) * 3600 + (+m[4]) * 60 + parseFloat(m[5]); }); resolve({ cpu: out, gpu: null }); }); return; }
+    if (!sysPs || sysPs.exitCode !== null) {
+      const script = "$ErrorActionPreference='SilentlyContinue';while(($l=[Console]::In.ReadLine()) -ne $null){$p=$l.Split('|');$ids=@($p[0].Split(',')|?{$_}|%{[int]$_});$c=@{};if($ids.Count){Get-Process -Id $ids|%{$c[[string]$_.Id]=$_.TotalProcessorTime.TotalSeconds}};$g=$null;if($p[1] -eq '1'){$s=(Get-Counter '\\GPU Engine(*engtype_3D)\\Utilization Percentage').CounterSamples;if($s){$g=($s|Measure-Object CookedValue -Sum).Sum}};[Console]::Out.WriteLine((@{cpu=$c;gpu=$g}|ConvertTo-Json -Compress));[Console]::Out.Flush()}";
+      try { sysPs = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")], { stdio: ["pipe", "pipe", "ignore"], ...NOWIN }); sysPs.buf = ""; sysPs.waiters = []; sysPs.on("error", () => {}); sysPs.stdout.on("data", c => { sysPs.buf += c; let i; while ((i = sysPs.buf.indexOf("\n")) >= 0) { const line = sysPs.buf.slice(0, i).trim(); sysPs.buf = sysPs.buf.slice(i + 1); const w = sysPs.waiters.shift(); if (w) { try { w(JSON.parse(line)); } catch { w(null); } } } }); } catch { sysPs = null; }
+    }
+    if (!sysPs) return resolve({ cpu: {}, gpu: null });
+    let done = false; const fin = j => { if (done) return; done = true; resolve({ cpu: (j && j.cpu) || {}, gpu: j && j.gpu != null ? Math.min(100, +j.gpu) : null }); };
+    sysPs.waiters.push(fin); setTimeout(() => fin(null), 4000); sysPsT = Date.now();
+    try { sysPs.stdin.write(pids.join(",") + "|" + (wantGpu ? 1 : 0) + "\n"); } catch { fin(null); }
+  });
+}
+setInterval(() => { if (sysPs && Date.now() - sysPsT > 30000) { try { sysPs.kill(); } catch {} sysPs = null; } }, 10000);
+// NVIDIA cards report load and temperature through nvidia-smi
+function nvidia() {
+  return new Promise(resolve => {
+    if (gpuSmi === null) return resolve(null);
+    if (Date.now() - gpuAt < 4000) return resolve(gpuCache);
+    execFile("nvidia-smi", ["--query-gpu=name,utilization.gpu,temperature.gpu", "--format=csv,noheader,nounits"], { timeout: 3000, ...NOWIN }, (e, so) => {
+      if (e) { gpuSmi = null; return resolve(null); }
+      gpuSmi = true; const f = String(so).split("\n")[0].split(",").map(x => x.trim()); gpuAt = Date.now(); gpuCache = { name: f[0], util: +f[1], temp: +f[2] }; resolve(gpuCache);
+    });
+  });
+}
+async function sysSample(detail, folder) {
+  const cpu = cpuTotal(), self = selfCpu(), procs = [...PROCS.entries()];
+  const r = { at: Date.now(), cpu, cores: os.cpus().length, model: ((os.cpus()[0] || {}).model || "").replace(/\s+/g, " ").trim(), mem: { total: os.totalmem(), free: os.freemem() }, helper: self, procs: [], disk: null, gpu: null, platform: process.platform };
+  try { const dir = folder && folder.trim() ? folder.trim() : defaultRecDir(); let d = dir; while (d && !fs.existsSync(d)) { const up = path.dirname(d); if (up === d) break; d = up; } const st = fs.statfsSync(d); r.disk = { free: st.bavail * st.bsize, total: st.blocks * st.bsize, path: dir }; } catch {}
+  const pids = procs.map(([pid]) => pid);
+  const ps = detail || pids.length ? await procSeconds(pids, detail && process.platform === "win32") : { cpu: {}, gpu: null };
+  const now = Date.now(), n = os.cpus().length;
+  for (const [pid, e] of procs) {
+    const sec = ps.cpu[pid], last = procLast.get(pid); let pc = null;
+    if (sec != null && last) pc = Math.max(0, Math.min(100, 100 * (sec - last.sec) / ((now - last.t) / 1000) / n));
+    if (sec != null) procLast.set(pid, { sec, t: now });
+    r.procs.push({ label: e.label, speed: e.speed != null && now - e.at < 8000 ? e.speed : null, cpu: pc });
+  }
+  for (const pid of procLast.keys()) if (!PROCS.has(pid)) procLast.delete(pid);
+  if (detail) { const nv = await nvidia(); if (nv) r.gpu = nv; else if (ps.gpu != null) r.gpu = { util: Math.round(ps.gpu) }; }
+  return r;
+}
+
 /* ---------------- static files ---------------- */
 const TYPES = { ".html": "text/html; charset=utf-8", ".webmanifest": "application/manifest+json", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".gz": "application/gzip", ".wasm": "application/wasm", ".txt": "text/plain; charset=utf-8" };
 const server = http.createServer((req, res) => {
@@ -194,6 +255,40 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (p === "/rec-info") { const ok = recAvailable(); res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ defaultDir: defaultRecDir(), presets: Object.entries(REC_PRESETS).map(([k, v]) => ({ id: k, label: v.label, ok: ok[k], audioOnly: !v.v })), hw: hwEncoder || "", free: (() => { try { const st = fs.statfsSync(defaultRecDir().replace(/TRMWO Recordings$/, "")); return st.bavail * st.bsize; } catch { return null; } })() })); }
+  // system monitor: processor, memory, encoders, disk and (when the computer reports it) the graphics card
+  if (p === "/sys") {
+    const q = new URL(req.url, "http://x").searchParams;
+    sysSample(q.get("detail") === "1", q.get("folder") || "").then(j => { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" }); res.end(JSON.stringify(j)); });
+    return;
+  }
+  // sermon transcript: the app saves it (txt, srt, vtt, docx) into the recordings folder while it listens
+  if (p === "/transcript" || p === "/open-folder") {
+    const o = req.headers.origin || "", okOrigin = !o || o === "null" || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(o);
+    const cors = okOrigin && o ? { "access-control-allow-origin": o, "access-control-allow-headers": "content-type, x-trmwo", "access-control-allow-methods": "POST, OPTIONS" } : {};
+    if (req.method === "OPTIONS") { res.writeHead(okOrigin ? 204 : 403, cors); return res.end(); }
+    if (req.method !== "POST" || !okOrigin || req.headers["x-trmwo"] !== "transcript") { res.writeHead(403, cors); return res.end(); }
+    let body = "", big = false;
+    req.on("data", c => { body += c; if (body.length > 25e6) { big = true; req.destroy(); } });
+    req.on("end", () => {
+      if (big) return;
+      const send = (code, j) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", ...cors }); res.end(JSON.stringify(j)); };
+      try {
+        const j = JSON.parse(body || "{}"), dir = j.folder && String(j.folder).trim() ? String(j.folder).trim() : defaultRecDir();
+        if (p === "/open-folder") { fs.mkdirSync(dir, { recursive: true }); const cmd = process.platform === "win32" ? "explorer" : process.platform === "darwin" ? "open" : "xdg-open"; require("child_process").spawn(cmd, [dir], { detached: true, stdio: "ignore" }).unref(); return send(200, { ok: true, folder: dir }); }
+        const name = String(j.name || "Transcript").replace(/[^\w\- ().]+/g, "").replace(/^\.+/, "").slice(0, 120) || "Transcript";
+        fs.mkdirSync(dir, { recursive: true });
+        const saved = [];
+        for (const [ext, content] of Object.entries(j.files || {})) {
+          if (!["txt", "srt", "vtt", "docx"].includes(ext)) continue;
+          const file = path.join(dir, name + "." + ext), tmp = file + ".part";
+          fs.writeFileSync(tmp, ext === "docx" ? Buffer.from(String(content), "base64") : String(content), ext === "docx" ? undefined : "utf8");
+          fs.renameSync(tmp, file); saved.push(file);
+        }
+        send(200, { ok: true, folder: dir, saved });
+      } catch (e) { send(500, { ok: false, error: String(e.message || e) }); }
+    });
+    return;
+  }
   if (p === "/pick-folder" && req.headers["x-trmwo"] === "pick") { pickFolder().then(f => { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify({ folder: f })); }); return; }
   // another copy of the app (for example a newer install) asks this one to step aside; the custom header keeps web pages from doing it
   if (p === "/quit" && req.method === "POST" && req.headers["x-trmwo"] === "quit") {
@@ -364,7 +459,7 @@ function startEncoder(s) {
   let ff;
   try { ff = spawn(FFMPEG, buildArgs(s.o), { stdio: ["pipe", "pipe", "pipe"], ...NOWIN }); }
   catch (e) { sjson(s, { type: "log", level: "warn", message: "Could not start the encoder: " + e.message }); return null; }
-  s.enc = ff; s.encCarry = null; s.encTail = [];
+  s.enc = ff; s.encCarry = null; s.encTail = []; trackProc(ff, "Stream encoder");
   ff.on("error", e => sjson(s, { type: "error", message: e.code === "ENOENT" ? "ffmpeg is not installed. Install it, or put ffmpeg.exe in the same folder as this helper." : "ffmpeg error: " + e.message }));
   ff.stdin.on("error", () => {});
   ff.stdout.on("data", chunk => {
@@ -468,7 +563,7 @@ function startDest(s, out) {
   let p;
   try { p = spawn(FFMPEG, senderArgs(s.P, d), { stdio: ["pipe", "ignore", "pipe"], ...NOWIN }); }
   catch (e) { d.state = "retrying"; destMsg(s, d, { message: "Could not start: " + e.message }); d.retry = setTimeout(() => startDest(s, d), 5000); return; }
-  d.proc = p; destMsg(s, d, {});
+  d.proc = p; destMsg(s, d, {}); trackProc(p, "Sender: " + (d.name || d.id));
   log(`Starting ${d.name || "destination"}: ${maskUrl(d.url)}${d.maxH && d.maxH < s.P.h ? ` (${d.maxH}p)` : ""}`);
   p.stdin.on("error", () => {});
   p.on("error", () => {});
@@ -630,7 +725,7 @@ function startRecording(ws, o) {
   for (let i = 2; fs.existsSync(out) && i < 1000; i++) out = path.join(dir, `${name} (${i}).${pr.ext}`);   // never overwrite an earlier recording
   const { args } = recArgs(o, out);
   let ff; try { ff = spawn(FFMPEG, args, { stdio: ["pipe", "ignore", "pipe"], ...NOWIN }); } catch (e) { ws.json({ type: "rec-error", message: "Couldn't start the recorder: " + e.message }); return null; }
-  const r = { ws, ff, out, dir, tail: [], start: Date.now(), ended: false, bytes: 0 };
+  const r = { ws, ff, out, dir, tail: [], start: Date.now(), ended: false, bytes: 0 }; trackProc(ff, "Recorder");
   activeRecs.add(r);
   ff.stdin.on("error", () => {}); ff.on("error", () => {});
   ff.stderr.setEncoding("utf8");
