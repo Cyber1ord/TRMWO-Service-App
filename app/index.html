@@ -3951,15 +3951,45 @@ $("#winMin").onclick=async()=>{try{const r=await (await winPost("min")).json();i
 $("#winMax").onclick=async()=>{
   if(!APPWIN.desktop||navigator.platform.startsWith("Mac")){try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{}return;}
   try{const r=await (await winPost("max")).json();if(!r.ok){if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>{});}}catch{}};
+// the closing screen, with the credits
+function showCredits(){
+  const logo=$("#splash img")?.src||"";
+  document.querySelectorAll("dialog[open]").forEach(d=>{try{d.close();}catch{}});
+  const ov=document.createElement("div");ov.className="credwrap";document.body.appendChild(ov);
+  ov.innerHTML=`<div class="credits" role="status" aria-live="polite">
+    ${logo?`<img src="${logo}" alt="" width="120" height="120">`:""}
+    <div class="c1">TRMWO Service App</div>
+    <div class="c2">Thank you for serving. God bless you.</div>
+    <div class="c3">is closing…</div>
+    <div class="cline"></div>
+    <div class="c4">Software developed by</div>
+    <div class="c5">Adeyemo Raphael</div>
+    <div class="c6">rooda43@gmail.com</div>
+    <div class="c7">for The Revivalists Media</div>
+  </div>`;
+  const st=document.createElement("style");st.textContent=`.credwrap{position:fixed;inset:0;z-index:2147483647;background:radial-gradient(ellipse at 50% 40%,#16305f 0%,#0b1630 55%,#060b16 100%);overflow:hidden;cursor:default}
+  .credits{height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#e8edf5;font-family:Inter,system-ui,sans-serif;text-align:center;animation:crIn .7s ease-out both}
+  .credits img{border-radius:50%;box-shadow:0 10px 40px #0008;margin-bottom:14px;animation:crIn .9s ease-out both}
+  .credits .c1{font:700 30px/1.2 Inter,system-ui;letter-spacing:.14em;text-transform:uppercase}
+  .credits .c2{font:italic 20px Georgia,serif;color:#f2c14e;margin-top:4px}
+  .credits .c3{font-size:13px;color:#8b97a8;letter-spacing:.08em;margin-top:2px}
+  .credits .cline{width:220px;height:1px;background:linear-gradient(90deg,transparent,#f2c14e,transparent);margin:22px 0 14px}
+  .credits .c4{font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:#8b97a8;animation:crIn .8s .4s ease-out both}
+  .credits .c5{font:700 24px Inter,system-ui;animation:crIn .8s .55s ease-out both}
+  .credits .c6{font:500 15px "JetBrains Mono",monospace;color:#9fc3ff;animation:crIn .8s .7s ease-out both}
+  .credits .c7{font:600 15px Inter,system-ui;color:#f2c14e;letter-spacing:.06em;margin-top:6px;animation:crIn .8s .85s ease-out both}
+  @keyframes crIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}`;
+  document.head.appendChild(st);document.title="TRMWO Service App – closing";
+}
 $("#winClose").onclick=async()=>{
   const b=$("#winClose");
   if(!b.dataset.armed){b.dataset.armed=1;b.classList.add("armed");b.textContent="Close app?";setTimeout(()=>{if(b.dataset.armed){delete b.dataset.armed;b.classList.remove("armed");b.innerHTML="&#x2715;";}},3500);return;}
   delete b.dataset.armed;b.classList.remove("armed");b.innerHTML="&#x2715;";
-  try{let r=await winPost("quit");
+  try{let r=await winPost("quit","&wait=3200");
     if(r.status===409){const j=await r.json();
       if(!confirm(`${j.live?"A live stream":""}${j.live&&j.rec?" and ":""}${j.rec?"a recording":""} ${j.live&&j.rec?"are":"is"} still running. Close anyway? The ${j.live?"stream will end":""}${j.live&&j.rec?" and the ":""}${j.rec?"recording will be saved":""}.`))return;
-      r=await winPost("quit","&force=1");}
-    if(r.ok){document.body.innerHTML='<div style="display:grid;place-items:center;height:100vh;color:#8b97a8;font:500 16px system-ui;background:#0b0f15">TRMWO Service App is closing…</div>';setTimeout(()=>{try{window.close();}catch{}},600);}
+      r=await winPost("quit","&force=1&wait=3200");}
+    if(r.ok){showCredits();setTimeout(()=>{try{window.close();}catch{}},3400);}
   }catch{toast("Couldn't reach the app's helper to close it. Close the window instead.",4000);}
 };
 document.addEventListener("fullscreenchange",()=>{$("#winMax").innerHTML=document.fullscreenElement?"&#x2750;":"&#x25A2;";});
@@ -6281,7 +6311,7 @@ $("#keyImport").onclick=()=>$("#keyFile").click();
 $("#keyFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;try{const j=JSON.parse(await f.text()),k=j.keys||j;if(typeof k!=="object")throw new Error("not a keys file");
   const ok={};for(const [id,v] of Object.entries(k))if(KEY_ACTIONS.some(a=>a[0]===id)&&Array.isArray(v))ok[id]=v.filter(x=>typeof x==="string").slice(0,2);KEYMAP=ok;keySave();toast("Keys imported.",2500);}catch(err){toast("Import failed: "+err.message,4000);}};
 keyBuild();
-window.TRMWO_DEBUG={get audio(){return audio;},onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
+window.TRMWO_DEBUG={get audio(){return audio;},showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
 
 
 /* ---------- templates ---------- */

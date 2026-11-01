@@ -200,8 +200,9 @@ const server = http.createServer((req, res) => {
       const force = qs.get("force") === "1";
       if (!force && (session && !session.ended || activeRecs.size)) return done(409, { busy: true, live: !!(session && !session.ended), rec: activeRecs.size });
       done(200, { ok: true }); log("Closing (the operator pressed Close)");
+      const wait = Math.max(0, Math.min(5000, +qs.get("wait") || 0));   // time for the closing screen (credits) before the window goes
       setTimeout(() => { try { if (session && !session.ended) stopSession(session); } catch {} for (const r of activeRecs) { try { stopRecording(r); } catch {} }
-        setTimeout(() => { if (appBrowser && !browserGone) { try { appBrowser.kill(); } catch {} } setTimeout(() => process.exit(0), 400); }, activeRecs.size || session ? 4000 : 200); }, 100);
+        setTimeout(() => { if (appBrowser && !browserGone) { try { appBrowser.kill(); } catch {} } setTimeout(() => process.exit(0), 400); }, activeRecs.size || session ? 4000 : 200); }, 100 + wait);
       return;
     }
     if (!DESKTOP || !appBrowser) return done(200, { ok: false, reason: "not-desktop" });
