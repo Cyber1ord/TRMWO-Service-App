@@ -498,6 +498,15 @@ svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 #grView{width:100%;aspect-ratio:16/9;background:#000;border-radius:6px;display:block}
 .grstate{position:absolute;left:8px;top:8px;font:600 10px var(--mono);background:#000a;color:var(--gold);padding:2px 6px;border-radius:4px}
 .tile .cfg:hover,.tile .au:hover,.tile .cg:hover{color:var(--fg);border-color:var(--muted)}
+.tile .cfg,.tile .au,.tile .cg,.tile .x,.tile .fold{display:inline-flex;align-items:center;justify-content:center;width:24px;height:22px;padding:0;color:#c9d1dc;filter:none;font-size:12px}
+.tile .fold{width:18px;border:0;background:none}
+.tile svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round;display:block}
+.tile .fold svg{width:14px;height:14px}
+.tile .cg.on,.tile .cfg.on{color:var(--gold);border-color:#f2b134aa}
+.tile .au.on{color:#04110a}
+.tile .x{color:#9aa4b2;border-radius:5px}.tile .x:hover{color:#fff;background:var(--pgm)}
+.tile .x.armed{width:auto}
+.tile .acts .pl{flex:0 0 34px}.tile .acts .pl svg{width:13px;height:13px}
 .orlist{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .orbtn{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px;border:2px solid var(--line-2);border-radius:8px;background:var(--panel-2);color:var(--fg);font-size:13px;font-weight:600}
 .orbtn small{color:var(--muted);font-weight:400;font-size:11.5px;text-align:center}
@@ -2477,6 +2486,8 @@ function addInput(def){
 const BUILTINS={pattern:"Test pattern",scripture:"Scripture (full screen)",black:"Black"};
 function saveBuiltins(){store.set("builtins",Object.keys(BUILTINS).filter(k=>inputs.some(i=>i.type===k)));}
 function addBuiltin(type){if(inputs.some(i=>i.type===type))return;const inp=addInput({type,name:BUILTINS[type],fixed:true});saveBuiltins();return inp;}
+/* clear icons for the input tiles (drawn, so they stay sharp and readable at any size) */
+const ICO={"gear": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"3.2\"/><path d=\"M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z\"/></svg>", "flip": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 3v18\"/><path d=\"M8 7 3 12l5 5V7z\"/><path d=\"m16 7 5 5-5 5V7z\"/></svg>", "adjust": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0\"/><circle cx=\"16\" cy=\"6\" r=\"2\"/><circle cx=\"10\" cy=\"12\" r=\"2\"/><circle cx=\"18\" cy=\"18\" r=\"2\"/></svg>", "vol": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 9v6h4l5 4V5L8 9H4z\"/><path d=\"M16.5 8.5a5 5 0 0 1 0 7\"/><path d=\"M19 6a8.5 8.5 0 0 1 0 12\"/></svg>", "mute": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 9v6h4l5 4V5L8 9H4z\"/><path d=\"m17 9 5 6M22 9l-5 6\"/></svg>", "close": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M6 6l12 12M18 6 6 18\"/></svg>", "chevD": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"m6 9 6 6 6-6\"/></svg>", "chevR": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"m9 6 6 6-6 6\"/></svg>", "play": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M7 4.5v15l12-7.5z\" fill=\"currentColor\"/></svg>", "pause": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M7 4h3.5v16H7zM13.5 4H17v16h-3.5z\" fill=\"currentColor\" stroke=\"none\"/></svg>"};
 function removeInput(id){
   const inp=inputs.find(i=>i.id===id);if(!inp)return;
   if(tx.active&&(tx.from===id||tx.to===id)){tx.active=false;$("#tbar").value=0;}
@@ -2486,6 +2497,7 @@ function removeInput(id){
   if(inp.aStream)inp.aStream.getTracks().forEach(t=>t.stop());
   if(inp.astream)inp.astream.getTracks().forEach(t=>t.stop());
   if(inp.media){try{inp.media.pause();}catch{}}
+  if(inp.el&&inp.el.tagName==="VIDEO"){try{inp.el.pause();inp.el.removeAttribute("src");inp.el.srcObject=null;inp.el.load();}catch{}inp.el.remove();}
   if(inp.list)inp.list.forEach(x=>URL.revokeObjectURL(x.url));
   if(inp.ph)inp.ph.imgs.forEach(im=>URL.revokeObjectURL(im.src));
   if(inp.aSrc)try{inp.aSrc.disconnect();}catch{}
@@ -2507,9 +2519,9 @@ function renderInputs(){
     let tile=old.get(inp.id);
     if(!tile){
       tile=document.createElement("div");tile.className="tile";tile.dataset.id=inp.id;tile.tabIndex=0;
-      tile.innerHTML=`<div class="thumb"><span class="num"></span></div><div class="meta"><span class="mnum"></span><button class="fold" type="button" title="Collapse or expand this input" aria-label="Collapse or expand"></button><span class="name"></span>${inp.el||inp.type==="multi"?'<button class="cfg" type="button"></button>':""}${inp.el?'<button class="cg" type="button" title="Picture: zoom, crop, rotate, effects, colour and LUT" aria-label="Picture, colour and LUT">🎨</button>':""}${inp.akey?'<button class="au" type="button"></button>':""}<button class="x" title="Close this input" aria-label="Close input">✕</button></div><div class="acts"><button class="btn pv">Preview</button><button class="btn red ct">Cut</button>${inp.type==="video"||inp.type==="audio"?'<button class="btn pl">❚❚</button>':""}</div>`;
+      tile.innerHTML=`<div class="thumb"><span class="num"></span></div><div class="meta"><span class="mnum"></span><button class="fold" type="button" title="Collapse or expand this input" aria-label="Collapse or expand"></button><span class="name"></span>${inp.el||inp.type==="multi"?'<button class="cfg" type="button"></button>':""}${inp.el?'<button class="cg" type="button" title="Picture: zoom, crop, rotate, effects, colour and LUT" aria-label="Picture, colour and LUT">'+ICO.adjust+'</button>':""}${inp.akey?'<button class="au" type="button"></button>':""}<button class="x" title="Close this input" aria-label="Close input">${ICO.close}</button></div><div class="acts"><button class="btn pv">Preview</button><button class="btn red ct">Cut</button>${inp.type==="video"||inp.type==="audio"?'<button class="btn pl" title="Pause" aria-label="Play or pause">'+ICO.pause+'</button>':""}</div>`;
       const th=tile.querySelector(".thumb");
-      if(inp.el){th.appendChild(inp.el);}else{const c=document.createElement("canvas");c.width=320;c.height=180;inp.thumb=c;th.appendChild(c);}
+      {const c=document.createElement("canvas");c.width=320;c.height=180;inp.thumb=c;th.appendChild(c);}
       tile.addEventListener("click",e=>{if(e.target.closest("button"))return;setPreview(inp.id);});
       tile.addEventListener("dblclick",e=>{if(e.target.closest("button"))return;cutTo(inp.id);});
       tile.querySelector(".pv").onclick=()=>setPreview(inp.id);
@@ -2517,24 +2529,24 @@ function renderInputs(){
       const x=tile.querySelector(".x");
       x.onclick=()=>{
         const live=inp.id===programId||(tx.active&&(tx.from===inp.id||tx.to===inp.id));
-        if(live&&!x.dataset.armed){x.dataset.armed=1;x.textContent="Close live input?";x.classList.add("armed");setTimeout(()=>{if(x.isConnected){delete x.dataset.armed;x.textContent="✕";x.classList.remove("armed");}},3000);return;}
+        if(live&&!x.dataset.armed){x.dataset.armed=1;x.textContent="Close live input?";x.classList.add("armed");setTimeout(()=>{if(x.isConnected){delete x.dataset.armed;x.innerHTML=ICO.close;x.classList.remove("armed");}},3000);return;}
         removeInput(inp.id);
       };
       const au=tile.querySelector(".au");if(au)au.onclick=()=>inputAudioToggle(inp);
       const cg=tile.querySelector(".cg");if(cg){cg.onclick=()=>openGrade(inp);cg.classList.toggle("on",!!(gradeActive(gradeOf(inp))||frameActive(frameOf(inp))));}
       tile.querySelector(".fold").onclick=e=>{e.stopPropagation();inFold[inp.name]=!tileMini(inp);store.set("inFold",inFold);renderInputs();};
       const cfg=tile.querySelector(".cfg");if(cfg)cfg.onclick=()=>inp.type==="multi"?openMulti(inp):inp.type==="camera"?openCamCfg(inp):openOrient(inp);
-      const pl=tile.querySelector(".pl");if(pl)pl.onclick=()=>{const m=inp.el||inp.media;if(m.paused){m.play();pl.textContent="❚❚";}else{m.pause();pl.textContent="▶";}};
+      const pl=tile.querySelector(".pl");if(pl)pl.onclick=()=>{const m=inp.el||inp.media;if(m.paused){inp.userPaused=false;m.play();pl.innerHTML=ICO.pause;pl.title="Pause";}else{inp.userPaused=true;m.pause();pl.innerHTML=ICO.play;pl.title="Play";}};
     }
     tile.querySelector(".num").textContent=idx+1;
-    {const mini=tileMini(inp);tile.classList.toggle("mini",mini);tile.querySelector(".mnum").textContent=idx+1;const f=tile.querySelector(".fold");f.textContent=mini?"▸":"▾";f.title=mini?"Open this input":"Collapse this input";f.setAttribute("aria-expanded",String(!mini));tile.title=mini?inp.name:"";}
+    {const mini=tileMini(inp);tile.classList.toggle("mini",mini);tile.querySelector(".mnum").textContent=idx+1;const f=tile.querySelector(".fold");f.innerHTML=mini?ICO.chevR:ICO.chevD;f.title=mini?"Open this input":"Collapse this input";f.setAttribute("aria-expanded",String(!mini));tile.title=mini?inp.name:"";}
     const cfg=tile.querySelector(".cfg");
-    if(cfg){if(inp.type==="multi"){cfg.textContent="⚙";cfg.title="Change the layout and which inputs it shows";}
-      else if(inp.type==="camera"){const o=inp.orient||"normal";cfg.textContent="⚙";cfg.classList.toggle("on",o!=="normal");cfg.title="Camera settings: camera, resolution, frame rate, picture, audio device";}
-      else{const o=inp.orient||"normal";cfg.textContent="⇆";cfg.classList.toggle("on",o!=="normal");cfg.title=`Picture: ${ORIENTS[o][0]}. Click for direct, mirror or upside down`;}
+    if(cfg){if(inp.type==="multi"){cfg.innerHTML=ICO.gear;cfg.title="Change the layout and which inputs it shows";}
+      else if(inp.type==="camera"){const o=inp.orient||"normal";cfg.innerHTML=ICO.gear;cfg.classList.toggle("on",o!=="normal");cfg.title="Camera settings: camera, resolution, frame rate, picture, audio device";}
+      else{const o=inp.orient||"normal";cfg.innerHTML=ICO.flip;cfg.classList.toggle("on",o!=="normal");cfg.title=`Picture: ${ORIENTS[o][0]}. Click for direct, mirror or upside down`;}
       cfg.setAttribute("aria-label",cfg.title);}
     const au=tile.querySelector(".au");
-    if(au){const on=inputAudioOn(inp);au.textContent=on?"🔊":"🔇";au.classList.toggle("on",on);
+    if(au){const on=inputAudioOn(inp);au.innerHTML=on?ICO.vol:ICO.mute;au.classList.toggle("on",on);
       au.title=inp.type==="camera"?(on?"Camera sound is on: click to switch it off":"Camera sound is off: click to use this camera's sound"):(on?"Sound on: click to mute":"Muted: click to turn the sound on");
       au.setAttribute("aria-label",au.title);}
     tile.querySelector(".name").textContent=inp.name+(inp.ended?" (ended)":"");
@@ -2609,7 +2621,14 @@ $("#camAddOk").onclick=async()=>{
   if(failed.length){$("#camMsg").textContent=`Couldn't start: ${failed.join(", ")}. It may be in use by another app, or too many cameras share one USB port. Try another port or a lower resolution.`;}
   else dlgCam.close();
 };
-function mkVideo(){const v=document.createElement("video");v.muted=true;v.playsInline=true;v.autoplay=true;return v;}
+// every input's video element lives here: inside the window and drawn (tiny and see-through), so Edge and Chrome
+// keep decoding it at full speed even when its input tile is folded, scrolled away or the inputs panel is closed
+const vHost=(()=>{const d=document.createElement("div");d.setAttribute("aria-hidden","true");d.style.cssText="position:fixed;left:0;top:0;width:8px;height:8px;overflow:hidden;opacity:.01;pointer-events:none;z-index:-1;contain:strict";document.body.appendChild(d);return d;})();
+function mkVideo(){const v=document.createElement("video");v.muted=true;v.playsInline=true;v.autoplay=false;v.preload="auto";v.disablePictureInPicture=true;v.disableRemotePlayback=true;v.style.cssText="width:8px;height:8px";vHost.appendChild(v);return v;}
+// a video that stops by itself (the browser saving power, a decoding hiccup) is started again; one paused on purpose stays paused
+setInterval(()=>{for(const i of inputs){const v=i.el;if(!v||v.tagName!=="VIDEO"||i.userPaused||i.ended)continue;
+  if(v.parentNode!==vHost)vHost.appendChild(v);
+  if(v.paused&&!v.ended&&(v.srcObject||v.currentSrc))v.play().catch(()=>{});}},1000);
 $("#addScreen").onclick=async()=>{
   try{
     const s=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:30},audio:true});
@@ -4237,7 +4256,10 @@ function render(){
   const stgShown=!$("#drawer").hidden&&drawerKey==="timer";
   if(frame%2===0&&((outWin.stage&&!outWin.stage.closed)||stgShown)){drawStage();if(stgShown)drawStagePreview();}
   drawOutScales();      // a countdown needs no more than 15 fps
-  if(frame%6===0)inputs.forEach(i=>{if(i.thumb&&(i.type!=="color"&&i.type!=="black"||!i._drawn)){drawInput(i.thumb.getContext("2d"),i,320,180,t);i._drawn=1;}});
+  // input thumbnails: moving pictures about 15 times a second, still ones 5 times; folded or hidden tiles are skipped
+  {const live=frame%2===0,still=frame%6===0;if(live||still)inputs.forEach(i=>{const th=i.thumb;if(!th||!th.isConnected||!th.offsetParent)return;
+    const moving=!!i.el||i.type==="multi"||i.type==="scripture"||i.type==="pattern";if(!(moving?live:still))return;
+    if((i.type==="color"||i.type==="black")&&i._drawn)return;drawInput(th._c||(th._c=th.getContext("2d",{alpha:false})),i,320,180,t);i._drawn=1;});}
   if(frame%2===0)updateMeters();
   drawStreamFeed(t);
   PERF.n++;PERF.ms+=performance.now()-t0;
@@ -4394,7 +4416,7 @@ async function findScreens(ask){
     const d=await window.getScreenDetails();screenList=d.screens;
     d.onscreenschange=()=>{screenList=d.screens;fillScreenSelects();$("#scrCount").textContent=`${screenList.length} screen${screenList.length>1?"s":""} found`;};
     $("#scrCount").textContent=`${screenList.length} screen${screenList.length>1?"s":""} found`;
-    msg.textContent=screenList.length>1?"Pick a screen for each output, then press Open.":"Only one screen is connected. Connect the projector or TV (set it to Extend, not Duplicate), then press Find again.";
+    msg.textContent=screenList.length>1?"Pick a screen for each output, then press Open.":"Only one screen is found. Connect the projector or TV and press Windows key + P → Extend (not Duplicate). On a Mac: System Settings → Displays → Extended. Then press Find again.";
   }catch(e){msg.textContent="Screen access was refused. Allow window management from the icon in the address bar, then press Find again.";}
   fillScreenSelects();
 }
@@ -4481,7 +4503,7 @@ async function programAllScreens(){
   const open=ALLW.filter(w=>w&&!w.closed);
   if(open.length){open.forEach(w=>{try{w.close();}catch{}});ALLW.length=0;allUi();toast("The program is off the other screens.",2500);return;}
   if(!("getScreenDetails" in window)){toast("This browser can't reach the other screens by itself. Use Edge or Chrome, or open the program from Outputs and drag it across.",6000);return;}
-  if(!screenList.length)await findScreens(true);
+  await findScreens(true);   // always a fresh list: screens plugged in since the app started are included
   if(!screenList.length){toast("No screens found. Allow window management when the browser asks, then press again.",5000);return;}
   const cx=window.screenX+window.outerWidth/2,cy=window.screenY+window.outerHeight/2;
   const others=screenList.filter(sc=>!(cx>=sc.left&&cx<sc.left+sc.width&&cy>=sc.top&&cy<sc.top+sc.height));
@@ -6674,7 +6696,14 @@ if(location.protocol==="http:"&&/^(localhost|127\.0\.0\.1)$/.test(location.hostn
 }
 gfx.forEach((_,i)=>gfxLoadImage(i));renderGfx();
 // fill in the saved screen choices quietly, so Stage screen and other outputs go straight to their screen
-if("getScreenDetails" in window)findScreens(false);
+if("getScreenDetails" in window){findScreens(false);
+  // the computer says more than one screen is connected but the app may not ask yet: ask once, on the first click
+  const askOnce=async()=>{try{const st=await navigator.permissions.query({name:"window-management"});if(st.state==="prompt"&&window.screen.isExtended){await findScreens(true);if(screenList.length>1)toast(`${screenList.length} screens found. Outputs and "All screens" can now use them.`,4000);}
+      st.onchange=()=>findScreens(false);}catch{}};
+  document.addEventListener("pointerdown",askOnce,{once:true});
+  // a screen plugged in or unplugged, or Extend switched on, while the app runs
+  try{window.screen.addEventListener("change",()=>findScreens(false));}catch{}
+  setInterval(()=>{if(window.screen.isExtended&&screenList.length<2)findScreens(false);},15000);}
 {const cur=store.get("lyCur",null);if(cur&&songs.some(s=>s.id===cur))loadSong(cur,{quiet:true});else renderLyrics();}
 renderDetected();renderQueue();renderLive();setBibleStatus();
 if(navigator.mediaDevices?.enumerateDevices)listMics();

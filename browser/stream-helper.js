@@ -973,7 +973,9 @@ function openAppWindow(url) {
   try { fs.mkdirSync(profile, { recursive: true }); } catch {}
   const args = [`--app=${url}`, `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check",
     "--start-maximized", "--autoplay-policy=no-user-gesture-required", "--hide-crash-restore-bubble", "--disable-translate", "--overscroll-history-navigation=0",
-    "--disable-features=msEdgeSidebarV2,msUndersideButton,Translate,msEdgeTranslate,msShoppingExp,msEdgeShoppingUI,HardwareMediaKeyHandling"];
+    // keep the app running at full speed when an output window covers it, it is behind another window or minimised
+    "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding", "--disable-background-timer-throttling", "--disable-background-media-suspend",
+    "--disable-features=msEdgeSidebarV2,msUndersideButton,Translate,msEdgeTranslate,msShoppingExp,msEdgeShoppingUI,HardwareMediaKeyHandling,CalculateNativeWinOcclusion,IntensiveWakeUpThrottling"];
   if (process.env.TRMWO_BROWSER_ARGS) args.push(...process.env.TRMWO_BROWSER_ARGS.split(" ").filter(Boolean));
   log(`Opening the app window with ${exe}`);
   const b = appBrowser = spawn(exe, args, { stdio: "ignore" });
