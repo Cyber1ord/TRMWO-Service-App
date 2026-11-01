@@ -10,6 +10,11 @@ on:
         description: "Version number, e.g. 1.23.0"
         required: true
         default: "1.23.0"
+      desktop_only:
+        description: "Only the desktop apps (Windows, Mac Intel, Mac Apple chip)"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -27,6 +32,7 @@ jobs:
           gh release create "v${{ inputs.version }}" --draft --target "${{ github.sha }}" --title "TRMWO Service App ${{ inputs.version }}" --notes "Building…" --repo "${{ github.repository }}"
   windows:
     needs: prepare
+    if: ${{ !inputs.desktop_only }}
     uses: ./.github/workflows/build-windows.yml
     secrets: inherit
     with:
@@ -34,6 +40,7 @@ jobs:
       upload_to: v${{ inputs.version }}
   mac:
     needs: prepare
+    if: ${{ !inputs.desktop_only }}
     uses: ./.github/workflows/build-mac.yml
     secrets: inherit
     with:
@@ -41,6 +48,7 @@ jobs:
       upload_to: v${{ inputs.version }}
   browser:
     needs: prepare
+    if: ${{ !inputs.desktop_only }}
     uses: ./.github/workflows/build-browser.yml
     secrets: inherit
     with:
@@ -58,7 +66,7 @@ jobs:
   publish:
     needs: [windows, mac, browser, desktop]
     # the desktop app is new: if it fails, the usual downloads are still published
-    if: always() && needs.windows.result == 'success' && needs.mac.result == 'success' && needs.browser.result == 'success'
+    if: always() && ((inputs.desktop_only && needs.desktop.result == 'success') || (!inputs.desktop_only && needs.windows.result == 'success' && needs.mac.result == 'success' && needs.browser.result == 'success'))
     runs-on: ubuntu-latest
     steps:
       - name: Publish the release
@@ -77,4 +85,14 @@ jobs:
             Installing a new version over an old one keeps your songs, templates, sounds and settings.
         run: |
           gh release view "v${{ inputs.version }}" --repo "${{ github.repository }}" --json assets -q '.assets[].name'
+          if [ "${{ inputs.desktop_only }}" = "true" ]; then
+            NOTES="**Desktop app ${{ inputs.version }}** – its own program, no Edge or Chrome needed.
+
+          - **Windows 10/11:** \`TRMWO-Service-App-Desktop-Setup-${{ inputs.version }}.exe\`. If \"Windows protected your PC\" appears, click *More info* → *Run anyway*.
+          - **Intel Mac** (e.g. MacBook Air 2017): \`TRMWO-Service-App-Desktop-${{ inputs.version }}-mac-x64.dmg\`
+          - **Apple-chip Mac** (M1 and newer): \`TRMWO-Service-App-Desktop-${{ inputs.version }}-mac-arm64.dmg\`
+            Open the .dmg and drag the app to Applications. The first time, right-click the app → *Open* → *Open*.
+
+          Installing over an older version keeps your activation, songs, templates and settings."
+          fi
           gh release edit "v${{ inputs.version }}" --draft=false --latest --notes "$NOTES" --repo "${{ github.repository }}"
