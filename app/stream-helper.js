@@ -131,8 +131,38 @@ function findFfmpeg() {
   return "ffmpeg";
 }
 const FFMPEG = findFfmpeg();
+// the LGPL ffmpeg (no GPL parts): OpenH264 on the processor on Windows, Apple's own encoder on a Mac, or the graphics card
+const FFMPEG_LGPL = (() => { const exe = process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg", p = path.join(ROOT, "ffmpeg-lgpl", exe); return fs.existsSync(p) ? p : null; })();
+const LGPL = { available: !!FFMPEG_LGPL, openh264: false, videotoolbox: process.platform === "darwin" };
+if (FFMPEG_LGPL) { try { const out = require("child_process").execFileSync(FFMPEG_LGPL, ["-hide_banner", "-encoders"], { encoding: "utf8", timeout: 8000, windowsHide: true }); LGPL.openh264 = /libopenh264/.test(out); LGPL.videotoolbox = /h264_videotoolbox/.test(out); } catch { LGPL.available = false; } }
 
 
+/* ---------------- network input: RTMP in, fragmented MP4 out (the app plays it like a video) ---------------- */
+const ING = { on: false, port: 1935, key: "trmwo", ff: null, init: null, clients: new Set(), gen: 0, receiving: false, since: 0, restartT: null, buf: Buffer.alloc(0) };
+function ingestState() { return { on: ING.on, port: ING.port, key: ING.key, receiving: ING.receiving, since: ING.since, gen: ING.gen, ips: lanIps().map(x => x.address || x).slice(0, 3) }; }
+function ingestStop() { ING.on = false; clearTimeout(ING.restartT); if (ING.ff) { try { ING.ff.kill("SIGKILL"); } catch {} } ING.ff = null; ING.receiving = false; for (const c of ING.clients) { try { c.end(); } catch {} } ING.clients.clear(); log("Network input stopped"); }
+function ingestStart(port, key) {
+  if (ING.on && ING.port === port && ING.key === key) return;
+  ingestStop(); Object.assign(ING, { on: true, port, key }); ingestRun(); log(`Network input waiting on rtmp://<this computer>:${port}/live/${key}`);
+}
+function ingestRun() {
+  if (!ING.on) return;
+  ING.init = null; ING.buf = Buffer.alloc(0); ING.receiving = false;
+  const args = ["-hide_banner", "-loglevel", "warning", "-listen", "1", "-rtmp_live", "live", "-i", `rtmp://0.0.0.0:${ING.port}/live/${ING.key}`,
+    "-map", "0:v:0?", "-map", "0:a:0?", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-ar", "48000",
+    "-f", "mp4", "-movflags", "frag_keyframe+empty_moov+default_base_moof", "-frag_duration", "300000", "pipe:1"];
+  let ff; try { ff = spawn(FFMPEG, args, { stdio: ["ignore", "pipe", "pipe"], ...NOWIN }); } catch (e) { log("Network input couldn't start: " + e.message); return; }
+  ING.ff = ff;
+  ff.stderr.on("data", c => { const t = String(c).trim(); if (t) log("network input: " + t.slice(0, 200)); });
+  ff.stdout.on("data", chunk => {
+    if (!ING.receiving) { ING.receiving = true; ING.since = Date.now(); ING.gen++; log("Network input is receiving a stream"); for (const c of ING.clients) { try { c.end(); } catch {} } ING.clients.clear(); }
+    // keep the start of the file (ftyp + moov) so a player joining later can begin
+    if (!ING.init) { ING.buf = Buffer.concat([ING.buf, chunk]); const i = findBox(ING.buf, "moof"); if (i >= 0) { ING.init = ING.buf.subarray(0, i); chunk = ING.buf.subarray(i); ING.buf = Buffer.alloc(0); } else return; }
+    for (const c of ING.clients) { try { c.write(chunk); } catch {} }
+  });
+  ff.on("exit", () => { if (ING.ff === ff) { ING.ff = null; if (ING.receiving) log("Network input: the stream ended"); ING.receiving = false; for (const c of ING.clients) { try { c.end(); } catch {} } ING.clients.clear(); if (ING.on) ING.restartT = setTimeout(ingestRun, 800); } });
+}
+function findBox(buf, type) { let o = 0; while (o + 8 <= buf.length) { const size = buf.readUInt32BE(o), t = buf.toString("latin1", o + 4, o + 8); if (t === type) return o; if (size < 8) return -1; o += size; } return -1; }
 /* ---------------- system monitor ---------------- */
 const PROCS = new Map();   // ffmpeg processes the helper runs: pid → { label, speed }
 function trackProc(p, label) {
@@ -249,7 +279,7 @@ const server = http.createServer((req, res) => {
     return send({ on: startWithComputer(), supported: autostartSupported(), background: BACKGROUND });
   }
   if (p === "/net") { netTotals().then(t => { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" }); res.end(JSON.stringify({ ...t, at: Date.now() })); }); return; }
-  if (p === "/health") { res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ ok: true, app: "trmwo", root: ROOT, version: APP_VERSION, activated: ACTIVATED, machine: MACHINE_ID, ips: lanIps().map(x => x.address || x).slice(0, 3), speech: fs.existsSync(path.join(ROOT, "speech", "model-en.tar.gz")), ffmpeg: FFMPEG, live: !!session, desktop: DESKTOP, aliveAgo: lastAlive ? Date.now() - lastAlive : null, hw: hwEncoder === undefined ? "checking" : hwEncoder ? HW_NAMES[hwEncoder] : "", issues: issueReport(), watch: !!(cdp && cdp.ok), background: BACKGROUND, autostart: startWithComputer(), licenceEnds: LIC_INFO.expires })); }
+  if (p === "/health") { res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ ok: true, app: "trmwo", root: ROOT, version: APP_VERSION, activated: ACTIVATED, machine: MACHINE_ID, ips: lanIps().map(x => x.address || x).slice(0, 3), speech: fs.existsSync(path.join(ROOT, "speech", "model-en.tar.gz")), ffmpeg: FFMPEG, live: !!session, desktop: DESKTOP, aliveAgo: lastAlive ? Date.now() - lastAlive : null, hw: hwEncoder === undefined ? "checking" : hwEncoder ? HW_NAMES[hwEncoder] : "", issues: issueReport(), watch: !!(cdp && cdp.ok), background: BACKGROUND, autostart: startWithComputer(), lgpl: LGPL, licenceEnds: LIC_INFO.expires })); }
   // lyrics search for the Lyrics panel (LRCLIB, a free online lyrics library); done here so the browser isn't blocked
   // the operator's own lyrics search address: JSON answers become results; a web page is opened for copying instead
   if (p === "/lyrics-custom") {
@@ -319,6 +349,20 @@ const server = http.createServer((req, res) => {
       }
       res.writeHead(reached ? 200 : 502, { "content-type": "application/json", "cache-control": "no-store" }); res.end(JSON.stringify(out));
     })();
+    return;
+  }
+  // network input (Zoom "custom live streaming", OBS, vMix, a phone app…): the helper waits for an RTMP stream and hands it to the app
+  if (p === "/ingest/start" && req.method === "POST" && req.headers["x-trmwo"] === "ingest") {
+    const q = new URL(req.url, "http://x").searchParams; ingestStart(+q.get("port") || 1935, String(q.get("key") || "trmwo").replace(/[^\w-]/g, "").slice(0, 40) || "trmwo");
+    res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify(ingestState()));
+  }
+  if (p === "/ingest/stop" && req.method === "POST" && req.headers["x-trmwo"] === "ingest") { ingestStop(); res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify(ingestState())); }
+  if (p === "/ingest/state") { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }); return res.end(JSON.stringify(ingestState())); }
+  if (p === "/ingest/stream") {
+    if (!ING.on) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { "content-type": "video/mp4", "cache-control": "no-store", "x-ingest-gen": String(ING.gen) });
+    if (ING.init) res.write(ING.init);
+    ING.clients.add(res); req.on("close", () => ING.clients.delete(res));
     return;
   }
   if (p === "/rec-info") { const ok = recAvailable(); res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ defaultDir: defaultRecDir(), presets: Object.entries(REC_PRESETS).map(([k, v]) => ({ id: k, label: v.label, ok: ok[k], audioOnly: !v.v })), hw: hwEncoder || "", free: (() => { try { const st = fs.statfsSync(defaultRecDir().replace(/TRMWO Recordings$/, "")); return st.bavail * st.bsize; } catch { return null; } })() })); }
@@ -451,6 +495,7 @@ function encArgs(name, kb, fps, hh, o) {
     case "h264_qsv": return ["-c:v", "h264_qsv", "-preset", "veryfast", "-look_ahead", "0", "-profile:v", "high", "-pix_fmt", "nv12", ...rate];
     case "h264_amf": return ["-c:v", "h264_amf", "-usage", "lowlatency", "-quality", "speed", "-rc", "cbr", "-profile:v", "high", "-pix_fmt", "nv12", ...rate];
     case "h264_videotoolbox": return ["-c:v", "h264_videotoolbox", "-realtime", "1", "-profile:v", "high", "-pix_fmt", "yuv420p", ...rate];
+    case "libopenh264": return ["-c:v", "libopenh264", "-profile:v", "high", "-rc_mode", "bitrate", "-allow_skip_frames", "1", "-pix_fmt", "yuv420p", ...rate];
     default: {
       const preset = o.preset || (hh >= 2160 ? "ultrafast" : hh >= 1440 ? "superfast" : fps > 30 ? "faster" : "veryfast");
       return ["-c:v", "libx264", "-preset", preset, "-tune", "zerolatency", "-profile:v", "high", "-pix_fmt", "yuv420p", "-keyint_min", String(fps * 2), "-sc_threshold", "0", ...rate];
@@ -469,9 +514,11 @@ function streamPlan(o) {
   const h = +o.height || 1080;
   const mode = ["auto", "browser", "hardware", "software"].includes(o.encoder) ? o.encoder : "auto";
   const copy = !!o.inputH264 && (mode === "auto" || mode === "browser");
-  const encoder = mode === "software" ? "libx264" : (hwEncoder || "libx264");
+  const lg = o.engine === "lgpl" && LGPL.available;
+  const sw = lg ? (LGPL.openh264 ? "libopenh264" : LGPL.videotoolbox ? "h264_videotoolbox" : (hwEncoder || "libopenh264")) : "libx264";   // the processor (software) encoder of that engine
+  const encoder = mode === "software" ? sw : (hwEncoder || sw);
   const ak = [96, 128, 160, 192, 256, 320].includes(+o.audioKbps) ? +o.audioKbps : 160, ach = +o.audioCh === 1 ? 1 : 2;
-  return { vb, fps, h, copy, encoder, ak, ach, o };
+  return { vb, fps, h, copy, encoder, sw, bin: lg ? FFMPEG_LGPL : FFMPEG, engine: lg ? "lgpl" : "std", ak, ach, o };
 }
 function buildArgs(o) {
   const P = streamPlan(o);
@@ -481,7 +528,7 @@ function buildArgs(o) {
     "-map", "0:v:0", "-map", "0:a:0?", ...v,
     "-c:a", "aac", "-b:a", P.ak + "k", "-ar", "48000", "-ac", String(P.ach),
     "-f", "mpegts", "-mpegts_flags", "+resend_headers", "-muxdelay", "0", "-flush_packets", "1", "pipe:1"];
-  args.info = `${P.h}p: ${P.copy ? "passed through from the browser" : (HW_NAMES[P.encoder] || "processor (x264)")}`;
+  args.info = `${P.h}p: ${P.copy ? "passed through from the browser" : (HW_NAMES[P.encoder] || (P.encoder === "libopenh264" ? "processor (OpenH264)" : P.encoder === "h264_videotoolbox" ? "Apple encoder" : "processor (x264)"))}${P.engine === "lgpl" ? " · LGPL ffmpeg" : ""}`;
   return args;
 }
 // each destination copies the main stream, unless it asked for a smaller picture, a lower bitrate or other audio
@@ -490,7 +537,7 @@ function senderArgs(P, out) {
   if (out.maxH && out.maxH < th) th = out.maxH;
   const kb = out.kbps ? Math.min(out.kbps, P.vb) : (th < P.h ? Math.min(P.vb, th >= 1080 ? 6000 : th >= 720 ? 4000 : 1500) : P.vb);
   const reV = th < P.h || (out.kbps && out.kbps < P.vb * 0.95);
-  const enc = P.encoder === "libx264" || !hwEncoder ? "libx264" : P.encoder;
+  const enc = P.encoder === P.sw || !hwEncoder ? P.sw : P.encoder;
   const v = reV ? [...(th < P.h ? ["-vf", `scale=-2:${th}`] : []), ...encArgs(enc, kb, P.fps, th, P.o)] : ["-c:v", "copy"];
   const a = out.akbps && out.akbps !== P.ak ? ["-c:a", "aac", "-b:a", out.akbps + "k", "-ar", "48000"] : ["-c:a", "copy"];
   const srt = /^srt:\/\//i.test(out.url);
@@ -524,7 +571,7 @@ function tsAligned(s, key, chunk) {   // keep whole 188-byte MPEG-TS packets per
 function startEncoder(s) {
   const gen = (s.encGen || 0) + 1; s.encGen = gen;
   let ff;
-  try { ff = spawn(FFMPEG, buildArgs(s.o), { stdio: ["pipe", "pipe", "pipe"], ...NOWIN }); }
+  try { ff = spawn(streamPlan(s.o).bin, buildArgs(s.o), { stdio: ["pipe", "pipe", "pipe"], ...NOWIN }); }
   catch (e) { sjson(s, { type: "log", level: "warn", message: "Could not start the encoder: " + e.message }); return null; }
   s.enc = ff; s.encCarry = null; s.encTail = []; trackProc(ff, "Stream encoder");
   ff.on("error", e => sjson(s, { type: "error", message: e.code === "ENOENT" ? "ffmpeg is not installed. Install it, or put ffmpeg.exe in the same folder as this helper." : "ffmpeg error: " + e.message }));
@@ -562,13 +609,13 @@ function startEncoder(s) {
 function startSlate(s) {
   if (s.slate || s.ended) return;
   const P = s.P, img = fs.existsSync(path.join(DATA_DIR, "standby.png")) ? path.join(DATA_DIR, "standby.png") : path.join(ROOT, "icon-512.png");
-  const enc = hwEncoder && P.encoder !== "libx264" ? P.encoder : "libx264";
+  const enc = hwEncoder && P.encoder !== P.sw ? P.encoder : P.sw;
   const args = ["-hide_banner", "-loglevel", "error", "-re", "-f", "lavfi", "-i", `color=c=0x0a1428:s=${P.w}x${P.h}:r=${P.fps}`, "-loop", "1", "-framerate", String(P.fps), "-i", img,
     "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo",
     "-filter_complex", `[1:v]scale=w='min(${P.w},iw*${P.h}/ih)':h='min(${P.h},ih)':force_original_aspect_ratio=decrease[l];[0:v][l]overlay=(W-w)/2:(H-h)/2:shortest=1,format=yuv420p[v]`,
     "-map", "[v]", "-map", "2:a", ...encArgs(enc, Math.min(P.vb, 3000), P.fps, P.h, { preset: "ultrafast" }), "-c:a", "aac", "-b:a", "96k", "-ar", "48000", "-ac", "2",
     "-f", "mpegts", "-mpegts_flags", "+resend_headers", "-muxdelay", "0", "-flush_packets", "1", "pipe:1"];
-  let p; try { p = spawn(FFMPEG, args, { stdio: ["ignore", "pipe", "pipe"], ...NOWIN }); } catch { return; }
+  let p; try { p = spawn(P.bin || FFMPEG, args, { stdio: ["ignore", "pipe", "pipe"], ...NOWIN }); } catch { return; }
   s.slate = p; s.slateCarry = null;
   p.stdout.on("data", chunk => { const pk = tsAligned(s, "slateCarry", chunk); if (pk && s.source === "standby") fan(s, pk); });
   p.stderr.on("data", () => {}); p.on("error", () => {});
@@ -628,7 +675,7 @@ function startDest(s, out) {
   d.expected = (out.kbps || s.P.vb) + (out.akbps || s.P.ak);
   s.dests.set(d.id, d);
   let p;
-  try { p = spawn(FFMPEG, senderArgs(s.P, d), { stdio: ["pipe", "ignore", "pipe"], ...NOWIN }); }
+  try { p = spawn(s.P.bin || FFMPEG, senderArgs(s.P, d), { stdio: ["pipe", "ignore", "pipe"], ...NOWIN }); }
   catch (e) { d.state = "retrying"; destMsg(s, d, { message: "Could not start: " + e.message }); d.retry = setTimeout(() => startDest(s, d), 5000); return; }
   d.proc = p; destMsg(s, d, {}); trackProc(p, "Sender: " + (d.name || d.id));
   log(`Starting ${d.name || "destination"}: ${maskUrl(d.url)}${d.maxH && d.maxH < s.P.h ? ` (${d.maxH}p)` : ""}`);

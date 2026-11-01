@@ -14,7 +14,7 @@
        (Inno Setup is installed for the current user if it isn't there)
   Downloads are cached in build\downloads, so the next build is quicker.
 #>
-param([string]$Version = "1.23.0", [switch]$AppOnly)   # -AppOnly: stop after the sealed app folder (used by the desktop/Electron build)
+param([string]$Version = "1.24.0", [switch]$AppOnly)   # -AppOnly: stop after the sealed app folder (used by the desktop/Electron build)
 
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"   # makes Invoke-WebRequest much faster
@@ -157,6 +157,26 @@ if (-not $ffExe) { throw "ffmpeg.exe wasn't found in the ffmpeg download." }
 Copy-Item $ffExe.FullName (Join-Path $App "ffmpeg\ffmpeg.exe")
 $ffLicense = Get-ChildItem $ffDir -Recurse -Filter "LICENSE*" | Select-Object -First 1
 if ($ffLicense) { Copy-Item $ffLicense.FullName (Join-Path $App "ffmpeg\LICENSE.txt") }
+# second, optional engine: the LGPL build of ffmpeg from the same BtbN release (no GPL parts; OpenH264 + graphics-card encoders)
+try {
+  $lg = $null
+  foreach ($r in $cands) { if ($r.assets) { $lg = $r.assets | Where-Object { $_.name -match '^ffmpeg-n[\d.]+-latest-win64-lgpl-[\d.]+\.zip$' } | Sort-Object { VerOf $_.name } -Descending | Select-Object -First 1; if (-not $lg) { $lg = $r.assets | Where-Object { $_.name -eq "ffmpeg-master-latest-win64-lgpl.zip" } | Select-Object -First 1 }; if ($lg) { $lgRel = $r; break } } }
+  if ($lg) {
+    Write-Host "    LGPL engine: $($lg.name)"
+    $lgZip = Join-Path $Cache $lg.name; Get-File $lg.browser_download_url $lgZip
+    $sumAsset = $lgRel.assets | Where-Object { $_.name -eq "checksums.sha256" } | Select-Object -First 1
+    if ($sumAsset) { $sf = Join-Path $Cache "ffmpeg-lgpl-checksums.sha256"; Remove-Item $sf -ErrorAction SilentlyContinue; Get-File $sumAsset.browser_download_url $sf
+      $l = Get-Content $sf | Where-Object { $_ -match ("\s\*?" + [regex]::Escape($lg.name) + "$") } | Select-Object -First 1; if ($l) { Test-Sha256 $lgZip (($l -split '\s+')[0]) } }
+    $lgDir = Join-Path $Cache "ffmpeg-lgpl"; Remove-Item $lgDir -Recurse -Force -ErrorAction SilentlyContinue; Expand-Archive $lgZip $lgDir -Force
+    $lgExe = Get-ChildItem $lgDir -Recurse -Filter ffmpeg.exe | Select-Object -First 1
+    New-Item -ItemType Directory -Force (Join-Path $App "ffmpeg-lgpl") | Out-Null
+    Copy-Item $lgExe.FullName (Join-Path $App "ffmpeg-lgpl\ffmpeg.exe")
+    $lgLic = Get-ChildItem $lgDir -Recurse -Filter "LICENSE*" | Select-Object -First 1; if ($lgLic) { Copy-Item $lgLic.FullName (Join-Path $App "ffmpeg-lgpl\LICENSE.txt") }
+    Set-Content (Join-Path $App "ffmpeg-lgpl\ABOUT.txt") "ffmpeg LGPL build from BtbN (https://github.com/BtbN/FFmpeg-Builds), $($lg.name). Source code: https://github.com/FFmpeg/FFmpeg. Includes OpenH264 (BSD licence, Cisco)."
+    $enc = & (Join-Path $App "ffmpeg-lgpl\ffmpeg.exe") -hide_banner -encoders 2>$null
+    if (($enc -join "`n") -match "libopenh264") { Write-Host "    LGPL engine includes OpenH264" } else { Write-Warning "The LGPL ffmpeg has no OpenH264; it will use the graphics card only" }
+  } else { Write-Warning "No LGPL ffmpeg build found; the app will offer the standard engine only" }
+} catch { Write-Warning "The LGPL ffmpeg couldn't be added ($($_.Exception.Message)); the standard engine still works"; Remove-Item (Join-Path $App "ffmpeg-lgpl") -Recurse -Force -ErrorAction SilentlyContinue }
 $ffOut = & (Join-Path $App "ffmpeg\ffmpeg.exe") -hide_banner -version
 if ($LASTEXITCODE -ne 0) { throw "The bundled ffmpeg didn't start." }
 Write-Host "    $(@($ffOut)[0])"

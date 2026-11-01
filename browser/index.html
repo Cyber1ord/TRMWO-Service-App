@@ -61,10 +61,12 @@ button{cursor:pointer}
 .pb{padding:10px 12px;display:flex;flex-direction:column;gap:10px}
 
 /* monitors */
-.monitors{display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);gap:10px 10px;align-items:stretch}
+.monitors{display:grid;grid-template-columns:minmax(0,1fr) 66px minmax(0,1fr);gap:10px 10px;align-items:stretch}
 .tbarcol{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
 .tbarcol .tlbl{font:600 11px var(--cond);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);line-height:18px}
 .tbarcol .tbar{flex:1;height:auto;min-height:90px;width:32px;margin:0}
+.tbarrow{flex:1;display:flex;gap:4px;align-items:stretch;min-height:90px}
+.tvu{width:18px;height:auto;align-self:stretch;background:#05070a;border:1px solid var(--line-2);border-radius:4px}
 .txrow{grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 10px;padding-top:2px}
 .txrow .big{padding:8px 22px;min-width:118px;justify-content:center;font:700 15px var(--cond);letter-spacing:.12em;text-transform:uppercase}
 .txrow .big kbd{letter-spacing:0;text-transform:none}
@@ -370,6 +372,13 @@ svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 .credits-dlg .c8{font-size:11.5px;color:#8b97a8;margin:14px 0 12px;line-height:1.5}
 .outrow .xoname{height:28px;font-weight:700;max-width:220px}
 .outcfg .osrc{grid-column:1/-1}.outcfg .osrc select{width:100%}.outcfg .otag{grid-column:1/-1;font-size:12px}
+.rst{flex:0 0 auto;width:24px;height:22px;padding:0;border:1px solid var(--line-2);border-radius:5px;background:#0b0f15;color:#9aa4b2;font:700 13px/1 var(--ui);cursor:pointer;margin-left:4px}
+.rst:hover{color:var(--gold);border-color:var(--gold)}.rst.hint{color:var(--gold);border-color:var(--gold);box-shadow:0 0 0 2px #f2b13433}.rst.done{background:#2fbf71;color:#04110a;border-color:#2fbf71}
+.fxrow.hasrst{grid-template-columns:minmax(120px,1fr) 1.4fr 64px auto}.fxsec .rst.sec{margin-left:auto}
+.fxsec{display:flex;align-items:center}
+.gcrop{grid-column:1/-1}.gcrop summary{cursor:pointer;font-size:12px;color:var(--muted)}.gcrop[open]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px}.gcrop[open] summary{grid-column:1/-1}
+.netin code{font:600 12.5px var(--mono,monospace);background:#0b0f15;border:1px solid var(--line-2);border-radius:4px;padding:1px 6px;color:#9fc3ff}.niurl{margin:8px 0;font-size:13px}
+.keycol .kbtns{display:flex;gap:4px;align-items:center;flex-wrap:wrap}.keycol input[type=color]{width:34px;height:26px;padding:0;border:1px solid var(--line-2);border-radius:4px;background:none}
 .gpuinfo{font-size:12px;color:#7fe486;margin:2px 0 6px}.gpuinfo.bad{color:#ff8a8a;font-weight:600}
 .trlist{height:min(52vh,520px);overflow:auto;background:#0b0f15;border:1px solid var(--line-2);border-radius:8px;padding:6px 8px;margin:8px 0}
 .trl{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px;padding:3px 2px;border-bottom:1px solid #ffffff08;font-size:13.5px;line-height:1.45}
@@ -585,6 +594,9 @@ dialog.wide{width:min(640px,calc(100vw - 32px))}
 .sdst.err{color:var(--pgm)}
 .sdbtns{display:flex;gap:4px}
 .sdbtns .btn{padding:4px 8px;font-size:12px}
+.sdbtns .btn.sdi{padding:3px 7px;gap:5px;display:inline-flex;align-items:center}.sdbtns .btn.sdi .hdot{margin:0}
+.sdbtns .sdic svg{width:18px;height:18px;display:block;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.hdot.off{background:#5d6878;box-shadow:none}
 .sdbtns .btn.live{background:var(--pgm);border-color:var(--pgm);color:#fff}
 .sdbtns .btn.wait{border-color:var(--gold);color:var(--gold)}
 .hdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:1px;box-shadow:0 0 0 1.5px #0006}
@@ -919,6 +931,7 @@ Finish what God started in you</textarea></div>
       <div id="lyCurrent" class="hint">No song loaded. Pick one from the list above.</div>
       <div class="slides" id="lySlides"></div>
       <div class="line">
+        <label class="field" style="width:230px"><span>On program as</span><select class="inp" id="lyMode"><option value="bar">Lower third</option><option value="full">Full screen</option><option value="sbs">Side by side: camera left ⅓, lyrics ⅔</option><option value="sbsr">Side by side: lyrics ⅔, camera right ⅓</option></select></label>
         <label class="field" style="width:150px"><span>Lines on screen</span><select class="inp" id="lyLines"><option value="1">1 line</option><option value="2" selected>2 lines</option><option value="3">3 lines</option><option value="4">4 lines</option></select></label>
         <label class="check"><input type="checkbox" id="lyProj" checked> Also on projector</label>
       </div>
@@ -1073,7 +1086,7 @@ Finish what God started in you</textarea></div>
           </div>
           <div class="tbarcol">
             <span class="tlbl">T-bar</span>
-            <input class="tbar" id="tbar" type="range" min="0" max="100" value="0" aria-label="T-bar: drag to mix preview into program">
+            <div class="tbarrow"><input class="tbar" id="tbar" type="range" min="0" max="100" value="0" aria-label="T-bar: drag to mix preview into program"><canvas class="tvu" id="tVu" width="22" height="300" title="Master audio (left and right)" aria-label="Master audio level"></canvas></div>
           </div>
           <div class="mon pgm">
             <div class="lbl"><b>Program</b><span id="pgmName"></span></div>
@@ -1462,6 +1475,11 @@ Finish what God started in you</textarea></div>
       <div class="field grow"><span>Audio quality</span><select id="streamAk"><option value="96">96 kbps</option><option value="128">128 kbps (YouTube minimum for stereo)</option><option value="160" selected>160 kbps (recommended)</option><option value="192">192 kbps</option><option value="256">256 kbps (music)</option><option value="320">320 kbps (best)</option></select></div>
       <div class="field" style="width:150px"><span>Audio channels</span><select id="streamAch"><option value="2" selected>Stereo</option><option value="1">Mono</option></select></div>
     </div>
+    <div class="field"><span>Streaming engine</span>
+      <select id="streamEng" title="Both are free. Standard ffmpeg has every feature (x264 on the processor). LGPL ffmpeg leaves out the GPL parts: on Windows it uses OpenH264 on the processor, on a Mac Apple's own encoder; both use the graphics card when there is one.">
+        <option value="std" selected>Standard ffmpeg (x264 · all features)</option>
+        <option value="lgpl">LGPL ffmpeg (OpenH264 on Windows · Apple encoder on Mac)</option>
+      </select></div>
     <div class="field"><span>Video encoding</span>
       <select id="streamEnc">
         <option value="auto" selected>Automatic: lightest that works (recommended)</option>
@@ -2520,6 +2538,8 @@ function renderMixer(){
     if(kind==="snd"){const i=+key.split(":")[1];const pb=document.createElement("button");pb.className="btn sm "+(sndRt[i].on?"red":"");pb.textContent=sndRt[i].on?"■ Stop":"▶ Play";pb.onclick=()=>sndToggle(i);bx.appendChild(pb);}
     const fb=document.createElement("button");fb.className="btn sm fxb"+(fxActive(fxOf(key))?" fxon":"");fb.textContent="FX";fb.title="Audio effects: EQ, gate, compressor, reverb, delay"+(key==="master"?", limiter":"");fb.onclick=()=>openFx(key,name);bx.appendChild(fb);
     {const mb=document.createElement("button");mb.className="btn sm mxbtn"+(mxCustom(key)?" fxon":"");mb.textContent="Matrix";mb.title="Channel Matrix: which sound channels go to the master (stream and recording) and to the headphones";mb.onclick=()=>openMx(key,name);bx.appendChild(mb);}
+    bx.appendChild(rstBtn("Reset "+name+": volume 100%, balance centre, not muted, normal channel matrix",()=>{const c=mixCfg(key);c.v=100;c.p=0;c.m=false;delete c.mx;mixSave();
+      if(key==="master")applyMaster();else applyStrip(strips.get(key));try{mxApply(stOf(key));}catch{}renderMixer();renderInputs&&renderInputs();toast(name+" is back to normal.",1600);}));
     const mu=document.createElement("button");mu.className="btn sm"+(cf.m?" muted":"");mu.textContent=cf.m?"Muted":"Mute";mu.setAttribute("aria-pressed",String(!!cf.m));mu.onclick=()=>mixToggleMute(key);bx.appendChild(mu);
     if(st.an)st.bar=el.querySelector(".mxm i");else if(kind==="master")MIXBAR.master=el.querySelector(".mxm i");
     box.appendChild(el);
@@ -2555,6 +2575,7 @@ function openFx(key,name){
       box.appendChild(row);
     }
   }
+  decorateResets(box);
   if(!$("#dlgFx").open)$("#dlgFx").showModal();
   cancelAnimationFrame(fxRaf);const meter=()=>{if(!$("#dlgFx").open)return;
     const n=fxKey==="master"?audio.mfx:strips.get(fxKey)?.fx;
@@ -2611,6 +2632,8 @@ function removeInput(id){
   if(inp.ph)inp.ph.imgs.forEach(im=>URL.revokeObjectURL(im.src));
   if(inp.aSrc)try{inp.aSrc.disconnect();}catch{}
   if(inp.akey)dropStrip(inp.akey);
+  KEYL.delete(id);
+  if(inp.net){inp.closed=true;if(!inputs.some(i=>i.net&&i!==inp))fetch(helperHttp()+"/ingest/stop",{method:"POST",headers:{"x-trmwo":"ingest"}}).catch(()=>{});}
   inputs=inputs.filter(i=>i.id!==id);
   if(programId===id)programId=null;                       // the program goes to black rather than jumping to another source
   if(previewId===id)previewId=inputs.find(i=>i.id!==programId)?.id??null;
@@ -2792,6 +2815,40 @@ function addVideoList(files,loop){
   v.addEventListener("ended",()=>{if(!inp.list)return;let n=inp.li+1;if(n>=inp.list.length){if(!inp.listLoop)return;n=0;}inp.li=n;v.src=inp.list[n].url;v.play().catch(()=>{});});
   return inp;
 }
+/* Zoom / network input: the helper receives RTMP and passes it on as a live MP4 stream, played here with Media Source */
+async function addNetInput(port,key){
+  try{const r=await fetch(helperHttp()+"/ingest/start?port="+port+"&key="+encodeURIComponent(key),{method:"POST",headers:{"x-trmwo":"ingest"}});if(!r.ok)throw 0;}
+  catch{toast("The network input needs the app's built-in helper (the installed or desktop app).",5000);return null;}
+  const name=inputs.some(i=>i.net)?"Network input #"+(inputs.filter(i=>i.net).length+1):"Zoom / network";
+  MIX["vid:"+name]=MIX["vid:"+name]||{v:100,p:0,m:false};mixSave();   // its sound is wanted (unlike video files, which start muted)
+  const v=mkVideo();v.loop=false;
+  const inp=addInput({type:"video",name,el:v});inp.net={port,key,gen:-1};inp.list=null;
+  netPlay(inp);return inp;
+}
+async function netPlay(inp){
+  const v=inp.el,N=inp.net;if(!N||inp.closed)return;
+  const base=helperHttp();let st=null;try{st=await (await fetch(base+"/ingest/state",{cache:"no-store"})).json();}catch{}
+  if(!st||!st.receiving){N.waiting=true;inp.status="Waiting for the stream…";setTimeout(()=>netPlay(inp),1500);return;}
+  if(st.gen===N.gen&&!v.paused&&v.readyState>=2){setTimeout(()=>netPlay(inp),2000);return;}
+  N.gen=st.gen;N.waiting=false;inp.status="";
+  const ms=new MediaSource();const url=URL.createObjectURL(ms);v.src=url;
+  ms.addEventListener("sourceopen",async()=>{
+    URL.revokeObjectURL(url);
+    const types=['video/mp4; codecs="avc1.640028,mp4a.40.2"','video/mp4; codecs="avc1.4d401f,mp4a.40.2"','video/mp4; codecs="avc1.42e01e,mp4a.40.2"'];
+    let sb;try{sb=ms.addSourceBuffer(types.find(t=>MediaSource.isTypeSupported(t))||types[0]);}catch(e){toast("This stream can't be shown: "+e.message,5000);return;}
+    sb.mode="sequence";const q=[];let busy=false;
+    const pump=()=>{if(busy||!q.length||sb.updating||ms.readyState!=="open")return;busy=true;try{sb.appendBuffer(q.shift());}catch{busy=false;}};
+    sb.addEventListener("updateend",()=>{busy=false;
+      // stay live: keep about 10 s of buffer and jump forward if it falls behind
+      try{const b=v.buffered;if(b.length){const end=b.end(b.length-1);if(end-v.currentTime>1.5)v.currentTime=end-.25;if(v.currentTime-b.start(0)>15&&!sb.updating)sb.remove(b.start(0),v.currentTime-8);}}catch{}
+      pump();});
+    try{const res=await fetch(base+"/ingest/stream",{cache:"no-store"});const rd=res.body.getReader();
+      v.play().catch(()=>{});
+      for(;;){const {done,value}=await rd.read();if(done||inp.closed)break;q.push(value);pump();if(v.paused&&!inp.userPaused)v.play().catch(()=>{});}
+    }catch{}
+    if(!inp.closed)setTimeout(()=>netPlay(inp),1000);   // the sender stopped or reconnected: wait for it again
+  },{once:true});
+}
 function addStreamUrl(url,name){
   const v=mkVideo();v.crossOrigin="anonymous";v.loop=false;v.src=url;
   const inp=addInput({type:"video",name:(name||url.replace(/^\w+:\/\//,"").split(/[/?#]/)[0]||"Stream").slice(0,28),el:v});
@@ -2819,7 +2876,7 @@ function addTitle(tt){const inp=addInput({type:"title",name:(tt.text||"Title").s
 
 /* ---------- the Input select window (like vMix) ---------- */
 const ACATS=[
-  ["video","▶","Video"],["list","☰","List"],["camera","🎥","Camera"],["screen","🖥","Desktop capture"],["stream","📡","Stream (link)"],
+  ["video","▶","Video"],["list","☰","List"],["camera","🎥","Camera"],["screen","🖥","Desktop capture"],["stream","📡","Stream (link)"],["netin","📥","Zoom / network"],
   ["image","🖼","Image"],["photos","🗂","Photos"],["colour","■","Colour"],["audio","♪","Audio"],["audioin","🎙","Audio input"],
   ["title","T","Title"],["multi","⧉","Picture-in-picture"],["builtin","★","Built-in"]];
 let aCat=store.get("aCat","video"),aPick=null;
@@ -2847,6 +2904,16 @@ function renderAddPane(){
       html('<div class="field"><span>Link</span><input class="inp" id="aUrl" placeholder="https://…/video.mp4 or …/live.m3u8"></div><div class="field"><span>Name (optional)</span><input class="inp" id="aUrlName" placeholder="e.g. Online guest"></div>');
       btn("Add stream",()=>{const u=$("#aUrl").value.trim();if(!/^https?:\/\//i.test(u)){toast("Paste a link that starts with http:// or https://");return;}added(addStreamUrl(u,$("#aUrlName").value.trim()));});
       html('<div class="hint">For SRT, RTMP or NDI sources (another vMix or OBS), receive them in OBS or vMix and share that screen with Desktop capture, or send them to this computer as a web stream.</div>');break;
+    case "netin":{h("Zoom / network input","Zoom, OBS, vMix or a phone app sends its live stream to TRMWO, and it becomes an input with its sound.");
+      const d=html(`<div class="netin"><div class="line"><label class="field" style="width:110px"><span>Port</span><input class="inp" id="niPort" type="number" min="1024" max="65535"></label><label class="field grow"><span>Stream key</span><input class="inp" id="niKey" spellcheck="false"></label></div>
+        <div class="niurl" id="niUrl"></div><div class="hint" id="niState">Not listening yet.</div>
+        <div class="hint"><b>Zoom:</b> in the meeting, More → <i>Live on Custom Live Streaming Service</i> (a Zoom Pro account with live streaming switched on in Zoom's settings). Stream URL: <code>rtmp://&lt;address&gt;:<span class="niP"></span>/live</code>, stream key as above. Zoom sends from the internet, so use this computer's <b>public</b> address and ask whoever looks after the church internet to forward port <span class="niP"></span> on the router to this computer. <b>OBS, vMix or a phone on the same network:</b> use the address above.</div></div>`);
+      const port=d.querySelector("#niPort"),key=d.querySelector("#niKey");port.value=store.get("niPort",1935);key.value=store.get("niKey","")||("trmwo"+Math.random().toString(36).slice(2,6));store.set("niKey",key.value);
+      const show=async()=>{d.querySelectorAll(".niP").forEach(x=>x.textContent=port.value);let st=null;try{st=await (await fetch(helperHttp()+"/ingest/state",{cache:"no-store"})).json();}catch{}
+        const ip=(st&&st.ips&&st.ips[0])||"this-computer";d.querySelector("#niUrl").innerHTML=`Stream URL: <code>rtmp://${ip}:${port.value}/live</code> &nbsp; Key: <code>${key.value.replace(/[<&]/g,"")}</code>`;
+        d.querySelector("#niState").textContent=!st?"The app's helper isn't running, so it can't receive a stream.":st.receiving?"✅ Receiving a stream now.":st.on?"Listening: waiting for Zoom (or OBS) to start sending…":"Not listening yet.";};
+      port.onchange=()=>{store.set("niPort",+port.value);show();};key.onchange=()=>{key.value=key.value.replace(/[^\w-]/g,"");store.set("niKey",key.value);show();};show();
+      btn("Add the network input",async()=>{added(await addNetInput(+port.value||1935,key.value||"trmwo"));});break;}
     case "image":h("Image","A picture, flyer or slide (PNG, JPG). For logos over the program use Graphics instead.");
       btn("Choose image(s)…",async()=>{const fs=await pickFiles("image/*",true);let last;for(const f of fs){const url=URL.createObjectURL(f),im=new Image();im.src=url;last=addInput({type:"image",name:f.name.replace(/\.[^.]+$/,"").slice(0,28),el:im,url});}if(last)added(last);});break;
     case "photos":h("Photos","A slideshow of many pictures as one input, with a soft fade between them.");
@@ -3179,10 +3246,10 @@ function frameSet(inp,patch){const F={...frameOf(inp),...patch};frameMem[orientK
 const FR_UI=[["zoom","Zoom",50,400,1,"%"],["px","Move left / right",-100,100,1,""],["py","Move up / down",-100,100,1,""],["cl","Crop left",0,45,.5,"%"],["cr","Crop right",0,45,.5,"%"],["ct","Crop top",0,45,.5,"%"],["cb","Crop bottom",0,45,.5,"%"],["rot","Rotate",-180,180,1,"°"],["blur","Soften (blur)",0,30,1,""],["vig","Vignette (dark edges)",0,100,1,""]];
 
 /* ---------- colour grading and LUTs per input, on the graphics card (WebGL) ---------- */
-const GR_DEF={on:true,exp:0,bri:0,con:0,sat:0,gam:0,temp:0,tint:0,hue:0,lift:0,gain:0,sharp:0,lut:"",lutMix:100};
+const GR_DEF={on:true,exp:0,bri:0,con:0,sat:0,gam:0,temp:0,tint:0,hue:0,lift:0,gain:0,sharp:0,lut:"",lutMix:100,key:false,kcol:"#00b140",ksim:40,ksmo:15,kspill:50};
 const gradeMem=store.get("grade",{});
 const gradeOf=inp=>({...GR_DEF,...(gradeMem[orientKey(inp)]||{})});
-const gradeActive=g=>g.on&&(g.exp||g.bri||g.con||g.sat||g.gam||g.temp||g.tint||g.hue||g.lift||g.gain||g.sharp||(g.lut&&g.lutMix));
+const gradeActive=g=>(g.on&&(g.exp||g.bri||g.con||g.sat||g.gam||g.temp||g.tint||g.hue||g.lift||g.gain||g.sharp||(g.lut&&g.lutMix)))||!!g.key;
 // built-in looks, made as 17-point LUTs
 const LOOKS={
   warm:["Warm",(r,g,b)=>[r*1.06+.02,g*1.01+.008,b*.9]],
@@ -3222,11 +3289,20 @@ async function lutGet(id){
 let cubeNames=store.get("cubeNames",[]);
 const GR_VS="attribute vec2 a;varying vec2 v;void main(){v=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}";
 const GR_FS=`precision mediump float;varying vec2 v;uniform sampler2D img,lut;uniform vec2 px;
-uniform float ex,br,co,sa,ga,te,ti,hu,li,gn,sh,ln,lm;
+uniform float ex,br,co,sa,ga,te,ti,hu,li,gn,sh,ln,lm,gon,kon,ksim,ksmo,ksp;uniform vec3 kc;
 vec3 lutS(vec3 c){float n=ln;c=clamp(c,0.,1.);float b=c.b*(n-1.),b0=floor(b),b1=min(b0+1.,n-1.),f=b-b0;
   float x=c.r*(n-1.)+.5,y=(c.g*(n-1.)+.5)/n;
   return mix(texture2D(lut,vec2((x+b0*n)/(n*n),y)).rgb,texture2D(lut,vec2((x+b1*n)/(n*n),y)).rgb,f);}
-void main(){vec3 c=texture2D(img,v).rgb;
+void main(){vec3 o=texture2D(img,v).rgb,c=o;float al=1.;
+  if(kon>0.){
+    // how far this pixel's colour (not its brightness) is from the key colour
+    vec2 p=vec2(-.168736*o.r-.331264*o.g+.5*o.b,.5*o.r-.418688*o.g-.081312*o.b),q=vec2(-.168736*kc.r-.331264*kc.g+.5*kc.b,.5*kc.r-.418688*kc.g-.081312*kc.b);
+    al=smoothstep(ksim,ksim+ksmo+.001,distance(p,q));
+    // spill: the key colour reflected on hair and edges is pulled back
+    if(ksp>0.){float m=kc.g>=kc.b&&kc.g>=kc.r?1.:kc.b>=kc.r?2.:0.;
+      if(m==1.){float lim=max(c.r,c.b);c.g=mix(c.g,min(c.g,lim),ksp);}else if(m==2.){float lim=max(c.r,c.g);c.b=mix(c.b,min(c.b,lim),ksp);}else{float lim=max(c.g,c.b);c.r=mix(c.r,min(c.r,lim),ksp);}}
+  }
+  if(gon<.5){gl_FragColor=vec4(c,al);return;}
   if(sh>0.){vec3 bl=(texture2D(img,v+vec2(px.x,0.)).rgb+texture2D(img,v-vec2(px.x,0.)).rgb+texture2D(img,v+vec2(0.,px.y)).rgb+texture2D(img,v-vec2(0.,px.y)).rgb)*.25;c+= (c-bl)*sh*2.5;}
   c*=exp2(ex);c*=vec3(1.+te*.14,1.-ti*.12,1.-te*.14);
   c=c*(1.+gn)+li*(1.-c);c+=br;
@@ -3236,7 +3312,7 @@ void main(){vec3 c=texture2D(img,v).rgb;
   if(hu!=0.){float a=hu*3.14159265;mat3 toY=mat3(.299,.596,.211,.587,-.274,-.523,.114,-.322,.312),toR=mat3(1.,1.,1.,.956,-.272,-1.106,.621,-.647,1.703);
     vec3 y=toY*c;float cs=cos(a),sn=sin(a);y=vec3(y.x,y.y*cs-y.z*sn,y.y*sn+y.z*cs);c=toR*y;}
   c=clamp(c,0.,1.);if(lm>0.)c=mix(c,lutS(c),lm);
-  gl_FragColor=vec4(c,1.);}`;
+  gl_FragColor=vec4(c,al);}`;
 function grInit(inp){
   const cv=document.createElement("canvas"),gl=cv.getContext("webgl",{premultipliedAlpha:false,preserveDrawingBuffer:true,antialias:false});
   if(!gl)return null;
@@ -3247,7 +3323,7 @@ function grInit(inp){
   const tex=()=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T].forEach(p=>gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE));[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER].forEach(p=>gl.texParameteri(gl.TEXTURE_2D,p,gl.LINEAR));return t;};
   const G={cv,gl,pr,ti:tex(),tl:tex(),u:{},lutId:null,lutN:0,at:0};
   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,G.tl);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([0,0,0,255]));
-  ["img","lut","px","ex","br","co","sa","ga","te","ti","hu","li","gn","sh","ln","lm"].forEach(k=>G.u[k]=gl.getUniformLocation(pr,k));
+  ["img","lut","px","ex","br","co","sa","ga","te","ti","hu","li","gn","sh","ln","lm","gon","kon","ksim","ksmo","ksp","kc"].forEach(k=>G.u[k]=gl.getUniformLocation(pr,k));
   gl.uniform1i(G.u.img,0);gl.uniform1i(G.u.lut,1);
   cv.addEventListener("webglcontextlost",e=>{e.preventDefault();inp._gr=null;});
   return G;
@@ -3267,6 +3343,9 @@ function gradeFrame(inp,el,cfgOverride){
   const U=G.u,f=gl.uniform1f.bind(gl);
   gl.uniform2f(U.px,1/w,1/h);f(U.ex,g.exp);f(U.br,g.bri/200);f(U.co,g.con/100);f(U.sa,g.sat/100);f(U.ga,g.gam/100);f(U.te,g.temp/100);f(U.ti,g.tint/100);f(U.hu,g.hue/180);
   f(U.li,g.lift/250);f(U.gn,g.gain/100);f(U.sh,g.sharp/100);f(U.ln,G.lutN);f(U.lm,G.lutN&&g.lut?g.lutMix/100:0);
+  f(U.gon,g.on?1:0);f(U.kon,g.key?1:0);f(U.ksim,(g.ksim??40)/250);f(U.ksmo,(g.ksmo??15)/300);f(U.ksp,(g.kspill??50)/100);
+  {const h=String(g.kcol||"#00b140").replace("#",""),n=parseInt(h.length===3?h.replace(/./g,"$&$&"):h,16)||0;gl.uniform3f(U.kc,(n>>16&255)/255,(n>>8&255)/255,(n&255)/255);}
+  gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
   gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
   return G.cv;
 }
@@ -3293,6 +3372,23 @@ function openGrade(inp){
     for(const [k,label,mn,mx,step,u] of FR_UI){const row=document.createElement("div");row.className="fxrow";row.innerHTML=`<span class="k"></span><input type="range" min="${mn}" max="${mx}" step="${step}"><output></output>`;
       row.querySelector(".k").textContent=label;const r=row.querySelector("input"),o=row.querySelector("output"),fm=v=>v+(u?" "+u:"");r.value=F[k];o.textContent=fm(+F[k]);
       r.oninput=()=>{o.textContent=fm(+r.value);frameSet(inp,{[k]:+r.value});};r.ondblclick=()=>{r.value=FR_DEF[k];r.oninput();};box.appendChild(row);}}
+  {// green screen (chroma key)
+    const h=document.createElement("div");h.className="fxsec";h.innerHTML='Green screen (chroma key) <span class="spacer"></span>';box.appendChild(h);
+    const on=document.createElement("div");on.className="fxrow";on.innerHTML='<label class="check"><input type="checkbox" data-k="key"> <span>Remove the key colour (it becomes see-through)</span></label>';box.appendChild(on);
+    const cb=on.querySelector("input");cb.checked=!!g.key;cb.onchange=()=>{gradeSet(inp,{key:cb.checked});if(cb.checked&&!KEYL.has(inp.id))toast("Tip: tick “Show on top of the program” to put the person over whatever is on Program.",4000);};
+    const col=document.createElement("div");col.className="fxrow keycol";
+    col.innerHTML='<span class="k">Key colour</span><span class="kbtns"><button class="btn sm" type="button" data-c="#00b140">Green</button><button class="btn sm" type="button" data-c="#0047bb">Blue</button><input type="color" aria-label="Key colour"><button class="btn sm" type="button" data-pick title="Then click the green in the picture on the left">Pick from picture</button></span><output></output>';
+    const ci=col.querySelector('input[type="color"]'),co=col.querySelector("output");ci.value=g.kcol||"#00b140";co.textContent=ci.value;
+    ci.oninput=()=>{co.textContent=ci.value;gradeSet(inp,{kcol:ci.value,key:true});cb.checked=true;};
+    col.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{ci.value=b.dataset.c;ci.oninput();});
+    col.querySelector("[data-pick]").onclick=()=>{grPick=true;toast("Click the green (or blue) background in the picture on the left.",3500);};
+    box.appendChild(col);
+    for(const [k,label,mn,mx,def] of [["ksim","Strength (how much is removed)",0,100,40],["ksmo","Edge softness",0,100,15],["kspill","Spill removal (green on hair and edges)",0,100,50]]){
+      const row=document.createElement("div");row.className="fxrow";row.innerHTML=`<span class="k"></span><input type="range" min="${mn}" max="${mx}" step="1"><output></output>`;
+      row.querySelector(".k").textContent=label;const r=row.querySelector("input"),o=row.querySelector("output");r.value=g[k]??def;o.textContent=r.value;
+      r.oninput=()=>{o.textContent=r.value;gradeSet(inp,{[k]:+r.value});};r.ondblclick=()=>{r.value=def;r.oninput();};box.appendChild(row);}
+    const ly=document.createElement("div");ly.className="fxrow";ly.innerHTML='<label class="check"><input type="checkbox"> <span><b>Show on top of the program</b> (as a layer: the person over whatever is on Program)</span></label>';
+    const lc=ly.querySelector("input");lc.checked=KEYL.has(inp.id);lc.onchange=()=>keyLayer(inp.id,lc.checked);box.appendChild(ly);}
   $("#grOn").checked=g.on;
   const sel=$("#grLut");sel.innerHTML='<option value="">No LUT</option><optgroup label="Built-in looks">'+Object.entries(LOOKS).map(([k,[l]])=>`<option value="look:${k}">${l}</option>`).join("")+"</optgroup>"+
     (cubeNames.length?'<optgroup label="Your LUT files">'+cubeNames.map(n=>`<option value="cube:${n.replace(/"/g,"&quot;")}">${n.replace(/[<&]/g,"")}</option>`).join("")+"</optgroup>":"");
@@ -3306,12 +3402,19 @@ function openGrade(inp){
       r.oninput=()=>{o.textContent=fm(+r.value);gradeSet(inp,{[k]:+r.value});};r.ondblclick=()=>{r.value=0;r.oninput();};
       box.appendChild(row);}
   }
+  decorateResets(box);
   if(!$("#dlgGrade").open)$("#dlgGrade").showModal();
   const c=$("#grView"),x=c.getContext("2d");cancelAnimationFrame(grRaf);
   const loop=()=>{if(!$("#dlgGrade").open||grInp!==inp)return;x.fillStyle="#000";x.fillRect(0,0,c.width,c.height);
     if(inp.el){const src=grHold?null:gradeFrame(inp,inp.el,{...inp._grade});if(grHold)drawMedia(x,inp.el,c.width,c.height,inp.orient,"contain");else drawFramed(x,inp,src||inp.el,c.width,c.height,"contain");}
     setTxt($("#grState"),grHold?"BEFORE":"AFTER");grRaf=requestAnimationFrame(loop);};loop();
 }
+let grPick=false;
+$("#grView").addEventListener("click",e=>{if(!grPick||!grInp||!grInp.el)return;grPick=false;
+  const c=document.createElement("canvas"),r=$("#grView").getBoundingClientRect(),W=$("#grView").width,H=$("#grView").height;c.width=W;c.height=H;const x=c.getContext("2d",{willReadFrequently:true});
+  drawMedia(x,grInp.el,W,H,grInp.orient,"contain");const px=Math.round((e.clientX-r.left)/r.width*W),py=Math.round((e.clientY-r.top)/r.height*H);
+  const d=x.getImageData(Math.max(0,px-2),Math.max(0,py-2),5,5).data;let R=0,G=0,B=0,n=0;for(let i=0;i<d.length;i+=4){R+=d[i];G+=d[i+1];B+=d[i+2];n++;}
+  const hex="#"+[R,G,B].map(v=>Math.round(v/n).toString(16).padStart(2,"0")).join("");gradeSet(grInp,{kcol:hex,key:true});openGrade(grInp);toast("Key colour picked: "+hex,2000);});
 $("#grOn").onchange=()=>gradeSet(grInp,{on:$("#grOn").checked});
 $("#grLut").onchange=()=>gradeSet(grInp,{lut:$("#grLut").value});
 $("#grMix").oninput=()=>{setTxt($("#grMixV"),$("#grMix").value+"%");gradeSet(grInp,{lutMix:+$("#grMix").value});};
@@ -3642,13 +3745,16 @@ function drawOverlays(ctx,W,H,t){
   const vfOn=showV&&vm!=="bar";if(vfOn!==OV.vf.on){OV.vf.on=vfOn;OV.vf.t=now();OV.vf.mode=vm;}
   if(vfOn){OV.vf.last={live:S.live,slides:S.slides,slide:S.slide,changedAt:S.changedAt};OV.vf.mode=vm;}
   const va=ovAlpha(OV.vf);if(va>0)drawVerseFrame(ctx,W,H,t,va);
+  {const lyA=ovAlpha(OV.ly),lyM=$("#lyMode")?.value||"bar";if(lyA>0&&lyM!=="bar"&&curLyric())drawLyricsFrame(ctx,W,H,lyA,lyM);}
+  drawKeyLayers(ctx,W,H);
   drawGfx(ctx,W,H,false);
   const barOn=showV&&vm==="bar";
   if(barOn!==OV.bar.on){OV.bar.on=barOn;OV.bar.t=now();}}
   for(const key of LAY_ORDER)(PVPASS?BBPV:BB)[key]=null;
   const ba=ovAlpha(OV.bar),tkA=ovAlpha(OV.tk),tkH=ovsTkH(k);
   let y=H-(tkA>0&&OVC.tk.pos!=="top"?tkH*tkA:0);
-  const lya=ovAlpha(OV.ly);if(lya>0)y=xf(ctx,"ly",W,H,()=>drawLyricsBox(ctx,W,H,k,y,lya,s));
+  const lya=ovAlpha(OV.ly),lym=PVPASS?"bar":($("#lyMode")?.value||"bar");
+  if(lya>0&&lym==="bar")y=xf(ctx,"ly",W,H,()=>drawLyricsBox(ctx,W,H,k,y,lya,s));
   if(ba>0&&(S.live||OV.bar.last))y=xf(ctx,"bar",W,H,()=>drawBar(ctx,W,H,k,y,ba));
   const gap=16*k;
   const pa=ovAlpha(OV.pt);if(pa>0){const yy=y;y=xf(ctx,"pt",W,H,()=>drawPointsBox(ctx,W,H,k,yy-gap*2,pa,s));}
@@ -3976,6 +4082,7 @@ function onAirList(){
     if(on){clearTimeout(OA.gone.get(key));OA.gone.set(key,0);}
     else if(OA.gone.has(key)){if(!OA.gone.get(key))OA.gone.set(key,setTimeout(()=>{OA.gone.delete(key);},4000));}else return;
     out.push({k:key,t:g.name||"Graphic "+(i+1),on,f:()=>gfxToggle(i),extra:true});});}catch{}
+  for(const id of KEYL){const inp=byId(id);if(inp)out.push({k:"key"+id,t:"Key: "+inp.name,on:true,f:()=>keyLayer(id,false),extra:true});}
   if(S.pend)out.push({k:"pend",t:"Preview: "+Bible.label(S.pend.bi,S.pend.c,S.pend.vs,S.pend.ve)+" (click to show)",on:true,pv:true,f:()=>takePend()});
   for(const k of PV)out.push({k:"pv"+k,t:"Preview: "+({lt:"Now ministering",tp:"Topic",pt:"Points",tk:"Ticker",ly:"Lyrics"}[k]),on:true,pv:true,f:()=>pvSet(k,false)});
   if(live.state==="live"&&live.standby)out.push({k:"sb",t:"Standby picture (stream)",on:true,gold:true,f:()=>$("#btnStandby").click()});
@@ -4316,6 +4423,38 @@ function drawVerseFrame(ctx,W,H,t,a){
   }finally{if(!keep.live)Object.assign(S,keep);}
 }
 
+/* ---------- reset buttons: ↺ next to every adjustment and every section; a double-click resets, so one stray click can't ---------- */
+function rstBtn(title,fn){const b=document.createElement("button");b.type="button";b.className="rst";b.textContent="↺";b.title=title+" (double-click)";b.setAttribute("aria-label",title);
+  b.onclick=e=>{e.stopPropagation();if(b._t)return;b._t=1;b.classList.add("hint");setTimeout(()=>{b._t=0;b.classList.remove("hint");},1200);toast("Double-click ↺ to reset.",1400);};
+  b.ondblclick=e=>{e.stopPropagation();fn();b.classList.remove("hint");b.classList.add("done");setTimeout(()=>b.classList.remove("done"),600);};return b;}
+function resetRow(row){const r=row.querySelector('input[type="range"]');if(r&&r.ondblclick){r.ondblclick();return;}const c=row.querySelector('input[type="checkbox"]');if(c&&c.checked&&!c.dataset.keep){c.checked=false;c.dispatchEvent(new Event("change"));}}
+function decorateResets(box){
+  if(!box)return;
+  box.querySelectorAll(".fxrow").forEach(row=>{if(row.querySelector(".rst")||!row.querySelector('input[type="range"]'))return;row.appendChild(rstBtn("Reset this",()=>resetRow(row)));row.classList.add("hasrst");});
+  box.querySelectorAll(".fxsec").forEach(h=>{if(h.querySelector(".rst"))return;const rows=[];let n=h.nextElementSibling;while(n&&!n.classList.contains("fxsec")){if(n.classList.contains("fxrow"))rows.push(n);n=n.nextElementSibling;}
+    if(!rows.length)return;const b=rstBtn("Reset “"+h.firstChild.textContent.trim()+"”",()=>rows.forEach(resetRow));b.classList.add("sec");h.appendChild(b);});
+}
+/* keyed inputs as layers over the program (the green removed, the person on top), with a short fade in and out */
+const KEYL=new Set();const KEYA=new Map();   // (input numbers change each time the app starts, so layers aren't remembered)
+function keyLayer(id,on){if(on)KEYL.add(id);else KEYL.delete(id);KEYA.set(id,now());const oa=$("#onAir");if(oa)oa._sig="";
+  const inp=byId(id);if(on&&inp&&!gradeOf(inp).key)toast("Green screen removal is off for this input, so its whole picture covers the program.",4000);}
+function drawKeyLayers(ctx,W,H){
+  for(const inp of inputs){const on=KEYL.has(inp.id),t0=KEYA.get(inp.id)??-1e9,a=on?Math.min(1,(now()-t0)/350):Math.max(0,1-(now()-t0)/350);
+    if(a<=0||!inp.el||inp.id===programId)continue;
+    if(inp._grade===undefined)inp._grade=gradeOf(inp);
+    ctx.save();ctx.globalAlpha=a;drawFramed(ctx,inp,gradeFrame(inp,inp.el)||inp.el,W,H);ctx.restore();}
+}
+/* lyrics over the whole picture, or beside the camera (camera ⅓, lyrics ⅔) */
+let lfTmp=null;
+function drawLyricsFrame(ctx,W,H,a,mode){
+  const q=a<1?a*a*(3-2*a):1;
+  if(mode==="full"){ctx.save();ctx.globalAlpha=q;drawLyricsSlide(ctx,W,H);ctx.restore();return;}
+  if(!lfTmp)lfTmp=document.createElement("canvas");if(lfTmp.width!==W||lfTmp.height!==H){lfTmp.width=W;lfTmp.height=H;}
+  lfTmp.getContext("2d").drawImage(ctx.canvas,0,0);
+  const right=mode==="sbsr",camT=Math.round(W/3),vw=W-camT,cw=W-(W-camT)*q,cx=right?(W-cw):0;
+  ctx.save();ctx.fillStyle="#000";ctx.fillRect(0,0,W,H);ctx.drawImage(lfTmp,(W-cw)/2,0,cw,H,cx,0,cw,H);
+  const vx=right?-vw*(1-q):camT+vw*(1-q);ctx.globalAlpha=q;ctx.beginPath();ctx.rect(vx,0,vw,H);ctx.clip();ctx.translate(vx,0);drawLyricsSlide(ctx,vw,H);ctx.restore();
+}
 /* ---------- lyrics drawing ---------- */
 function curLyric(){return LY.slides[LY.idx]||null;}
 function drawLyricsBox(ctx,W,H,k,bottom,a,s){
@@ -4434,11 +4573,13 @@ $("#stFont").addEventListener("change",()=>fitCache.clear());
 /* ---------- settings that persist and go into templates ---------- */
 const PERSIST=["ltName","ltTitle","tpLabel","tpText","tpProj","ptText","ptMode","ptProj","tkText",
   "stBg","stFg","stAccent","stAccFg","stOpacity","stFont","sbCustom","sbBg","sbFg","sbRef","sbOpacity",
-  "theme","projIdle","idleText","optProj","optBar","verseMode","optAuto","optPvwVerse","txType","txDur","lang","afv",
-  "streamRes","streamFps","streamQ","streamKbps","streamEnc","relayUrl","dYtOn","dYtUrl","dFbOn","dFbUrl","dCuOn","dCuUrl","dYtQ","dYtA","dFbQ","dFbA","dCuQ","dCuA","dNwOn","dNwMode","dNwPort","dNwHost","dNwQ","dNwA","streamAk","streamAch","sbAuto","sbText","lyLines","lyProj","rcEng","rcHFmt","rcHDir","rcFmt","rcVq","rcAq","rcFps","rcName","tmWarn","tmAuto","tmStageClock","tmStageMode","tmClockFmt","tmMsg","idleLogo"];
+  "theme","projIdle","idleText","optProj","optBar","verseMode","lyMode","optAuto","optPvwVerse","txType","txDur","lang","afv",
+  "streamRes","streamFps","streamQ","streamKbps","streamEnc","streamEng","relayUrl","dYtOn","dYtUrl","dFbOn","dFbUrl","dCuOn","dCuUrl","dYtQ","dYtA","dFbQ","dFbA","dCuQ","dCuA","dNwOn","dNwMode","dNwPort","dNwHost","dNwQ","dNwA","streamAk","streamAch","sbAuto","sbText","lyLines","lyProj","rcEng","rcHFmt","rcHDir","rcFmt","rcVq","rcAq","rcFps","rcName","tmWarn","tmAuto","tmStageClock","tmStageMode","tmClockFmt","tmMsg","idleLogo"];
 const SECRETS=["dYtKey","dFbKey","dCuKey"];   // stream keys: this computer only, never in templates
 function readField(el){return el.type==="checkbox"?el.checked:el.value;}
 function writeField(el,v){if(!el)return;if(el.type==="checkbox")el.checked=!!v;else el.value=v;el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));}
+// 1.24: Fade (a cross-fade) is the transition for Auto, Enter and the T-bar; set once, the operator can still change it
+if(!store.get("fadeDefault124",false)){store.set("f:txType","fade");store.set("fadeDefault124",true);}
 function initPersist(){
   PERSIST.forEach(id=>{const el=$("#"+id);if(!el)return;const v=store.get("f:"+id,undefined);if(v!==undefined&&v!==null)writeField(el,v);
     const save=()=>store.set("f:"+id,readField(el));el.addEventListener("input",save);el.addEventListener("change",save);});
@@ -4550,7 +4691,7 @@ function updateMeters(){
       if(r.pk>-0.5)VU.clip=t;
     }
   }
-  drawVU(vuTop,false);
+  drawVU(vuTop,false);drawTVu();
   if(!$("#drawer").hidden&&!$('[data-drawer="audio"]').hidden){
     drawVU(vuBig,true);
     const sc=db=>Math.max(0,Math.min(1,(db+60)/60)).toFixed(3);
@@ -4560,6 +4701,18 @@ function updateMeters(){
   }
 }
 const dbx=(db,w0,w)=>w0+Math.max(0,Math.min(1,(db+60)/60))*w;
+// the tall master meter beside the T-bar: left and right, green → amber → red, with a peak line
+function drawTVu(){
+  const cv=$("#tVu");if(!cv||!cv.offsetParent)return;const r=cv.getBoundingClientRect(),H=Math.max(60,Math.round(r.height*devicePixelRatio)),W=Math.round(r.width*devicePixelRatio)||22;
+  if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;}
+  const c=cv.getContext("2d");c.clearRect(0,0,W,H);const pad=2*devicePixelRatio,bw=(W-pad*3)/2;
+  const lv=db=>Math.max(0,Math.min(1,(db+60)/60));
+  [["L",0],["R",1]].forEach(([k,i])=>{const ch=VU[k],x=pad+i*(bw+pad),h=lv(ch.lvl)*(H-pad*2),y=H-pad-h;
+    const g=c.createLinearGradient(0,H,0,0);g.addColorStop(0,"#2fbf71");g.addColorStop(.7,"#2fbf71");g.addColorStop(.72,"#f2b134");g.addColorStop(.88,"#f2b134");g.addColorStop(.9,"#e5484d");
+    c.fillStyle="#141a22";c.fillRect(x,pad,bw,H-pad*2);c.fillStyle=g;c.fillRect(x,y,bw,h);
+    const py=H-pad-lv(ch.peak)*(H-pad*2);c.fillStyle="#fff";c.fillRect(x,py,bw,Math.max(1,devicePixelRatio));});
+  if(now()-VU.clip<1200){c.fillStyle="#e5484d";c.fillRect(0,0,W,4*devicePixelRatio);}
+}
 function drawVU(cv,big){
   const c=cv.getContext("2d"),W=cv.width,H=cv.height;c.clearRect(0,0,W,H);
   const lab=big?44:22,clipW=big?64:40,x0=lab,w=W-lab-clipW-(big?12:6);
@@ -6107,13 +6260,15 @@ function drawGfx(ctx,W,H,forProj){
   for(const i of order){
     const g=gfx[i],rt=gfxRt[i];if(!rt.img)continue;if(forProj&&!g.proj)continue;
     const a=gfxAlpha(rt);if(a<=0)continue;
-    const im=rt.img,iw=im.naturalWidth||im.width||1,ih=im.naturalHeight||im.height||1;
+    const im=rt.img,fw=im.naturalWidth||im.width||1,fh=im.naturalHeight||im.height||1;
+    // crop (left, right, top, bottom, in % of the image)
+    const sx=fw*(g.cl||0)/100,sy=fh*(g.ct||0)/100,iw=Math.max(1,fw*(1-((g.cl||0)+(g.cr||0))/100)),ih=Math.max(1,fh*(1-((g.ct||0)+(g.cb||0))/100));
     ctx.globalAlpha=a*(g.opacity/100);
-    if(g.pos==="full"){ctx.drawImage(im,0,0,W,H);ctx.globalAlpha=1;continue;}
+    if(g.pos==="full"){ctx.drawImage(im,sx,sy,iw,ih,0,0,W,H);ctx.globalAlpha=1;continue;}
     const w=W*g.size/100,h=w*ih/iw,m=W*.025;
     let x=g.pos==="tl"||g.pos==="bl"?m:g.pos==="c"?(W-w)/2:W-w-m;
     let y=g.pos==="tl"||g.pos==="tr"?m:g.pos==="c"?(H-h)/2:H-h-m;
-    x+=(g.dx||0)*W;y+=(g.dy||0)*H;ctx.drawImage(im,x,y,w,h);ctx.globalAlpha=1;if(!forProj)rbb("g"+i,x,y,w,h);
+    x+=(g.dx||0)*W;y+=(g.dy||0)*H;ctx.drawImage(im,sx,sy,iw,ih,x,y,w,h);ctx.globalAlpha=1;if(!forProj)rbb("g"+i,x,y,w,h);
     if(!forProj&&a>.5){if(g.pos==="tl")GOCC.tl=Math.max(GOCC.tl,y+h);if(g.pos==="tr")GOCC.tr=Math.max(GOCC.tr,y+h);}
   }
 }
@@ -6144,6 +6299,7 @@ function renderGfxDrawer(){
         <label class="field"><span>Position</span><select class="inp" id="g${i}pos">${Object.entries(GFX_POS).map(([k,v])=>`<option value="${k}">${v}</option>`).join("")}</select></label>
         <label class="field"${g.pos==="full"?" hidden":""}><span>Size <output>${g.size}%</output></span><input type="range" id="g${i}size" min="3" max="60" value="${g.size}"></label>
         <label class="field"><span>Opacity <output>${g.opacity}%</output></span><input type="range" id="g${i}op" min="10" max="100" value="${g.opacity}"></label>
+        <details class="gcrop"${(g.cl||g.cr||g.ct||g.cb)?" open":""}><summary>Crop</summary>${[["cl","Left"],["cr","Right"],["ct","Top"],["cb","Bottom"]].map(([k,l])=>`<label class="field"><span>${l} <output>${g[k]||0}%</output></span><input type="range" data-crop="${k}" min="0" max="45" step="0.5" value="${g[k]||0}"></label>`).join("")}</details>
         <label class="check"><input type="checkbox" id="g${i}proj"> Also on projector</label>
         <button class="btn sm ${rt.on?"red":"primary"}" data-a="toggle" ${ready?"":"disabled"}>${rt.on?"Hide":"Show"}</button>
       </div>`;
@@ -6153,6 +6309,9 @@ function renderGfxDrawer(){
     const sz=el.querySelector(`#g${i}size`);sz.oninput=()=>{g.size=+sz.value;sz.previousElementSibling.querySelector("output").textContent=g.size+"%";gfxSave();};
     const op=el.querySelector(`#g${i}op`);op.oninput=()=>{g.opacity=+op.value;op.previousElementSibling.querySelector("output").textContent=g.opacity+"%";gfxSave();};
     const pj=el.querySelector(`#g${i}proj`);pj.checked=g.proj;pj.onchange=()=>{g.proj=pj.checked;gfxSave();};
+    el.querySelectorAll("[data-crop]").forEach(r=>{r.oninput=()=>{g[r.dataset.crop]=+r.value;r.previousElementSibling.querySelector("output").textContent=r.value+"%";gfxSave();};r.ondblclick=()=>{r.value=0;r.oninput();};});
+    sz.ondblclick=()=>{sz.value=gfxDefault(i).size;sz.oninput();};op.ondblclick=()=>{op.value=100;op.oninput();};
+    el.querySelector(".gopts").appendChild(rstBtn("Reset this graphic: size, opacity, crop and position",()=>{const d=gfxDefault(i);Object.assign(g,{size:d.size,opacity:100,cl:0,cr:0,ct:0,cb:0,dx:0,dy:0});gfxSave();renderGfxDrawer();toast("Graphic reset.",1400);}));
     el.querySelector('[data-a="pick"]').onclick=()=>{gfxPick=i;$("#gFile").click();};
     const rm=el.querySelector('[data-a="rm"]');if(rm)rm.onclick=()=>{rt.on=false;gfx[i]={...gfxDefault(i),builtin:"",has:false,name:""};gfxSave();idb.put("gfx:"+i,"").catch(()=>{});rt.img=null;rt.url="";renderGfx();renderGfxDrawer();};
     el.querySelector('[data-a="toggle"]').onclick=()=>gfxToggle(i);
@@ -6720,7 +6879,7 @@ $("#keyImport").onclick=()=>$("#keyFile").click();
 $("#keyFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;try{const j=JSON.parse(await f.text()),k=j.keys||j;if(typeof k!=="object")throw new Error("not a keys file");
   const ok={};for(const [id,v] of Object.entries(k))if(KEY_ACTIONS.some(a=>a[0]===id)&&Array.isArray(v))ok[id]=v.filter(x=>typeof x==="string").slice(0,2);KEYMAP=ok;keySave();toast("Keys imported.",2500);}catch(err){toast("Import failed: "+err.message,4000);}};
 keyBuild();
-window.TRMWO_DEBUG={get audio(){return audio;},get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
+window.TRMWO_DEBUG={get audio(){return audio;},keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
 
 
 /* ---------- templates ---------- */
@@ -6781,6 +6940,12 @@ $("#tplFile").onchange=async e=>{
 const live={ws:null,mr:null,state:"off",start:0,stats:null,warn:"",dests:[],ds:{},standby:false,resuming:false,rcTimer:null};
 const DESTS=[["Yt","YouTube"],["Fb","Facebook"],["Cu","your RTMP server"],["Nw","the network output"]];   // extra servers added by the operator are pushed here (X1, X2…)
 const SHORT={yt:"YouTube",fb:"Facebook",cu:"RTMP",nw:"Network"};
+// small plain icons for the stream lights (not the services' own logos)
+const SDI=d=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+d+'</svg>';
+const SDICON={yt:SDI('<rect x="2.5" y="5" width="19" height="13" rx="3"/><path d="M10 9l5 3-5 3z" fill="currentColor" stroke="none"/>'),
+  fb:SDI('<circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c3 3 3 16 0 19M12 2.5c-3 3-3 16 0 19"/>'),
+  cu:SDI('<circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5"/>'),
+  nw:SDI('<rect x="9" y="2.5" width="6" height="5" rx="1"/><rect x="2.5" y="16.5" width="6" height="5" rx="1"/><rect x="15.5" y="16.5" width="6" height="5" rx="1"/><path d="M12 7.5v5M5.5 16.5v-4h13v4"/>')};
 function nwUrl(){const lat="latency=200000&pkt_size=1316";
   if($("#dNwMode").value==="caller"){const h=$("#dNwHost").value.trim().replace(/^srt:\/\//i,"");return h?`srt://${h}?mode=caller&${lat}`:"";}
   return `srt://0.0.0.0:${Math.max(1024,Math.min(65535,+$("#dNwPort").value||9000))}?mode=listener&${lat}`;}
@@ -6816,8 +6981,9 @@ function renderDests(){
     for(const id of show){const st=dState(id),b=document.createElement("button");b.type="button";
       const hl=live.ds[id]?.health||"good";
       b.className="btn"+(st==="live"?" live":st==="connecting"||st==="retrying"?" wait":"")+(st==="live"&&hl==="weak"?" weak":"");
-      if(dActive(id)){const dot=document.createElement("i");dot.className="hdot "+(st==="live"?hl:"bad");b.append(dot,SHORT[id]);}
-      else b.textContent="▶ "+SHORT[id];
+      // icon only, with its status light; the name shows on hover
+      b.classList.add("sdi");const dot=document.createElement("i");dot.className="hdot "+(dActive(id)?(st==="live"?hl:"bad"):"off");
+      const ic=document.createElement("span");ic.className="sdic";ic.innerHTML=SDICON[id]||SDICON.cu;b.append(dot,ic);b.setAttribute("aria-label",SHORT[id]);
       b.title=st==="off"||st==="error"?`Start streaming to ${SHORT[id]} only`:`${SHORT[id]}: ${st==="live"?{good:"running well",weak:"weak",bad:"not connected"}[hl]:st}${live.ds[id]?.note?" ("+live.ds[id].note+")":""}. Click to stop this stream only.`;
       b.onclick=()=>toggleDest(id);top.appendChild(b);}}
   $$("[data-sdst]").forEach(el=>{const id=el.dataset.sdst,st=dState(id),info=live.ds[id]||{};
@@ -6883,7 +7049,7 @@ function goLive(only){
   let ws;try{ws=liveSocket();}catch{failLive("The stream helper address isn't valid. It is usually ws://localhost:8090.");return;}
   const timer=setTimeout(()=>{if(live.state==="connecting")failLive("Can't reach the stream helper. Start it on this computer (see the setup guide), then press Go live again.");},6000);
   live.timer=timer;live.mime=pickStreamMime();
-  ws.onopen=()=>ws.send(JSON.stringify({type:"start",encoder:$("#streamEnc").value,inputH264:live.mime.h264&&canKeyframe(),autoStandby:$("#sbAuto").checked,outputs:d.map(destOut),audioKbps:+$("#streamAk").value||160,audioCh:+$("#streamAch").value||2,videoKbps:streamKbps(),fps:+$("#streamFps").value||30,width:pgm.width,height:pgm.height}));
+  ws.onopen=()=>ws.send(JSON.stringify({type:"start",encoder:$("#streamEnc").value,engine:$("#streamEng").value,inputH264:live.mime.h264&&canKeyframe(),autoStandby:$("#sbAuto").checked,outputs:d.map(destOut),audioKbps:+$("#streamAk").value||160,audioCh:+$("#streamAch").value||2,videoKbps:streamKbps(),fps:+$("#streamFps").value||30,width:pgm.width,height:pgm.height}));
 }
 const relayAddr=()=>$("#relayUrl").value.trim()||"ws://localhost:8090";
 function liveSocket(){const ws=new WebSocket(relayAddr());live.ws=ws;ws.onmessage=e=>{if(typeof e.data!=="string")return;let m;try{m=JSON.parse(e.data);}catch{return;}if(live.ws===ws)liveMsg(m);};ws.onclose=()=>{if(live.ws===ws)liveClosed();};return ws;}
@@ -7158,7 +7324,10 @@ setTimeout(async()=>{
 },6000);
 async function autostartUi(){const el=$("#hlpAuto");if(!el)return;try{const j=await (await fetch(helperHttp()+"/autostart",{cache:"no-store"})).json();el.checked=!!j.on;el.disabled=!j.supported;}catch{el.disabled=true;}}
 $("#hlpAuto")&&$("#hlpAuto").addEventListener("change",async e=>{try{const j=await (await fetch(helperHttp()+"/autostart?on="+(e.target.checked?1:0),{method:"POST",headers:{"x-trmwo":"autostart"}})).json();e.target.checked=!!j.on;toast(j.on?"The helper will start with the computer, in the background.":"The helper won't start with the computer.",3000);}catch{toast("The helper isn't running, so this can't be changed now.",3000);autostartUi();}});
-function openStreamDlg(){$("#dlgStream").showModal();checkHelper();nwUi();autostartUi();}
+function openStreamDlg(){$("#dlgStream").showModal();checkHelper();nwUi();autostartUi();engineUi();}
+async function engineUi(){try{const h=await (await fetch(helperHttp()+"/health",{cache:"no-store"})).json(),L=h.lgpl||{},o=$('#streamEng option[value="lgpl"]');
+  o.disabled=!L.available;o.textContent=L.available?`LGPL ffmpeg (${L.openh264?"OpenH264":""}${L.openh264&&L.videotoolbox?" · ":""}${L.videotoolbox?"Apple encoder":""}${!L.openh264&&!L.videotoolbox?"graphics card only":""})`:"LGPL ffmpeg (not included in this copy)";
+  if(!L.available&&$("#streamEng").value==="lgpl")$("#streamEng").value="std";}catch{}}
 let helperT;$("#relayUrl").addEventListener("input",()=>{clearTimeout(helperT);helperT=setTimeout(checkHelper,500);});
 $("#btnStreamSet").onclick=openStreamDlg;
 $$("[data-reveal]").forEach(b=>b.onclick=()=>{const i=$("#"+b.dataset.reveal);i.type=i.type==="password"?"text":"password";b.textContent=i.type==="password"?"Show":"Hide";});
