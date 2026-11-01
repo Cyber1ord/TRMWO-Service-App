@@ -1052,7 +1052,7 @@ Finish what God started in you</textarea></div>
         <div class="hint nwhint" id="dNwHint"></div>
         <input type="checkbox" id="dNwOn" hidden><input type="hidden" id="dNwUrl"><input type="hidden" id="dNwKey" value="-">
       </div>
-      <div class="hint">After a window opens on its screen, click inside it once to make it fill the screen. Press Esc in that window to leave full screen.</div>
+      <div class="hint">In the desktop app, each output fills its screen by itself. Press Esc in an output window to leave full screen.</div>
     </div>
   </section>
 
@@ -4914,7 +4914,7 @@ function openOutput(kind){
   store.set("outScr:"+kind,scr?screenName(scr,+idx):"");
   const w=outWindow(kind,scr,"trmwo-"+kind);if(!w){toast("Pop-up blocked. Allow pop-ups for this page, then try again.");return;}
   outWin[kind]=w;outWin[kind+"Scr"]=scr?screenName(scr,+idx):"a window";outStatus();
-  toast(`${o.name} opened${scr?" on "+screenName(scr,+idx):""}. Click once inside it to fill that screen.`,4000);
+  toast(`${o.name} opened${scr?" on "+screenName(scr,+idx):""}.`,4000);
 }
 // one output window showing an output, placed on a screen (or a plain window when no screen is given)
 function outWindow(kind,scr,name){
@@ -4925,7 +4925,7 @@ function outWindow(kind,scr,name){
   try{if(scr){w.moveTo(scr.availLeft,scr.availTop);w.resizeTo(scr.availWidth,scr.availHeight);}}catch{}
   const c=ocfg(kind),T=scr?{l:scr.left,t:scr.top,w:scr.width,h:scr.height}:null;
   w.document.open();
-  w.document.write(`<!doctype html><title>${o.name} · TRMWO</title><style>html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none}video,canvas{width:100%;height:100%;object-fit:${c.fit};display:block}canvas{position:fixed;inset:0}.h{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);color:#fff;background:#000c;border:1px solid #fff4;font:600 20px system-ui;padding:14px 22px;border-radius:10px;cursor:pointer;transition:opacity .5s;text-align:center}.h small{display:block;font-weight:400;font-size:14px;opacity:.75;margin-top:4px}</style><video id="v" autoplay muted playsinline></video><canvas id="c" width="16" height="9" hidden></canvas><div class="h" id="h">Click to fill this screen<small>${o.name}</small></div><script>
+  w.document.write(`<!doctype html><title>${o.name} · TRMWO</title><style>html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none}video,canvas{width:100%;height:100%;object-fit:${c.fit};display:block}canvas{position:fixed;inset:0}.h{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);color:#fff;background:#000c;border:1px solid #fff4;font:600 20px system-ui;padding:14px 22px;border-radius:10px;cursor:pointer;transition:opacity .5s;text-align:center}.h small{display:block;font-weight:400;font-size:14px;opacity:.75;margin-top:4px}</style><video id="v" autoplay muted playsinline></video><canvas id="c" width="16" height="9" hidden></canvas><div class="h" id="h" hidden></div><script>
 const h=document.getElementById("h"),T=${JSON.stringify(T)};
 // full screen on the screen chosen in Outputs, even if the window opened somewhere else
 async function fs(){if(document.fullscreenElement)return;let opt={};
@@ -4954,7 +4954,7 @@ async function programAllScreens(){
   const others=screenList.filter(sc=>!(cx>=sc.left&&cx<sc.left+sc.width&&cy>=sc.top&&cy<sc.top+sc.height));
   if(!others.length){toast("Only this screen is connected. Connect the projector or TV and set Windows/Mac to Extend (not Duplicate).",6000);return;}
   let n=0;others.forEach((sc,i)=>{const w=outWindow("program",sc,"trmwo-all-"+i);if(w){ALLW.push(w);n++;}});
-  allUi();toast(n?`Program is on ${n} screen${n>1?"s":""}. Click once inside each to make it fill the screen.`:"Pop-ups are blocked. Allow pop-ups for this app, then press again.",5000);
+  allUi();toast(n?`Program is on ${n} screen${n>1?"s":""}.`:"Pop-ups are blocked. Allow pop-ups for this app, then press again.",5000);
 }
 function allUi(){const b=$("#btnAllScreens");if(!b)return;const n=ALLW.filter(w=>w&&!w.closed).length;b.classList.toggle("onair",n>0);b.innerHTML=n?`⛶ Off all screens <kbd>${n}</kbd>`:"⛶ All screens";b.title=n?`The program is on ${n} other screen${n>1?"s":""}: click to take it off`:"Show the program on every other connected screen (projectors, TVs) at once";}
 setInterval(allUi,2000);
