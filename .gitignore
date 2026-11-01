@@ -6,3 +6,9 @@ dist/
 *Activation Tool*
 keys/
 node_modules/
+
+# desktop app: its build helpers are kept; the app copy and the downloads are made by the build
+!electron/build/
+electron/build/icon.*
+electron/app/
+electron/dist/

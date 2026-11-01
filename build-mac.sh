@@ -12,7 +12,7 @@
 # Downloads are cached in build/downloads-mac, so the next build is quicker.
 set -euo pipefail
 
-VERSION="${1:-1.21.0}"
+VERSION="${1:-1.22.0}"
 ARCH="${TRMWO_ARCH:-x64}"                     # x64 = Intel, arm64 = Apple silicon
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 WORK="$ROOT/build/mac"
@@ -99,6 +99,9 @@ step "Sealing the app files (tamper protection)"
 SEALNODE="$(command -v node || echo "$NODE_BIN")"
 "$SEALNODE" "$ROOT/scripts/seal.js" "$R/app" || fail "Sealing the app files failed."
 "$SEALNODE" --check "$R/app/stream-helper.js" || fail "stream-helper.js has a problem after sealing."
+if [ -n "${APP_ONLY:-}" ]; then   # the desktop (Electron) build only needs the sealed app folder
+  rm -rf "$ROOT/build/app-$ARCH"; mkdir -p "$ROOT/build"; cp -R "$R/app" "$ROOT/build/app-$ARCH"; echo "    App folder ready: $ROOT/build/app-$ARCH"; exit 0
+fi
 cp "$ROOT/mac/icon.icns" "$R/icon.icns"
 cat > "$R/app/ffmpeg/ABOUT.txt" <<'EOF'
 ffmpeg is free software licensed under the GPL. Source code: https://ffmpeg.org

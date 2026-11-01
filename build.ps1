@@ -14,7 +14,7 @@
        (Inno Setup is installed for the current user if it isn't there)
   Downloads are cached in build\downloads, so the next build is quicker.
 #>
-param([string]$Version = "1.21.0")
+param([string]$Version = "1.22.0", [switch]$AppOnly)   # -AppOnly: stop after the sealed app folder (used by the desktop/Electron build)
 
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"   # makes Invoke-WebRequest much faster
@@ -238,6 +238,7 @@ Step "Seal the app files (tamper protection)"
 if ($LASTEXITCODE -ne 0) { throw "Sealing the app files failed." }
 & $nodeExe.FullName --check (Join-Path $App "stream-helper.js")
 if ($LASTEXITCODE -ne 0) { throw "stream-helper.js has a problem after sealing." }
+if ($AppOnly) { Write-Host "    App folder ready: $App"; exit 0 }
 
 # ---------------------------------------------------------------- installer
 Step "Installer"

@@ -29,6 +29,8 @@ const HOST = process.env.HOST || "127.0.0.1";   // only this computer can connec
 const ROOT = __dirname;
 // --background: started with the computer (or by a trmwo:// link): the helper runs without opening a window and stays running
 const BACKGROUND = process.argv.includes("--background");
+// inside the Electron desktop app, the window, screens and permissions belong to Electron (see electron/main.js)
+const ELECTRON = !!process.versions.electron && global.TRMWO_ELECTRON ? global.TRMWO_ELECTRON : null;
 const DESKTOP = process.argv.includes("--desktop") || BACKGROUND;
 const URL_ARG = (() => { const i = process.argv.indexOf("--url"); return i > 0 ? String(process.argv[i + 1] || "") : ""; })();
 const os = require("os");
@@ -56,11 +58,23 @@ function machineRaw() {
   return os.hostname() + "|" + ((os.cpus()[0] || {}).model || "") + "|" + os.platform();
 }
 const MACHINE_ID = (() => { const h = b32enc(crypto.createHash("sha256").update("trmwo-machine:" + machineRaw()).digest()).slice(0, 16); return "TRMWO-" + h.match(/.{4}/g).join("-"); })();
-function checkCode(code) {
-  try { const sig = b32dec(String(code || "")); if (sig.length !== 64) return false;
-    const key = crypto.createPublicKey({ key: Buffer.from(LICENSE_PUBLIC_KEY, "base64"), format: "der", type: "spki" });
-    return crypto.verify(null, Buffer.from("TRMWO1:" + MACHINE_ID), key, sig); } catch { return false; }
+/* Two kinds of code: version 1 never ends; version 2 carries an end date (days after 2024-01-01), signed with it.
+   A computer whose code has ended goes back to the activation screen until it gets a new code. */
+const LIC_BASE = Date.UTC(2024, 0, 1), DAY = 86400000;
+let LIC_INFO = { expires: null, expired: false };
+function codeInfo(code) {
+  try { const raw = b32dec(String(code || "")), key = crypto.createPublicKey({ key: Buffer.from(LICENSE_PUBLIC_KEY, "base64"), format: "der", type: "spki" });
+    if (raw.length === 64) return crypto.verify(null, Buffer.from("TRMWO1:" + MACHINE_ID), key, raw) ? { ok: true, expires: null } : { ok: false };
+    if (raw.length === 67 && raw[0] === 2) { const days = raw.readUInt16BE(1), sig = raw.subarray(3);
+      if (!crypto.verify(null, Buffer.from("TRMWO2:" + MACHINE_ID + ":" + days), key, sig)) return { ok: false };
+      const end = LIC_BASE + (days + 1) * DAY;                     // valid to the end of that day
+      const seen = Math.max(Date.now(), licSeen());                 // a clock turned back doesn't bring it back
+      return { ok: seen < end, expires: new Date(end - 1).toISOString(), expired: seen >= end }; }
+    return { ok: false };
+  } catch { return { ok: false }; }
 }
+function licSeen() { try { return +JSON.parse(fs.readFileSync(LICENSE_FILE, "utf8")).seen || 0; } catch { return 0; } }
+function checkCode(code) { const i = codeInfo(code); if (i.ok || i.expired) LIC_INFO = { expires: i.expires || null, expired: !!i.expired }; return !!i.ok; }
 /* Tamper protection: release builds carry the fingerprints of the app's own files (filled in by scripts/seal.js).
    A changed file means the copy was altered, and the app refuses to run. Test switches are ignored in sealed builds. */
 const SEAL = null; /*SEAL*/
@@ -69,6 +83,11 @@ function sealOk(rel, buf) { if (!SEAL || !(rel in SEAL)) return true; try { retu
 const TAMPERED = !!SEAL && Object.keys(SEAL).some(rel => !sealOk(rel));
 const TAMPER_PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>TRMWO Service App</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0a1428;color:#e7ebf1;font:17px/1.5 system-ui,sans-serif;text-align:center}div{max-width:560px;padding:30px}h1{color:#ff6b70;font-size:24px}</style></head><body><div><h1>This copy of TRMWO Service App has been changed</h1><p>Some of the app's files are not the ones that were installed, so it will not run. Install it again from the official installer you were given.</p></div></body></html>`;
 let ACTIVATED = !TAMPERED && ((!SEAL && !!process.env.TRMWO_NO_LICENSE) || (() => { try { return checkCode(JSON.parse(fs.readFileSync(LICENSE_FILE, "utf8")).code); } catch { return false; } })());
+if (ACTIVATED && LIC_INFO.expires) {
+  const touch = () => { try { const j = JSON.parse(fs.readFileSync(LICENSE_FILE, "utf8")); if (Date.now() > (j.seen || 0)) { j.seen = Date.now(); fs.writeFileSync(LICENSE_FILE, JSON.stringify(j)); } } catch {} };
+  touch();
+  setInterval(() => { touch(); try { if (!checkCode(JSON.parse(fs.readFileSync(LICENSE_FILE, "utf8")).code)) { ACTIVATED = false; log("This computer's activation code has ended (" + LIC_INFO.expires + ")"); } } catch {} }, 3600000);
+}
 /* wrong activation codes: after 3, the page locks for 10 minutes, then 30 minutes, 3 hours, then a day; every try is logged */
 const LOCKS = [10 * 60e3, 30 * 60e3, 3 * 3600e3, 24 * 3600e3];
 const ATTEMPT_FILES = [path.join(DATA_DIR, "activation-attempts.json"), path.join(os.homedir(), process.platform === "win32" ? "AppData/Local/.trmwo-ac" : ".trmwo-ac")];
@@ -93,6 +112,7 @@ button{font:600 15px system-ui;border-radius:8px;border:1px solid #3a4554;backgr
 <div><button class="p" id="go">Activate</button></div><div class="m" id="m"></div><p class="m" id="log" style="font-size:13px;color:#8b97a8"></p></div>
 <script>const fmt=s=>s>=3600?Math.ceil(s/3600)+" hour"+(s>=7200?"s":""):s>=60?Math.ceil(s/60)+" minute"+(s>=120?"s":""):s+" seconds";let lockT=0;
 function showState(st){const m=document.getElementById("m"),g=document.getElementById("go");clearInterval(lockT);
+  if(st.expired){m.className="m bad";m.textContent="This computer's access ended on "+new Date(st.expired).toLocaleDateString()+". Send the ID above to the administrator for a new code.";}
   if(st.wrong)document.getElementById("log").textContent=st.wrong+" wrong code"+(st.wrong>1?"s have":" has")+" been tried on this computer"+(st.last?" (last: "+new Date(st.last).toLocaleString()+")":"")+".";
   if(st.locked>0){let s=st.locked;g.disabled=true;const tick=()=>{m.className="m bad";m.textContent="Too many wrong codes. Activation is locked for "+fmt(s)+".";if(--s<=0){clearInterval(lockT);g.disabled=false;m.textContent="";}};tick();lockT=setInterval(tick,1000);}
   else g.disabled=false;}
@@ -173,6 +193,7 @@ async function sysSample(detail, folder) {
   return r;
 }
 
+if (ELECTRON) global.TRMWO_HELPER = { busy: () => !!(session && !session.ended) || activeRecs.size > 0, noteIssue: (k, w) => noteIssue(k, w), endRun: w => endRun(w), log: m => log(m), get background() { return BACKGROUND || startWithComputer(); }, alive: () => { lastAlive = Date.now(); } };
 /* ---------------- static files ---------------- */
 const TYPES = { ".html": "text/html; charset=utf-8", ".webmanifest": "application/manifest+json", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".gz": "application/gzip", ".wasm": "application/wasm", ".txt": "text/plain; charset=utf-8" };
 const server = http.createServer((req, res) => {
@@ -191,7 +212,7 @@ const server = http.createServer((req, res) => {
       else { res.writeHead(403); res.end(); } });
     return;
   }
-  if (p === "/activate-state" && req.headers["x-trmwo"] === "activate") { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }); return res.end(JSON.stringify(attemptState(loadAttempts()))); }
+  if (p === "/activate-state" && req.headers["x-trmwo"] === "activate") { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }); return res.end(JSON.stringify({ ...attemptState(loadAttempts()), expired: LIC_INFO.expired ? LIC_INFO.expires : null })); }
   if ((p === "/index.html" || p === "/remote.html") && (TAMPERED || !sealOk(p.slice(1)))) { res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }); return res.end(TAMPER_PAGE); }
   if (!ACTIVATED && (p === "/index.html" || p === "/remote.html")) { res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }); return res.end(ACTIVATE_PAGE.replace(/__ID__/g, MACHINE_ID)); }
   if (p === "/alive") { lastAlive = Date.now(); res.writeHead(204, { "cache-control": "no-store" }); return res.end(); }
@@ -205,11 +226,13 @@ const server = http.createServer((req, res) => {
       done(200, { ok: true }); log("Closing (the operator pressed Close)"); endRun("closed with the app's Close button");
       const wait = Math.max(0, Math.min(5000, +qs.get("wait") || 0));   // time for the closing screen (credits) before the window goes
       setTimeout(() => { try { if (session && !session.ended) stopSession(session); } catch {} for (const r of activeRecs) { try { stopRecording(r); } catch {} }
-        setTimeout(() => { if (appBrowser && !browserGone) { try { appBrowser.kill(); } catch {} }
+        setTimeout(() => { if (ELECTRON) { if (BACKGROUND || startWithComputer()) { ELECTRON.closeWindow(); thisRun.state = "running"; saveRun(); log("The window is closed; the app keeps running in the background (system tray)"); } else ELECTRON.quit(); return; }
+          if (appBrowser && !browserGone) { try { appBrowser.kill(); } catch {} }
           if (BACKGROUND || startWithComputer()) { log("The window is closed; the helper keeps running in the background (it starts with the computer)"); thisRun.state = "running"; saveRun(); return; }
           setTimeout(() => process.exit(0), 400); }, activeRecs.size || session ? 4000 : 200); }, 100 + wait);
       return;
     }
+    if (ELECTRON) return done(200, { ok: ELECTRON.winAction(act) });
     if (!DESKTOP || !appBrowser) return done(200, { ok: false, reason: "not-desktop" });
     winAction(act, appBrowser.pid).then(ok => done(200, { ok }));
     return;
@@ -226,7 +249,7 @@ const server = http.createServer((req, res) => {
     return send({ on: startWithComputer(), supported: autostartSupported(), background: BACKGROUND });
   }
   if (p === "/net") { netTotals().then(t => { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" }); res.end(JSON.stringify({ ...t, at: Date.now() })); }); return; }
-  if (p === "/health") { res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ ok: true, app: "trmwo", root: ROOT, version: APP_VERSION, activated: ACTIVATED, machine: MACHINE_ID, ips: lanIps().map(x => x.address || x).slice(0, 3), speech: fs.existsSync(path.join(ROOT, "speech", "model-en.tar.gz")), ffmpeg: FFMPEG, live: !!session, desktop: DESKTOP, aliveAgo: lastAlive ? Date.now() - lastAlive : null, hw: hwEncoder === undefined ? "checking" : hwEncoder ? HW_NAMES[hwEncoder] : "", issues: issueReport(), watch: !!(cdp && cdp.ok), background: BACKGROUND, autostart: startWithComputer() })); }
+  if (p === "/health") { res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ ok: true, app: "trmwo", root: ROOT, version: APP_VERSION, activated: ACTIVATED, machine: MACHINE_ID, ips: lanIps().map(x => x.address || x).slice(0, 3), speech: fs.existsSync(path.join(ROOT, "speech", "model-en.tar.gz")), ffmpeg: FFMPEG, live: !!session, desktop: DESKTOP, aliveAgo: lastAlive ? Date.now() - lastAlive : null, hw: hwEncoder === undefined ? "checking" : hwEncoder ? HW_NAMES[hwEncoder] : "", issues: issueReport(), watch: !!(cdp && cdp.ok), background: BACKGROUND, autostart: startWithComputer(), licenceEnds: LIC_INFO.expires })); }
   // lyrics search for the Lyrics panel (LRCLIB, a free online lyrics library); done here so the browser isn't blocked
   // the operator's own lyrics search address: JSON answers become results; a web page is opened for copying instead
   if (p === "/lyrics-custom") {
@@ -1002,6 +1025,7 @@ function findBrowser() {
 }
 let browserGone = false, browserStarted = 0;
 function openAppWindow(url, opt = {}) {
+  if (ELECTRON) { browserGone = false; browserStarted = Date.now(); ELECTRON.openWindow(url); return; }
   const exe = findBrowser();
   browserStarted = Date.now();
   if (!exe) {
@@ -1058,6 +1082,7 @@ const startCmd = () => [process.execPath, path.join(ROOT, "stream-helper.js"), "
 const autostartSupported = () => ["win32", "darwin", "linux"].includes(process.platform);
 let autoCache = null;
 function startWithComputer() {
+  if (ELECTRON) return ELECTRON.getLogin();
   if (autoCache !== null) return autoCache;
   try {
     if (process.platform === "win32") { const r = require("child_process").spawnSync("reg", ["query", RUN_KEY, "/v", RUN_NAME], { ...NOWIN, encoding: "utf8" }); autoCache = r.status === 0; }
@@ -1067,6 +1092,7 @@ function startWithComputer() {
   return autoCache;
 }
 function setStartWithComputer(on) {
+  if (ELECTRON) { ELECTRON.setLogin(on); log("Start with the computer: " + (on ? "on" : "off")); return Promise.resolve(true); }
   return new Promise(resolve => {
     autoCache = null;
     const [exe, script, flag] = startCmd(), fin = ok => { autoCache = null; log((on ? "Start with the computer: on" : "Start with the computer: off") + (ok ? "" : " (failed)")); resolve(ok); };
@@ -1153,6 +1179,7 @@ function issueReport() {
 // On a Mac the browser keeps running after its last window closes, so our private browser is closed too.
 let appBrowser = null;
 function watchForExit() {
+  if (ELECTRON) return;
   setInterval(() => {
     const t = Date.now(), busy = !!(session && !session.ended) || activeRecs.size > 0, silent = lastAlive ? t - lastAlive : 0;
     const quit = why => { if (BACKGROUND || startWithComputer()) { if (!quit.said) { log("The app window is closed (" + why + "); the helper keeps running in the background"); quit.said = true; } return; }

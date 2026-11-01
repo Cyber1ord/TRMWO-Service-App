@@ -4039,7 +4039,9 @@ function pvSend(k){stageEnd(true);if(k==="lt"){if(!OV.lt.on)nmToggle();}else if(
       if(h.version){$("#appVer").textContent="v"+h.version;$(".brand").title="TRMWO Service App, version "+h.version;}
       APPWIN.desktop=!!h.desktop;APPWIN.checked=true;
       if(!h.desktop){$("#winMax").title="Full screen (press again to leave)";$("#winMin").title="Minimise: use your browser's own minimise button";$("#winClose").title="Close this page";}
-      issueNotice(h.issues||[]);return;
+      issueNotice(h.issues||[]);
+      if(h.licenceEnds){const days=Math.ceil((new Date(h.licenceEnds)-Date.now())/864e5);if(days<=14)toast(`⚠ This computer's access to TRMWO ends in ${days} day${days===1?"":"s"} (${new Date(h.licenceEnds).toLocaleDateString()}). Ask the administrator to renew it.`,10000);}
+      return;
     }catch{}
     if(!served)break;
     await new Promise(r=>setTimeout(r,n<10?1500:5000));

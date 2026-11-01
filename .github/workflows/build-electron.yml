@@ -1,0 +1,101 @@
+name: Build desktop app (Electron)
+
+# The same app as the other downloads, as its own desktop program: no Edge or Chrome needed,
+# outputs go fullscreen on their screen by themselves, no permission prompts, the helper is built in.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version number, e.g. 1.22.0"
+        required: true
+        default: "1.22.0"
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+      upload_to:
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, arch: x64, name: windows }
+          - { os: macos-latest, arch: x64, name: mac-intel }
+          - { os: macos-latest, arch: arm64, name: mac-apple-silicon }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    name: desktop (${{ matrix.name }})
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Tamper-protection tools
+        run: npm install --no-save --no-package-lock javascript-obfuscator@4
+
+      - name: Prepare the app files (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          try { ./build.ps1 -Version "${{ inputs.version }}" -AppOnly }
+          catch { Write-Host "::error title=Desktop app files failed::$($_.Exception.Message)"; throw }
+          Remove-Item electron/app -Recurse -Force -ErrorAction SilentlyContinue
+          Copy-Item build/app electron/app -Recurse
+          Remove-Item electron/app/TRMWO.exe -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force electron/build | Out-Null
+          Copy-Item installer/icon.ico electron/build/icon.ico
+
+      - name: Prepare the app files (Mac, ${{ matrix.arch }})
+        if: runner.os == 'macOS'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TRMWO_ARCH: ${{ matrix.arch }}
+          APP_ONLY: "1"
+        run: |
+          bash build-mac.sh "${{ inputs.version }}" || { echo "::error title=Desktop app files failed::see the log above"; exit 1; }
+          rm -rf electron/app && cp -R "build/app-${{ matrix.arch }}" electron/app
+          mkdir -p electron/build && cp mac/icon.icns electron/build/icon.icns
+
+      - name: Build the desktop app
+        shell: bash
+        working-directory: electron
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          npm version "${{ inputs.version }}" --no-git-tag-version --allow-same-version
+          npm install --no-audit --no-fund
+          if [ "$RUNNER_OS" = "Windows" ]; then npx electron-builder --win --x64 --publish never
+          else npx electron-builder --mac --${{ matrix.arch }} --publish never; fi
+          ls -la dist
+
+      - name: Keep the download (from this run's Artifacts)
+        if: inputs.upload_to == ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: TRMWO-Desktop-${{ matrix.name }}
+          path: |
+            electron/dist/*.exe
+            electron/dist/*.dmg
+          if-no-files-found: error
+
+      - name: Add to the release being prepared
+        if: inputs.upload_to != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd electron/dist
+          for f in *.exe *.dmg; do [ -f "$f" ] && gh release upload "${{ inputs.upload_to }}" "$f" --clobber --repo "${{ github.repository }}"; done; true

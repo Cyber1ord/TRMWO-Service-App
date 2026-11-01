@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version number, e.g. 1.21.0"
+        description: "Version number, e.g. 1.22.0"
         required: true
-        default: "1.21.0"
+        default: "1.22.0"
 
 permissions:
   contents: write
@@ -47,14 +47,26 @@ jobs:
       version: ${{ inputs.version }}
       upload_to: v${{ inputs.version }}
 
+  desktop:
+    needs: prepare
+    uses: ./.github/workflows/build-electron.yml
+    secrets: inherit
+    with:
+      version: ${{ inputs.version }}
+      upload_to: v${{ inputs.version }}
+
   publish:
-    needs: [windows, mac, browser]
+    needs: [windows, mac, browser, desktop]
+    # the desktop app is new: if it fails, the usual downloads are still published
+    if: always() && needs.windows.result == 'success' && needs.mac.result == 'success' && needs.browser.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Publish the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NOTES: |
+            **New: the desktop app** (recommended to try): `TRMWO-Service-App-Desktop-…` – its own program, no Edge or Chrome needed. Outputs go fullscreen on their screens by themselves, no permission prompts, the helper is built in. Windows: `…Desktop-Setup-${{ inputs.version }}.exe`; Mac: `…Desktop-${{ inputs.version }}-mac-x64.dmg` (Intel) or `…-mac-arm64.dmg` (Apple chip). It uses the same activation, songs and settings.
+
             **Which file do I need?**
             - **Windows 10/11 PC:** `TRMWO-Service-App-Setup-${{ inputs.version }}.exe`. Run it; if "Windows protected your PC" appears, click *More info* → *Run anyway*.
             - **Intel Mac** (e.g. MacBook Air 2017 on macOS Monterey): the `.dmg` with **mac-intel** in its name.

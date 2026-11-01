@@ -1,0 +1,49 @@
+{
+  "name": "trmwo-service-app",
+  "productName": "TRMWO Service App",
+  "version": "1.22.0",
+  "description": "Live production, scripture, lyrics and streaming for church services",
+  "author": "Adeyemo Raphael <rooda43@gmail.com>",
+  "main": "main.js",
+  "private": true,
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "org.trmwo.serviceapp",
+    "productName": "TRMWO Service App",
+    "copyright": "The Revivalist Ministries World Outreach",
+    "asar": false,
+    "files": ["main.js", "package.json", "app/**/*"],
+    "directories": { "output": "dist" },
+    "protocols": [{ "name": "TRMWO Service App", "schemes": ["trmwo"] }],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "icon": "build/icon.ico",
+      "artifactName": "TRMWO-Service-App-Desktop-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "TRMWO Service App",
+      "include": "build/installer.nsh",
+      "deleteAppDataOnUninstall": false
+    },
+    "mac": {
+      "target": [{ "target": "dmg" }],
+      "icon": "build/icon.icns",
+      "category": "public.app-category.video",
+      "identity": null,
+      "minimumSystemVersion": "11.0",
+      "extendInfo": {
+        "NSCameraUsageDescription": "TRMWO uses the camera as a video input.",
+        "NSMicrophoneUsageDescription": "TRMWO uses the microphone for sound and for listening for Bible verses."
+      },
+      "artifactName": "TRMWO-Service-App-Desktop-${version}-mac-${arch}.${ext}"
+    },
+    "afterPack": "build/after-pack.js"
+  }
+}

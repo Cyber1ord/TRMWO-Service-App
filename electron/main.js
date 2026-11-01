@@ -1,0 +1,135 @@
+/* TRMWO Service App – desktop (Electron).
+   The same app as the browser version, in its own window: the built-in server (stream-helper.js) runs inside this
+   program, screens and permissions are handled here, and output windows go fullscreen on their screen by themselves. */
+const { app, BrowserWindow, session, screen, Tray, Menu, desktopCapturer, nativeImage, shell } = require("electron");
+const path = require("path"), fs = require("fs");
+
+const APP_DIR = path.join(__dirname, "app");
+const URL0 = "http://localhost:" + (process.env.PORT || 8090) + "/";
+const BACKGROUND = process.argv.includes("--background");
+
+if (!app.requestSingleInstanceLock()) { app.quit(); return; }
+
+// the graphics card does the drawing; the window never slows down when covered or minimised
+for (const sw of ["force_high_performance_gpu", "enable-gpu-rasterization", "enable-zero-copy", "ignore-gpu-blocklist",
+  "disable-renderer-backgrounding", "disable-background-timer-throttling", "disable-backgrounding-occluded-windows"]) app.commandLine.appendSwitch(sw);
+app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
+app.commandLine.appendSwitch("disable-features", "CalculateNativeWinOcclusion,IntensiveWakeUpThrottling");
+app.setAppUserModelId("org.trmwo.serviceapp");
+if (!process.argv.includes("--desktop") && !BACKGROUND) process.argv.push("--desktop");
+
+let win = null, tray = null, quitting = false;
+const icon = () => { try { return nativeImage.createFromPath(path.join(APP_DIR, "icon-192.png")); } catch { return undefined; } };
+
+function openWindow(url) {
+  if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); return; }
+  win = new BrowserWindow({
+    width: 1600, height: 900, show: false, backgroundColor: "#0b0f15", title: "TRMWO Service App", icon: icon(), autoHideMenuBar: true,
+    webPreferences: { backgroundThrottling: false, spellcheck: true }
+  });
+  win.removeMenu();
+  win.once("ready-to-show", () => { win.maximize(); win.show(); });
+  win.loadURL(url || URL0);
+  wireContents(win.webContents);
+  win.on("close", e => {
+    const H = global.TRMWO_HELPER;
+    if (!quitting && H && H.busy()) {   // a stream or recording is running: keep it going, hide the window
+      e.preventDefault(); win.hide(); trayUp(); tray && tray.displayBalloon && tray.displayBalloon({ title: "TRMWO is still streaming", content: "The stream or recording keeps going. Open TRMWO from the tray icon." });
+    }
+  });
+  win.on("closed", () => { win = null; afterClose(); });
+}
+function afterClose() {
+  const H = global.TRMWO_HELPER;
+  if (quitting) return;
+  if (H && (H.busy() || H.background)) { trayUp(); return; }
+  quitting = true; try { H && H.endRun("the app window was closed"); } catch {} app.quit();
+}
+function trayUp() {
+  if (tray) return;
+  try {
+    tray = new Tray(icon().resize({ width: 16, height: 16 }));
+    tray.setToolTip("TRMWO Service App");
+    tray.setContextMenu(Menu.buildFromTemplate([
+      { label: "Open TRMWO Service App", click: () => openWindow() },
+      { type: "separator" },
+      { label: "Quit", click: () => { quitting = true; app.quit(); } }
+    ]));
+    tray.on("click", () => openWindow());
+  } catch {}
+}
+
+// output windows (program, projector, stage, "All screens"): fullscreen on the screen they were opened for, no click needed
+function wireContents(wc) {
+  wc.setWindowOpenHandler(({ frameName, url }) => {
+    if (/^https?:/i.test(url) && !url.startsWith(URL0) && url !== "about:blank") { shell.openExternal(url); return { action: "deny" }; }
+    return { action: "allow", overrideBrowserWindowOptions: { autoHideMenuBar: true, backgroundColor: "#000000", icon: icon(), webPreferences: { backgroundThrottling: false } } };
+  });
+  wc.on("did-create-window", (child, { frameName, options }) => {
+    child.removeMenu();
+    if (!/^trmwo-/.test(frameName || "") || /^trmwo-(lyrics|poptest)/.test(frameName)) return;
+    const pt = { x: (options && options.x) || child.getBounds().x, y: (options && options.y) || child.getBounds().y };
+    const d = screen.getDisplayNearestPoint({ x: pt.x + 20, y: pt.y + 20 });
+    const main = win && !win.isDestroyed() ? screen.getDisplayMatching(win.getBounds()) : null;
+    child.setBounds(d.bounds);
+    if (!main || d.id !== main.id) setTimeout(() => { if (child.isDestroyed()) return; process.platform === "darwin" ? child.setSimpleFullScreen(true) : child.setFullScreen(true); }, 150);
+    wireContents(child.webContents);
+  });
+  // the page crashed or froze: note why and reload it (streams and recordings keep running in this program)
+  wc.on("render-process-gone", (e, d) => {
+    if (d.reason === "clean-exit") return;
+    const why = d.reason === "oom" ? "the computer ran out of memory" : "the page " + d.reason + (d.exitCode ? " (code " + d.exitCode + ")" : "");
+    try { global.TRMWO_HELPER.noteIssue("crash", why); global.TRMWO_HELPER.log("The app page stopped: " + why + ". Reloading it."); } catch {}
+    setTimeout(() => { if (!wc.isDestroyed()) wc.reload(); }, 800);
+  });
+  wc.on("unresponsive", () => { try { global.TRMWO_HELPER.log("The app page is not responding"); } catch {} });
+}
+
+// screen or window as an input: a small chooser
+async function pickSource() {
+  const sources = await desktopCapturer.getSources({ types: ["screen", "window"], thumbnailSize: { width: 320, height: 180 }, fetchWindowIcons: false });
+  return new Promise(resolve => {
+    const items = sources.map((s, i) => `<button data-i="${i}"><img src="${s.thumbnail.toDataURL()}"><span>${String(s.name).replace(/[<&]/g, "")}</span></button>`).join("");
+    const html = `<!doctype html><meta charset="utf-8"><title>Choose what to show</title><style>body{margin:0;background:#0b0f15;color:#e7ebf1;font:14px system-ui;padding:14px}h1{font-size:16px;margin:0 0 10px}div{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}button{background:#151b24;border:1px solid #2b3442;border-radius:8px;color:inherit;padding:6px;cursor:pointer;text-align:left;font:inherit}button:hover{border-color:#f2b134}img{width:100%;border-radius:4px;display:block;margin-bottom:4px}span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}</style><h1>Choose a screen or window to add as an input</h1><div>${items}</div><script>document.querySelectorAll("button").forEach(b=>b.onclick=()=>location.href="pick://"+b.dataset.i);</script>`;
+    const p = new BrowserWindow({ width: 760, height: 560, parent: win || undefined, modal: !!win, autoHideMenuBar: true, backgroundColor: "#0b0f15", title: "Choose what to show" });
+    let done = false;
+    p.webContents.on("will-navigate", (e, u) => { if (u.startsWith("pick://")) { e.preventDefault(); done = true; resolve(sources[+u.slice(7)] || null); p.close(); } });
+    p.on("closed", () => { if (!done) resolve(null); });
+    p.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(html));
+  });
+}
+
+global.TRMWO_ELECTRON = {
+  openWindow,
+  closeWindow: () => { if (win && !win.isDestroyed()) { quitting = false; const w = win; win = null; w.destroy(); trayUp(); } },
+  quit: () => { quitting = true; app.quit(); },
+  winAction: act => { if (!win || win.isDestroyed()) return false; if (act === "min") win.minimize(); else if (act === "max") { if (win.isFullScreen()) win.setFullScreen(false); else if (win.isMaximized()) win.unmaximize(); else win.maximize(); } return true; },
+  getLogin: () => { try { return app.getLoginItemSettings({ args: ["--background"] }).openAtLogin; } catch { return false; } },
+  setLogin: on => { try { app.setLoginItemSettings({ openAtLogin: !!on, args: ["--background"] }); } catch {} }
+};
+
+// trmwo:// links (the app installed from Chrome uses trmwo://start to start this program)
+if (process.defaultApp) app.setAsDefaultProtocolClient("trmwo", process.execPath, [path.resolve(process.argv[1] || ".")]);
+else app.setAsDefaultProtocolClient("trmwo");
+const linkOpens = a => /trmwo:\/\/(open|app)/i.test(String(a || ""));
+app.on("second-instance", (e, argv) => { const link = argv.find(a => /^trmwo:/i.test(a)); if (!link || linkOpens(link)) openWindow(); });
+app.on("open-url", (e, url) => { e.preventDefault(); if (linkOpens(url) && app.isReady()) openWindow(); });
+
+app.on("window-all-closed", () => { /* decided in afterClose() */ });
+app.on("before-quit", () => { quitting = true; });
+app.on("activate", () => { if (app.isReady()) openWindow(); });
+
+app.whenReady().then(() => {
+  const ok = u => /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(u || "") || /^data:/.test(u || "");
+  // the app's own pages get camera, microphone, screens, pop-ups and so on without asking
+  session.defaultSession.setPermissionRequestHandler((wc, perm, cb, details) => cb(ok(details.requestingUrl || wc.getURL())));
+  session.defaultSession.setPermissionCheckHandler((wc, perm, origin) => ok(origin + "/"));
+  session.defaultSession.setDisplayMediaRequestHandler(async (req, cb) => {
+    const src = await pickSource(); if (!src) return cb({});
+    cb({ video: src, audio: process.platform === "win32" && src.id.startsWith("screen") ? "loopback" : undefined });
+  });
+  try { require(path.join(APP_DIR, "stream-helper.js")); }
+  catch (e) { require("electron").dialog.showErrorBox("TRMWO Service App", "The app couldn't start: " + e.message); app.quit(); return; }
+  if (BACKGROUND && !process.argv.some(linkOpens)) trayUp();
+  // the window is opened by the built-in server once it is listening (it calls openWindow)
+});
