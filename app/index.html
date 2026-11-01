@@ -430,7 +430,18 @@ svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 .oachip.on{background:#3a0d10;border-color:var(--pgm);color:#fff}.oachip.on i{background:var(--pgm);box-shadow:0 0 0 3px #e5484d44;animation:oapulse 1.6s infinite}
 .oachip.gold.on{background:#2b2008;border-color:var(--gold)}.oachip.gold.on i{background:var(--gold);box-shadow:0 0 0 3px #f2b13444}
 .oachip.gone{opacity:.45}
-.teachsug{display:flex;align-items:center;gap:6px;flex-wrap:wrap;background:#1f1a0b;border:1px solid #f2b13488;border-radius:7px;padding:6px 8px;font-size:12.5px;margin-bottom:6px}.teachsug span{flex:1;min-width:160px}
+.askcard{flex:0 0 auto;background:#16122a;border:1px solid #8b6cf6;border-radius:8px;padding:7px 8px 0;margin-bottom:6px;box-shadow:0 0 0 3px #8b6cf622;overflow:hidden}
+.askcard .ah{display:flex;align-items:center;gap:8px;font-size:13px}.askcard .ah b{white-space:nowrap;color:#cbb8ff}.askcard .aq{flex:1;min-width:0;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-style:italic}
+.askcard .arows{display:flex;flex-direction:column;gap:4px;margin:6px 0}
+.askcard .arow{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:8px;align-items:center;text-align:left;background:#1f1a38;border:1px solid #3a3160;border-radius:6px;padding:5px 7px;color:var(--fg);cursor:pointer;font:inherit}
+.askcard .arow:hover{border-color:var(--gold);background:#2a2350}
+.askcard .arow kbd{font:700 11px var(--mono,monospace);background:#000;border:1px solid #3a3160;border-radius:4px;padding:1px 5px;color:#cbb8ff}
+.askcard .al{font:700 13.5px var(--cond);color:var(--gold);white-space:nowrap}
+.askcard .at{font-size:12px;color:#8d88a8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.askcard .at .hit{color:#fff;font-weight:600}
+.askcard .ap{font:700 12px var(--mono,monospace);color:#cbb8ff}
+.askcard .abar{height:3px;margin:0 -8px;background:#ffffff10}.askcard .abar i{display:block;height:100%;background:#8b6cf6;transform-origin:left}
+.krow .tw{color:var(--muted);font-weight:400}
+.teachsug{flex:0 0 auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap;background:#1f1a0b;border:1px solid #f2b13488;border-radius:7px;padding:6px 8px;font-size:12.5px;margin-bottom:6px}.teachsug span{flex:1;min-width:160px}
 .pendbox{border:1px solid #2fbf71;background:#0b2a17;border-radius:8px;padding:8px 10px;margin-bottom:8px}.pendbox .pl{font:600 10.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:#9be7b0}.pendbox .pr{font:700 17px var(--cond);color:#fff;margin-top:2px}.pendbox .pt{font-size:13px;color:#cfd8e3;max-height:3.9em;overflow:hidden;margin-top:2px}
 .pvmirror{position:relative;border:2px solid #2fbf71;border-radius:6px;overflow:hidden;margin:2px 0 6px}.pvmirror canvas{display:block;width:100%;aspect-ratio:16/9;background:#000}.pvmirror span{position:absolute;right:6px;bottom:5px;font:700 10px var(--mono);letter-spacing:.1em;color:#fff;background:#2fbf71;padding:2px 6px;border-radius:3px}
 .oachip.pv.on{background:#0b2a17;border-color:#2fbf71}.oachip.pv.on i{background:#2fbf71;box-shadow:0 0 0 3px #2fbf7144;animation:none}
@@ -1131,7 +1142,8 @@ Finish what God started in you</textarea></div>
           <select class="inp" id="lMic" style="width:auto;max-width:170px" aria-label="Listening microphone" title="Which microphone the verse detection listens to"><option value="prog">Mic: same as program</option><option value="default">Mic: computer default</option></select>
           <div class="lmeter" id="lMeter" role="status" aria-live="polite" title="Shows whether the listening microphone hears anything"><canvas id="lCanvas" width="240" height="36" aria-hidden="true"></canvas><span id="lState">Not listening</span><span class="lengine" id="lEngineBadge" hidden></span></div>
         </div>
-        <label class="check" style="font-size:12px" title="Lifts a quiet or distant microphone and pulls back a loud one, only for verse detection (the stream is not affected)"><input type="checkbox" id="lAuto" checked> Automatic listening level <span class="tm" id="lGain"></span></label>
+        <div class="line" style="gap:10px;margin:0"><label class="check" style="font-size:12px" title="Lifts a quiet or distant microphone and pulls back a loud one, only for verse detection (the stream is not affected)"><input type="checkbox" id="lAuto" checked> Automatic listening level <span class="tm" id="lGain"></span></label>
+        <select class="inp" id="askLvl" aria-label="Ask me when unsure" title="When the listener hears something that sounds like a verse or a book but isn't sure, it asks you first (Alt+1, Alt+2, Alt+3 to pick, Alt+N for no)" style="width:auto;max-width:210px;height:26px;padding:0 6px;font-size:12px;margin-left:auto"><option value="often">Ask when unsure: often</option><option value="normal" selected>Ask when unsure: normal</option><option value="rarely">Ask when unsure: rarely</option><option value="off">Ask when unsure: off</option></select></div>
         <div class="lssearch"><input class="inp" id="lsSearch" type="search" autocomplete="off" placeholder="Search: John 3:16, words from a verse, or a story like David and Goliath" aria-label="Search the Bible"><div class="list lsres" id="lsRes" hidden></div></div>
         <div class="trwrap"><button class="btn sm trclear" id="btnClearTr" type="button" title="Clear the transcript">Clear</button>
         <div class="transcript" id="transcript"><span class="hint">The sermon transcript shows here. When the preacher says a reference like “John chapter three verse sixteen”, “Romans 8:28” or “verse 17”, it is detected and put on screen.</span></div></div>
@@ -1450,7 +1462,7 @@ Finish what God started in you</textarea></div>
   <div class="ph">Teach the listener <span class="spacer"></span><button class="btn sm" data-close type="button">Close ✕</button></div>
   <div class="pb">
     <div class="hint">When the listener keeps writing a wrong word (for example “jog chapter three” instead of “John chapter three”), teach it once here. It is used straight away, for references and quoted verses, and kept on this computer. When you pick the right verse by hand after a miss, the app also offers to learn the word by itself.</div>
-    <div class="line"><input class="inp grow" id="teachH" placeholder="It hears… e.g. jog" aria-label="What the listener hears"><span>→</span><input class="inp grow" id="teachM" placeholder="It means… e.g. John" aria-label="What it should be"><button class="btn primary" id="teachAddB" type="button">Teach</button></div>
+    <div class="line"><input class="inp grow" id="teachH" placeholder="It hears… e.g. jog" aria-label="What the listener hears"><span>→</span><input class="inp grow" id="teachM" placeholder="It means… e.g. John" aria-label="What it should be"><select class="inp" id="teachFor" aria-label="Who these words are for" style="width:auto"><option value="">For everyone</option></select><button class="btn primary" id="teachAddB" type="button">Teach</button></div>
     <div class="keylist" id="teachList" style="grid-template-columns:1fr;max-height:40vh"></div>
     <div class="line"><button class="btn sm" id="teachExport" type="button">Export…</button><button class="btn sm" id="teachImport" type="button">Import…</button><input type="file" id="teachFile" accept=".json" hidden><span class="spacer"></span><button class="btn primary" data-close>Done</button></div>
   </div>
@@ -1660,6 +1672,14 @@ function stem(w){w=w.replace(/'s$/,"");if(w.length>5)w=w.replace(/(eth|est|ing|e
 function terms(text){const m=String(text).toLowerCase().match(/[a-z']+/g)||[];const out=[];for(const w of m){if(STOP.has(w)||w.length<2)continue;out.push(stem(w));}return out;}
 // words compared in the speaker's order: old and modern forms count as the same word (thee/you, hath/has, loveth/loves…)
 const ARCH={thee:"you",thou:"you",thy:"your",thine:"your",ye:"you",hath:"has",hast:"has",doth:"does",dost:"do",saith:"says",art:"are",shalt:"shall",wilt:"will",unto:"to",whosoever:"whoever",cometh:"comes"};
+/* how a word sounds, roughly: letters that sound alike share one key ("thine" and "dying" → "tn", "john" and "jon" → "jn") */
+function phon(w){w=String(w||"").toLowerCase().replace(/[^a-z]/g,"");if(!w)return "";
+  w=w.replace(/^kn|^gn|^wr/,m=>m[1]).replace(/ph/g,"f").replace(/th/g,"t").replace(/sch/g,"sk").replace(/sh|ch|tch/g,"x").replace(/ck|cq/g,"k").replace(/c(?=[eiy])/g,"s").replace(/qu/g,"kw").replace(/dge/g,"j").replace(/g(?=[eiy])/g,"j").replace(/ing$/,"n").replace(/(ed|es|s)$/,m=>w.length>4?"":m).replace(/x/g,"x");
+  const M={b:"p",d:"t",g:"k",c:"k",q:"k",v:"f",z:"s",j:"j"};let o="";
+  for(let i=0;i<w.length;i++){let ch=w[i];if("aeiouyhw".includes(ch)){if(i===0&&"aeiou".includes(ch))o+="a";continue;}ch=M[ch]||ch;if(o[o.length-1]!==ch)o+=ch;}
+  return o;}
+function editDist(a,b){if(a===b)return 0;const m=a.length,n=b.length;if(!m||!n)return m||n;let p=Array.from({length:n+1},(_,j)=>j);
+  for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c;}return p[n];}
 function wordsOf(t){return String(t||"").toLowerCase().replace(/[^a-z' ]+/g," ").split(/\s+/).filter(Boolean).map(w=>stem(ARCH[w]||w));}
 function lcs(a,b){if(!a.length||!b.length)return 0;let prev=new Array(b.length+1).fill(0);
   for(let i=1;i<=a.length;i++){const cur=new Array(b.length+1).fill(0);for(let j=1;j<=b.length;j++)cur[j]=a[i-1]===b[j-1]?prev[j-1]+1:Math.max(prev[j],cur[j-1]);prev=cur;}return prev[b.length];}
@@ -1674,7 +1694,9 @@ const Index={ready:false,ids:null,map:null,vlen:null,total:0,short:null,memo:{k:
         {const ow=wordsOf(v);if(ow.length>=8){const k6=ow.slice(0,6).join(" ");open.set(k6,open.has(k6)?-1:id);}}   // how each verse starts
         {const sw=String(v).toLowerCase().replace(/[^a-z' ]+/g," ").trim().split(/\s+/);if(sw.length>=2&&sw.length<=4&&sw.join(" ").length>=9&&!short.has(sw.join(" ")))short.set(sw.join(" "),id);}   // very short verses ("Jesus wept") are matched word for word
         for(const w of u){let a=map.get(w);if(!a)map.set(w,a=[]);a.push(id);} id++;}));}
-      if(bi<66)setTimeout(step,0);else{this.books=books;this.ids=ids;this.map=map;this.vlen=vlen;this.short=short;this.open=open;this.total=id;this.ready=true;onDone&&onDone();}
+      if(bi<66)setTimeout(step,0);else{this.books=books;this.ids=ids;this.map=map;this.vlen=vlen;this.short=short;this.open=open;this.total=id;
+        const ph=new Map();for(const [w,a] of map){const k=phon(w);if(k.length<2)continue;const o=ph.get(k);if(!o||a.length>map.get(o).length)ph.set(k,w);}this.ph=ph;   // sound → the commonest Bible word with that sound
+        this.ready=true;onDone&&onDone();}
     };step();
   },
   idf(w){const a=this.map.get(w);return a?Math.log(1+this.total/a.length):0;},
@@ -1709,6 +1731,27 @@ const Index={ready:false,ids:null,map:null,vlen:null,total:0,short:null,memo:{k:
         const nx=this.txt(bi,c,best.vs+1);if(nx!=null&&lcs(qw,wordsOf(cur+" "+nx))>=one+4)best={...best,ve:best.vs+1};
         const pv=best.vs>1?this.txt(bi,c,best.vs-1):null;if(pv!=null&&lcs(qw,wordsOf(pv+" "+cur))>=one+4)best={...best,vs:best.vs-1};}}
     this.memo={k:key,v:best};return best;
+  },
+  // a Bible word that sounds like this one: same sound key, or one sound away for longer words ("sheppard" → "shepherd")
+  soundsLike(t){
+    if(!this.ph)return null;const k=phon(t);let m=this.ph.get(k);if(m||k.length<3||t.length<5)return m||null;
+    const memo=this.slm||(this.slm=new Map());if(memo.has(t))return memo.get(t);
+    let best=null,bf=0;for(const [k2,w] of this.ph){if(k2[0]!==k[0]||Math.abs(k2.length-k.length)>1||editDist(k,k2)>1)continue;if(editDist(t,w)>Math.max(2,t.length/3))continue;const f=this.map.get(w).length;if(f>bf){bf=f;best=w;}}
+    if(memo.size>2000)memo.clear();memo.set(t,best);return best;
+  },
+  // the closest verses when nothing is certain: unknown words are swapped for Bible words that sound the same
+  nearQuotes(text,lo=.55,max=3){
+    if(!this.ready)return [];
+    const raw=String(text||"").toLowerCase().match(/[a-z']+/g)||[];const subs=[];
+    const fixed=raw.map(w=>{if(STOP.has(w)||w.length<3)return w;const t=stem(w);if(this.map.has(t))return w;const m=this.soundsLike(t);if(m&&m!==t){subs.push([w,m]);return m;}return w;}).join(" ");
+    const qt=[...new Set(terms(fixed))];if(qt.length<3)return [];
+    const qsum=qt.reduce((s,w)=>s+this.idf(w),0);if(!qsum)return [];
+    const qw=wordsOf(fixed).slice(-32),sc=this.score(qt),cand=[];
+    for(const [id,s] of sc){if(s.n<Math.min(3,qt.length))continue;const cov=s.n/Math.max(1,Math.min(qt.length,this.vlen[id]));if(cov<0.4)continue;cand.push([id,s.sum/qsum*0.6+cov*0.4]);}
+    cand.sort((a,b)=>b[1]-a[1]);const out=[];
+    for(const [id,v] of cand.slice(0,30)){const [bi,c,vs]=this.ids[id],vw=wordsOf(this.txt(bi,c,vs));const L=lcs(qw,vw),ratio=L/Math.max(1,Math.min(qw.length,vw.length));
+      if(L<4||ratio<0.42)continue;const score=v*0.55+ratio*0.6;if(score>=lo)out.push({bi,c,vs,ve:vs,kind:"near",score:Math.min(.99,score),subs});}
+    out.sort((a,b)=>b.score-a.score);return out.slice(0,max);
   },
   matchQuote(text){
     const qt=[...new Set(terms(text))];if(qt.length<3)return null;
@@ -3837,7 +3880,7 @@ function nmShow(i){
   const m=NMS.list[i];if(!m)return;clearTimeout(NM.swapT);clearTimeout(NM.hideT);
   if(OV.lt.on&&NM.drawId===m.id){nmHide();return;}
   NM.ptr=i;
-  const go=()=>{try{trAdd("minister",[m.name,m.sub].filter(Boolean).join(", ")||m.role||"Minister");}catch{}NM.drawId=m.id;OV.lt.on=true;OV.lt.t=now();ovButtons();nmRenderList();RM.lastState="";
+  const go=()=>{try{if(/minist|preach|pastor|bishop|apostle|evangel|prophet|rev|speaker/i.test((m.role||"")+" "+(m.sub||"")+" "+(m.name||""))||!m.role||m.role==="Now ministering")setPreacher(m.id);}catch{}try{trAdd("minister",[m.name,m.sub].filter(Boolean).join(", ")||m.role||"Minister");}catch{}NM.drawId=m.id;OV.lt.on=true;OV.lt.t=now();ovButtons();nmRenderList();RM.lastState="";
     if(NMS.hide>0)NM.hideT=setTimeout(()=>{if(OV.lt.on&&NM.drawId===m.id)nmHide();},NMS.hide*1000);};
   if(OV.lt.on){OV.lt.on=false;OV.lt.t=now();ovButtons();nmRenderList();NM.swapT=setTimeout(go,NM_DUR+60);}else go();
 }
@@ -4039,18 +4082,27 @@ $("#lsSearch").addEventListener("focus",()=>{if($("#lsSearch").value.trim())lsRu
 let lvT=0;$("#lvSearch").addEventListener("input",()=>{clearTimeout(lvT);lvT=setTimeout(lvFind,150);});
 $("#lvSearch").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();const r=lvFind()[0];if(r&&showRef(r)){toast(Bible.label(r.bi,r.c,r.vs,r.ve)+" is on screen.",1600);}}else if(e.key==="Escape"){$("#lvSearch").value="";$("#lvRes").innerHTML="";}});$("#pendDrop").onclick=dropPend;
 /* Teach the listener: words it mishears in this church, learned once and used from then on */
-let TAUGHT=store.get("taught",[]);setLearned(TAUGHT);
-function teachSave(){store.set("taught",TAUGHT);setLearned(TAUGHT);renderTeach();}
-function teachAdd(h,m,quiet){h=String(h||"").toLowerCase().trim();m=String(m||"").trim();if(!h||!m||h===m.toLowerCase())return false;
-  TAUGHT=TAUGHT.filter(x=>x.h!==h);TAUGHT.unshift({h,m,at:Date.now()});teachSave();if(!quiet)toast(`Learned: “${h}” means “${m}”.`,3000);return true;}
+// words can be for everyone, or for one preacher (from the "Now ministering" list): that preacher's words are used while they are on
+let TAUGHT=store.get("taught",[]);let CUR_P=store.get("curPreacher","");
+function applyTaught(){setLearned([...TAUGHT.filter(x=>x.p&&x.p===CUR_P),...TAUGHT.filter(x=>!x.p)]);}
+applyTaught();
+const preacherNow=()=>CUR_P&&NMS.list.some(m=>m.id===CUR_P)?CUR_P:"";
+const preacherName=(id=CUR_P)=>NMS.list.find(m=>m.id===id)?.name||"this preacher";
+function setPreacher(id){if(id===CUR_P)return;CUR_P=id||"";store.set("curPreacher",CUR_P);applyTaught();const n=TAUGHT.filter(x=>x.p===CUR_P).length;if(CUR_P&&n)toast(`Listening with ${preacherName()}'s ${n} learned word${n>1?"s":""}.`,2500);renderTeachFor();}
+function teachSave(){store.set("taught",TAUGHT);applyTaught();renderTeach();}
+function teachAdd(h,m,quiet,p){h=String(h||"").toLowerCase().trim();m=String(m||"").trim();p=p||"";if(!h||!m||h===m.toLowerCase())return false;
+  TAUGHT=TAUGHT.filter(x=>!(x.h===h&&(x.p||"")===p));TAUGHT.unshift({h,m,at:Date.now(),...(p?{p}:{})});teachSave();if(!quiet)toast(`Learned: “${h}” means “${m}”${p?" for "+preacherName(p):""}.`,3000);return true;}
+function renderTeachFor(){const sel=$("#teachFor");if(!sel)return;const v=sel.value;
+  sel.innerHTML='<option value="">For everyone</option>'+NMS.list.filter(m=>m.name).map(m=>`<option value="${m.id}">For ${m.name.replace(/[<&]/g,"")}${m.id===CUR_P?" (on now)":""}</option>`).join("");
+  sel.value=[...sel.options].some(o=>o.value===v)?v:(preacherNow()||"");}
 function renderTeach(){
   const box=$("#teachList");if(!box)return;box.innerHTML="";
   if(!TAUGHT.length)box.innerHTML='<div class="hint">Nothing taught yet. Add words the listener gets wrong, for example “jog” → “John”, “free” → “three”.</div>';
-  TAUGHT.forEach((x,i)=>{const r=document.createElement("div");r.className="krow";r.innerHTML='<span class="a"><b></b> → <span></span></span><button class="btn sm" type="button">Remove</button>';
-    r.querySelector("b").textContent="“"+x.h+"”";r.querySelector(".a span").textContent="“"+x.m+"”";r.querySelector("button").onclick=()=>{TAUGHT.splice(i,1);teachSave();};box.appendChild(r);});
+  TAUGHT.forEach((x,i)=>{const r=document.createElement("div");r.className="krow";r.innerHTML='<span class="a"><b></b> → <span></span> <small class="tw"></small></span><button class="btn sm" type="button">Remove</button>';
+    r.querySelector("b").textContent="“"+x.h+"”";r.querySelector(".a span").textContent="“"+x.m+"”";r.querySelector(".tw").textContent=x.p?"· for "+preacherName(x.p):"· everyone";r.querySelector("button").onclick=()=>{TAUGHT.splice(i,1);teachSave();};box.appendChild(r);});
 }
-$("#btnTeach").onclick=()=>{renderTeach();$("#dlgTeach").showModal();$("#teachH").focus();};
-$("#teachAddB").onclick=()=>{if(teachAdd($("#teachH").value,$("#teachM").value)){$("#teachH").value="";$("#teachM").value="";$("#teachH").focus();}else toast("Type what it hears and what it should be.",2500);};
+$("#btnTeach").onclick=()=>{renderTeachFor();renderTeach();$("#dlgTeach").showModal();$("#teachH").focus();};
+$("#teachAddB").onclick=()=>{if(teachAdd($("#teachH").value,$("#teachM").value,false,$("#teachFor").value)){$("#teachH").value="";$("#teachM").value="";$("#teachH").focus();}else toast("Type what it hears and what it should be.",2500);};
 $("#teachM").addEventListener("keydown",e=>{if(e.key==="Enter")$("#teachAddB").click();});
 $("#teachExport").onclick=()=>saveBlob(new Blob([JSON.stringify({app:"TRMWO Service App",type:"taught words",words:TAUGHT},null,2)],{type:"application/json"}),`trmwo-taught-words-${stamp()}.json`);
 $("#teachImport").onclick=()=>$("#teachFile").click();
@@ -4074,7 +4126,7 @@ function renderTeachSug(){
   if(!el){el=document.createElement("div");el.id="teachSug";el.className="teachsug";$("#detList").before(el);}
   el.innerHTML='<span>🎓 The listener heard “<b></b>”. Did the preacher say <b></b>?</span><button class="btn sm primary" type="button">Yes, learn it</button><button class="btn sm" type="button">No</button>';
   const bs=el.querySelectorAll("b");bs[0].textContent=s.h;bs[1].textContent=s.label;
-  const [y,n]=el.querySelectorAll("button");y.onclick=()=>{teachAdd(s.h,s.m);TEACHQ.sug=null;renderTeachSug();};n.onclick=()=>{TEACHQ.sug=null;renderTeachSug();};
+  const [y,n]=el.querySelectorAll("button");y.onclick=()=>{teachAdd(s.h,s.m,false,preacherNow());TEACHQ.sug=null;renderTeachSug();};n.onclick=()=>{TEACHQ.sug=null;renderTeachSug();};
 }
 function nmTab(){$('.subtabs [data-ov="minister"]')?.click();}
 /* the panel */
@@ -5032,7 +5084,7 @@ function handleText(text,final){
   const prevTail=listen.finals.length?listen.finals[listen.finals.length-1].split(" ").slice(-6).join(" "):"";
   const refs=detectRefs((final?"":prevTail+" ")+text,{final,last:S.last});
   if(refs.length)onRefs(refs);
-  else if(final)quoteCheck(text,listen.finals.slice(-3).join(" "));
+  else if(final){try{askBook((prevTail+" "+text).trim());}catch(e){console.warn(e);}quoteCheck(text,listen.finals.slice(-3).join(" "));}
 }
 // a verse being quoted without its reference: try the latest sentence, then the last few together
 function quoteCheck(text,wider){
@@ -5040,8 +5092,88 @@ function quoteCheck(text,wider){
   if(String(wider||text||"").split(/\s+/).length<4)return;      // too short to be a quote: saves work
   const last=(t,n)=>String(t||"").split(" ").slice(-n).join(" ");
   const q=findQuoteAll(text)||(wider&&wider!==text?findQuoteAll(last(wider,40)):null);
-  if(q&&!(S.live&&S.live.bi===q.bi&&S.live.c===q.c&&S.live.vs===q.vs))onRefs([q]);
+  if(q&&!(S.live&&S.live.bi===q.bi&&S.live.c===q.c&&S.live.vs===q.vs)){onRefs([q]);return;}
+  if(!q)askNearVerse(last(wider||text,40));
 }
+/* ---------- "Did they say…?": when the listener is fairly but not fully sure, it asks; each answer teaches it ---------- */
+const ASK_LO={often:.58,normal:.62,rarely:.68};
+const askLvl=$("#askLvl");askLvl.value=store.get("askLvl","normal");askLvl.onchange=()=>{store.set("askLvl",askLvl.value);if(askLvl.value==="off")askClose();};
+const ASK={cur:null,t:0,no:new Map(store.get("askNo",[])),last:0};
+const askKey=c=>c.type==="book"?"b:"+c.heard:"v:"+c.cands.map(x=>x.bi+":"+x.c+":"+x.vs).join(",");
+function askNearVerse(text){
+  if(askLvl.value==="off"||!Index.ready||ASK.cur)return;
+  if(String(text).split(/\s+/).length<6||now()-ASK.last<4000)return;
+  const lo=ASK_LO[askLvl.value]||.62;
+  const c=Index.nearQuotes(text,lo,3).filter(x=>!(S.live&&S.live.bi===x.bi&&S.live.c===x.c&&S.live.vs===x.vs)&&!(S.pend&&S.pend.bi===x.bi&&S.pend.c===x.c&&S.pend.vs===x.vs));
+  if(!c.length)return;
+  askShow({type:"verse",heard:text,cands:c});
+}
+// "jog chapter three", "jog three sixteen": a word in the place of a book name that sounds like one
+const BOOKSOUND=(()=>{const m=[];for(const [a,bi] of ALIAS_MAP){if(/\s/.test(a)||a.length<3||/^\d/.test(a))continue;m.push([a,phon(a),bi]);}return m;})();
+const NUMWORD=new RegExp("^(?:"+NUMW.slice(3,-1)+")$");
+function askBook(text){
+  if(askLvl.value==="off"||ASK.cur||now()-ASK.last<4000)return;
+  const w=String(text).toLowerCase().replace(/[^a-z0-9' ]+/g," ").split(/\s+/).filter(Boolean);
+  for(let i=w.length-2;i>=0;i--){
+    const h=w[i],n1=w[i+1],n2=w[i+2];
+    if(!(n1==="chapter"||(NUMWORD.test(n1)&&n2&&NUMWORD.test(n2))))continue;
+    if(h.length<3||ALIAS_MAP.has(h)||STOP.has(h)||NUMWORD.test(h)||/^(chapter|verse|page|number|turn|read|look|open|hymn|song|psalm|room|line|step|part|day|year|week|minute|hour|time|times|point|points|row)$/.test(h)||TAUGHT.some(x=>x.h===h))continue;
+    const k=phon(h),sc=new Map();
+    // closest by sound first, then by spelling; one sound apart, or two letters apart ("sams" → psalms). Several close books are all offered.
+    for(const [a,ak,bi] of BOOKSOUND){const pd=editDist(k,ak),ld=editDist(h,a);if(!(pd<=1&&ak[0]===k[0])&&!(ld<=2&&a.length>=5))continue;const d=Math.min(pd,ld/2)+ld/(a.length+h.length);if(!sc.has(bi)||d<sc.get(bi))sc.set(bi,d);}
+    const ranked=[...sc].sort((a,b)=>a[1]-b[1]);if(!ranked.length||ranked[0][1]>1.6)continue;
+    const cands=[];for(const [bi,d] of ranked){if(d>ranked[0][1]+.35||cands.length>=3)break;
+      const book=BOOKS[bi][0],refs=detectRefs(w.slice(i,i+6).join(" ").replace(h,book.toLowerCase()),{final:true}).filter(r=>r.bi===bi);
+      if(refs.length){const r=refs[0];cands.push({bi,c:r.c,vs:r.vs||1,ve:r.ve||r.vs||1,kind:"near",score:Math.max(.5,.95-d*.25),book});}}
+    if(!cands.length)continue;
+    askShow({type:"book",heard:h,book:cands[0].book,cands});return;
+  }
+}
+function askShow(c){
+  const k=askKey(c),no=ASK.no.get(k);if(no&&Date.now()-no<12*3600e3)return;
+  ASK.cur=c;ASK.t=now();ASK.last=now();renderAsk();
+}
+function askClose(){ASK.cur=null;renderAsk();}
+function renderAsk(){
+  let el=$("#askCard");const c=ASK.cur;
+  if(!c){el&&el.remove();return;}
+  if(!el){el=document.createElement("div");el.id="askCard";el.className="askcard";el.setAttribute("role","alertdialog");$("#detList").before(el);
+    el.addEventListener("pointerenter",()=>ASK.hover=true);el.addEventListener("pointerleave",()=>{ASK.hover=false;ASK.t=now();});}
+  const heardTxt=c.type==="book"?`“${c.heard} …”`:"“…"+String(c.heard).split(/\s+/).slice(-12).join(" ")+"”";
+  el.innerHTML=`<div class="ah"><b>🤔 Did they say…?</b><span class="aq"></span><button class="btn sm" type="button" data-no title="Not a verse (Alt+N)">✕ No</button></div><div class="arows"></div><div class="abar"><i></i></div>`;
+  el.querySelector(".aq").textContent="heard "+heardTxt;
+  const rows=el.querySelector(".arows");
+  c.cands.forEach((x,i)=>{
+    const lab=Bible.label(x.bi,x.c,x.vs,x.ve),tx=cleanVerse(dispText(x.bi,x.c,x.vs)||"");
+    const r=document.createElement("button");r.type="button";r.className="arow";r.title=`Yes: put ${lab} on Preview (Alt+${i+1})`;
+    r.innerHTML=`<kbd>${i+1}</kbd><span class="al"></span><span class="at"></span><span class="ap">${Math.round(x.score*100)}%</span>`;
+    r.querySelector(".al").textContent=c.type==="book"?`${x.book} ${x.c}${x.vs>1?":"+x.vs:""}`:lab;
+    // the words they share are shown brighter
+    const heardW=new Set(wordsOf(c.heard)),at=r.querySelector(".at");
+    if(c.type==="book")at.textContent=`“${c.heard}” → ${x.book}`+(tx?"  ·  "+tx.slice(0,70):"");
+    else tx.split(/\s+/).slice(0,26).forEach((w,j)=>{const sp=document.createElement("span");sp.textContent=(j?" ":"")+w;if(heardW.has(wordsOf(w)[0]))sp.className="hit";at.appendChild(sp);});
+    r.onclick=()=>askYes(i);rows.appendChild(r);
+  });
+  el.querySelector("[data-no]").onclick=askNo;
+}
+setInterval(()=>{if(!ASK.cur)return;const el=$("#askCard .abar i"),left=1-(now()-ASK.t)/15000;if(ASK.hover){ASK.t=now();}if(el)el.style.transform=`scaleX(${Math.max(0,left).toFixed(3)})`;if(left<=0&&!ASK.hover)askClose();},200);
+function askYes(i){
+  const c=ASK.cur;if(!c)return;const x=c.cands[i];if(!x)return;askClose();
+  const item={bi:x.bi,c:x.c,vs:x.vs,ve:x.ve,kind:"heard",time:Date.now()};
+  detected.unshift(item);detected=detected.slice(0,60);store.set("detected",detected);
+  if($("#optPvwVerse").checked)verseToPreview(item);else showRef(item);renderDetected();
+  try{trAdd("heard",Bible.label(x.bi,x.c,x.vs,x.ve)+" (confirmed)");}catch{}
+  // learn what was misheard, for this preacher
+  const learned=[];
+  if(c.type==="book"){if(teachAdd(c.heard,x.book.toLowerCase(),true,preacherNow()))learned.push(`“${c.heard}” → ${x.book}`);}
+  else{
+    for(const [h,m] of (x.subs||[]))if(h.length>=3&&!STOP.has(h)){const vw=String(dispText(x.bi,x.c,x.vs)||"").toLowerCase().match(/[a-z']+/g)||[];const real=vw.find(v=>stem(v)===m)||m;if(teachAdd(h,real,true,preacherNow()))learned.push(`“${h}” → ${real}`);}
+  }
+  toast(Bible.label(x.bi,x.c,x.vs,x.ve)+" is on "+($("#optPvwVerse").checked?"Preview":"screen")+"."+(learned.length?" Learned "+learned.slice(0,3).join(", ")+(preacherNow()?" for "+preacherName():"")+".":""),3500);
+}
+function askNo(){const c=ASK.cur;if(!c)return;ASK.no.set(askKey(c),Date.now());if(ASK.no.size>300)ASK.no=new Map([...ASK.no].slice(-200));store.set("askNo",[...ASK.no]);askClose();}
+document.addEventListener("keydown",e=>{if(!ASK.cur||!e.altKey||e.ctrlKey||e.metaKey)return;const k=e.key.toLowerCase();
+  if(/^[1-3]$/.test(k)){e.preventDefault();e.stopPropagation();askYes(+k-1);}else if(k==="n"){e.preventDefault();e.stopPropagation();askNo();}},true);
 /* Speech engines:
    offline – Vosk, running on this computer from the "speech" folder: works without internet
    online  – the browser's speech service (Google in Chrome, Microsoft in Edge): needs internet
@@ -6364,7 +6496,7 @@ $("#keyImport").onclick=()=>$("#keyFile").click();
 $("#keyFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;try{const j=JSON.parse(await f.text()),k=j.keys||j;if(typeof k!=="object")throw new Error("not a keys file");
   const ok={};for(const [id,v] of Object.entries(k))if(KEY_ACTIONS.some(a=>a[0]===id)&&Array.isArray(v))ok[id]=v.filter(x=>typeof x==="string").slice(0,2);KEYMAP=ok;keySave();toast("Keys imported.",2500);}catch(err){toast("Import failed: "+err.message,4000);}};
 keyBuild();
-window.TRMWO_DEBUG={get audio(){return audio;},issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
+window.TRMWO_DEBUG={get audio(){return audio;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
 
 
 /* ---------- templates ---------- */
