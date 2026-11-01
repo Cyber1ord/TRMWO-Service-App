@@ -1117,6 +1117,7 @@ Finish what God started in you</textarea></div>
         <div class="line" id="simRow" hidden>
           <input class="inp grow" id="simText" value="Please turn with me to John chapter three verse sixteen" aria-label="Test sentence">
           <button class="btn" id="btnSim">Test</button>
+          <button class="btn" id="btnSimClose" type="button" title="Close the test box (Esc)" aria-label="Close the test box">✕</button>
         </div>
         <div class="ph" style="padding:4px 0;border:0;flex-wrap:wrap;row-gap:4px">Detected <span class="spacer"></span><button class="btn sm" id="btnTr" type="button" title="The full sermon transcript with times: saved as the service goes; export as text, subtitles or Word">Transcript…</button><button class="btn sm" id="btnTeach" type="button" title="Teach the listener words it gets wrong in your church">Teach…</button><button class="btn sm" id="btnSimShow" type="button" title="Type a sentence to test the detection">Test…</button><button class="btn sm" id="btnClearDet">Clear list</button><button class="btn sm" id="btnClearAll" title="Clear the transcript and the detected list">Clear all</button></div>
         <div class="list" id="detList"></div>
@@ -1199,7 +1200,7 @@ Finish what God started in you</textarea></div>
 <dialog id="dlgFx" class="wide">
   <div class="ph" id="fxTitle">Audio effects <span class="spacer"></span></div>
   <div class="pb">
-    <div class="line"><label class="check"><input type="checkbox" id="fxOn" checked> Effects on (untick to compare with the dry sound)</label><span class="spacer"></span><select class="inp" id="fxPreset" style="max-width:240px" aria-label="Preset"></select></div>
+    <div class="line"><label class="check"><input type="checkbox" id="fxOn" checked> Effects on (untick to compare with the dry sound)</label><span class="spacer"></span><button class="btn sm" id="fxMx" type="button" title="Channel Matrix for this channel">Matrix…</button><select class="inp" id="fxPreset" style="max-width:240px" aria-label="Preset"></select></div>
     <div class="line" style="align-items:center;gap:8px"><span class="k" style="font-size:12px;color:var(--muted)">Compressor / limiter working</span><div style="flex:1;height:8px;background:#000;border-radius:4px;overflow:hidden"><div id="fxGr" style="height:100%;width:0;background:var(--gold);margin-left:auto"></div></div><output id="fxGrV" style="font:500 11px var(--mono);width:60px;text-align:right">0 dB</output></div>
     <div class="fxwrap" id="fxBody"></div>
     <div class="hint">Double-click a slider to reset it. Changes are heard straight away, on the stream and the recording too.</div>
@@ -2133,10 +2134,11 @@ function ensureAudio(){
     audio.dest=ctx.createMediaStreamDestination();
     audio.analyser=ctx.createAnalyser();audio.analyser.fftSize=1024;
     audio.monitor=ctx.createGain();audio.monitor.gain.value=$("#monitor").checked?1:0;
-    audio.sGain=ctx.createGain();audio.sDest=ctx.createMediaStreamDestination();audio.mFader.connect(audio.sGain);audio.sGain.connect(audio.sDest);
-    const out=audio.mFader;out.connect(audio.dest);out.connect(audio.analyser);out.connect(audio.monitor);audio.monitor.connect(ctx.destination);
+    audio.mOut=ctx.createGain();hpInit(ctx);
+    audio.mst={key:"master",name:"Master",in:audio.mFader,fx:{in:audio.mOut}};mxBuild(audio.mst,{master:true});audio.mst.hpg.gain.value=1;
+    audio.sGain=ctx.createGain();audio.sDest=ctx.createMediaStreamDestination();audio.mOut.connect(audio.sGain);audio.sGain.connect(audio.sDest);
+    const out=audio.mOut;out.connect(audio.dest);out.connect(audio.analyser);out.connect(audio.monitor);audio.monitor.connect(ctx.destination);
     audio.split=ctx.createChannelSplitter(2);out.connect(audio.split);
-    hpInit(ctx);
     audio.anL=ctx.createAnalyser();audio.anR=ctx.createAnalyser();audio.anL.fftSize=audio.anR.fftSize=1024;
     audio.split.connect(audio.anL,0);audio.split.connect(audio.anR,1);
     applyMaster();
@@ -2257,17 +2259,18 @@ function camRoute(inp,st){
 
 /* ---------- Channel Matrix: which incoming sound channels go to Master L/R and Headphones L/R (like vMix) ---------- */
 const MXN=8,MXROWS=["Master L","Master R","Headphones L","Headphones R"];
-const mxDefault=()=>[0,1,2,3].map(r=>Array.from({length:MXN},(_,c)=>c===r%2?1:0));
+const mxDefault=key=>[0,1,2,3].map(r=>Array.from({length:MXN},(_,c)=>key==="master"&&r>1?0:c===r%2?1:0));
+const stOf=key=>key==="master"?audio.mst:strips.get(key);
 const MX_QUICK={normal:["Normal stereo",(r,c)=>c===r%2?1:0],left:["Left to both",(r,c)=>c===0?1:0],right:["Right to both",(r,c)=>c===1?1:0],mono:["Mono mix",(r,c)=>c<2?1:0],swap:["Swap L / R",(r,c)=>c===1-r%2?1:0]};
-function mxOf(key){const cf=mixCfg(key);if(!Array.isArray(cf.mx)||cf.mx.length!==4)cf.mx=mxDefault();cf.mx.forEach((row,i)=>{while(row.length<MXN)row.push(0);});return cf.mx;}
-function mxCustom(key){const m=mixCfg(key).mx;if(!m)return false;const d=mxDefault();return m.some((row,r)=>row.some((v,c)=>!!v!==!!d[r][c]));}
+function mxOf(key){const cf=mixCfg(key);if(!Array.isArray(cf.mx)||cf.mx.length!==4)cf.mx=mxDefault(key);cf.mx.forEach((row,i)=>{while(row.length<MXN)row.push(0);});return cf.mx;}
+function mxCustom(key){const m=mixCfg(key).mx;if(!m)return false;const d=mxDefault(key);return m.some((row,r)=>row.some((v,c)=>!!v!==!!d[r][c]));}
 function mxBuild(st,o){
   const ctx=audio.ctx;st.chN=2;
   st.up=ctx.createGain();st.up.channelCount=2;st.up.channelCountMode="explicit";st.up.channelInterpretation="speakers";   // a mono source feeds both channels 1 and 2
   st.in.connect(st.up);st.msp=ctx.createChannelSplitter(MXN);st.up.connect(st.msp);
   st.mmM=ctx.createChannelMerger(2);st.mmH=ctx.createChannelMerger(2);
   st.mg=[0,1,2,3].map(r=>Array.from({length:MXN},(_,c)=>{const g=ctx.createGain();g.gain.value=0;st.msp.connect(g,c);g.connect(r<2?st.mmM:st.mmH,0,r%2);return g;}));
-  st.mmM.connect(st.fx.in);
+  st.mmM.connect(st.fx.in);   // (for the master: on to the stream, recording and screens)
   st.pre=null;st.post=null;   // meters are made when the matrix window opens
   st.hpg=ctx.createGain();st.mmH.connect(st.hpg);
   if(o&&o.inp){st.hgate=ctx.createGain();st.hgate.gain.value=0;st.hpg.connect(st.hgate);st.hgate.connect(audio.hp);}else st.hpg.connect(audio.hp);
@@ -2277,19 +2280,19 @@ function mxBuild(st,o){
 function mxChannels(st,n){if(!st||!st.up)return;n=Math.max(2,Math.min(MXN,n|0||2));if(n===st.chN)return;st.chN=n;
   st.up.channelCount=n;st.up.channelInterpretation=n>2?"discrete":"speakers";if($("#dlgMx").open&&mxKey===st.key)renderMx();}
 function mxApply(st){if(!st||!st.mg)return;const m=mxOf(st.key),t=audio.ctx.currentTime;st.mg.forEach((row,r)=>row.forEach((g,c)=>g.gain.setTargetAtTime(m[r][c]?1:0,t,.02)));hpFallback();}
-function mxSet(key,r,c,v){const m=mxOf(key);m[r][c]=v?1:0;mixSave();mxApply(strips.get(key));}
-function mxQuick(key,q){const f=MX_QUICK[q][1],m=mxOf(key);for(let r=0;r<4;r++)for(let c=0;c<MXN;c++)m[r][c]=f(r,c);mixSave();mxApply(strips.get(key));}
+function mxSet(key,r,c,v){const m=mxOf(key);m[r][c]=v?1:0;mixSave();mxApply(stOf(key));}
+function mxQuick(key,q){const f=MX_QUICK[q][1],m=mxOf(key),rows=key==="master"&&!m[2].some(Boolean)&&!m[3].some(Boolean)?2:4;for(let r=0;r<rows;r++)for(let c=0;c<MXN;c++)m[r][c]=f(r,c);mixSave();mxApply(stOf(key));}
 let mxKey=null,mxRaf=0;
 function mxMeters(st){const ctx=audio.ctx;if(st.pre)return;
   st.pre=Array.from({length:MXN},(_,c)=>{const a=ctx.createAnalyser();a.fftSize=1024;st.msp.connect(a,c);return a;});
   const sm=ctx.createChannelSplitter(2),sh=ctx.createChannelSplitter(2);st.mmM.connect(sm);st.mmH.connect(sh);
   st.post=[[sm,0],[sm,1],[sh,0],[sh,1]].map(([sp,i])=>{const a=ctx.createAnalyser();a.fftSize=1024;sp.connect(a,i);return a;});}
 function openMx(key,name){
-  ensureAudio();const st=strips.get(key);if(!st){toast("Start the sound for this input first.");return;}
+  ensureAudio();const st=stOf(key);if(!st){toast("Click anywhere in the app once to start the sound, then try again.");return;}
   mxKey=key;$("#mxTitle").textContent=name+": Channel Matrix";mxMeters(st);renderMx();
   if(!$("#dlgMx").open)$("#dlgMx").showModal();
   cancelAnimationFrame(mxRaf);const lv={};
-  const tick=()=>{if(!$("#dlgMx").open||mxKey!==key)return;const s2=strips.get(key);if(!s2)return;
+  const tick=()=>{if(!$("#dlgMx").open||mxKey!==key)return;const s2=stOf(key);if(!s2)return;
     $$("#mxGrid [data-m]").forEach(el=>{const [k,i]=el.dataset.m.split(":"),an=(k==="pre"?s2.pre:s2.post)[+i];if(!an)return;const r=readDb(an),id=el.dataset.m;
       lv[id]=r.pk>(lv[id]??-90)?r.pk:Math.max(r.pk,(lv[id]??-90)-1.4);const v=Math.max(0,Math.min(1,(lv[id]+60)/60));
       el.firstElementChild.style.clipPath=`inset(${((1-v)*100).toFixed(1)}% 0 0 0)`;el.classList.toggle("hot",lv[id]>-3);setTxt(el.nextElementSibling,lv[id]<=-89?"−∞":lv[id].toFixed(1));});
@@ -2297,7 +2300,7 @@ function openMx(key,name){
   tick();
 }
 function renderMx(){
-  const key=mxKey,st=strips.get(key);if(!st)return;const m=mxOf(key),N=st.chN||2,box=$("#mxGrid");
+  const key=mxKey,st=stOf(key);if(!st)return;const m=mxOf(key),N=st.chN||2,box=$("#mxGrid");
   box.style.setProperty("--mxc",N);
   let h=`<div class="mxh"></div>`+Array.from({length:N},(_,c)=>`<div class="mxh">${c+1}</div>`).join("")+`<div class="mxh">Out</div>`;
   h+=`<div class="mxl">Pre (coming in)</div>`+Array.from({length:N},(_,c)=>`<div class="mxpre"><div class="mxv" data-m="pre:${c}"><i></i></div><output>−∞</output></div>`).join("")+`<div></div>`;
@@ -2306,22 +2309,22 @@ function renderMx(){
     h+=`<div class="mxpost${r===2?" hp":""}"><div class="mxv h" data-m="post:${r}"><i></i></div><output>−∞</output></div>`;}
   box.innerHTML=h;
   box.querySelectorAll(".mxc").forEach(b=>b.onclick=()=>{const r=+b.dataset.r,c=+b.dataset.c,on=!mxOf(key)[r][c];mxSet(key,r,c,on);b.classList.toggle("on",on);b.setAttribute("aria-pressed",on);renderMixerSoon();});
-  $("#mxInfo").textContent=N>2?`This source sends ${N} channels.`:"Channels 1 and 2 are left and right. A mono microphone shows the same sound on both.";
+  $("#mxInfo").textContent=key==="master"?"This is the final mix. Master L / R go to the stream, the recording and the screens. Tick the Headphones rows here only if you want the whole mix in the headphones on top of each channel's own Headphones rows.":N>2?`This source sends ${N} channels.`:"Channels 1 and 2 are left and right. A mono microphone shows the same sound on both.";
 }
-$$("#mxQuick [data-q]").forEach(b=>b.onclick=()=>{if(!mxKey)return;mxQuick(mxKey,b.dataset.q);renderMx();renderMixerSoon();toast(MX_QUICK[b.dataset.q][0]+" for "+(strips.get(mxKey)?.name||"this input"),1800);});
+$$("#mxQuick [data-q]").forEach(b=>b.onclick=()=>{if(!mxKey)return;mxQuick(mxKey,b.dataset.q);renderMx();renderMixerSoon();toast(MX_QUICK[b.dataset.q][0]+" for "+(stOf(mxKey)?.name||"this input"),1800);});
 
 /* ---------- headphone output: its own sound device, fed by the Headphones rows of every Channel Matrix ---------- */
 const HP={el:null,dev:store.get("hpDev",""),label:store.get("hpLabel",""),vol:store.get("hpVol",80),missing:false,lvl:-90};
 function hpInit(ctx){
   audio.hp=ctx.createGain();audio.hpOut=ctx.createGain();audio.hp.connect(audio.hpOut);
-  audio.hpMaster=ctx.createGain();audio.hpMaster.gain.value=0;audio.mFader.connect(audio.hpMaster);audio.hpMaster.connect(audio.hpOut);
+  audio.hpMaster=ctx.createGain();audio.hpMaster.gain.value=0;audio.mOut.connect(audio.hpMaster);audio.hpMaster.connect(audio.hpOut);
   audio.hpAn=ctx.createAnalyser();audio.hpAn.fftSize=1024;audio.hpOut.connect(audio.hpAn);
   audio.hpDest=ctx.createMediaStreamDestination();audio.hpOut.connect(audio.hpDest);
   HP.el=new Audio();HP.el.srcObject=audio.hpDest.stream;HP.el.autoplay=false;
   hpVolApply();hpStart();
 }
 // nothing ticked for headphones anywhere → the headphones hear the full master mix, so a headset is never silent by mistake
-function hpFallback(){if(!audio.hpMaster)return;let any=false;for(const st of strips.values()){const m=mxOf(st.key);if(m[2].some(Boolean)||m[3].some(Boolean)){any=true;break;}}
+function hpFallback(){if(!audio.hpMaster)return;let any=false;for(const st of [...strips.values(),...(audio.mst?[audio.mst]:[])]){const m=mxOf(st.key);if(m[2].some(Boolean)||m[3].some(Boolean)){any=true;break;}}
   audio.hpMaster.gain.setTargetAtTime(any?0:1,audio.ctx.currentTime,.05);HP.fromMaster=!any;hpStatus();}
 function hpVolApply(){if(audio.hpOut)audio.hpOut.gain.setTargetAtTime(HP.vol/100,audio.ctx.currentTime,.03);setTxt($("#hpVolV"),HP.vol+"%");}
 async function hpStart(){
@@ -2400,7 +2403,7 @@ function renderMixer(){
     }
     if(kind==="snd"){const i=+key.split(":")[1];const pb=document.createElement("button");pb.className="btn sm "+(sndRt[i].on?"red":"");pb.textContent=sndRt[i].on?"■ Stop":"▶ Play";pb.onclick=()=>sndToggle(i);bx.appendChild(pb);}
     const fb=document.createElement("button");fb.className="btn sm fxb"+(fxActive(fxOf(key))?" fxon":"");fb.textContent="FX";fb.title="Audio effects: EQ, gate, compressor, reverb, delay"+(key==="master"?", limiter":"");fb.onclick=()=>openFx(key,name);bx.appendChild(fb);
-    if(kind!=="master"){const mb=document.createElement("button");mb.className="btn sm mxbtn"+(mxCustom(key)?" fxon":"");mb.textContent="Matrix";mb.title="Channel Matrix: which sound channels go to the master (stream and recording) and to the headphones";mb.onclick=()=>openMx(key,name);bx.appendChild(mb);}
+    {const mb=document.createElement("button");mb.className="btn sm mxbtn"+(mxCustom(key)?" fxon":"");mb.textContent="Matrix";mb.title="Channel Matrix: which sound channels go to the master (stream and recording) and to the headphones";mb.onclick=()=>openMx(key,name);bx.appendChild(mb);}
     const mu=document.createElement("button");mu.className="btn sm"+(cf.m?" muted":"");mu.textContent=cf.m?"Muted":"Mute";mu.setAttribute("aria-pressed",String(!!cf.m));mu.onclick=()=>mixToggleMute(key);bx.appendChild(mu);
     if(st.an)st.bar=el.querySelector(".mxm i");else if(kind==="master")MIXBAR.master=el.querySelector(".mxm i");
     box.appendChild(el);
@@ -2444,6 +2447,7 @@ function openFx(key,name){
 }
 $("#fxOn").onchange=()=>fxSet(fxKey,{on:$("#fxOn").checked});
 $("#fxPreset").onchange=()=>{const p=FX_PRESETS[$("#fxPreset").value];if(!p)return;const cf=mixCfg(fxKey);cf.fx={...FX_DEF,...p[1]};fxSet(fxKey,{});openFx(fxKey,$("#fxTitle").textContent.replace(/: audio effects$/,""));toast(`${p[0]} applied. Fine-tune with the sliders.`,2500);};
+$("#fxMx").onclick=()=>{const k=fxKey,n=$("#fxTitle").textContent.replace(/: audio effects$/,"");$("#dlgFx").close();openMx(k,n);};
 $("#fxReset").onclick=()=>{const cf=mixCfg(fxKey);cf.fx={...FX_DEF};fxSet(fxKey,{});openFx(fxKey,$("#fxTitle").textContent.replace(/: audio effects$/,""));};
 
 
@@ -5201,7 +5205,8 @@ function clearTranscript(){listen.finals=[];listen.interim="";$("#transcript").i
 $("#btnClearTr").onclick=clearTranscript;
 $("#btnListen").onclick=()=>listen.on?stopListening():startListening();
 $("#btnSim").onclick=()=>{const t=$("#simText").value.trim();if(!t)return;listen.finals.push(t);renderTranscript();handleText(t,true);};
-$("#simText").addEventListener("keydown",e=>{if(e.key==="Enter")$("#btnSim").click();});
+$("#simText").addEventListener("keydown",e=>{if(e.key==="Enter")$("#btnSim").click();if(e.key==="Escape"){e.preventDefault();e.stopPropagation();$("#btnSimClose").click();}});
+$("#btnSimClose").onclick=()=>{$("#simRow").hidden=true;$("#btnSimShow").classList.remove("primary");};
 
 
 /* ---------- related verses (cross-references) and the whole chapter ---------- */
