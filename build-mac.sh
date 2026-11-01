@@ -12,7 +12,7 @@
 # Downloads are cached in build/downloads-mac, so the next build is quicker.
 set -euo pipefail
 
-VERSION="${1:-1.19.0}"
+VERSION="${1:-1.20.0}"
 ARCH="${TRMWO_ARCH:-x64}"                     # x64 = Intel, arm64 = Apple silicon
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 WORK="$ROOT/build/mac"
@@ -129,6 +129,7 @@ cat > "$APP/Contents/Info.plist" <<EOF
   <key>CFBundleIconFile</key><string>icon.icns</string>
   <key>LSMinimumSystemVersion</key><string>$MIN_OS</string>
   <key>LSUIElement</key><true/>
+  <key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>org.trmwo.serviceapp</string><key>CFBundleURLSchemes</key><array><string>trmwo</string></array></dict></array>
   <key>NSHumanReadableCopyright</key><string>The Revivalist Ministries World Outreach</string>
   <key>NSHighResolutionCapable</key><true/>
 </dict>

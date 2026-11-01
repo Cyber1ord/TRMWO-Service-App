@@ -441,6 +441,7 @@ svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 .askcard .ap{font:700 12px var(--mono,monospace);color:#cbb8ff}
 .askcard .abar{height:3px;margin:0 -8px;background:#ffffff10}.askcard .abar i{display:block;height:100%;background:#8b6cf6;transform-origin:left}
 .krow .tw{color:var(--muted);font-weight:400}
+.lyurl{margin:4px 0}.lyurl summary{cursor:pointer;font-size:12.5px;color:var(--muted);padding:3px 0}.lyurl[open] summary{color:var(--fg)}
 .teachsug{flex:0 0 auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap;background:#1f1a0b;border:1px solid #f2b13488;border-radius:7px;padding:6px 8px;font-size:12.5px;margin-bottom:6px}.teachsug span{flex:1;min-width:160px}
 .pendbox{border:1px solid #2fbf71;background:#0b2a17;border-radius:8px;padding:8px 10px;margin-bottom:8px}.pendbox .pl{font:600 10.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:#9be7b0}.pendbox .pr{font:700 17px var(--cond);color:#fff;margin-top:2px}.pendbox .pt{font-size:13px;color:#cfd8e3;max-height:3.9em;overflow:hidden;margin-top:2px}
 .pvmirror{position:relative;border:2px solid #2fbf71;border-radius:6px;overflow:hidden;margin:2px 0 6px}.pvmirror canvas{display:block;width:100%;aspect-ratio:16/9;background:#000}.pvmirror span{position:absolute;right:6px;bottom:5px;font:700 10px var(--mono);letter-spacing:.1em;color:#fff;background:#2fbf71;padding:2px 6px;border-radius:3px}
@@ -459,6 +460,7 @@ svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 .brand .bver{font:500 10px/1 var(--mono);letter-spacing:.06em;color:var(--muted);text-transform:none}.brand .bver:empty{display:none}
 .issuebar{position:fixed;left:50%;top:58px;transform:translateX(-50%);z-index:9999;max-width:min(820px,calc(100vw - 32px));display:flex;gap:10px;align-items:center;background:#3a1d0d;border:1px solid #f2b134;color:#ffe2b0;border-radius:8px;padding:10px 12px;font-size:13.5px;box-shadow:0 10px 30px #0009}
 .issuebar b{white-space:nowrap;color:#f2b134}
+.helperbar{top:auto;bottom:18px;background:#2a1414;border-color:#e5484d}.helperbar b{color:#ff8a8a}.helperbar span{flex:1}
 .winbtns{display:flex;gap:2px;margin-left:auto;padding-left:6px;border-left:1px solid var(--line-2)}
 .winbtns button{width:30px;height:28px;border:0;border-radius:5px;background:transparent;color:var(--muted);font:600 14px/1 var(--ui);cursor:pointer}
 .winbtns button:hover{background:#1c2633;color:#fff}.winbtns .wclose:hover{background:#c42b1c;color:#fff}.winbtns .wclose.armed{background:#c42b1c;color:#fff;width:auto;padding:0 10px;font-size:12px}
@@ -633,15 +635,16 @@ dialog.addsel{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 40px)}
 .app>.col:last-child .live-text{font-size:15px;max-height:6em}
 .app>.col:last-child .ph{padding:6px 10px}
 #detList{max-height:124px}
-@media (min-width:1181px){.app>.col:last-child #detList{max-height:none;flex:1 1 0;min-height:60px}}
+@media (min-width:1181px){.app>.col:last-child #detList{max-height:none;flex:1 0 auto;min-height:190px}}
 .app>.col:last-child .live-text{font-size:14px;max-height:4.4em}
 .app>.col:last-child .live-ref{font-size:19px !important;margin:0 !important}
 .app>.col:last-child .tabs button{padding-top:7px;padding-bottom:7px}
 @media (min-width:1181px){
   .app>.col:last-child{position:sticky;top:calc(var(--hdr,52px) + 12px);height:calc(100vh - var(--hdr,52px) - 28px);align-self:start}
   .app>.col:last-child>.panel:first-child{flex:1 1 0;min-height:0;display:flex;flex-direction:column;overflow:hidden}
-  .app>.col:last-child>.panel:first-child .tabpanel:not([hidden]){flex:1;min-height:0}
-  .app>.col:last-child>.panel:first-child .tabpanel .list{flex:1;min-height:44px;max-height:none}
+  /* the Listen and Queue tabs scroll as a whole, so the Detected list always keeps room for a few items */
+  .app>.col:last-child>.panel:first-child .tabpanel:not([hidden]){flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+  .app>.col:last-child>.panel:first-child .tabpanel .list{flex:1 0 auto;min-height:190px;max-height:none;overflow:visible}
   .app>.col:last-child>.panel:last-child{flex:1 1 0;min-height:0;display:flex;flex-direction:column;overflow:hidden}
   .app>.col:last-child>.panel:last-child>.pb{flex:1;min-height:0}
   .app>.col:last-child .relbox{flex:1;min-height:0;display:flex;flex-direction:column}
@@ -880,7 +883,15 @@ Finish what God started in you</textarea></div>
       <div class="sub">Find lyrics online</div>
       <div class="line"><input class="inp grow" id="lyOnQ" placeholder="Song title (and singer, if you know it)" aria-label="Search lyrics online"><button class="btn sm" id="lyOnGo" type="button">Search online</button></div>
       <div class="list" id="lyOnList"></div>
-      <div class="hint">Searches LRCLIB, a free online lyrics library (needs internet). Press Save and the song is kept on this computer, so it works offline next time. Showing song lyrics in church usually needs a licence such as CCLI.</div>
+      <div class="line"><button class="btn sm" id="lyHeard" type="button" title="Search for the song being sung, using the words the listener heard">🎤 Find the song being sung</button></div>
+      <details class="lyurl"><summary>Your own lyrics search address</summary>
+        <div class="line"><input class="inp grow" id="lyUrl" placeholder="https://your-site.com/search?q={song}" aria-label="Lyrics search address" spellcheck="false"><button class="btn sm" id="lyUrlTest" type="button">Test</button></div>
+        <div class="hint">Put <b>{song}</b> where the song name or sung words go. A site that answers with JSON (title, artist, lyrics) shows its results here; an ordinary web page opens in a window so you can copy the lyrics in. Your address is searched first, then LRCLIB.</div>
+      </details>
+      <div class="sub">While listening</div>
+      <label class="check"><input type="checkbox" id="lySuggest" checked> Suggest the saved song being sung (asks “Is this…?”)</label>
+      <label class="check"><input type="checkbox" id="lyFollow" checked> Follow the singer: move to the line being sung while lyrics are on screen</label>
+      <div class="hint">Searches LRCLIB, a free online lyrics library (needs internet), and your own address if you set one. Press Save and the song is kept on this computer, so it works offline next time. Showing song lyrics in church usually needs a licence such as CCLI. Listening to singing works best when the listener hears the worship leader's microphone rather than the room.</div>
       <div id="lyEditor" class="editor" hidden>
         <div class="line"><div class="field grow"><span>Song title</span><input id="lyTitle"></div><div class="field grow"><span>Choir / ministers</span><input id="lyBy" placeholder="e.g. TRMWO Mass Choir"></div></div>
         <div class="field"><span>Lyrics. Leave a blank line between verses. A line like [Chorus] or Verse 2 becomes a label.</span><textarea id="lyText" rows="10" spellcheck="false"></textarea></div>
@@ -1374,6 +1385,7 @@ Finish what God started in you</textarea></div>
   <div class="ph">Stream settings</div>
   <div class="pb">
     <div class="banner" id="helperBanner"><span id="helperMsg">Checking for the stream helper…</span></div>
+    <label class="check" title="The helper runs in the background from when the computer starts, so streaming, recording and the app installed from Chrome always work"><input type="checkbox" id="hlpAuto"> Start the helper with the computer</label>
     <div class="dest" data-dest="yt">
       <div class="sdctl"><span class="sdst" data-sdst="yt">Off</span><button class="btn sm" type="button" data-sdbtn="yt">▶ Start</button></div>
       <input type="checkbox" id="dYtOn" aria-label="Stream to YouTube"><b>YouTube Live</b>
@@ -2840,15 +2852,22 @@ function renderAddPane(){
    else if(e.key==="Enter"){if(list[sel])pick(list[sel]);e.preventDefault();}else if(e.key==="Escape"){q.value="";box.hidden=true;q.blur();}e.stopPropagation();});}
 
 /* ---------- lyrics online (LRCLIB), through the built-in helper ---------- */
-async function lyOnline(){
-  const t=$("#lyOnQ").value.trim(),box=$("#lyOnList");if(!t)return;
+async function lyOnline(q){
+  const t=(typeof q==="string"?q:$("#lyOnQ").value).trim(),box=$("#lyOnList");if(!t)return;
   box.innerHTML='<div class="hint">Searching…</div>';
-  let res=null;
-  try{const r=await fetch("/lyrics-search?q="+encodeURIComponent(t),{cache:"no-store"});if(r.ok)res=await r.json();}catch{}
-  if(!res){try{const r=await fetch("https://lrclib.net/api/search?q="+encodeURIComponent(t));if(r.ok)res=(await r.json()).map(x=>({title:x.trackName,artist:x.artistName,album:x.albumName,lyrics:x.plainLyrics||""}));}catch{}}
-  if(!res){box.innerHTML='<div class="hint">Couldn\'t reach the lyrics library. Check the internet connection and try again.</div>';return;}
-  res=res.filter(x=>x.lyrics&&x.lyrics.trim());
-  box.innerHTML=res.length?"":`<div class="hint">No lyrics found for “${t.replace(/[<&]/g,"")}”. Try fewer words, or add the singer's name.</div>`;
+  let res=null,pageEl=null;
+  // your own address first (through the helper, so sites that block browsers still work), then LRCLIB
+  const tpl=($("#lyUrl").value||"").trim();
+  if(tpl){const c=await lyCustom(tpl,t);
+    if(c&&c.page){pageEl=document.createElement("div");pageEl.className="item lyonitem";pageEl.innerHTML='<div class="r">Your lyrics site</div><div class="b"><button class="btn sm primary" type="button">Open the page</button><button class="btn sm" type="button">Paste lyrics…</button></div><div class="t"></div>';
+      pageEl.querySelector(".t").textContent="That address gives a web page, not a list of songs. Open it, copy the lyrics, then press Paste lyrics.";const [o,pz]=pageEl.querySelectorAll("button");o.onclick=()=>window.open(c.page,"trmwo-lyrics","width=900,height=800");pz.onclick=()=>lyPasteNew(t);}
+    else if(Array.isArray(c))res=c;}
+  try{const r=await fetch("/lyrics-search?q="+encodeURIComponent(t),{cache:"no-store"});if(r.ok)res=[...(res||[]),...(await r.json())];}catch{}
+  if(!res||!res.length){try{const r=await fetch("https://lrclib.net/api/search?q="+encodeURIComponent(t));if(r.ok)res=[...(res||[]),...(await r.json()).map(x=>({title:x.trackName,artist:x.artistName,album:x.albumName,lyrics:x.plainLyrics||""}))];}catch{}}
+  if(!res&&!pageEl){box.innerHTML='<div class="hint">Couldn\'t reach the lyrics library. Check the internet connection and try again.</div>';return;}
+  res=(res||[]).filter(x=>x.lyrics&&x.lyrics.trim());
+  box.innerHTML=res.length||pageEl?"":`<div class="hint">No lyrics found for “${t.replace(/[<&]/g,"")}”. Try fewer words, or add the singer's name.</div>`;
+  if(pageEl)box.appendChild(pageEl);
   res.slice(0,12).forEach(x=>{
     const el=document.createElement("div");el.className="item lyonitem";
     el.innerHTML='<div class="r"></div><div class="b"><button class="btn sm" data-a="v">View</button><button class="btn sm primary" data-a="s">Save</button></div><div class="t"></div>';
@@ -2863,6 +2882,19 @@ async function lyOnline(){
     box.appendChild(el);
   });
 }
+async function lyCustom(tpl,q){
+  for(const base of ["",helperHttp()]){try{const r=await fetch(base+"/lyrics-custom?u="+encodeURIComponent(tpl)+"&q="+encodeURIComponent(q),{cache:"no-store",headers:{"x-trmwo":"lyrics"}});if(r.ok)return await r.json();}catch{}}
+  return {page:tpl.replace(/\{(song|q|query)\}/gi,encodeURIComponent(q))};   // no helper: open the page instead
+}
+function lyPasteNew(title){lyEditing=null;$("#lyEditor").hidden=false;$("#lyTitle").value=title||"";$("#lyBy").value="";$("#lyText").value="";$("#lyText").focus();toast("Paste the lyrics, then press Save song.",3000);}
+const lyUrlEl=$("#lyUrl");lyUrlEl.value=store.get("lyUrl","");lyUrlEl.addEventListener("change",()=>{store.set("lyUrl",lyUrlEl.value.trim());});
+$("#lyUrlTest").onclick=async()=>{const tpl=lyUrlEl.value.trim();if(!/^https?:\/\//i.test(tpl)){toast("The address should start with https://",3000);return;}if(!/\{(song|q|query)\}/i.test(tpl)){toast("Put {song} in the address where the song name goes.",3500);return;}
+  store.set("lyUrl",tpl);const c=await lyCustom(tpl,"amazing grace");toast(Array.isArray(c)?`It works: ${c.length} result${c.length===1?"":"s"} for “amazing grace”.`:c&&c.page?"That address gives a web page: it will open in a window so you can copy the lyrics.":"Couldn't reach that address.",5000);};
+$("#lySuggest").checked=store.get("lySuggest",true);$("#lySuggest").onchange=e=>store.set("lySuggest",e.target.checked);
+$("#lyFollow").checked=store.get("lyFollow",true);$("#lyFollow").onchange=e=>store.set("lyFollow",e.target.checked);
+$("#lyHeard").onclick=()=>{const heard=listen.finals.slice(-4).join(" ").trim();if(!heard){toast("Nothing heard yet. Start listening while the song is sung.",3000);return;}
+  const m=songMatch(heard,true);if(m.length){askShow({type:"song",heard,cands:m});toast("Found in your saved songs.",2000);return;}
+  const words=heard.split(/\s+/).slice(-14).join(" ");$("#lyOnQ").value=words;lyOnline(words);};
 $("#lyOnGo").onclick=lyOnline;$("#lyOnQ").addEventListener("keydown",e=>{if(e.key==="Enter")lyOnline();e.stopPropagation();});
 
 
@@ -5084,7 +5116,7 @@ function handleText(text,final){
   const prevTail=listen.finals.length?listen.finals[listen.finals.length-1].split(" ").slice(-6).join(" "):"";
   const refs=detectRefs((final?"":prevTail+" ")+text,{final,last:S.last});
   if(refs.length)onRefs(refs);
-  else if(final){try{askBook((prevTail+" "+text).trim());}catch(e){console.warn(e);}quoteCheck(text,listen.finals.slice(-3).join(" "));}
+  else if(final){try{lyListen(listen.finals.slice(-2).join(" "));}catch(e){console.warn(e);}try{askBook((prevTail+" "+text).trim());}catch(e){console.warn(e);}quoteCheck(text,listen.finals.slice(-3).join(" "));}
 }
 // a verse being quoted without its reference: try the latest sentence, then the last few together
 function quoteCheck(text,wider){
@@ -5095,16 +5127,43 @@ function quoteCheck(text,wider){
   if(q&&!(S.live&&S.live.bi===q.bi&&S.live.c===q.c&&S.live.vs===q.vs)){onRefs([q]);return;}
   if(!q)askNearVerse(last(wider||text,40));
 }
+/* ---------- songs: find the saved song being sung, and follow the singer line by line ---------- */
+let SONGIDX=null,SONGIDX_V="";
+function songIdx(){const v=per()+":"+songs.length+":"+songs.reduce((a,x)=>a+(x.updated||0)%1e6,0);if(SONGIDX&&SONGIDX_V===v)return SONGIDX;
+  SONGIDX=songs.map(x=>({s:x,slides:songSlides(x.lyrics,per()).map((sl,i)=>({i,label:sl.label,line:sl.lines.join(" / "),w:wordsOf(sl.lines.join(" "))}))}));SONGIDX_V=v;return SONGIDX;}
+function slideScore(hw,sw){if(!sw.length||!hw.length)return [0,0];const L=lcs(hw,sw);return [L/Math.max(1,Math.min(hw.length,sw.length)),L];}
+function songMatch(text,loose){
+  const hw=wordsOf(text).slice(-14);if(hw.length<4)return [];
+  const best=[];for(const {s:x,slides} of songIdx()){let b=null;for(const sl of slides){const [sc,L]=slideScore(hw,sl.w);if(L>=(sl.w.length<=5?3:4)&&(!b||sc>b.score))b={id:x.id,title:x.title,slide:sl.i,label:sl.label,line:sl.line,score:sc};}if(b&&b.score>=(loose?.5:.62))best.push(b);}
+  return best.sort((a,b)=>b.score-a.score).slice(0,3);
+}
+function lyListen(text){
+  if(!songs.length)return;
+  // following: lyrics on screen, the singer moves on → the next matching line, preferring the lines just ahead
+  if(LY.song&&OV.ly.on&&$("#lyFollow").checked&&now()-(LY.followAt||0)>1200){
+    const hw=wordsOf(text).slice(-10);if(hw.length>=3){const ix=songIdx().find(x=>x.s.id===LY.song.id);
+      if(ix){let bj=-1,bs=0;for(const sl of ix.slides){const [sc,L]=slideScore(hw,sl.w);if(L<3)continue;const d=sl.i-LY.idx,near=d===1?.12:d>1&&d<=3?.06:d===0?.04:0;if(sc+near>bs){bs=sc+near;bj=sl.i;}}
+        if(bj>=0&&bj!==LY.idx&&bs>=.6){gotoLyric(bj);LY.followAt=now();}}}
+    return;
+  }
+  // not loaded (or not on screen): suggest the saved song
+  if(!$("#lySuggest").checked||askLvl.value==="off"||ASK.cur||now()-ASK.last<4000)return;
+  const m=songMatch(text).filter(x=>!(LY.song&&LY.song.id===x.id&&OV.ly.on));
+  if(m.length&&m[0].score>=(askLvl.value==="often"?.6:askLvl.value==="rarely"?.75:.66))askShow({type:"song",heard:text,cands:m});
+}
 /* ---------- "Did they say…?": when the listener is fairly but not fully sure, it asks; each answer teaches it ---------- */
 const ASK_LO={often:.58,normal:.62,rarely:.68};
 const askLvl=$("#askLvl");askLvl.value=store.get("askLvl","normal");askLvl.onchange=()=>{store.set("askLvl",askLvl.value);if(askLvl.value==="off")askClose();};
 const ASK={cur:null,t:0,no:new Map(store.get("askNo",[])),last:0};
-const askKey=c=>c.type==="book"?"b:"+c.heard:"v:"+c.cands.map(x=>x.bi+":"+x.c+":"+x.vs).join(",");
+const askKey=c=>c.type==="book"?"b:"+c.heard:c.type==="song"?"s:"+c.cands.map(x=>x.id).join(","):"v:"+c.cands.map(x=>x.bi+":"+x.c+":"+x.vs).join(",");
 function askNearVerse(text){
   if(askLvl.value==="off"||!Index.ready||ASK.cur)return;
   if(String(text).split(/\s+/).length<6||now()-ASK.last<4000)return;
   const lo=ASK_LO[askLvl.value]||.62;
-  const c=Index.nearQuotes(text,lo,3).filter(x=>!(S.live&&S.live.bi===x.bi&&S.live.c===x.c&&S.live.vs===x.vs)&&!(S.pend&&S.pend.bi===x.bi&&S.pend.c===x.c&&S.pend.vs===x.vs));
+  // the main Bible and the other offline versions (a preacher may quote the NIV wording, close to the BSB or WEB)
+  let all=Index.nearQuotes(text,lo,3);for(const [code,ix] of XIDX){if(!ix.ready)continue;for(const x of ix.nearQuotes(text,lo,2))all.push({...x,score:x.score-.02,ver:code});}
+  const seen=new Set();all=all.sort((a,b)=>b.score-a.score).filter(x=>{const k=x.bi+":"+x.c+":"+x.vs;if(seen.has(k))return false;seen.add(k);return true;}).slice(0,3);
+  const c=all.filter(x=>!(S.live&&S.live.bi===x.bi&&S.live.c===x.c&&S.live.vs===x.vs)&&!(S.pend&&S.pend.bi===x.bi&&S.pend.c===x.c&&S.pend.vs===x.vs));
   if(!c.length)return;
   askShow({type:"verse",heard:text,cands:c});
 }
@@ -5143,7 +5202,11 @@ function renderAsk(){
   el.innerHTML=`<div class="ah"><b>🤔 Did they say…?</b><span class="aq"></span><button class="btn sm" type="button" data-no title="Not a verse (Alt+N)">✕ No</button></div><div class="arows"></div><div class="abar"><i></i></div>`;
   el.querySelector(".aq").textContent="heard "+heardTxt;
   const rows=el.querySelector(".arows");
+  if(c.type==="song")el.querySelector("b").textContent="🎵 Is this the song?";
   c.cands.forEach((x,i)=>{
+    if(c.type==="song"){const r=document.createElement("button");r.type="button";r.className="arow";r.title=`Yes: load “${x.title}” at this line (Alt+${i+1})`;
+      r.innerHTML=`<kbd>${i+1}</kbd><span class="al"></span><span class="at"></span><span class="ap">${Math.round(x.score*100)}%</span>`;
+      r.querySelector(".al").textContent=x.title+(x.label?" · "+x.label:"");r.querySelector(".at").textContent=x.line;r.onclick=()=>askYes(i);rows.appendChild(r);return;}
     const lab=Bible.label(x.bi,x.c,x.vs,x.ve),tx=cleanVerse(dispText(x.bi,x.c,x.vs)||"");
     const r=document.createElement("button");r.type="button";r.className="arow";r.title=`Yes: put ${lab} on Preview (Alt+${i+1})`;
     r.innerHTML=`<kbd>${i+1}</kbd><span class="al"></span><span class="at"></span><span class="ap">${Math.round(x.score*100)}%</span>`;
@@ -5159,6 +5222,7 @@ function renderAsk(){
 setInterval(()=>{if(!ASK.cur)return;const el=$("#askCard .abar i"),left=1-(now()-ASK.t)/15000;if(ASK.hover){ASK.t=now();}if(el)el.style.transform=`scaleX(${Math.max(0,left).toFixed(3)})`;if(left<=0&&!ASK.hover)askClose();},200);
 function askYes(i){
   const c=ASK.cur;if(!c)return;const x=c.cands[i];if(!x)return;askClose();
+  if(c.type==="song"){loadSong(x.id,{quiet:true});gotoLyric(Math.min(x.slide,LY.slides.length-1));LY.followAt=now();toast(`“${x.title}” is loaded at the line being sung.${OV.ly.on?"":" Press Lyrics (Y) to put it on screen."}`,3500);return;}
   const item={bi:x.bi,c:x.c,vs:x.vs,ve:x.ve,kind:"heard",time:Date.now()};
   detected.unshift(item);detected=detected.slice(0,60);store.set("detected",detected);
   if($("#optPvwVerse").checked)verseToPreview(item);else showRef(item);renderDetected();
@@ -6496,7 +6560,7 @@ $("#keyImport").onclick=()=>$("#keyFile").click();
 $("#keyFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;try{const j=JSON.parse(await f.text()),k=j.keys||j;if(typeof k!=="object")throw new Error("not a keys file");
   const ok={};for(const [id,v] of Object.entries(k))if(KEY_ACTIONS.some(a=>a[0]===id)&&Array.isArray(v))ok[id]=v.filter(x=>typeof x==="string").slice(0,2);KEYMAP=ok;keySave();toast("Keys imported.",2500);}catch(err){toast("Import failed: "+err.message,4000);}};
 keyBuild();
-window.TRMWO_DEBUG={get audio(){return audio;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
+window.TRMWO_DEBUG={get audio(){return audio;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
 
 
 /* ---------- templates ---------- */
@@ -6885,9 +6949,56 @@ async function checkHelper(){
   try{const ctl=new AbortController();setTimeout(()=>ctl.abort(),2500);
     const r=await fetch(helperHttp()+"/health",{signal:ctl.signal});const j=await r.json();
     msg.innerHTML=(j.desktop?"<b>Streaming is built in.</b> ":"<b>Stream helper is running.</b> ")+(j.live?"A stream is on air.":"Ready to go live.")+(j.hw&&j.hw!=="checking"?` Graphics-card encoding is available (${j.hw}).`:j.hw===""?" No graphics-card encoder found; the browser or processor will encode.":"");ban.style.borderColor="#2fbf7166";}
-  catch{msg.innerHTML="<b>Stream helper not found.</b> Start it on this computer: double-click <b>Start TRMWO (Windows).bat</b>, or run <code>node stream-helper.js</code>. Then open the app at http://localhost:8090.";ban.style.borderColor="";}
+  catch{msg.innerHTML="<b>Stream helper not found.</b> Press <b>Start helper</b> at the top of the app (installed app), or double-click <b>Start TRMWO (Windows).bat</b> / run <code>node stream-helper.js</code>.";ban.style.borderColor="";}
 }
-function openStreamDlg(){$("#dlgStream").showModal();checkHelper();nwUi();}
+/* ---------- the helper: start it with one click when it isn't running, and let it start with the computer ---------- */
+const HLP={up:null,tries:0,asked:false};
+async function helperUp(){for(const base of ["",helperHttp()]){try{const ctl=new AbortController();setTimeout(()=>ctl.abort(),2000);const r=await fetch(base+"/health",{cache:"no-store",signal:ctl.signal});if(r.ok){const j=await r.json();if(j&&j.app==="trmwo")return j;}}catch{}}return null;}
+function helperBar(show){
+  let el=$("#helperBar");
+  if(!show){if(el){el.remove();toast("The helper is running. Streaming and recording are ready.",3000);}return;}
+  if(el)return;
+  el=document.createElement("div");el.id="helperBar";el.className="issuebar helperbar";el.setAttribute("role","alert");
+  el.innerHTML=`<b>⚠ The TRMWO helper isn't running</b> <span>Streaming, recording and saving need it.</span> <button class="btn sm primary" type="button" data-a="start">Start helper</button> <button class="btn sm" type="button" data-a="how">How?</button> <button class="btn sm" type="button" data-a="x" aria-label="Hide">✕</button>`;
+  el.querySelector('[data-a="start"]').onclick=startHelper;
+  el.querySelector('[data-a="how"]').onclick=()=>toast(navigator.platform.startsWith("Mac")?"Open TRMWO Service App from Applications (or run “Start TRMWO (Mac).command” from the browser version). Tip: in the app, Stream settings → “Start the helper with the computer”.":"Open TRMWO Service App from the Start menu, or double-click “Start TRMWO (Windows).bat”. The installer can start the helper with Windows, so this never happens again.",9000);
+  el.querySelector('[data-a="x"]').onclick=()=>el.remove();
+  document.body.appendChild(el);
+}
+function startHelper(){
+  // trmwo:// is registered by the installed app; the browser asks once whether to open it (tick “Always allow”)
+  const f=document.createElement("iframe");f.style.display="none";f.src="trmwo://start";document.body.appendChild(f);setTimeout(()=>f.remove(),3000);
+  toast("Starting the helper… If the browser asks, choose Open (and tick “Always allow”).",5000);HLP.tries=0;
+}
+async function helperWatch(){
+  const j=await helperUp();const up=!!j;
+  if(up!==HLP.up){HLP.up=up;if(up){helperBar(false);if(j.autostart!=null)$("#hlpAuto")&&($("#hlpAuto").checked=!!j.autostart);}else if(location.protocol!=="file:"||store.get("expectHelper",false))helperBar(true);}
+  if(up)store.set("expectHelper",true);
+}
+setTimeout(helperWatch,2500);setInterval(helperWatch,4000);
+/* in a normal browser the app can't approve itself: one button asks for everything it needs, once */
+async function permState(){const o={};for(const n of ["camera","microphone","window-management"]){try{o[n]=(await navigator.permissions.query({name:n})).state;}catch{o[n]="n/a";}}return o;}
+async function askAllPermissions(){
+  const got=[];
+  try{const st=await navigator.mediaDevices.getUserMedia({audio:true,video:true});st.getTracks().forEach(t=>t.stop());got.push("camera and microphone");}catch{try{const st=await navigator.mediaDevices.getUserMedia({audio:true});st.getTracks().forEach(t=>t.stop());got.push("microphone");}catch{}}
+  if("getScreenDetails" in window){try{await findScreens(true);got.push("screens");}catch{}}
+  try{const w=window.open("about:blank","trmwo-poptest","popup,width=10,height=10");if(w){w.close();got.push("pop-ups");}else toast("Pop-ups are blocked: click the icon at the right of the address bar and choose “Always allow pop-ups” for this app.",8000);}catch{}
+  listMics&&listMics();hpList&&hpList();
+  const el=$("#permBar");el&&el.remove();store.set("permAsked",true);
+  if(got.length)toast("Allowed: "+got.join(", ")+".",3500);
+}
+setTimeout(async()=>{
+  if(store.get("permAsked",false))return;
+  const st=await permState(),need=Object.values(st).some(v=>v==="prompt");if(!need)return;
+  try{const h=await (await fetch("/health",{cache:"no-store"})).json();if(h&&h.desktop)return;}catch{}   // the installed app approves these by itself
+  const el=document.createElement("div");el.id="permBar";el.className="issuebar";el.setAttribute("role","alert");
+  el.innerHTML=`<b>One-time setup</b> <span>Let the app use the camera, microphone, all screens and pop-ups (for output windows).</span> <button class="btn sm primary" type="button">Allow all</button> <button class="btn sm" type="button" aria-label="Later">Later</button>`;
+  const [a,l]=el.querySelectorAll("button");a.onclick=askAllPermissions;l.onclick=()=>{el.remove();store.set("permAsked",true);};
+  document.body.appendChild(el);
+},6000);
+async function autostartUi(){const el=$("#hlpAuto");if(!el)return;try{const j=await (await fetch(helperHttp()+"/autostart",{cache:"no-store"})).json();el.checked=!!j.on;el.disabled=!j.supported;}catch{el.disabled=true;}}
+$("#hlpAuto")&&$("#hlpAuto").addEventListener("change",async e=>{try{const j=await (await fetch(helperHttp()+"/autostart?on="+(e.target.checked?1:0),{method:"POST",headers:{"x-trmwo":"autostart"}})).json();e.target.checked=!!j.on;toast(j.on?"The helper will start with the computer, in the background.":"The helper won't start with the computer.",3000);}catch{toast("The helper isn't running, so this can't be changed now.",3000);autostartUi();}});
+function openStreamDlg(){$("#dlgStream").showModal();checkHelper();nwUi();autostartUi();}
 let helperT;$("#relayUrl").addEventListener("input",()=>{clearTimeout(helperT);helperT=setTimeout(checkHelper,500);});
 $("#btnStreamSet").onclick=openStreamDlg;
 $$("[data-reveal]").forEach(b=>b.onclick=()=>{const i=$("#"+b.dataset.reveal);i.type=i.type==="password"?"text":"password";b.textContent=i.type==="password"?"Show":"Hide";});

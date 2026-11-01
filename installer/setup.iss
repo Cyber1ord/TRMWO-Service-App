@@ -2,7 +2,7 @@
 ; Built by build.ps1, which first gathers everything into ..\build\app
 
 #ifndef AppVer
-  #define AppVer "1.19.0"
+  #define AppVer "1.20.0"
 #endif
 #define AppName "TRMWO Service App"
 #define AppExe "TRMWO.exe"
@@ -40,6 +40,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
+Name: "autostart"; Description: "Start the TRMWO helper when Windows starts (streaming, recording and the Chrome-installed app work straight away)"; GroupDescription: "Helper:"
 
 [Files]
 Source: "..\build\app\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -48,6 +49,18 @@ Source: "..\build\app\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs 
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; Parameters: """{app}\stream-helper.js"" --desktop"; WorkingDir: "{app}"; IconFilename: "{app}\icon.ico"; Comment: "Live production, scripture and streaming for services"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Parameters: """{app}\stream-helper.js"" --desktop"; WorkingDir: "{app}"; IconFilename: "{app}\icon.ico"; Comment: "Live production, scripture and streaming for services"; Tasks: desktopicon
 Name: "{autoprograms}\{#AppName} guide"; Filename: "{app}\SETUP GUIDE.txt"
+
+[Registry]
+; start the helper with Windows, in the background (no window); the app can switch this on or off later
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "TRMWO Service App helper"; ValueData: """{app}\{#AppExe}"" ""{app}\stream-helper.js"" --background"; Flags: uninsdeletevalue; Tasks: autostart
+; trmwo:// links: the app installed from Chrome (or any page) can start the helper with one click
+Root: HKCU; Subkey: "Software\Classes\trmwo"; ValueType: string; ValueName: ""; ValueData: "URL:TRMWO Service App"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\trmwo"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\trmwo\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\icon.ico"
+Root: HKCU; Subkey: "Software\Classes\trmwo\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"" ""{app}\stream-helper.js"" --background --url ""%1"""
+
+[UninstallRun]
+Filename: "{sys}\reg.exe"; Parameters: "delete ""HKCU\Software\Microsoft\Windows\CurrentVersion\Run"" /v ""TRMWO Service App helper"" /f"; Flags: runhidden; RunOnceId: "RemoveAutostart"
 
 [Run]
 Filename: "{app}\{#AppExe}"; Parameters: """{app}\stream-helper.js"" --desktop"; WorkingDir: "{app}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent

@@ -27,7 +27,10 @@ const { spawn, execFile } = require("child_process");
 const PORT = +(process.env.PORT || 8090);
 const HOST = process.env.HOST || "127.0.0.1";   // only this computer can connect
 const ROOT = __dirname;
-const DESKTOP = process.argv.includes("--desktop");
+// --background: started with the computer (or by a trmwo:// link): the helper runs without opening a window and stays running
+const BACKGROUND = process.argv.includes("--background");
+const DESKTOP = process.argv.includes("--desktop") || BACKGROUND;
+const URL_ARG = (() => { const i = process.argv.indexOf("--url"); return i > 0 ? String(process.argv[i + 1] || "") : ""; })();
 const os = require("os");
 const DATA_DIR = path.join(
   process.env.LOCALAPPDATA || (process.platform === "darwin" ? path.join(os.homedir(), "Library", "Application Support") : path.join(os.homedir(), ".local", "share")),
@@ -202,16 +205,56 @@ const server = http.createServer((req, res) => {
       done(200, { ok: true }); log("Closing (the operator pressed Close)"); endRun("closed with the app's Close button");
       const wait = Math.max(0, Math.min(5000, +qs.get("wait") || 0));   // time for the closing screen (credits) before the window goes
       setTimeout(() => { try { if (session && !session.ended) stopSession(session); } catch {} for (const r of activeRecs) { try { stopRecording(r); } catch {} }
-        setTimeout(() => { if (appBrowser && !browserGone) { try { appBrowser.kill(); } catch {} } setTimeout(() => process.exit(0), 400); }, activeRecs.size || session ? 4000 : 200); }, 100 + wait);
+        setTimeout(() => { if (appBrowser && !browserGone) { try { appBrowser.kill(); } catch {} }
+          if (BACKGROUND || startWithComputer()) { log("The window is closed; the helper keeps running in the background (it starts with the computer)"); thisRun.state = "running"; saveRun(); return; }
+          setTimeout(() => process.exit(0), 400); }, activeRecs.size || session ? 4000 : 200); }, 100 + wait);
       return;
     }
     if (!DESKTOP || !appBrowser) return done(200, { ok: false, reason: "not-desktop" });
     winAction(act, appBrowser.pid).then(ok => done(200, { ok }));
     return;
   }
+  // a second start (the app's icon) asks the running helper to open the window, so it is watched for crashes too
+  if (p === "/open-window" && req.method === "POST" && req.headers["x-trmwo"] === "open") {
+    const open = cdp && cdp.ok && cdp.pages.size > 0;
+    if (!open && DESKTOP) { browserGone = false; openAppWindow(`http://localhost:${PORT}/`); }
+    res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify({ ok: true, already: !!open }));
+  }
+  if (p === "/autostart") {
+    const send = j => { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }); res.end(JSON.stringify(j)); };
+    if (req.method === "POST" && req.headers["x-trmwo"] === "autostart") { const on = new URL(req.url, "http://x").searchParams.get("on") === "1"; setStartWithComputer(on).then(ok => send({ ok, on: startWithComputer(), supported: autostartSupported() })); return; }
+    return send({ on: startWithComputer(), supported: autostartSupported(), background: BACKGROUND });
+  }
   if (p === "/net") { netTotals().then(t => { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" }); res.end(JSON.stringify({ ...t, at: Date.now() })); }); return; }
-  if (p === "/health") { res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ ok: true, app: "trmwo", root: ROOT, version: APP_VERSION, activated: ACTIVATED, machine: MACHINE_ID, ips: lanIps().map(x => x.address || x).slice(0, 3), speech: fs.existsSync(path.join(ROOT, "speech", "model-en.tar.gz")), ffmpeg: FFMPEG, live: !!session, desktop: DESKTOP, aliveAgo: lastAlive ? Date.now() - lastAlive : null, hw: hwEncoder === undefined ? "checking" : hwEncoder ? HW_NAMES[hwEncoder] : "", issues: issueReport(), watch: !!(cdp && cdp.ok) })); }
+  if (p === "/health") { res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ ok: true, app: "trmwo", root: ROOT, version: APP_VERSION, activated: ACTIVATED, machine: MACHINE_ID, ips: lanIps().map(x => x.address || x).slice(0, 3), speech: fs.existsSync(path.join(ROOT, "speech", "model-en.tar.gz")), ffmpeg: FFMPEG, live: !!session, desktop: DESKTOP, aliveAgo: lastAlive ? Date.now() - lastAlive : null, hw: hwEncoder === undefined ? "checking" : hwEncoder ? HW_NAMES[hwEncoder] : "", issues: issueReport(), watch: !!(cdp && cdp.ok), background: BACKGROUND, autostart: startWithComputer() })); }
   // lyrics search for the Lyrics panel (LRCLIB, a free online lyrics library); done here so the browser isn't blocked
+  // the operator's own lyrics search address: JSON answers become results; a web page is opened for copying instead
+  if (p === "/lyrics-custom") {
+    const send = (code, j) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*", "access-control-allow-headers": "x-trmwo" }); res.end(JSON.stringify(j)); };
+    if (req.method === "OPTIONS") return send(204, {});
+    if (req.headers["x-trmwo"] !== "lyrics") return send(403, { error: "forbidden" });
+    const qs = new URL(req.url, "http://x").searchParams, tpl = String(qs.get("u") || ""), q = String(qs.get("q") || "").slice(0, 200);
+    if (!/^https?:\/\//i.test(tpl)) return send(400, { error: "address" });
+    const url = tpl.replace(/\{(song|q|query)\}/gi, encodeURIComponent(q));
+    const get = (u, hops) => new Promise(r => {
+      let mod; try { mod = new URL(u).protocol === "http:" ? http : https; } catch { return r(null); }
+      const g = mod.get(u, { headers: { "user-agent": "TRMWO Service App (church presentation software)", accept: "application/json, text/html;q=0.8, */*;q=0.5" }, timeout: 12000 }, rs => {
+        if (rs.statusCode >= 300 && rs.statusCode < 400 && rs.headers.location && hops < 3) { rs.resume(); return r(get(new URL(rs.headers.location, u).href, hops + 1)); }
+        let d = ""; rs.setEncoding("utf8"); rs.on("data", c => { d += c; if (d.length > 3e6) rs.destroy(); }); rs.on("end", () => r({ code: rs.statusCode, type: String(rs.headers["content-type"] || ""), body: d }));
+      });
+      g.on("timeout", () => g.destroy(new Error("timeout"))); g.on("error", () => r(null));
+    });
+    get(url, 0).then(r => {
+      if (!r) return send(502, { error: "unreachable" });
+      let j = null; if (/json/i.test(r.type) || /^\s*[\[{]/.test(r.body)) { try { j = JSON.parse(r.body); } catch {} }
+      if (!j) return send(200, { page: url });
+      const pick = o => { if (Array.isArray(o)) return o; if (o && typeof o === "object") { for (const k of ["results", "data", "items", "songs", "hits", "tracks", "result"]) { const v = pick(o[k]); if (v) return v; } if (o.lyrics || o.plainLyrics || o.text) return [o]; } return null; };
+      const str = v => typeof v === "string" ? v : v && typeof v === "object" ? (v.name || v.title || "") : "";
+      const list = (pick(j) || []).slice(0, 30).map(x => ({ title: str(x.title || x.trackName || x.name || x.songTitle || x.song), artist: str(x.artist || x.artistName || x.singer || x.author || x.by), album: str(x.album || x.albumName), lyrics: String(x.lyrics || x.plainLyrics || x.text || x.body || x.content || "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "") })).filter(x => x.lyrics.trim() || x.title);
+      send(200, list);
+    });
+    return;
+  }
   if (p === "/lyrics-search") {
     const q = String(new URL(req.url, "http://x").searchParams.get("q") || "").slice(0, 200).trim();
     if (!q) { res.writeHead(400); return res.end("[]"); }
@@ -972,9 +1015,11 @@ function openAppWindow(url, opt = {}) {
   }
   const profile = path.join(DATA_DIR, "Browser");
   try { fs.mkdirSync(profile, { recursive: true }); } catch {}
+  grantPermissions(profile);
   const args = [`--app=${url}`, `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check",
     "--start-maximized", "--autoplay-policy=no-user-gesture-required", "--hide-crash-restore-bubble", "--disable-translate", "--overscroll-history-navigation=0",
     // keep the app running at full speed when an output window covers it, it is behind another window or minimised
+    "--disable-popup-blocking",   // output windows and "All screens" open without the pop-up prompt
     "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding", "--disable-background-timer-throttling", "--disable-background-media-suspend",
     "--disable-features=msEdgeSidebarV2,msUndersideButton,Translate,msEdgeTranslate,msShoppingExp,msEdgeShoppingUI,HardwareMediaKeyHandling,CalculateNativeWinOcclusion,IntensiveWakeUpThrottling"];
   if (process.env.TRMWO_BROWSER_ARGS) args.push(...process.env.TRMWO_BROWSER_ARGS.split(" ").filter(Boolean));
@@ -986,6 +1031,60 @@ function openAppWindow(url, opt = {}) {
   b.on("error", e => { log("Couldn't open the app window: " + e.message); browserGone = true; });
   b.on("exit", (code, sig) => { browserGone = true; log("App window closed" + (code ? " (browser exit code " + code + ")" : sig ? " (" + sig + ")" : "")); });
   if (watch) { try { cdp = cdpStart(b); } catch (e) { log("Window watch not available: " + e.message); cdp = null; } }
+}
+/* ---------------- permissions, approved in the app's own browser profile ----------------
+   The app window uses a private profile, so the app itself can approve what it needs for its own page (and nothing else):
+   camera, microphone, all screens, pop-ups for output windows, saving files, sound playing by itself. */
+function grantPermissions(profile) {
+  try {
+    const dir = path.join(profile, "Default"), file = path.join(dir, "Preferences");
+    fs.mkdirSync(dir, { recursive: true });
+    let pref = {}; try { pref = JSON.parse(fs.readFileSync(file, "utf8")); } catch {}
+    const ex = (((pref.profile = pref.profile || {}).content_settings = pref.profile.content_settings || {}).exceptions = pref.profile.content_settings.exceptions || {});
+    const origins = [`http://localhost:${PORT},*`, `http://127.0.0.1:${PORT},*`], now = String(Date.now() * 1000 + 11644473600000000);
+    const kinds = ["media_stream_camera", "media_stream_mic", "window_placement", "window_management", "popups", "automatic_downloads", "sound", "clipboard", "local_fonts", "file_system_write_guard", "file_system_read_guard", "notifications", "background_sync", "idle_detection"];
+    let changed = false;
+    for (const k of kinds) { const m = ex[k] = ex[k] || {}; for (const o of origins) if (!m[o] || m[o].setting !== 1) { m[o] = { last_modified: now, setting: 1 }; changed = true; } }
+    if (changed) { fs.writeFileSync(file, JSON.stringify(pref)); log("Approved camera, microphone, screens and pop-ups for the app window"); }
+  } catch (e) { log("Couldn't pre-approve permissions: " + e.message); }
+}
+/* ---------------- start with the computer ---------------- */
+const RUN_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run", RUN_NAME = "TRMWO Service App helper";
+const LAUNCH_AGENT = () => path.join(os.homedir(), "Library", "LaunchAgents", "org.trmwo.serviceapp.helper.plist");
+const LINUX_AUTOSTART = () => path.join(os.homedir(), ".config", "autostart", "trmwo-helper.desktop");
+const startCmd = () => [process.execPath, path.join(ROOT, "stream-helper.js"), "--background"];
+const autostartSupported = () => ["win32", "darwin", "linux"].includes(process.platform);
+let autoCache = null;
+function startWithComputer() {
+  if (autoCache !== null) return autoCache;
+  try {
+    if (process.platform === "win32") { const r = require("child_process").spawnSync("reg", ["query", RUN_KEY, "/v", RUN_NAME], { ...NOWIN, encoding: "utf8" }); autoCache = r.status === 0; }
+    else if (process.platform === "darwin") autoCache = fs.existsSync(LAUNCH_AGENT());
+    else autoCache = fs.existsSync(LINUX_AUTOSTART());
+  } catch { autoCache = false; }
+  return autoCache;
+}
+function setStartWithComputer(on) {
+  return new Promise(resolve => {
+    autoCache = null;
+    const [exe, script, flag] = startCmd(), fin = ok => { autoCache = null; log((on ? "Start with the computer: on" : "Start with the computer: off") + (ok ? "" : " (failed)")); resolve(ok); };
+    try {
+      if (process.platform === "win32") {
+        const args = on ? ["add", RUN_KEY, "/v", RUN_NAME, "/t", "REG_SZ", "/d", `"${exe}" "${script}" ${flag}`, "/f"] : ["delete", RUN_KEY, "/v", RUN_NAME, "/f"];
+        execFile("reg", args, { ...NOWIN }, e => fin(!e || !on));
+      } else if (process.platform === "darwin") {
+        if (on) { fs.mkdirSync(path.dirname(LAUNCH_AGENT()), { recursive: true });
+          const x = v => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+          fs.writeFileSync(LAUNCH_AGENT(), `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict><key>Label</key><string>org.trmwo.serviceapp.helper</string><key>ProgramArguments</key><array><string>${x(exe)}</string><string>${x(script)}</string><string>${flag}</string></array><key>RunAtLoad</key><true/><key>WorkingDirectory</key><string>${x(ROOT)}</string></dict></plist>\n`); }
+        else { try { fs.unlinkSync(LAUNCH_AGENT()); } catch {} }
+        fin(true);
+      } else {
+        if (on) { fs.mkdirSync(path.dirname(LINUX_AUTOSTART()), { recursive: true }); fs.writeFileSync(LINUX_AUTOSTART(), `[Desktop Entry]\nType=Application\nName=TRMWO Service App helper\nExec="${exe}" "${script}" ${flag}\nX-GNOME-Autostart-enabled=true\n`); }
+        else { try { fs.unlinkSync(LINUX_AUTOSTART()); } catch {} }
+        fin(true);
+      }
+    } catch (e) { fin(false); }
+  });
 }
 /* ---------------- watching the app window (Chrome DevTools protocol over the pipe) ---------------- */
 let cdp = null, lastRecover = 0;
@@ -1054,7 +1153,9 @@ let appBrowser = null;
 function watchForExit() {
   setInterval(() => {
     const t = Date.now(), busy = !!(session && !session.ended) || activeRecs.size > 0, silent = lastAlive ? t - lastAlive : 0;
-    const quit = why => { log("Closing: " + why); endRun(why); if (appBrowser && !browserGone) { try { appBrowser.kill(); } catch {} } setTimeout(() => process.exit(0), 300); };
+    const quit = why => { if (BACKGROUND || startWithComputer()) { if (!quit.said) { log("The app window is closed (" + why + "); the helper keeps running in the background"); quit.said = true; } return; }
+      log("Closing: " + why); endRun(why); if (appBrowser && !browserGone) { try { appBrowser.kill(); } catch {} } setTimeout(() => process.exit(0), 300); };
+    if (cdp && cdp.ok && cdp.pages.size) quit.said = false;
     if (cdp && cdp.ok) {
       // the browser tells us exactly whether the app window is open
       if (cdp.seen && cdp.pages.size === 0) { if (!busy) quit("the app window was closed"); return; }
@@ -1086,8 +1187,12 @@ server.on("error", async e => {
         if (ok) { log("Took over from the copy in " + h.root); setTimeout(() => server.listen(PORT, HOST), 1200); return; }
       }
       if (h && h.ok) {
-        if (h.aliveAgo != null && h.aliveAgo < 12000) alertBox("TRMWO Service App is already open. Look for its window on the taskbar.");
-        else openAppWindow(`http://localhost:${PORT}/`, { watch: false });
+        if (BACKGROUND) { process.exit(0); return; }      // started with the computer or by a link while it already runs: nothing to do
+        if (h.aliveAgo != null && h.aliveAgo < 12000 && !h.background) alertBox("TRMWO Service App is already open. Look for its window on the taskbar.");
+        else {
+          const asked = await new Promise(r => { const q = http.request({ host: "127.0.0.1", port: PORT, path: "/open-window", method: "POST", headers: { "x-trmwo": "open" }, timeout: 3000 }, rs => { rs.resume(); r(rs.statusCode === 200); }); q.on("error", () => r(false)); q.on("timeout", () => { q.destroy(); r(false); }); q.end(); });
+          if (!asked) openAppWindow(`http://localhost:${PORT}/`, { watch: false });
+        }
         setTimeout(() => process.exit(0), 1500); return;
       }
       alertBox(`Another program is using port ${PORT}, which TRMWO Service App needs. Close that program, or restart the computer, then try again.`);
@@ -1100,8 +1205,8 @@ server.on("error", async e => {
 });
 server.listen(PORT, HOST, () => {
   if (DESKTOP) {
-    log(`TRMWO Service App started (${process.platform}), serving ${ROOT} on http://localhost:${PORT}, ffmpeg: ${FFMPEG}`);
-    openAppWindow(`http://localhost:${PORT}/`);
+    log(`TRMWO Service App started (${process.platform}${BACKGROUND ? ", in the background" : ""}), serving ${ROOT} on http://localhost:${PORT}, ffmpeg: ${FFMPEG}`);
+    if (!BACKGROUND || /trmwo:\/\/(open|app)/i.test(URL_ARG)) openAppWindow(`http://localhost:${PORT}/`);
     watchForExit();
     detectHw().then(n => log(n ? `Video encoding: ${HW_NAMES[n]}` : "Video encoding: browser pass-through or processor (no graphics-card encoder found)"));
     return;
