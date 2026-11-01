@@ -1020,6 +1020,8 @@ function openAppWindow(url, opt = {}) {
     "--start-maximized", "--autoplay-policy=no-user-gesture-required", "--hide-crash-restore-bubble", "--disable-translate", "--overscroll-history-navigation=0",
     // keep the app running at full speed when an output window covers it, it is behind another window or minimised
     "--disable-popup-blocking",   // output windows and "All screens" open without the pop-up prompt
+    // draw on the graphics card, and on a laptop with two graphics chips use the stronger one
+    "--force_high_performance_gpu", "--enable-gpu-rasterization", "--enable-zero-copy",
     "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding", "--disable-background-timer-throttling", "--disable-background-media-suspend",
     "--disable-features=msEdgeSidebarV2,msUndersideButton,Translate,msEdgeTranslate,msShoppingExp,msEdgeShoppingUI,HardwareMediaKeyHandling,CalculateNativeWinOcclusion,IntensiveWakeUpThrottling"];
   if (process.env.TRMWO_BROWSER_ARGS) args.push(...process.env.TRMWO_BROWSER_ARGS.split(" ").filter(Boolean));

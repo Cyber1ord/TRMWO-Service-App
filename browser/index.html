@@ -354,6 +354,7 @@ svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 .sysr .b{grid-column:1/-1;height:6px;background:#0b0f15;border-radius:3px;overflow:hidden}.sysr .b i{display:block;height:100%;width:0;background:#2fbf71;transition:width .4s}
 .sysr.warn .b i{background:var(--gold)}.sysr.bad .b i{background:#e5484d}
 .sysr .n{grid-column:1/-1;font-size:12px;color:var(--muted)}
+.gpuinfo{font-size:12px;color:#7fe486;margin:2px 0 6px}.gpuinfo.bad{color:#ff8a8a;font-weight:600}
 .trlist{height:min(52vh,520px);overflow:auto;background:#0b0f15;border:1px solid var(--line-2);border-radius:8px;padding:6px 8px;margin:8px 0}
 .trl{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px;padding:3px 2px;border-bottom:1px solid #ffffff08;font-size:13.5px;line-height:1.45}
 .trl .tm{font:500 11.5px var(--mono,monospace);color:var(--muted);padding-top:2px;white-space:nowrap}
@@ -1002,6 +1003,8 @@ Finish what God started in you</textarea></div>
   <section data-drawer="outputs" hidden>
     <div class="pb">
       <div class="banner" id="scrBanner"><span id="scrMsg">Choose which connected screen each output goes to.</span></div>
+      <label class="check" title="Each output window gets the picture straight from the graphics card (no video stream in between): lighter on the computer, no delay. Untick only if an output stays black."><input type="checkbox" id="outDirect" checked> Send outputs straight from the graphics card (recommended)</label>
+      <div class="gpuinfo" id="gpuInfo"></div>
       <div class="line"><button class="btn sm" id="scrFind"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="4" width="13" height="9" rx="1.5"/><rect x="9.5" y="9" width="13" height="9" rx="1.5"/><path d="M5 17h5M16 21h3"/></svg> Find connected screens</button><span class="hint" id="scrCount"></span></div>
       <div class="outrow"><div><b>Program</b><span class="hint">The mixed show with overlays</span></div><select class="inp" id="outScrProgram" aria-label="Screen for program"></select><button class="btn primary sm" id="btnOutProgram">Open</button><span class="ost" id="ostProgram"></span><div class="outcfg" data-out="program"></div></div>
       <div class="outrow"><div><b>Projector</b><span class="hint">Verses, lyrics, points for the church</span></div><select class="inp" id="outScrProjector" aria-label="Screen for projector"></select><button class="btn primary sm" id="btnOutProjector">Open</button><span class="ost" id="ostProjector"></span><div class="outcfg" data-out="projector"></div></div>
@@ -4405,7 +4408,7 @@ function render(){
   tmTick();if(frame%5===0)tmRender();
   const stgShown=!$("#drawer").hidden&&drawerKey==="timer";
   if(frame%2===0&&((outWin.stage&&!outWin.stage.closed)||stgShown)){drawStage();if(stgShown)drawStagePreview();}
-  drawOutScales();      // a countdown needs no more than 15 fps
+  drawOutScales();drawDirectOutputs();      // a countdown needs no more than 15 fps
   // input thumbnails: moving pictures about 15 times a second, still ones 5 times; folded or hidden tiles are skipped
   {const live=frame%2===0,still=frame%6===0;if(live||still)inputs.forEach(i=>{const th=i.thumb;if(!th||!th.isConnected||!th.offsetParent)return;
     const moving=!!i.el||i.type==="multi"||i.type==="scripture"||i.type==="pattern";if(!(moving?live:still))return;
@@ -4450,6 +4453,7 @@ function sysRows(){
     if(j.disk){const kb=(streamKbps?streamKbps():6000)+(+$("#streamAk")?.value||160),left=j.disk.free*8/1000/kb;
       rows.push({k:"Recording space",v:gb(j.disk.free)+" free",bar:100*(1-j.disk.free/j.disk.total),c:left<1200?"bad":left<3600?"warn":"ok",note:`About ${hm(left)} of recording left at the current quality`});}
   }
+  {const g=gpuInfo();rows.push({k:"Graphics card drawing the app",v:g.soft?"OFF (software)":"On",bar:null,c:g.soft?"bad":"ok",note:g.soft?"Turn on graphics acceleration in Edge or Chrome settings (System), then restart the app.":g.name});}
   rows.push({k:"Picture: frames per second",v:`${PERF.fps||0} of ${tgt}`,bar:100*(PERF.fps||0)/tgt,c:(PERF.fps||0)<tgt*.6?"bad":(PERF.fps||0)<tgt*.88?"warn":"ok",note:drops?`${Math.round(drops)} frames dropped in the last minute`:"No dropped frames in the last minute"});
   rows.push({k:"Render time per frame",v:(PERF.avg||0).toFixed(1)+" ms",bar:100*(PERF.avg||0)/(1000/tgt),c:lvl(100*(PERF.avg||0)/(1000/tgt),60,90),note:`A frame has ${(1000/tgt).toFixed(0)} ms at ${tgt} fps`});
   if(performance.memory)rows.push({k:"App memory (browser)",v:gb(performance.memory.usedJSHeapSize),bar:100*performance.memory.usedJSHeapSize/performance.memory.jsHeapSizeLimit,c:"",note:""});
@@ -4589,6 +4593,41 @@ function outSource(kind){
   let sc=outScale[kind];if(!sc){const cv=document.createElement("canvas");outHold.appendChild(cv);sc=outScale[kind]={canvas:cv,ctx:cv.getContext("2d",{alpha:false})};}
   sc.canvas.width=w;sc.canvas.height=h;sc.src=src;return sc.canvas;
 }
+/* which graphics card draws the app; a software renderer means acceleration is off and everything lands on the processor */
+let GPU=null;
+function gpuInfo(){if(GPU)return GPU;try{const c=document.createElement("canvas"),gl=c.getContext("webgl2")||c.getContext("webgl");if(!gl)return GPU={name:"No graphics acceleration",soft:true};
+  const ext=gl.getExtension("WEBGL_debug_renderer_info"),raw=String(ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER));
+  const m=raw.match(/^ANGLE \((.*)\)$/),parts=m?m[1].split(/,\s*/):[raw];
+  const name=(parts[1]||parts[0]).replace(/\s*(Direct3D|D3D)\S*.*$/i,"").replace(/\s*\(0x[0-9a-f]+\)/gi,"").replace(/\s*vs_\d_\d.*$/i,"").trim()||raw;
+  GPU={name,soft:/swiftshader|llvmpipe|softpipe|basic render|software/i.test(raw)};gl.getExtension("WEBGL_lose_context")?.loseContext();}catch{GPU={name:"Unknown",soft:false};}return GPU;}
+function gpuUi(){const g=gpuInfo(),el=$("#gpuInfo");if(!el)return;el.className="gpuinfo"+(g.soft?" bad":"");el.textContent=g.soft?`⚠ Graphics acceleration is OFF (${g.name}). Everything is drawn by the processor, so videos and outputs will be slow. In Edge: Settings → System and performance → turn on “Use graphics acceleration when available”, then restart the app.`:`Drawing on the graphics card: ${g.name}`;}
+setTimeout(()=>{gpuUi();const g=gpuInfo();if(g.soft&&!store.get("gpuWarned",false)){toast("⚠ Graphics acceleration is off in this browser, so the app runs on the processor. See Outputs or the System monitor for how to turn it on.",9000);store.set("gpuWarned",true);}},5000);
+/* ---------- direct output: the picture is copied graphics card to graphics card into each output window's own canvas,
+   instead of going through a video stream (which reads every frame back to the processor). Lower load, no delay, no dropped frames. ---------- */
+const DIRECT=new Set();   // {w,kind,ctx,last}
+const outDirectOn=()=>store.get("outDirect",true);
+function outConnect(w,kind){
+  for(const d of DIRECT)if(d.w===w)DIRECT.delete(d);
+  const v=w.document.getElementById("v"),cv=w.document.getElementById("c");
+  if(outDirectOn()&&cv&&cv.getContext){
+    try{v.pause();v.srcObject=null;v.hidden=true;}catch{}cv.hidden=false;
+    const ctx=cv.getContext("2d",{alpha:false});
+    if(ctx){DIRECT.add({w,kind,cv,ctx,last:0});return;}
+  }
+  cv&&(cv.hidden=true);v.hidden=false;v.srcObject=outStream(kind);v.play().catch(()=>{});
+}
+function drawDirectOutputs(){
+  if(!DIRECT.size)return;const t=performance.now();
+  for(const d of DIRECT){
+    if(!d.w||d.w.closed){DIRECT.delete(d);continue;}
+    const c=ocfg(d.kind);if(t-d.last<1000/c.fps-3)continue;d.last=t;
+    const src=OUTS[d.kind].canvas();if(!src||!src.width)continue;
+    const [w,h]=c.size==="src"?[src.width,src.height]:c.size.split("x").map(Number);
+    if(d.cv.width!==w||d.cv.height!==h){d.cv.width=w;d.cv.height=h;}
+    try{d.ctx.drawImage(src,0,0,w,h);}catch(e){DIRECT.delete(d);try{outConnect(d.w,d.kind);}catch{}}
+  }
+}
+$("#outDirect").checked=outDirectOn();$("#outDirect").onchange=e=>{store.set("outDirect",e.target.checked);for(const k of Object.keys(OUTS))if(outWin[k]&&!outWin[k].closed)outConnect(outWin[k],k);ALLW.forEach(w=>{if(w&&!w.closed)outConnect(w,"program");});};
 // called from the render loop: copy the app's picture into any resized outputs
 function drawOutScales(){for(const [k,sc] of Object.entries(outScale)){if(outWin[k]&&!outWin[k].closed)sc.ctx.drawImage(sc.src,0,0,sc.canvas.width,sc.canvas.height);}}
 function outStream(kind){
@@ -4608,7 +4647,7 @@ function renderOutCfg(){
 // change the settings of an open output without closing it
 function outApply(kind){
   const w=outWin[kind];if(!w||w.closed)return;
-  try{const v=w.document.getElementById("v");v.style.objectFit=ocfg(kind).fit;v.srcObject=outStream(kind);v.play().catch(()=>{});}catch(e){console.warn(e);}
+  try{const fit=ocfg(kind).fit;w.document.getElementById("v").style.objectFit=fit;w.document.getElementById("c").style.objectFit=fit;outConnect(w,kind);}catch(e){console.warn(e);}
   toast(`${OUTS[kind].name} output updated.`,1500);
 }
 function openOutput(kind){
@@ -4630,7 +4669,7 @@ function outWindow(kind,scr,name){
   try{if(scr){w.moveTo(scr.availLeft,scr.availTop);w.resizeTo(scr.availWidth,scr.availHeight);}}catch{}
   const c=ocfg(kind),T=scr?{l:scr.left,t:scr.top,w:scr.width,h:scr.height}:null;
   w.document.open();
-  w.document.write(`<!doctype html><title>${o.name} · TRMWO</title><style>html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none}video{width:100%;height:100%;object-fit:${c.fit};display:block}.h{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);color:#fff;background:#000c;border:1px solid #fff4;font:600 20px system-ui;padding:14px 22px;border-radius:10px;cursor:pointer;transition:opacity .5s;text-align:center}.h small{display:block;font-weight:400;font-size:14px;opacity:.75;margin-top:4px}</style><video id="v" autoplay muted playsinline></video><div class="h" id="h">Click to fill this screen<small>${o.name}</small></div><script>
+  w.document.write(`<!doctype html><title>${o.name} · TRMWO</title><style>html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none}video,canvas{width:100%;height:100%;object-fit:${c.fit};display:block}canvas{position:fixed;inset:0}.h{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);color:#fff;background:#000c;border:1px solid #fff4;font:600 20px system-ui;padding:14px 22px;border-radius:10px;cursor:pointer;transition:opacity .5s;text-align:center}.h small{display:block;font-weight:400;font-size:14px;opacity:.75;margin-top:4px}</style><video id="v" autoplay muted playsinline></video><canvas id="c" width="16" height="9" hidden></canvas><div class="h" id="h">Click to fill this screen<small>${o.name}</small></div><script>
 const h=document.getElementById("h"),T=${JSON.stringify(T)};
 // full screen on the screen chosen in Outputs, even if the window opened somewhere else
 async function fs(){if(document.fullscreenElement)return;let opt={};
@@ -4642,7 +4681,7 @@ document.addEventListener("fullscreenchange",()=>{h.style.opacity=document.fulls
 setTimeout(()=>{if(document.fullscreenElement)h.style.opacity=0;},100);
 <\/script>`);
   w.document.close();
-  const v=w.document.getElementById("v");v.srcObject=outStream(kind);v.play().catch(()=>{});
+  outConnect(w,kind);
   // some systems open the window on the main screen: move it again once it exists
   if(scr)setTimeout(()=>{try{if(Math.abs(w.screenX-scr.availLeft)>40||Math.abs(w.screenY-scr.availTop)>40){w.moveTo(scr.availLeft,scr.availTop);w.resizeTo(scr.availWidth,scr.availHeight);}}catch{}},400);
   return w;
