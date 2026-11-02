@@ -1,6 +1,7 @@
 #!/bin/bash
 # Builds whisper.cpp's small speech-to-text server (whisper-server) for the Mac: the offline "Whisper" listening engine.
 # Apple-chip Macs use the graphics chip (Metal); Intel Macs use the processor (AVX2, any Mac from about 2014).
+# BLAS (Accelerate) is off: ggml uses its new interface, which only exists on macOS 13.3+, and this must run on macOS 11+.
 # Usage: build-whisper-mac.sh <x64|arm64> <output folder> <cache folder>
 set -euo pipefail
 ARCH="$1"; OUT="$2"; CACHE="$3"
@@ -13,7 +14,7 @@ if [ -s "$SRC" ] || { curl -fL --retry 3 --connect-timeout 20 -o "$SRC.part" "ht
   tar -xzf "$SRC" -C "$W" --strip-components=1
 else rm -rf "$W"; git clone -q --depth 1 --branch "v$VER" https://github.com/ggml-org/whisper.cpp "$W"; fi
 command -v cmake >/dev/null || brew install cmake >/dev/null
-OPTS=(-DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=ON -DWHISPER_SDL2=OFF -DWHISPER_CURL=OFF
+OPTS=(-DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_BLAS=OFF -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=ON -DWHISPER_SDL2=OFF -DWHISPER_CURL=OFF
       -DGGML_NATIVE=OFF -DCMAKE_OSX_ARCHITECTURES="$A" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0)
 if [ "$A" = "arm64" ]; then OPTS+=(-DGGML_METAL=ON -DGGML_METAL_EMBED_LIBRARY=ON)
 else OPTS+=(-DGGML_METAL=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON); fi
