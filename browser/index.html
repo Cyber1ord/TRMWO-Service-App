@@ -61,11 +61,30 @@ button{cursor:pointer}
 .pb{padding:10px 12px;display:flex;flex-direction:column;gap:10px}
 
 /* monitors */
-.monitors{display:grid;grid-template-columns:minmax(0,1fr) 84px minmax(0,1fr);gap:10px 10px;align-items:stretch}
+.monitors{display:grid;grid-template-columns:minmax(0,1fr) 232px minmax(0,1fr);gap:10px 10px;align-items:stretch}
 .tbarcol{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
 .tbarcol .tlbl{font:600 11px var(--cond);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);line-height:18px}
 .tbarcol .tbar{flex:1;height:auto;min-height:90px;width:32px;margin:0}
-.tbarrow{flex:1;display:flex;gap:4px;align-items:stretch;min-height:90px}
+.tbarrow{flex:1;display:flex;gap:6px;align-items:stretch;min-height:90px}
+.txrow[hidden]{display:none!important}.tbarcol .tlbl{display:none}
+/* vMix-style transition column: Quick Play, the transition (▾ for the list), All screens */
+.vxcol{display:flex;flex-direction:column;gap:8px;justify-content:center;width:148px;flex:none}
+.vxb{background:linear-gradient(#2c3a4f,#223044);border:1px solid #3c4c66;border-radius:6px;color:#e7ebf1;font:700 14px var(--cond);letter-spacing:.05em;text-transform:uppercase;white-space:nowrap;min-height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;cursor:pointer;padding:0}
+.vxb:hover{filter:brightness(1.12)}.vxb small{font:500 10px var(--mono);color:#9fb0c8;letter-spacing:0;text-transform:none;margin-top:2px}
+.vxb.vxq{background:linear-gradient(#f2b134,#d9951a);color:#1a1200;border-color:#f2b134}.vxb.vxq small{color:#5a3d00}
+.vxb.onair{border-color:#e5484d;color:#ff8a80}
+.vxb.vxq.run{background:linear-gradient(#e5484d,#b8343a);border-color:#e5484d;color:#fff}
+.vxt{flex-direction:row;border-color:#2fbf71;align-items:stretch}.vxt>button{background:none;border:0;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer}
+.vxtmain{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0}
+.vxtic{width:24px;border-left:1px solid #3c4c66!important;font-size:12px!important;color:#9fb0c8!important}.vxt:hover .vxtic,.vxt.open .vxtic{background:#3a4b66;color:#fff!important}
+.vxmenu{position:absolute;z-index:60;left:calc(100% + 6px);top:-40px;width:240px;background:#141a22;color:#e7ebf1;border:1px solid #3c4c66;border-radius:8px;box-shadow:0 14px 40px #000c;font:13px system-ui;padding:6px;text-align:left;letter-spacing:0;text-transform:none;cursor:default}
+.vxmenu .hd{font:600 11px system-ui;color:#8c96a6;letter-spacing:.1em;text-transform:uppercase;padding:4px 8px}
+.vxmenu .grid{display:grid;grid-template-columns:1fr 1fr;gap:1px}
+.vxmenu .grid button{background:none;border:0;color:#e7ebf1;text-align:left;padding:5px 8px;border-radius:5px;font:13px system-ui;cursor:pointer}.vxmenu .grid button:hover{background:#26334a}
+.vxmenu .grid button.cur{color:#36d27a;font-weight:600}.vxmenu .grid button.cur::after{content:" ✓"}
+.vxmenu .dur{display:flex;align-items:center;gap:6px;border-top:1px solid #2a3442;margin-top:6px;padding:8px 8px 4px;color:#c9d1dc;font-size:12px}
+.vxmenu .dur input{width:70px;background:#0a0d12;border:1px solid #3c4c66;color:#fff;border-radius:4px;padding:3px 6px}
+.tbarrow .tbar{width:26px;flex:none}
 .tvu{width:44px;height:auto;align-self:stretch;background:#05070a;border:1px solid var(--line-2);border-radius:4px}
 .txrow{grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 10px;padding-top:2px}
 .txrow .big{padding:8px 22px;min-width:118px;justify-content:center;font:700 15px var(--cond);letter-spacing:.12em;text-transform:uppercase}
@@ -149,7 +168,22 @@ textarea.inp,.field textarea{resize:vertical;line-height:1.45}
 .live-text{font:500 16px/1.45 "Lora",Georgia,serif;color:var(--fg);max-height:9.5em;overflow:auto}
 .live-empty{color:var(--faint);font-style:italic}
 .tabs{display:flex;border-bottom:1px solid var(--line)}
-.ovlist{max-height:46vh;overflow:auto}.ovlist:empty{display:none}
+/* Outputs → Screens: the screens the computer has, drawn where they sit, with what each one shows */
+.srephd{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.srephd>b{font:600 12px var(--cond);letter-spacing:.1em;text-transform:uppercase;color:var(--gold)}.srephd .hint{margin:0}
+.smap{position:relative;height:150px;background:#0a0d12;border:1px solid var(--line-2);border-radius:6px;overflow:hidden}.smap:empty{display:none}
+.smap .s{position:absolute;border:2px solid #4a5a74;border-radius:4px;background:#1a2230;color:#e7ebf1;font:600 12px system-ui;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;line-height:1.2;overflow:hidden;padding:2px}
+.smap .s b{font-size:18px}.smap .s small{font-weight:500;color:#9fb0c8;font-size:10.5px}
+.smap .s.program{border-color:#e5484d}.smap .s.projector{border-color:#2fbf71}.smap .s.stage{border-color:#f2b134}.smap .s.xo{border-color:#7aa2ff}
+.stab{width:100%;border-collapse:collapse;font-size:12.5px}.stab:empty{display:none}.stab th{text-align:left;color:var(--muted);font:600 11px system-ui;text-transform:uppercase;letter-spacing:.06em;padding:4px 6px;border-bottom:1px solid var(--line-2)}
+.stab td{padding:5px 6px;border-bottom:1px solid var(--line)}.stab td.u{font-weight:600}.u.program{color:#ff6b6b}.u.projector{color:#36d27a}.u.stage{color:#f2b134}
+.swarn{background:#3a2a0a;border:1px solid #f2b13466;border-radius:6px;padding:8px 10px;font-size:12.5px;line-height:1.45;color:#ffe2a8}.swarn b{color:#f2b134}
+.outtab .outrow:not(.nwrow)>div:first-child .hint{display:none}.outtab .outrow{padding-top:8px;padding-bottom:8px}
+.ovlist{max-height:46vh;overflow:auto}
+.vlist{border:1px solid var(--line-2);border-radius:6px;overflow:auto;max-height:300px}.vlist:empty{display:none}
+.vrow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--line)}
+.vrow:last-child{border-bottom:0}.vrow .n{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis}.vrow .n small{display:block;font-weight:400;font-size:12px;color:var(--muted)}
+.vrow .tag{font:600 11px system-ui;color:#36d27a;border:1px solid #36d27a66;border-radius:4px;padding:2px 6px}
+.vrow .del{color:#ff8a80;border-color:#ff8a8066}.vrow .del.arm{background:#b3261e;color:#fff;border-color:#ff6b61}.ovlist:empty{display:none}
 .ovrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:7px 9px;border-bottom:1px solid var(--line)}
 .ovrow .n{font-weight:600}.ovrow .m{grid-column:1;font-size:12px;color:var(--muted)}.ovrow .m a{color:var(--muted)}.ovrow .btn{grid-row:1/3;grid-column:2}
 .ovrow .have{grid-row:1/3;grid-column:2;color:var(--pvw);font-weight:600;font-size:13px}
@@ -318,6 +352,18 @@ svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 #projPgmBadge{margin-left:6px}
 /* graphics */
 .gfxrow{display:flex;align-items:center;gap:8px;padding:0 12px 10px;flex-wrap:wrap}
+.gsrow{display:flex;align-items:center;gap:10px;padding:0 12px 10px;flex-wrap:wrap;row-gap:8px}
+.gsrow .gfxrow{padding:0;flex-wrap:nowrap;gap:6px;min-width:0}
+.gsrow .gfxchips>*,.gsrow .sndchips>*{width:52px!important;min-width:0!important;height:40px!important}
+.gsrow .gfxchips,.gsrow .sndchips{gap:5px!important;flex-wrap:nowrap!important}
+.gsrow .gssep{width:1px;align-self:stretch;background:var(--line-2);margin:0 2px}
+.gsrow .btn.sm.ic{padding:4px 7px}
+/* tabs made from groups inside a panel (see groupTabs): only the chosen group shows */
+.pgbar.hidden{display:none}.pgbar.pills{display:flex;gap:4px;flex-wrap:wrap;margin:0 0 4px}.pgbar.pills button{background:#141a22;border:1px solid #2a3442;border-radius:999px;color:var(--muted);font:600 12px system-ui;padding:4px 12px;cursor:pointer}
+.pgbar.pills button.on{background:#f2b13422;border-color:#f2b134;color:#ffd27a}.pgbar.pills button.add{border-style:dashed}
+.pgbar.pills img{width:18px;height:18px;object-fit:contain;vertical-align:-4px;margin-right:4px;border-radius:3px}
+[data-pg="0"]>.pgi:not(.pg0){display:none!important}[data-pg="1"]>.pgi:not(.pg1){display:none!important}[data-pg="2"]>.pgi:not(.pg2){display:none!important}[data-pg="3"]>.pgi:not(.pg3){display:none!important}[data-pg="4"]>.pgi:not(.pg4){display:none!important}[data-pg="5"]>.pgi:not(.pg5){display:none!important}[data-pg="6"]>.pgi:not(.pg6){display:none!important}[data-pg="7"]>.pgi:not(.pg7){display:none!important}[data-pg="8"]>.pgi:not(.pg8){display:none!important}[data-pg="9"]>.pgi:not(.pg9){display:none!important}
+.gslots[data-pg="0"]>:not(:nth-child(1)){display:none!important}.gslots[data-pg="1"]>:not(:nth-child(2)){display:none!important}.gslots[data-pg="2"]>:not(:nth-child(3)){display:none!important}.gslots[data-pg="3"]>:not(:nth-child(4)){display:none!important}.gslots[data-pg="4"]>:not(:nth-child(5)){display:none!important}.gslots[data-pg="5"]>:not(:nth-child(6)){display:none!important}.gslots[data-pg="6"]>:not(:nth-child(7)){display:none!important}.gslots[data-pg="7"]>:not(:nth-child(8)){display:none!important}
 .gfxlbl{font:600 12px var(--cond);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 .gfxchips{display:flex;gap:6px;flex-wrap:wrap;flex:1;min-width:0}
 .gchip{position:relative;width:58px;height:40px;border-radius:6px;border:2px solid var(--line-2);background:#0a0d12 center/contain no-repeat;color:var(--faint);font:600 12px var(--mono);display:flex;align-items:flex-end;justify-content:flex-start;padding:0 3px 1px;overflow:hidden}
@@ -943,7 +989,8 @@ Finish what God started in you</textarea></div>
   </section>
 
   <section data-drawer="lyrics" hidden>
-    <div class="pb">
+    <div class="subtabs" role="tablist" aria-label="Lyrics"><button role="tab" aria-selected="true" data-ov="lysongs">Songs <span class="tm" id="lySongCount"></span></button><button role="tab" aria-selected="false" data-ov="lynow">Now showing</button><button role="tab" aria-selected="false" data-ov="lyon">Find online</button></div>
+    <div class="pb" id="lyPane">
       <div class="line"><input class="inp grow" id="lySearch" placeholder="Search by title, choir or words" aria-label="Search songs"><button class="btn primary sm" id="lyNew">+ New song</button></div>
       <div class="list" id="lyList"></div>
       <div class="sub">Find lyrics online</div>
@@ -1067,16 +1114,29 @@ Finish what God started in you</textarea></div>
   </section>
 
   <section data-drawer="outputs" hidden>
-    <div class="pb">
+    <div class="subtabs" role="tablist" aria-label="Outputs">
+      <button role="tab" aria-selected="true" data-ov="oscr">Screens</button>
+      <button role="tab" aria-selected="false" data-ov="oout">Outputs</button>
+      <button role="tab" aria-selected="false" data-ov="onet">Network (SRT)</button>
+    </div>
+    <div class="pb" data-ovp="oscr">
+      <div class="srephd"><b>Screens on this computer</b><span class="hint" id="scrCount"></span><span class="spacer"></span><button class="btn sm" id="scrFind"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="4" width="13" height="9" rx="1.5"/><rect x="9.5" y="9" width="13" height="9" rx="1.5"/><path d="M5 17h5M16 21h3"/></svg> <span id="scrFindTxt">Find connected screens</span></button></div>
+      <div class="smap" id="sMap"></div>
+      <table class="stab" id="sTab"></table>
+      <div class="swarn" id="sWarn" hidden></div>
       <div class="banner" id="scrBanner"><span id="scrMsg">Choose which connected screen each output goes to.</span></div>
-      <label class="check" title="Each output window gets the picture straight from the graphics card (no video stream in between): lighter on the computer, no delay. Untick only if an output stays black."><input type="checkbox" id="outDirect" checked> Send outputs straight from the graphics card (recommended)</label>
       <div class="gpuinfo" id="gpuInfo"></div>
-      <div class="line"><button class="btn sm" id="scrFind"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="4" width="13" height="9" rx="1.5"/><rect x="9.5" y="9" width="13" height="9" rx="1.5"/><path d="M5 17h5M16 21h3"/></svg> Find connected screens</button><span class="hint" id="scrCount"></span></div>
+      <div class="hint">In the desktop app, each output fills its screen by itself. Press Esc in an output window to leave full screen.</div>
+    </div>
+    <div class="pb outtab" data-ovp="oout" hidden>
+      <label class="check" title="Each output window gets the picture straight from the graphics card (no video stream in between): lighter on the computer, no delay. Untick only if an output stays black."><input type="checkbox" id="outDirect" checked> Send outputs straight from the graphics card (recommended)</label>
       <div class="outrow"><div><b>Program</b><span class="hint">The mixed show with overlays</span></div><select class="inp" id="outScrProgram" aria-label="Screen for program"></select><button class="btn primary sm" id="btnOutProgram">Open</button><span class="ost" id="ostProgram"></span><div class="outcfg" data-out="program"></div></div>
       <div class="outrow"><div><b>Projector</b><span class="hint">Verses, lyrics, points for the church</span></div><select class="inp" id="outScrProjector" aria-label="Screen for projector"></select><button class="btn primary sm" id="btnOutProjector">Open</button><span class="ost" id="ostProjector"></span><div class="outcfg" data-out="projector"></div></div>
       <div class="outrow"><div><b>Stage timer</b><span class="hint">The service timer on its own screen, for the preacher. Never on the program or projector.</span></div><select class="inp" id="outScrStage" aria-label="Screen for stage timer"></select><button class="btn primary sm" id="btnOutStage">Open</button><span class="ost" id="ostStage"></span><div class="outcfg" data-out="stage"></div></div>
       <div id="xOuts"></div>
       <div class="line"><button class="btn sm" id="btnAddOut" type="button" title="Another screen output: a lobby TV, an overflow room, a confidence monitor…">+ Add output</button><span class="hint" style="margin:0">Each output can show the program, the preview, the projector, the timer or any input.</span></div>
+    </div>
+    <div class="pb" data-ovp="onet" hidden>
       <div class="outrow nwrow" data-dest="nw">
         <div><b>Network output (SRT)</b><span class="hint">Sends the program with sound to another computer on this network, for example vMix or OBS (instead of NDI).</span></div>
         <select class="inp" id="dNwMode" aria-label="How the other computer connects"><option value="listener">The other computer connects to this one</option><option value="caller">Send to another computer's address</option></select>
@@ -1088,7 +1148,6 @@ Finish what God started in you</textarea></div>
         <div class="hint nwhint" id="dNwHint"></div>
         <input type="checkbox" id="dNwOn" hidden><input type="hidden" id="dNwUrl"><input type="hidden" id="dNwKey" value="-">
       </div>
-      <div class="hint">In the desktop app, each output fills its screen by itself. Press Esc in an output window to leave full screen.</div>
     </div>
   </section>
 
@@ -1188,6 +1247,8 @@ Finish what God started in you</textarea></div>
           <input type="file" id="fileBible" accept=".json,application/json" multiple hidden>
         </div>
         <div class="hint">Downloads once and stays on this computer. Import accepts common Bible JSON layouts: one file with the whole Bible, or <b>many files at once</b>, one per book or per chapter (for example “John 3.json” or files that say which book and chapter they hold). Importing more files later adds to the same version.</div>
+        <b class="ph" style="padding:0;border:0;margin-top:4px">Bibles on this computer <span class="tm" id="vlistInfo" style="font-weight:400;color:var(--muted)"></span></b>
+        <div class="vlist" id="vList"></div>
       </div>
       <div class="pb" data-ovp="bmore" hidden>
         <b class="ph" style="padding:0;border:0">Find a version online</b>
@@ -1212,15 +1273,20 @@ Finish what God started in you</textarea></div>
           </div>
           <div class="tbarcol">
             <span class="tlbl">T-bar</span>
-            <div class="tbarrow"><input class="tbar" id="tbar" type="range" min="0" max="100" value="0" aria-label="T-bar: drag to mix preview into program"><canvas class="tvu" id="tVu" width="22" height="300" title="Master audio (left and right)" aria-label="Master audio level"></canvas></div>
+            <div class="tbarrow"><div class="vxcol" id="vxCol">
+              <button class="vxb vxq" id="vxQuick" type="button" title="Quick Play: run the transition (Enter)">Quick Play<small>Enter</small></button>
+              <div class="vxb vxt" id="vxTx" role="group"><button type="button" class="vxtmain" id="vxTxMain" title="Run this transition"><span id="vxTxName">Fade</span><small id="vxTxDur">700 ms</small></button><button type="button" class="vxtic" id="vxTxIc" aria-haspopup="true" aria-label="Choose the transition" title="Choose the transition">▾</button>
+                <div class="vxmenu" id="vxMenu" hidden><div class="hd">Transition</div><div class="grid" id="vxList"></div><label class="dur">Duration <input type="number" id="vxDurIn" min="100" max="5000" step="100"> ms</label></div></div>
+              <button class="vxb" id="vxAll" type="button" title="Show the program on every other connected screen at once">⛶ All screens</button>
+            </div><input class="tbar" id="tbar" type="range" min="0" max="100" value="0" aria-label="T-bar: drag to mix preview into program"><canvas class="tvu" id="tVu" width="22" height="300" title="Master audio (left and right)" aria-label="Master audio level"></canvas></div>
           </div>
           <div class="mon pgm">
             <div class="lbl"><b>Program</b><span id="pgmName"></span></div>
             <div class="pgmwrap" id="pgmWrap"><canvas id="pgmCanvas" width="1920" height="1080"></canvas><canvas id="pgmGuide" class="pgmguide" aria-hidden="true"></canvas><div class="laytip" id="layTip" hidden>Drag to move · scroll to resize · double-click to put back</div></div>
           </div>
-          <div class="txrow">
+          <div class="txrow" hidden>
             <label class="txf">Transition
-              <select id="txType"><option value="fade">Fade</option><option value="dip">Dip to black</option><option value="wipe">Wipe</option><option value="slide">Slide</option></select></label>
+              <select id="txType"><option value="fade">Fade</option><option value="merge">Merge</option><option value="dip">Dip to black</option><option value="zoom">Zoom</option><option value="crosszoom">CrossZoom</option><option value="wipe">Wipe</option><option value="slide">Slide</option><option value="fly">Fly</option><option value="cube">Cube</option><option value="barndoor">Barn door</option><option value="vwipe">Vertical wipe</option><option value="vslide">Vertical slide</option><option value="wiperev">Wipe reverse</option><option value="sliderev">Slide reverse</option></select></label>
             <label class="txf"><input id="txDur" type="number" min="100" max="5000" step="100" value="700" aria-label="Transition duration in milliseconds"> ms</label>
             <button class="btn big" id="btnCut" title="Cut (Space)">Cut <kbd>Space</kbd></button>
             <button class="btn primary big" id="btnAuto" title="Transition (Enter)">Auto <kbd>Enter</kbd></button>
@@ -1266,15 +1332,17 @@ Finish what God started in you</textarea></div>
         <button class="lynow" id="lyNow" type="button" data-open="lyrics"><b>No song loaded</b><span>Open Lyrics to pick a song</span></button>
         <div class="lyq"><input class="inp" id="lyQuick" placeholder="🔍 Search songs…" aria-label="Search saved songs" autocomplete="off"><div class="lyqres" id="lyQuickRes" hidden></div></div>
       </div>
+      <div class="gsrow">
       <div class="gfxrow">
         <span class="gfxlbl">Graphics</span>
         <div class="gfxchips" id="gfxChips"></div>
-        <button class="btn sm" type="button" data-open="graphics">Set up</button>
-      </div>
+        <button class="btn sm ic" type="button" data-open="graphics" title="Set up the graphics" aria-label="Set up the graphics">⚙</button>
+      </div><span class="gssep" aria-hidden="true"></span>
       <div class="gfxrow sndrow">
         <span class="gfxlbl">Sounds</span>
         <div class="sndchips" id="sndChips"></div>
-        <button class="btn sm" type="button" id="sndSetupBtn">Set up</button>
+        <button class="btn sm ic" type="button" id="sndSetupBtn" title="Set up the sounds" aria-label="Set up the sounds">⚙</button>
+      </div>
       </div>
       <div class="tmrow" id="tmRow">
         <button class="tmclock" id="tmClock" type="button" data-open="timer" title="Edit the order of service"><span class="tmsec" id="tmSec">No sections</span><b id="tmTime">00:00</b><span class="tmnext" id="tmNext"></span></button>
@@ -1311,7 +1379,7 @@ Finish what God started in you</textarea></div>
             <option value="en-NG">English (Nigeria)</option><option value="en-GB">English (UK)</option><option value="en-US">English (US)</option><option value="en-GH">English (Ghana)</option><option value="en-KE">English (Kenya)</option><option value="en-ZA">English (South Africa)</option>
           </select>
           <select class="inp" id="verSel" style="width:auto;max-width:200px" aria-label="Bible version shown on screen"></select>
-          <select class="inp" id="lEngine" style="width:auto;max-width:190px" aria-label="Speech engine" title="Automatic listens on this computer and, when there is internet, also uses the online service to catch more references."><option value="auto">Speech: automatic (offline + online)</option><option value="offline">Speech: offline only</option><option value="accurate">Speech: offline, accurate (fast computers)</option><option value="online">Speech: online only</option><option value="whisper">Speech: Whisper (offline, most accurate)</option><option value="whisperacc">Speech: Whisper large (strong computers)</option></select>
+          <select class="inp" id="lEngine" style="width:auto;max-width:190px" aria-label="Speech engine" title="Automatic listens on this computer and, when there is internet, also uses the online service to catch more references."><option value="auto">Speech: automatic (offline + online)</option><option value="offline">Speech: offline only</option><option value="accurate">Speech: offline, accurate (fast computers)</option><option value="online">Speech: online only</option><option value="whisper">Speech: Whisper (fast)</option><option value="whisperacc">Speech: Whisper (more accurate)</option><option value="whisperbest">Speech: Whisper (best · strong computers)</option><option value="everything">Speech: everything (Whisper + offline + online)</option></select>
           <select class="inp" id="lMic" style="width:auto;max-width:170px" aria-label="Listening microphone" title="Which microphone the verse detection listens to"><option value="prog">Mic: same as program</option><option value="default">Mic: computer default</option></select>
           <div class="lmeter" id="lMeter" role="status" aria-live="polite" title="Shows whether the listening microphone hears anything"><canvas id="lCanvas" width="240" height="36" aria-hidden="true"></canvas><span id="lState">Not listening</span><span class="lengine" id="lEngineBadge" hidden></span></div>
         </div>
@@ -3406,6 +3474,22 @@ function auto(){
 }
 function finishTx(){const to=tx.to,from=tx.from;tx.active=false;programId=to;previewId=from;$("#tbar").value=0;renderInputs();updateAudioRouting();}
 $("#btnCut").onclick=cut;$("#btnAuto").onclick=auto;
+/* the transition column: Quick Play runs the chosen transition; ▾ (hover or click) shows the list, the pick becomes the default */
+function vxUi(){const sel=$("#txType"),o=sel.selectedOptions[0];setTxt($("#vxTxName"),o?o.textContent:"Fade");setTxt($("#vxTxDur"),(+$("#txDur").value||700)+" ms");
+  const L=$("#vxList");if(!L.children.length)for(const op of sel.options){const b=document.createElement("button");b.type="button";b.dataset.v=op.value;b.textContent=op.textContent;
+    b.onclick=()=>{sel.value=op.value;sel.dispatchEvent(new Event("change",{bubbles:true}));vxUi();vxMenu(false);};L.appendChild(b);}
+  L.querySelectorAll("button").forEach(b=>b.classList.toggle("cur",b.dataset.v===sel.value));$("#vxDurIn").value=+$("#txDur").value||700;
+  $("#vxQuick").classList.toggle("run",!!tx.active);}
+function vxMenu(on){$("#vxMenu").hidden=!on;$("#vxTx").classList.toggle("open",on);if(on)vxUi();}
+{let t=0;const ic=$("#vxTxIc"),m=$("#vxMenu"),hold=()=>clearTimeout(t),leave=()=>{clearTimeout(t);t=setTimeout(()=>vxMenu(false),350);};
+ ic.addEventListener("mouseenter",()=>{hold();vxMenu(true);});ic.addEventListener("mouseleave",leave);ic.onclick=e=>{e.stopPropagation();vxMenu($("#vxMenu").hidden);};
+ m.addEventListener("mouseenter",hold);m.addEventListener("mouseleave",leave);
+ document.addEventListener("click",e=>{if(!e.target.closest("#vxTx"))vxMenu(false);});}
+$("#vxDurIn").addEventListener("change",e=>{const v=Math.max(100,Math.min(5000,Math.round(+e.target.value||700)));const d=$("#txDur");d.value=v;d.dispatchEvent(new Event("change",{bubbles:true}));d.dispatchEvent(new Event("input",{bubbles:true}));vxUi();});
+$("#vxQuick").onclick=auto;$("#vxTxMain").onclick=auto;$("#vxAll").onclick=()=>$("#btnAllScreens").click();
+$("#txType").addEventListener("change",vxUi);$("#txDur").addEventListener("change",vxUi);
+setInterval(()=>{const r=!!tx.active;const q=$("#vxQuick");if(q&&q.classList.contains("run")!==r)q.classList.toggle("run",r);},150);
+setTimeout(vxUi,0);
 $("#tbar").addEventListener("input",e=>{
   const v=+e.target.value;
   if(!tx.active){if(previewId==null||previewId===programId||v===0)return;Object.assign(tx,{active:true,from:programId,to:previewId,type:$("#txType").value,manual:true});updateAudioRouting();}
@@ -3749,6 +3833,29 @@ function drawProgramBase(t){
       pgx.drawImage(layA,0,0);pgx.save();pgx.beginPath();pgx.rect(0,0,W*p,H);pgx.clip();pgx.drawImage(layB,0,0);pgx.restore();break;
     case "slide":
       pgx.drawImage(layA,-W*p,0);pgx.drawImage(layB,W-W*p,0);break;
+    case "sliderev":
+      pgx.drawImage(layA,W*p,0);pgx.drawImage(layB,-W+W*p,0);break;
+    case "vslide":
+      pgx.drawImage(layA,0,-H*p);pgx.drawImage(layB,0,H-H*p);break;
+    case "wiperev":
+      pgx.drawImage(layA,0,0);pgx.save();pgx.beginPath();pgx.rect(W*(1-p),0,W*p,H);pgx.clip();pgx.drawImage(layB,0,0);pgx.restore();break;
+    case "vwipe":
+      pgx.drawImage(layA,0,0);pgx.save();pgx.beginPath();pgx.rect(0,0,W,H*p);pgx.clip();pgx.drawImage(layB,0,0);pgx.restore();break;
+    case "barndoor":
+      pgx.drawImage(layA,0,0);pgx.save();pgx.beginPath();pgx.rect(W/2*(1-p),0,W*p,H);pgx.clip();pgx.drawImage(layB,0,0);pgx.restore();break;
+    case "zoom":{   // the new picture grows from the middle
+      pgx.drawImage(layA,0,0);const z=Math.max(.001,p);pgx.drawImage(layB,W/2*(1-z),H/2*(1-z),W*z,H*z);break;}
+    case "crosszoom":{   // zoom through: the old picture rushes forward and fades, the new one comes up from behind
+      const a=1+p*1.6;pgx.globalAlpha=1-p;pgx.drawImage(layA,W/2*(1-a),H/2*(1-a),W*a,H*a);
+      const b=.55+.45*p;pgx.globalAlpha=p;pgx.drawImage(layB,W/2*(1-b),H/2*(1-b),W*b,H*b);pgx.globalAlpha=1;break;}
+    case "merge":{   // a soft blend with a gentle push-in
+      const a=1+p*.08,b=1.08-p*.08;pgx.drawImage(layA,W/2*(1-a),H/2*(1-a),W*a,H*a);pgx.globalAlpha=p;pgx.drawImage(layB,W/2*(1-b),H/2*(1-b),W*b,H*b);pgx.globalAlpha=1;break;}
+    case "fly":{   // the new picture flies in from the right while the old one steps back
+      const a=1-.25*p;pgx.globalAlpha=1-p*.6;pgx.drawImage(layA,W/2*(1-a),H/2*(1-a),W*a,H*a);pgx.globalAlpha=1;
+      const b=.6+.4*p,x=W*(1-p)*1.1;pgx.drawImage(layB,x+W/2*(1-b),H/2*(1-b),W*b,H*b);break;}
+    case "cube":{   // a box turning: the old face folds away to the left, the new face opens from the right
+      const wa=W*(1-p),wb=W*p;if(wa>1){pgx.drawImage(layA,0,0,wa,H);pgx.fillStyle=`rgba(0,0,0,${(p*.7).toFixed(2)})`;pgx.fillRect(0,0,wa,H);}
+      if(wb>1){pgx.drawImage(layB,wa,0,wb,H);pgx.fillStyle=`rgba(0,0,0,${((1-p)*.7).toFixed(2)})`;pgx.fillRect(wa,0,wb,H);}break;}
     default:
       pgx.drawImage(layA,0,0);pgx.globalAlpha=p;pgx.drawImage(layB,0,0);pgx.globalAlpha=1;
   }
@@ -5066,24 +5173,62 @@ function renderOpenSources(t){
 }
 const outShows=src=>Object.keys(OUTS).some(k=>outWin[k]&&!outWin[k].closed&&outSrc(k)===src);
 const outWin={};let screenList=[];
-function screenName(s,i){return `Screen ${i+1}${s.isPrimary?" (this one)":""} · ${s.width}×${s.height}${s.label?" · "+s.label:""}`;}
+function screenName(s,i){return `Screen ${i+1} · ${s.label||(s.isPrimary?"Main screen":"Screen")} · ${s.width}×${s.height}${s.app||(!("app" in s)&&s.isPrimary)?" (the app)":""}`;}
+// an output remembers its screen by the screen's own name and size (numbers change when screens are plugged in or out)
+const screenKey=s=>s.label?`${s.label}|${s.width}x${s.height}`:`@${s.left},${s.top}|${s.width}x${s.height}`;
 function fillScreenSelects(){
   for(const [k,o] of Object.entries(OUTS)){
     const sel=$(o.sel),want=sel.value||store.get("outScr:"+k,"");
     sel.innerHTML='<option value="">A window I drag myself</option>'+screenList.map((s,i)=>`<option value="${i}">${screenName(s,i).replace(/</g,"")}</option>`).join("");
-    const byLabel=screenList.findIndex((s,i)=>String(i)===want||screenName(s,i)===want);
+    const byLabel=(()=>{let i=screenList.findIndex(s=>screenKey(s)===want);if(i<0&&want.includes("|"))i=screenList.findIndex(s=>s.label&&s.label===want.split("|")[0]);if(i<0)i=screenList.findIndex((s,j)=>String(j)===want||screenName(s,j)===want);return i;})();
     if(byLabel>=0)sel.value=String(byLabel);
     else if(!want&&screenList.length>1&&k!=="program"){const ext=screenList.findIndex(s=>!s.isPrimary);if(ext>=0)sel.value=String(ext);}
   }
 }
+/* the desktop app asks the operating system for its screens: exact names, sizes and scaling, and it notices
+   screens being plugged in or out by itself */
+const DESK_SCR=/Electron/.test(navigator.userAgent);let scrVer=-1,scrPhys=null;
+async function deskScreens(fresh){
+  let j;try{j=await (await fetch(helperHttp()+"/displays"+(fresh?"?fresh=1":""),{cache:"no-store"})).json();}catch{return false;}
+  if(!j||!j.desktop||!Array.isArray(j.displays))return false;
+  scrVer=j.version;scrPhys=j.physical;
+  screenList=j.displays.map(d=>({id:d.id,label:d.label,left:d.bounds.x,top:d.bounds.y,width:d.bounds.width,height:d.bounds.height,availLeft:d.bounds.x,availTop:d.bounds.y,availWidth:d.bounds.width,availHeight:d.bounds.height,isPrimary:d.primary,app:d.app,scale:d.scale,hz:d.hz,internal:d.internal}));
+  return true;
+}
+// Outputs → Screens: a small map of the screens, what each one shows, and a warning when screens are mirrored
+function renderScreens(){
+  const map=$("#sMap"),tab=$("#sTab"),warn=$("#sWarn");if(!map||$("#drawer").hidden||drawerKey!=="outputs")return;
+  const L=screenList;setTxt($("#scrCount"),L.length?`${L.length} found${DESK_SCR?" · updates by itself":""}`:"");
+  if(!L.length){map.innerHTML="";tab.innerHTML="";warn.hidden=true;return;}
+  const shows=i=>{const out=[];for(const [k,o] of Object.entries(OUTS)){const w=outWin[k];if($(o.sel)&&$(o.sel).value===String(i)&&w&&!w.closed)out.push([k,o.name]);}
+    if(ALLW.some(w=>w&&!w.closed)&&!L[i].app&&!(L[i].isPrimary&&!("app" in L[i])))out.push(["program","Program (all screens)"]);return out;};
+  const x0=Math.min(...L.map(s=>s.left)),y0=Math.min(...L.map(s=>s.top)),x1=Math.max(...L.map(s=>s.left+s.width)),y1=Math.max(...L.map(s=>s.top+s.height));
+  const W=map.clientWidth||400,H=150,k=Math.min((W-20)/(x1-x0),(H-20)/(y1-y0)),ox=(W-(x1-x0)*k)/2,oy=(H-(y1-y0)*k)/2;
+  map.innerHTML="";L.forEach((s,i)=>{const sh=shows(i),d=document.createElement("div");d.className="s "+(sh[0]?(OUTS[sh[0][0]]&&["program","projector","stage"].includes(sh[0][0])?sh[0][0]:"xo"):"");
+    d.style.cssText=`left:${ox+(s.left-x0)*k+2}px;top:${oy+(s.top-y0)*k+2}px;width:${s.width*k-4}px;height:${s.height*k-4}px`;
+    d.innerHTML=`<b>${i+1}</b><span></span><small></small>`;d.querySelector("span").textContent=s.label||(s.isPrimary?"Main":"Screen");
+    d.querySelector("small").textContent=s.app||(!("app" in s)&&s.isPrimary)?"the app":sh.map(x=>x[1]).join(", ");map.appendChild(d);});
+  tab.innerHTML="<tr><th>#</th><th>Screen</th><th>Size</th><th>Scale</th><th>Shows</th></tr>"+L.map((s,i)=>{const sh=shows(i);const what=s.app||(!("app" in s)&&s.isPrimary)?"The app":sh.length?sh.map(x=>x[1]).join(", "):"—";
+    return `<tr><td>${i+1}</td><td>${(s.label||(s.isPrimary?"Main screen":"Screen")).replace(/[<&]/g,"")}</td><td>${s.width}×${s.height}</td><td>${s.scale?Math.round(s.scale*100)+"%":(s.devicePixelRatio?Math.round(s.devicePixelRatio*100)+"%":"")}</td><td class="u ${sh[0]?sh[0][0]:""}">${what}</td></tr>`;}).join("");
+  // mirrored screens: the system has more monitors plugged in than separate screens (Duplicate mode or an HDMI splitter)
+  const phys=Array.isArray(scrPhys)?scrPhys:null,mir=phys?phys.filter(m=>m.mirror).map(m=>m.name):[];
+  const extra=phys&&phys.length>L.length?phys.length-L.length:0;
+  if(extra||mir.length){warn.hidden=false;const names=mir.length?mir.join(", "):phys.map(m=>m.name).filter(n=>{const a=String(n).toLowerCase();return !L.some(s=>{const b=String(s.label||"").toLowerCase();return b&&(a.includes(b)||b.includes(a));});}).join(", ");
+    warn.innerHTML=`<b>⚠ ${extra?`${phys.length} monitors are plugged in, but only ${L.length} can show something of their own.`:"Some screens show the same picture."}</b> ${names?"("+names.replace(/[<&]/g,"")+") ":""}They are set to Duplicate (mirror), or fed through an HDMI splitter, so they can't show different things. To use them separately: ${navigator.platform.startsWith("Mac")?"System Settings → Displays → choose “Extended” for each display":"press <b>Windows key + P → Extend</b>"}, or connect each one to its own port.`;}
+  else warn.hidden=true;
+}
+setInterval(async()=>{if(!DESK_SCR)return;try{const j=await (await fetch(helperHttp()+"/displays",{cache:"no-store"})).json();if(j&&j.desktop&&j.version!==scrVer){await deskScreens(true);fillScreenSelects();renderScreens();}}catch{}},3000);
 async function findScreens(ask){
   const msg=$("#scrMsg");
+  if(DESK_SCR&&await deskScreens(!!ask)){$("#scrBanner").hidden=true;setTxt($("#scrFindTxt"),"↻ Find screens again");fillScreenSelects();renderScreens();
+    if(ask)toast(screenList.length>1?`${screenList.length} screens found.`:"Only this screen is found. Connect the projector or TV and set Windows/Mac to Extend (not Duplicate).",3500);return;}
   if(!("getScreenDetails" in window)){msg.innerHTML="This browser can't choose screens by itself. Open an output, then drag its window onto the screen you want. <b>Chrome or Edge</b> can do this automatically.";$("#scrFind").hidden=true;fillScreenSelects();return;}
   try{
     if(!ask){const st=await navigator.permissions.query({name:"window-management"}).catch(()=>null);if(!st||st.state!=="granted"){msg.textContent="Press Find connected screens, then allow window management when the browser asks.";fillScreenSelects();return;}}
     const d=await window.getScreenDetails();screenList=d.screens;
     d.onscreenschange=()=>{screenList=d.screens;fillScreenSelects();$("#scrCount").textContent=`${screenList.length} screen${screenList.length>1?"s":""} found`;};
     $("#scrCount").textContent=`${screenList.length} screen${screenList.length>1?"s":""} found`;
+    renderScreens();
     msg.textContent=screenList.length>1?"Pick a screen for each output, then press Open.":"Only one screen is found. Connect the projector or TV and press Windows key + P → Extend (not Duplicate). On a Mac: System Settings → Displays → Extended. Then press Find again.";
   }catch(e){msg.textContent="Screen access was refused. Allow window management from the icon in the address bar, then press Find again.";}
   fillScreenSelects();
@@ -5185,8 +5330,8 @@ function openOutput(kind){
   if(!canvas.captureStream){toast("This browser can't open output windows. Use Chrome or Edge.");return;}
   if(outWin[kind]&&!outWin[kind].closed){outWin[kind].close();outWin[kind]=null;outStatus();return;}   // the button closes an open output
   const idx=$(o.sel).value,scr=idx!==""?screenList[+idx]:null;
-  store.set("outScr:"+kind,scr?screenName(scr,+idx):"");
-  const w=outWindow(kind,scr,"trmwo-"+kind);if(!w){toast("Pop-up blocked. Allow pop-ups for this page, then try again.");return;}
+  store.set("outScr:"+kind,scr?screenKey(scr):"");
+  const w=outWindow(kind,scr,"trmwo-"+kind+(scr&&scr.id?"@"+scr.id:""));if(!w){toast("Pop-up blocked. Allow pop-ups for this page, then try again.");return;}
   outWin[kind]=w;outWin[kind+"Scr"]=scr?screenName(scr,+idx):"a window";outStatus();
   toast(`${o.name} opened${scr?" on "+screenName(scr,+idx):""}.`,4000);
 }
@@ -5225,12 +5370,13 @@ async function programAllScreens(){
   await findScreens(true);   // always a fresh list: screens plugged in since the app started are included
   if(!screenList.length){toast("No screens found. Allow window management when the browser asks, then press again.",5000);return;}
   const cx=window.screenX+window.outerWidth/2,cy=window.screenY+window.outerHeight/2;
-  const others=screenList.filter(sc=>!(cx>=sc.left&&cx<sc.left+sc.width&&cy>=sc.top&&cy<sc.top+sc.height));
+  const others=screenList.filter(sc=>"app" in sc?!sc.app:!(cx>=sc.left&&cx<sc.left+sc.width&&cy>=sc.top&&cy<sc.top+sc.height));
   if(!others.length){toast("Only this screen is connected. Connect the projector or TV and set Windows/Mac to Extend (not Duplicate).",6000);return;}
-  let n=0;others.forEach((sc,i)=>{const w=outWindow("program",sc,"trmwo-all-"+i);if(w){ALLW.push(w);n++;}});
+  let n=0;others.forEach((sc,i)=>{const w=outWindow("program",sc,"trmwo-all-"+i+(sc.id?"@"+sc.id:""));if(w){ALLW.push(w);n++;}});
   allUi();toast(n?`Program is on ${n} screen${n>1?"s":""}.`:"Pop-ups are blocked. Allow pop-ups for this app, then press again.",5000);
 }
-function allUi(){const b=$("#btnAllScreens");if(!b)return;const n=ALLW.filter(w=>w&&!w.closed).length;b.classList.toggle("onair",n>0);b.innerHTML=n?`⛶ Off all screens <kbd>${n}</kbd>`:"⛶ All screens";b.title=n?`The program is on ${n} other screen${n>1?"s":""}: click to take it off`:"Show the program on every other connected screen (projectors, TVs) at once";}
+function allUi(){const b=$("#btnAllScreens");if(!b)return;const n=ALLW.filter(w=>w&&!w.closed).length;b.classList.toggle("onair",n>0);b.innerHTML=n?`⛶ Off all screens <kbd>${n}</kbd>`:"⛶ All screens";b.title=n?`The program is on ${n} other screen${n>1?"s":""}: click to take it off`:"Show the program on every other connected screen (projectors, TVs) at once";
+  const v=$("#vxAll");if(v){v.innerHTML=n?`⛶ Off all screens<small>${n} screen${n>1?"s":""}</small>`:"⛶ All screens";v.title=b.title;v.classList.toggle("onair",n>0);}}
 setInterval(allUi,2000);
 function outStatus(){
   {const open=outWin.stage&&!outWin.stage.closed,b=$("#btnStageOut");if(b){setCls(b,"onair",!!open);b.setAttribute("aria-pressed",String(!!open));b.title=open?`Timer is showing on ${outWin.stageScr}. Click to close it (K).`:"Show the timer on its own screen, as set in Outputs (K)";}}
@@ -5239,6 +5385,7 @@ function outStatus(){
     st.textContent=open?`Open on ${outWin[k+"Scr"]}`:"Closed";st.classList.toggle("on",!!open);
     b.textContent=open?"Close":"Open";b.classList.toggle("primary",!open);
   }
+  try{renderScreens();}catch{}
 }
 setInterval(outStatus,1500);
 /* extra screen outputs, as many as needed */
@@ -5401,8 +5548,9 @@ const XIDX=new Map();   // code → its own search index
 async function loadBuiltInVersions(){
   if(location.protocol==="file:")return;
   let added=0;
+  const skip=store.get("noBuiltIn",[]);
   for(const code of BUILT_IN){
-    if(cachedKeys.includes(code))continue;
+    if(cachedKeys.includes(code)||skip.includes(code))continue;
     try{const r=await fetch("data/"+code+".json");if(!r.ok)continue;const books=toBookArray(JSON.parse((await r.text()).replace(/^\uFEFF/,"")));await idb.put(code,JSON.stringify(books));added++;}catch(e){console.warn("built-in "+code,e);}
   }
   if(added){await refreshTrans();toast(`${added} more Bible version${added>1?"s are":" is"} ready offline: ${BUILT_IN.filter(c=>cachedKeys.includes(c)).map(c=>c.toUpperCase()).join(", ")}.`,4000);}
@@ -5427,6 +5575,7 @@ const idb={
   open(){return new Promise((res,rej)=>{const r=indexedDB.open("servicemix",1);r.onupgradeneeded=()=>r.result.createObjectStore("bibles");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});},
   async get(k){const db=await this.open();return new Promise((res,rej)=>{const q=db.transaction("bibles").objectStore("bibles").get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});},
   async put(k,v){const db=await this.open();return new Promise((res,rej)=>{const tr=db.transaction("bibles","readwrite");tr.objectStore("bibles").put(v,k);tr.oncomplete=()=>res();tr.onerror=()=>rej(tr.error);});},
+  async del(k){const db=await this.open();return new Promise((res,rej)=>{const tr=db.transaction("bibles","readwrite");tr.objectStore("bibles").delete(k);tr.oncomplete=()=>res();tr.onerror=()=>rej(tr.error);});},
   async keys(){const db=await this.open();return new Promise((res)=>{const q=db.transaction("bibles").objectStore("bibles").getAllKeys();q.onsuccess=()=>res(q.result);q.onerror=()=>res([]);});}
 };
 let cachedKeys=[];
@@ -5437,6 +5586,7 @@ async function refreshTrans(){
   const sel=$("#transSel");const codes=new Set([...Object.keys(SOURCES),...off]);
   sel.innerHTML=[...codes].map(c=>`<option value="${c}">${(SOURCES[c]?.name||VERNAMES[c]||c.toUpperCase())}${off.includes(c)?" ✓":""}</option>`).join("");
   sel.value=Bible.code||store.get("trans","kjv");bibleInfo();renderVerSel();
+  if(drawerKey==="bible"&&!$("#drawer").hidden)renderVList();
 }
 const VERNAMES=store.get("verNames",{});   // names of versions added from the online catalogue
 function renderVerSel(){
@@ -5493,6 +5643,35 @@ async function download(code){
 }
 $("#transSel").onchange=bibleInfo;
 /* ---------- find more Bible versions online: the Free Use Bible API (bible.helloao.org), only versions that may be shared freely ---------- */
+/* ---------- the Bibles saved on this computer: use one, or delete one to free space ---------- */
+const VSIZE=store.get("verSizes",{});
+async function renderVList(){
+  const box=$("#vList");if(!box)return;const keys=[...new Set([...(Bible.code?[Bible.code]:[]),...offlineKeys()])];
+  let total=0;const frag=document.createDocumentFragment();
+  for(const c of keys){if(VSIZE[c]==null){try{const raw=await idb.get(c);VSIZE[c]=raw?(raw.length||raw.size||0):0;store.set("verSizes",VSIZE);}catch{VSIZE[c]=0;}}
+    total+=VSIZE[c]||0;const inUse=c===Bible.code,src=SOURCES[c];
+    const kind=inUse?"Listening and search"+(translation===c?" · on screen":""):src?.builtIn?"Built in":src?"Downloaded":VERNAMES[c]?"Added online":"Imported";
+    const row=document.createElement("div");row.className="vrow";
+    row.innerHTML='<span class="n"></span>';row.querySelector(".n").innerHTML=`${c.toUpperCase()} · ${(src?.name||VERNAMES[c]||"Imported version").replace(/[<&]/g,"")}<small>${kind}${VSIZE[c]?" · "+(VSIZE[c]/1e6).toFixed(1)+" MB":""}</small>`;
+    if(inUse){row.insertAdjacentHTML("beforeend",'<span class="tag" title="Used for listening and search: choose another version above before deleting this one">IN USE</span><span></span>');}
+    else{const use=document.createElement("button");use.className="btn sm";use.type="button";use.textContent="Use";use.title="Use it for listening and search";
+      use.onclick=async()=>{if(await loadCached(c)){toast("Now using "+(src?.name||VERNAMES[c]||c.toUpperCase())+".");renderVList();}};
+      const del=document.createElement("button");del.className="btn sm del";del.type="button";del.textContent="🗑 Delete";del.title="Remove it from this computer";
+      del.onclick=async()=>{if(!del.dataset.armed){del.dataset.armed=1;del.classList.add("arm");del.textContent="Confirm delete";setTimeout(()=>{if(del.isConnected){delete del.dataset.armed;del.classList.remove("arm");del.textContent="🗑 Delete";}},3500);return;}
+        await deleteVersion(c);};
+      row.append(use,del);}
+    frag.appendChild(row);}
+  box.replaceChildren(frag);
+  setTxt($("#vlistInfo"),keys.length?`${keys.length} · ${(total/1e6).toFixed(0)} MB`:"");
+}
+async function deleteVersion(c){
+  if(c===Bible.code){toast("That version is used for listening. Choose another one first.");return;}
+  try{await idb.del(c);}catch(e){toast("Couldn't delete "+c.toUpperCase()+": "+e.message);return;}
+  Bible.versions.delete(c);XIDX.delete(c);delete VSIZE[c];store.set("verSizes",VSIZE);
+  if(BUILT_IN.includes(c))store.set("noBuiltIn",[...new Set([...store.get("noBuiltIn",[]),c])]);   // don't bring it back by itself
+  if(translation===c){translation=Bible.code||"kjv";store.set("ver",translation);fitCache.clear();if(S.live)rebuildLive();renderLive();}
+  await refreshTrans();setBibleStatus();renderVList();toast(c.toUpperCase()+" was deleted from this computer.",2500);
+}
 const BOV={cat:null,busy:false};
 async function ovGet(path){
   try{const r=await fetch("https://bible.helloao.org/api/"+path,{cache:"force-cache"});if(r.ok)return await r.json();throw new Error("Server answered "+r.status);}
@@ -5535,7 +5714,7 @@ async function ovAdd(t,btn){
       for(let i=0;i<vs.length;i++)if(vs[i]==null)vs[i]="";books[bi][c-1]=vs;done++;btn.textContent=Math.round(done/total*100)+"%";}};
     await Promise.all(Array.from({length:6},worker));
     for(const B of books)for(let i=0;i<B.length;i++)if(!B[i])B[i]=[];
-    await idb.put(code,JSON.stringify(books));VERNAMES[code]=name;store.set("verNames",VERNAMES);Bible.versions.set(code,books);
+    await idb.put(code,JSON.stringify(books));store.set("noBuiltIn",store.get("noBuiltIn",[]).filter(x=>x!==code));VERNAMES[code]=name;store.set("verNames",VERNAMES);Bible.versions.set(code,books);
     await refreshTrans();toast(`${name} (${code.toUpperCase()}) is saved and works offline. Pick it in the version list.`,5000);
     const h=document.createElement("span");h.className="have";h.textContent="✓ Saved";btn.replaceWith(h);
   }catch(e){btn.disabled=false;btn.textContent="Add";toast(`Couldn't download ${name}: ${e.message}. Check the internet connection and try again.`,6000);}
@@ -5961,7 +6140,7 @@ $("#lAuto").checked=store.get("lAuto",true);
 const lAuto=()=>$("#lAuto").checked;
 $("#lAuto").onchange=e=>{store.set("lAuto",e.target.checked);if(listen.on){stopListening();startListening();}};
 setInterval(()=>{const el=$("#lGain");if(el)setTxt(el,listen.on&&LM.boost&&lAuto()?`(×${(LM.gainNow||1).toFixed(1)})`:"");},700);
-{let v=store.get("lEngine","auto");if(v==="light")v="offline";lEngine.value=[...lEngine.options].some(o=>o.value===v)?v:"auto";}
+{let v=store.get("lEngine",(navigator.hardwareConcurrency||4)>=8?"everything":"auto");if(v==="light")v="offline";lEngine.value=[...lEngine.options].some(o=>o.value===v)?v:"auto";}
 lEngine.onchange=()=>{store.set("lEngine",lEngine.value);if(listen.on){stopListening();startListening();}};
 const engineMode=()=>!SR&&lEngine.value==="online"?"offline":lEngine.value;   // auto | offline | accurate | online
 function onSpeech(text,final){
@@ -5980,7 +6159,7 @@ function onHelperSpeech(text,final){
 function engineBadge(){const b=$("#lEngineBadge");if(!b)return;
   const off=!!OFF.rec,on=!!listen.rec;b.hidden=!listen.on||!(off||on);
   const wh=WHS.on;b.hidden=!listen.on||!(off||on||wh);
-  b.textContent=wh?(on?"Whisper + online":"Whisper"):off&&on?"Offline + online":off?"Offline":"Online";b.classList.toggle("off",off||wh);}
+  b.textContent=wh&&off?(on?"Whisper + offline + online":"Whisper + offline"):wh?(on?"Whisper + online":"Whisper"):off&&on?"Offline + online":off?"Offline":"Online";b.classList.toggle("off",off||wh);}
 async function startListening(){
   listen.on=true;listen.t0=now();listen.hinted=0;listen.onTail="";
   $("#btnListen").innerHTML='<span class="listen-dot on"></span> Stop listening';$("#btnListen").classList.remove("green");
@@ -5989,11 +6168,28 @@ async function startListening(){
   if(!listen.on)return;
   await startEngines();
 }
+// "everything": the light offline engine shows the words straight away and catches references, the online service
+// catches references fast, and Whisper writes the accurate transcript a moment later (and finds quotes and stories)
+function fastSpeech(t,final){t=String(t||"").trim();
+  if(final){listen.interim="";renderTranscript();if(t)onHelperSpeech(t,true);return;}
+  listen.interim=t;renderTranscript();if(t)onHelperSpeech(t,false);}
 async function startEngines(){
-  stopEngine();if(!listen.on)return;const mode=engineMode();
+  stopEngine();if(!listen.on)return;const mode=engineMode();OFF.fast=false;
   if(mode==="online"){startOnline(false);return;}
-  if(mode==="whisper"||mode==="whisperacc"){
-    try{await whStart(mode==="whisperacc"?"small":"base");}
+  if(mode==="everything"){
+    // offline and online start at once; Whisper joins when it is ready (the first time, after its model downloads)
+    let offOk=true;try{await offStart("small");}catch(e){offOk=false;console.warn(e);}
+    if(!listen.on)return;
+    if(SR&&navigator.onLine)startOnline(!!offOk);
+    engineBadge();
+    const gen=listen.t0;
+    whStart("small").then(()=>{if(!listen.on||listen.t0!==gen||!WHS.on)return;OFF.fast=offOk;
+      if(listen.rec&&!listen.rec._helper&&SR&&navigator.onLine)startOnline(true);   // online now only finds references; Whisper writes
+      engineBadge();toast("Whisper is listening too: the transcript is now written by Whisper.",3500);})
+      .catch(e=>{if(listen.on&&listen.t0===gen)toast("Whisper couldn't start: "+e.message+". Offline and online speech keep listening.",7000);});
+    return;}
+  if(mode==="whisper"||mode==="whisperacc"||mode==="whisperbest"){
+    try{await whStart(mode==="whisperbest"?"medium":mode==="whisperacc"?"small":"base");}
     catch(e){if(!listen.on)return;toast("Whisper couldn't start: "+e.message+". Using the standard offline engine.",7000);try{await offStart("small");}catch{}}
     if(SR&&navigator.onLine&&listen.on)startOnline(true);   // the online service still catches references quickly
     engineBadge();return;}
@@ -6101,16 +6297,26 @@ function whJoin(){const out=new Float32Array(WHS.len);let o=0;for(const b of WHS
   const buf=new ArrayBuffer(44+pcm.length*2),d=new DataView(buf),w=(o,t)=>{for(let i=0;i<t.length;i++)d.setUint8(o+i,t.charCodeAt(i));};
   w(0,"RIFF");d.setUint32(4,36+pcm.length*2,true);w(8,"WAVE");w(12,"fmt ");d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,16000,true);d.setUint32(28,32000,true);d.setUint16(32,2,true);d.setUint16(34,16,true);w(36,"data");d.setUint32(40,pcm.length*2,true);
   new Int16Array(buf,44).set(pcm);return new Blob([buf],{type:"audio/wav"});}
+// Whisper must keep up with the preacher: if it takes longer than the speech itself, or the computer is struggling,
+// it steps down (best → more accurate → fast; in "everything", Whisper pauses and the other two carry on)
+const WHP={slow:0,busy:0};
+function whPace(bytes,ms){const secs=Math.max(.5,(bytes-44)/32000);if(!ms)return;WHP.slow=ms>secs*1000*1.15?WHP.slow+1:Math.max(0,WHP.slow-1);if(WHP.slow>=4){WHP.slow=0;whStepDown("Whisper is falling behind the speaker on this computer");}}
+function whStepDown(why){const m=engineMode(),next={whisperbest:"whisperacc",whisperacc:"whisper"}[m];
+  if(next){lEngine.value=next;store.set("lEngine",next);toast(why+": switched to "+lEngine.selectedOptions[0].textContent.replace(/^Speech: /,"")+".",6000);if(listen.on){stopListening();startListening();}}
+  else if(m==="everything"&&WHS.on){whStop();OFF.fast=false;engineBadge();toast(why+": Whisper paused. Offline and online speech keep listening.",6000);}}
+setInterval(()=>{if(!listen.on||!WHS.on)return;const cpu=SYS.ok&&SYS.j&&SYS.j.cpu,fps=PERF.fps||0;
+  WHP.busy=(cpu>93||(fps&&fps<targetFps*.6))?WHP.busy+1:0;if(WHP.busy>=6){WHP.busy=0;whStepDown("The computer is very busy");}},5000);
 // a hint for Whisper: the words that came just before, and Bible book names, so names and references are spelt right
 const WH_HINT="Genesis, Exodus, Leviticus, Deuteronomy, Psalms, Proverbs, Isaiah, Jeremiah, Ezekiel, Habakkuk, Matthew, Luke, John, Romans, Corinthians, Galatians, Ephesians, Philippians, Colossians, Thessalonians, Hebrews, Revelation. Chapter 3 verse 16.";
 async function whSend(wav){
   WHS.queue.push(wav);if(WHS.queue.length>3)WHS.queue.splice(0,WHS.queue.length-3);   // fall behind no more than a few pieces
   if(WHS.busy)return;WHS.busy=true;const gen=WHS.gen;
-  try{while(WHS.queue.length&&WHS.on&&WHS.gen===gen){const b=WHS.queue.shift();if(!listen.interim)onSpeech("…",false);
+  try{while(WHS.queue.length&&WHS.on&&WHS.gen===gen){const b=WHS.queue.shift();if(!listen.interim&&!OFF.fast)onSpeech("…",false);
       const prev=listen.finals.slice(-2).join(" ").slice(-200);
       let j=null;try{j=await (await fetch(helperHttp()+"/whisper/transcribe?prompt="+encodeURIComponent((WH_HINT+" "+prev).slice(-600)),{method:"POST",headers:{"x-trmwo":"whisper","content-type":"audio/wav"},body:b})).json();}catch{}
       if(!WHS.on||WHS.gen!==gen)break;
-      if(j&&j.ok){const t=String(j.text||"").trim();if(t&&!/^(?:you|thank you\.?|thanks for watching!?|\.+)$/i.test(t))onSpeech(t,true);else onSpeech("",false);}
+      if(j&&j.ok){whPace(b.size,j.ms);const t=String(j.text||"").trim();const keep=listen.interim;
+        if(t&&!/^(?:you|thank you\.?|thanks for watching!?|\.+)$/i.test(t)){onSpeech(t,true);if(OFF.fast&&keep){listen.interim=keep;renderTranscript();}}else if(!OFF.fast)onSpeech("",false);}
       else if(j&&j.error==="not-running"){toast("The Whisper engine stopped. Listening restarts it.",5000);onSpeech("",false);break;}}}
   finally{WHS.busy=false;}
 }
@@ -6157,8 +6363,8 @@ async function offStart(pref){
   offStop();
   // 1. free speech: the transcript and quoted verses
   const rec=new m.KaldiRecognizer(ctx.sampleRate);
-  rec.on("result",msg=>{if(OFF.rec===rec)onSpeech(msg.result&&msg.result.text,true);});
-  rec.on("partialresult",msg=>{if(OFF.rec===rec){const t=msg.result&&msg.result.partial;if(t!==listen.interim)onSpeech(t,false);}});
+  rec.on("result",msg=>{if(OFF.rec!==rec)return;const t=msg.result&&msg.result.text;if(OFF.fast&&WHS.on){fastSpeech(t,true);}else onSpeech(t,true);});
+  rec.on("partialresult",msg=>{if(OFF.rec!==rec)return;const t=msg.result&&msg.result.partial;if(t===listen.interim)return;if(OFF.fast&&WHS.on)fastSpeech(t,false);else onSpeech(t,false);});
   // 2. a second listener that only knows Bible book names, numbers and "chapter/verse": far fewer
   //    mistakes on references ("John chapter three" instead of "jog chapter free")
   let ref=null;
@@ -6469,7 +6675,7 @@ $("#lyLines").addEventListener("change",()=>{
 });
 function songMatches(s,q){if(!q)return 1;q=q.toLowerCase();if(s.title.toLowerCase().includes(q))return 3;if((s.by||"").toLowerCase().includes(q))return 2;return s.lyrics.toLowerCase().includes(q)?1:0;}
 function renderLyrics(){
-  const q=$("#lySearch").value.trim();const box=$("#lyList");box.innerHTML="";
+  const q=$("#lySearch").value.trim();const box=$("#lyList");box.innerHTML="";setTxt($("#lySongCount"),songs.length?"("+songs.length+")":"");
   const list=songs.map(s=>[s,songMatches(s,q)]).filter(([,m])=>m).sort((a,b)=>b[1]-a[1]||a[0].title.localeCompare(b[0].title));
   if(!songs.length)box.innerHTML='<div class="hint">No songs saved yet. Press + New song to add the first one.</div>';
   else if(!list.length)box.innerHTML=`<div class="hint">No song matches “${q.replace(/[<&]/g,"")}”.</div>`;
@@ -6479,7 +6685,7 @@ function renderLyrics(){
     el.innerHTML='<span class="st"></span><span class="sb"></span><span class="b"><button class="btn sm primary" data-a="load"></button><button class="btn sm" data-a="edit">Edit</button></span>';
     el.querySelector(".st").textContent=s.title;el.querySelector(".sb").textContent=(s.by?s.by+" · ":"")+first;
     const lb=el.querySelector('[data-a="load"]');const isCur=LY.song&&LY.song.id===s.id;lb.textContent=isCur?"Loaded":"Load";if(isCur)lb.classList.remove("primary");
-    lb.onclick=()=>loadSong(s.id);el.querySelector('[data-a="edit"]').onclick=()=>openEditor(s);
+    lb.onclick=()=>{loadSong(s.id);window._lyTab&&window._lyTab(1);};el.querySelector('[data-a="edit"]').onclick=()=>openEditor(s);
     box.appendChild(el);
   });
   // loaded song + slides
@@ -6507,7 +6713,7 @@ function renderLyricsLive(){
     now_.querySelector(".nx").textContent=nx?"Next: "+nx.lines[0]:"End of song";}
   $$("#lySlides .slide").forEach(b=>{const on=+b.dataset.i===LY.idx;b.classList.toggle("cur",on);if(on&&!$("#drawer").hidden)b.scrollIntoView({block:"nearest"});});
 }
-function openEditor(s){
+function openEditor(s){window._lyTab&&window._lyTab(0);
   lyEditing=s?s.id:null;$("#lyEditor").hidden=false;
   $("#lyTitle").value=s?s.title:"";$("#lyBy").value=s?(s.by||""):"";$("#lyText").value=s?s.lyrics:"";
   $("#lyDelete").hidden=!s;$("#lyDelete").textContent="Delete song";delete $("#lyDelete").dataset.armed;
@@ -6555,6 +6761,18 @@ $("#lyFile").onchange=async e=>{
   e.target.value="";
 };
 
+/* ---------- tabs made from groups of a panel's parts, so no panel needs scrolling ----------
+   groups: [[label,[child indexes]],…]; parts in no group always show. style "pills" = small tabs inside a tab */
+function groupTabs(c,groups,{style="pills",key="",onPick=null,extra=null}={}){
+  if(typeof c==="string")c=document.querySelector(c);if(!c||c._pg)return null;c._pg=true;const kids=[...c.children];
+  groups.forEach(([,idx],gi)=>idx.forEach(i=>{if(kids[i])kids[i].classList.add("pgi","pg"+gi);}));
+  const bar=document.createElement("div");bar.className="pgbar "+style;bar.setAttribute("role","tablist");
+  const pick=gi=>{c.dataset.pg=gi;[...bar.querySelectorAll("button[data-g]")].forEach(b=>b.classList.toggle("on",+b.dataset.g===gi));if(key)store.set("pg:"+key,gi);onPick&&onPick(gi);};
+  groups.forEach(([lab],gi)=>{const b=document.createElement("button");b.type="button";b.dataset.g=gi;b.setAttribute("role","tab");b.innerHTML=lab;b.onclick=()=>pick(gi);bar.appendChild(b);});
+  if(extra){const b=document.createElement("button");b.type="button";b.className="add";b.innerHTML=extra[0];b.onclick=extra[1];bar.appendChild(b);}
+  const first=kids[Math.min(...groups.flatMap(g=>g[1]))];first.before(bar);pick(Math.min(groups.length-1,+store.get("pg:"+key,0)||0));
+  return {bar,pick};
+}
 /* ---------- slide-out setup panels ---------- */
 const DRAWER_TITLES={overlays:"Overlays",lyrics:"Lyrics",audio:"Audio mixer and sounds",display:"Projector",bible:"Bible",timer:"Service timer",outputs:"Outputs & screens",graphics:"Graphics",remote:"Phone remote",stream:"Stream settings"};
 let drawerKey=null;
@@ -6572,7 +6790,7 @@ function openDrawer(key,{toggle=false}={}){
   if(key==="outputs"){findScreens(false);outStatus();renderOutCfg();nwUi();}
   if(key==="graphics")renderGfxDrawer();
   if(key==="remote")rmRender();
-  if(key==="bible")syncVerSel2();
+  if(key==="bible"){syncVerSel2();renderVList();}
   if(key==="stream"){logoUi();checkHelper();nwUi();autostartUi();engineUi();upNeed();}
   d.classList.toggle("wide",key==="stream");
 }
@@ -6781,7 +6999,17 @@ function renderGfx(){
   if(!$("#drawer").hidden&&drawerKey==="graphics")renderGfxDrawer();
 }
 let gfxPick=-1;
+// Graphics: one graphic's settings at a time, picked from small tabs with each graphic's picture and name
+let gfxSel=+store.get("gfxSel",0)||0;
+function gfxTabs(){
+  const box=$("#gSlots");if(!box)return;let bar=$("#gfxTabs");if(!bar){bar=document.createElement("div");bar.id="gfxTabs";bar.className="pgbar pills";box.before(bar);}
+  gfxSel=Math.max(0,Math.min(gfx.length-1,gfxSel));box.dataset.pg=gfxSel;bar.innerHTML="";
+  gfx.forEach((g,i)=>{const b=document.createElement("button");b.type="button";const rt=gfxRt[i],ready=g.has&&rt.img;
+    b.innerHTML=(ready&&rt.img.src?`<img src="${rt.img.src}" alt="">`:"")+(i+1)+(g.name?" · "+String(g.name).replace(/[<&]/g,"").slice(0,16):"")+(rt.on?" ●":"");
+    b.classList.toggle("on",i===gfxSel);b.title=g.name||"Graphic "+(i+1);b.onclick=()=>{gfxSel=i;store.set("gfxSel",i);gfxTabs();};bar.appendChild(b);});
+}
 function renderGfxDrawer(){
+  setTimeout(gfxTabs,0);
   const box=$("#gSlots");const focusId=document.activeElement?.id;box.innerHTML="";
   gfx.forEach((g,i)=>{
     const rt=gfxRt[i],ready=g.has&&rt.img;
@@ -7552,7 +7780,7 @@ function destinations(all){
 // state of each destination while a stream is on: off | connecting | live | retrying | error
 const dState=id=>live.ds[id]?.state||"off";
 const dActive=id=>["connecting","live","retrying"].includes(dState(id));
-function destReady(d){if(!d.ok||!d.key){toast(d.id==="nw"?"Type the other computer's address and port, for example 192.168.1.20:9000.":!d.ok?`The ${d.name} server address should start with rtmp:// or rtmps://.`:`Add the ${d.name} stream key.`);streamOpen()||openStreamDlg();return false;}return true;}
+function destReady(d){if(!d.ok||!d.key){toast(d.id==="nw"?"Type the other computer's address and port, for example 192.168.1.20:9000.":!d.ok?`The ${d.name} server address should start with rtmp:// or rtmps://.`:`Add the ${d.name} stream key.`);streamOpen()||openStreamDlg();window._sdTab&&window._sdTab(d.id);return false;}return true;}
 function renderDests(){
   const top=$("#sdTop");if(!top)return;
   const ticked=destinations().map(d=>d.id),show=[...new Set([...ticked,...Object.keys(live.ds).filter(dActive)])];
@@ -7929,6 +8157,28 @@ window.addEventListener("beforeunload",e=>{if(live.state==="live"||rec.mr){e.pre
   for(const k of Object.keys(BUILTINS))if(keep.includes(k))addInput({type:k,name:BUILTINS[k],fixed:true});
   programId=inputs[0]?.id??null;previewId=(inputs.find(i=>i.type==="scripture")||inputs[1]||inputs[0])?.id??null;renderInputs();}
 initPersist();ovButtons();tmRender();renderTmList();
+/* panels in tabs, so each one fits the screen without scrolling */
+{
+  // Lyrics: Songs (every saved song, search, edit) · Now showing (the loaded song and how it shows) · Find online
+  const ly=$("#lyPane"),k=[...ly.children];k.filter(e=>/While listening/.test(e.textContent)&&e.classList.contains("sub")).forEach(sub=>{const i=k.indexOf(sub);[k[i],k[i+1],k[i+2]].forEach(e=>e&&ly.appendChild(e));});
+  const kids=[...ly.children],at=f=>kids.findIndex(f),idxs=(a,b)=>{const o=[];for(let i=a;i<=b;i++)o.push(i);return o;};
+  const iOn=at(e=>e.classList.contains("sub")&&/Find lyrics online/.test(e.textContent)),iHint=at(e=>e.classList.contains("hint")&&/LRCLIB/.test(e.textContent)),
+        iEd=at(e=>e.id==="lyEditor"),iLoaded=at(e=>e.classList.contains("sub")&&/Loaded song/.test(e.textContent)),iExp=at(e=>e.querySelector&&e.querySelector("#lyExport"));
+  const g=groupTabs(ly,[["Songs",[0,1,iEd,iExp,iExp+1]],["Now showing",idxs(iLoaded,kids.length-1).filter(i=>i!==iExp&&i!==iExp+1)],["Find online",[...idxs(iOn,iEd-1).filter(i=>i!==iHint),iHint]]],{style:"hidden",key:"ly"});
+  const tabs=$$('[data-drawer="lyrics"] .subtabs button');
+  const pick=i=>{g.pick(i);tabs.forEach((b,j)=>b.setAttribute("aria-selected",String(j===i)));};
+  tabs.forEach((b,i)=>b.addEventListener("click",()=>pick(i)));pick(+store.get("pg:ly",0)||0);
+  window._lyTab=pick;
+}
+groupTabs('[data-drawer="audio"] .pb',[["Mixer",[0,1,2,3,4,5]],["Headphones",[6,7,8]],["Sound overlays",[9,10,11,12]]],{style:"pills",key:"audio"});
+groupTabs('[data-drawer="timer"] .pb',[["Order of service",[0,1,2,3]],["Stage screen settings",[4,5,6,7,8,9]]],{style:"pills",key:"timer"});
+groupTabs('[data-ovp="minister"]',[["People",[0,1,2]],["Style",[3,4,5,6]],["Text &amp; position",[7,8,9,10,11]],["Colour &amp; animation",[12,13,14]]],{style:"pills",key:"nm"});
+{ // Stream → Destinations: one service at a time; "+ Add server" adds another RTMP server
+  const sd=$('[data-drawer="stream"] [data-ovp="sdest"]'),kids=[...sd.children],at=f=>kids.findIndex(f);
+  const iyt=at(e=>e.dataset&&e.dataset.dest==="yt"),ifb=at(e=>e.dataset&&e.dataset.dest==="fb"),icu=at(e=>e.dataset&&e.dataset.dest==="cu"),ix=at(e=>e.id==="xDests"),iadd=at(e=>e.querySelector&&e.querySelector("#xdAdd"));
+  const g=groupTabs(sd,[["YouTube",[iyt]],["Facebook",[ifb]],["Other servers",[icu,ix,iadd]]],{style:"pills",key:"sdest",extra:["+ Add server",()=>{g.pick(2);$("#xdAdd").click();}]});
+  window._sdTab=id=>{if(!g)return;g.pick(id==="yt"?0:id==="fb"?1:2);};
+}
 // open the last template when the app starts, if asked to
 if(store.get("tplAuto",false)){const n=store.get("tplLast","");if(n&&templates[n])setTimeout(async()=>{try{await refreshTrans();}catch{}loadTemplate(n,{quiet:true});},2500);}
 // when served by the desktop program, tell it the window is still open (it quits a little after the window closes)

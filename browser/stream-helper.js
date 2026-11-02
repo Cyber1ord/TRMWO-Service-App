@@ -282,6 +282,17 @@ const server = http.createServer((req, res) => {
   if (p === "/health") { res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ ok: true, app: "trmwo", root: ROOT, version: APP_VERSION, activated: ACTIVATED, machine: MACHINE_ID, ips: lanIps().map(x => x.address || x).slice(0, 3), speech: fs.existsSync(path.join(ROOT, "speech", "model-en.tar.gz")), ffmpeg: FFMPEG, live: !!session, desktop: DESKTOP, aliveAgo: lastAlive ? Date.now() - lastAlive : null, hw: hwEncoder === undefined ? "checking" : hwEncoder ? HW_NAMES[hwEncoder] : "", issues: issueReport(), watch: !!(cdp && cdp.ok), background: BACKGROUND, autostart: startWithComputer(), lgpl: LGPL, licenceEnds: LIC_INFO.expires, whisper: !!WHISPER_BIN })); }
   // lyrics search for the Lyrics panel (LRCLIB, a free online lyrics library); done here so the browser isn't blocked
   // the operator's own lyrics search address: JSON answers become results; a web page is opened for copying instead
+  // the screens this computer has: from the desktop app (exact), plus the monitors the system says are plugged in
+  // (a screen set to Duplicate, or fed by a splitter, shows up there but not as a screen of its own)
+  if (p === "/displays") {
+    const send = j => { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" }); res.end(JSON.stringify(j)); };
+    const fresh = new URL(req.url, "http://x").searchParams.get("fresh") === "1";
+    physicalMonitors(fresh).then(phys => {
+      let displays = null, version = 0; try { if (ELECTRON && ELECTRON.displays) { displays = ELECTRON.displays(); version = ELECTRON.displaysVersion(); } } catch {}
+      send({ ok: true, desktop: !!displays, displays, version, physical: phys, platform: process.platform });
+    });
+    return;
+  }
   // Whisper, the offline speech engine: model download, start / stop, and transcribing pieces of speech the app sends
   if (p.startsWith("/whisper/")) {
     const send = (code, j) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*", "access-control-allow-headers": "x-trmwo, content-type" }); res.end(JSON.stringify(j)); };
@@ -1123,9 +1134,33 @@ function findBrowser() {
   }
   return c.find(p => { try { return fs.existsSync(p); } catch { return false; } }) || null;
 }
+/* ---------------- monitors plugged in, as the system sees them (names; mirrored ones count separately) ---------------- */
+const PHYS = { at: 0, list: null, busy: null };
+function physicalMonitors(fresh) {
+  if (!fresh && PHYS.list && Date.now() - PHYS.at < 15000) return Promise.resolve(PHYS.list);
+  if (PHYS.busy) return PHYS.busy;
+  const run = (cmd, args) => new Promise(r => { let out = ""; let p; try { p = spawn(cmd, args, { stdio: ["ignore", "pipe", "ignore"], ...NOWIN }); } catch { return r(""); }
+    const t = setTimeout(() => { try { p.kill(); } catch {} }, 8000); p.stdout.on("data", d => out += d); p.on("close", () => { clearTimeout(t); r(out); }); p.on("error", () => { clearTimeout(t); r(""); }); });
+  PHYS.busy = (async () => {
+    let list = null;
+    try {
+      if (process.platform === "win32") {
+        const ps = "Get-CimInstance -Namespace root\\wmi -ClassName WmiMonitorID -ErrorAction SilentlyContinue | ForEach-Object { $n=($_.UserFriendlyName | Where-Object {$_ -ne 0} | ForEach-Object {[char]$_}) -join ''; $m=($_.ManufacturerName | Where-Object {$_ -ne 0} | ForEach-Object {[char]$_}) -join ''; if(-not $n){$n=$m}; $n }";
+        const out = await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", ps]);
+        list = out.split(/\r?\n/).map(x => x.trim()).filter(Boolean).map(name => ({ name }));
+      } else if (process.platform === "darwin") {
+        const out = await run("/usr/sbin/system_profiler", ["SPDisplaysDataType", "-json"]);
+        const j = JSON.parse(out || "{}"); list = [];
+        for (const g of j.SPDisplaysDataType || []) for (const d of g.spdisplays_ndrvs || []) list.push({ name: d._name || "Display", mirror: /on/i.test(String(d.spdisplays_mirror || "")), main: /yes/i.test(String(d.spdisplays_main || "")), res: d._spdisplays_resolution || d.spdisplays_resolution || "" });
+      }
+    } catch { list = null; }
+    PHYS.list = list; PHYS.at = Date.now(); PHYS.busy = null; return list;
+  })();
+  return PHYS.busy;
+}
 /* ---------------- Whisper (whisper.cpp server): offline speech, more accurate than the light engine ---------------- */
 const WHISPER_BIN = (() => { const p = path.join(ROOT, "whisper", process.platform === "win32" ? "whisper-server.exe" : "whisper-server"); return fs.existsSync(p) ? p : null; })();
-const WHISPER_MODELS = { "base.en": 148, "small.en": 488, "base": 148, "small": 488 };   // MB
+const WHISPER_MODELS = { "base.en": 148, "small.en": 488, "medium.en": 1533, "base": 148, "small": 488, "medium": 1533 };   // MB
 const WH = { proc: null, model: "", port: 8092, dl: null, busy: false };
 const whisperDir = () => path.join(DATA_DIR, "whisper-models");
 const whisperFile = m => path.join(whisperDir(), "ggml-" + m + ".bin");
@@ -1156,7 +1191,7 @@ async function whisperStart(m, lang) {
   if (!whisperState().models[m].have) return { ok: false, error: "need-model" };
   if (WH.proc && WH.proc.exitCode == null && WH.model === m) return { ok: true, running: true };
   whisperStop();
-  const threads = Math.max(2, Math.min(8, (os.cpus() || []).length - 1));
+  const threads = Math.max(2, Math.min(12, Math.floor((os.cpus() || []).length * 0.6)));   // strong computers get more threads; the app keeps the rest
   const args = ["-m", whisperFile(m), "--host", "127.0.0.1", "--port", String(WH.port), "-t", String(threads)];
   if (!/\.en$/.test(m)) args.push("-l", lang || "en");
   let p; try { p = spawn(WHISPER_BIN, args, { stdio: ["ignore", "ignore", "pipe"], cwd: path.dirname(WHISPER_BIN), ...NOWIN }); } catch (e) { return { ok: false, error: e.message }; }

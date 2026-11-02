@@ -74,8 +74,11 @@ function wireContents(wc) {
   wc.on("did-create-window", (child, { frameName, options }) => {
     child.removeMenu();
     if (!/^trmwo-/.test(frameName || "") || /^trmwo-(lyrics|poptest)/.test(frameName)) return;
+    // the app names the screen it wants ("trmwo-program@<screen id>"): use exactly that screen, whatever the scaling;
+    // otherwise the screen the window was opened on
+    const want = /@(\d+)$/.exec(frameName || ""), all = screen.getAllDisplays();
     const pt = { x: (options && options.x) || child.getBounds().x, y: (options && options.y) || child.getBounds().y };
-    const d = screen.getDisplayNearestPoint({ x: pt.x + 20, y: pt.y + 20 });
+    const d = (want && all.find(x => String(x.id) === want[1])) || screen.getDisplayNearestPoint({ x: pt.x + 20, y: pt.y + 20 });
     const main = win && !win.isDestroyed() ? screen.getDisplayMatching(win.getBounds()) : null;
     child.setBounds(d.bounds);
     if (!main || d.id !== main.id) setTimeout(() => { if (child.isDestroyed()) return; process.platform === "darwin" ? child.setSimpleFullScreen(true) : child.setFullScreen(true); }, 150);
@@ -111,8 +114,14 @@ global.TRMWO_ELECTRON = {
   quit: () => { quitting = true; app.quit(); },
   winAction: act => { if (!win || win.isDestroyed()) return false; if (act === "min") win.minimize(); else if (act === "max") { if (win.isFullScreen()) win.setFullScreen(false); else if (win.isMaximized()) win.unmaximize(); else win.maximize(); } return true; },
   getLogin: () => { try { return app.getLoginItemSettings({ args: ["--background"] }).openAtLogin; } catch { return false; } },
-  setLogin: on => { try { app.setLoginItemSettings({ openAtLogin: !!on, args: ["--background"] }); } catch {} }
+  setLogin: on => { try { app.setLoginItemSettings({ openAtLogin: !!on, args: ["--background"] }); } catch {} },
+  // every screen the operating system has, straight from it (names, sizes, scaling, where they sit)
+  displays: () => { const p = screen.getPrimaryDisplay(), m = win && !win.isDestroyed() ? screen.getDisplayMatching(win.getBounds()) : p;
+    return screen.getAllDisplays().map(d => ({ id: String(d.id), label: d.label || "", bounds: d.bounds, work: d.workArea, scale: d.scaleFactor, rotation: d.rotation, primary: d.id === p.id, app: d.id === m.id, internal: !!d.internal, hz: d.displayFrequency || 0 })); },
+  displaysVersion: () => displaysVersion
 };
+let displaysVersion = 0;
+app.whenReady().then(() => { for (const ev of ["display-added", "display-removed", "display-metrics-changed"]) screen.on(ev, () => { displaysVersion++; }); });
 
 // trmwo:// links (the app installed from Chrome uses trmwo://start to start this program)
 if (process.defaultApp) app.setAsDefaultProtocolClient("trmwo", process.execPath, [path.resolve(process.argv[1] || ".")]);
