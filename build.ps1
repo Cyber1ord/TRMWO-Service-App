@@ -14,7 +14,7 @@
        (Inno Setup is installed for the current user if it isn't there)
   Downloads are cached in build\downloads, so the next build is quicker.
 #>
-param([string]$Version = "1.25.0", [switch]$AppOnly)   # -AppOnly: stop after the sealed app folder (used by the desktop/Electron build)
+param([string]$Version = "1.26.0", [switch]$AppOnly)   # -AppOnly: stop after the sealed app folder (used by the desktop/Electron build)
 
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"   # makes Invoke-WebRequest much faster
@@ -189,6 +189,31 @@ Set-Content (Join-Path $App "version.txt") $Version -NoNewline
 & $nodeExe.FullName --check (Join-Path $App "stream-helper.js")
 if ($LASTEXITCODE -ne 0) { throw "stream-helper.js has a problem." }
 Get-ChildItem $App -Recurse -File | ForEach-Object { "    {0,-34} {1,8:N1} MB" -f $_.FullName.Substring($App.Length + 1), ($_.Length / 1MB) }
+
+# ---------------------------------------------------------------- Whisper (offline, more accurate)
+Step "Whisper speech engine (whisper.cpp server, built here)"
+try {
+  $WVer = "1.7.6"; $wTgz = Join-Path $Cache "whisper.cpp-$WVer.tar.gz"
+  $wSrc = Join-Path $Cache "whisper-src"; Remove-Item $wSrc -Recurse -Force -ErrorAction SilentlyContinue
+  $gotTgz = $true; if (-not (Test-Path $wTgz)) { try { Get-File "https://github.com/ggml-org/whisper.cpp/archive/refs/tags/v$WVer.tar.gz" $wTgz } catch { $gotTgz = $false } }
+  if ($gotTgz) { New-Item -ItemType Directory $wSrc | Out-Null; tar -xzf $wTgz -C $wSrc --strip-components=1; if ($LASTEXITCODE -ne 0) { throw "couldn't unpack whisper.cpp" } }
+  else { git clone -q --depth 1 --branch "v$WVer" https://github.com/ggml-org/whisper.cpp $wSrc; if ($LASTEXITCODE -ne 0) { throw "couldn't download whisper.cpp" } }
+  $wB = Join-Path $wSrc "build"
+  # GGML_NATIVE=OFF: built for any processor with AVX2 (2013 and newer), not only the build computer's
+  cmake -S $wSrc -B $wB -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=ON -DWHISPER_SDL2=OFF -DWHISPER_CURL=OFF -DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "cmake configure failed" }
+  cmake --build $wB --config Release --target whisper-server -j 4 | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "cmake build failed" }
+  $wExe = Get-ChildItem $wB -Recurse -Filter "whisper-server.exe" | Select-Object -First 1
+  if (-not $wExe) { throw "whisper-server.exe wasn't built" }
+  $wOut = Join-Path $App "whisper"; New-Item -ItemType Directory -Force $wOut | Out-Null
+  Copy-Item $wExe.FullName (Join-Path $wOut "whisper-server.exe")
+  Get-ChildItem $wExe.DirectoryName -Filter "*.dll" | ForEach-Object { Copy-Item $_.FullName $wOut }
+  Copy-Item (Join-Path $wSrc "LICENSE") (Join-Path $wOut "LICENSE.txt") -ErrorAction SilentlyContinue
+  Set-Content (Join-Path $wOut "ABOUT.txt") "whisper.cpp $WVer (MIT licence), the offline Whisper speech engine for TRMWO Service App. Source code: https://github.com/ggml-org/whisper.cpp. The speech model is downloaded the first time Whisper is chosen."
+  & (Join-Path $wOut "whisper-server.exe") --help *> $null
+  Write-Host "    Whisper engine $WVer ready"
+} catch { Write-Warning "The Whisper engine couldn't be added ($($_.Exception.Message)); the app keeps its other speech engines"; Remove-Item (Join-Path $App "whisper") -Recurse -Force -ErrorAction SilentlyContinue }
 
 # ---------------------------------------------------------------- offline speech
 Step "Offline speech engine (Vosk: light and accurate English models)"

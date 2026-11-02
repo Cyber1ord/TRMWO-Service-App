@@ -12,7 +12,7 @@
 # Downloads are cached in build/downloads-mac, so the next build is quicker.
 set -euo pipefail
 
-VERSION="${1:-1.25.0}"
+VERSION="${1:-1.26.0}"
 ARCH="${TRMWO_ARCH:-x64}"                     # x64 = Intel, arm64 = Apple silicon
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 WORK="$ROOT/build/mac"
@@ -93,6 +93,8 @@ cp "$ROOT/mac/SETUP GUIDE (Mac).txt" "$R/app/SETUP GUIDE.txt"
 printf '%s' "$VERSION" > "$R/app/version.txt"
 step "LGPL ffmpeg ($ARCH, Apple's own encoder; a second, optional streaming engine)"
 bash "$ROOT/scripts/build-ffmpeg-lgpl-mac.sh" "$ARCH" "$R/app/ffmpeg-lgpl" "$CACHE/ffmpeg-lgpl" || { echo "    warning: the LGPL ffmpeg couldn't be built; the app will offer the standard engine only"; rm -rf "$R/app/ffmpeg-lgpl"; }
+step "Whisper speech engine ($ARCH, offline and more accurate)"
+bash "$ROOT/scripts/build-whisper-mac.sh" "$ARCH" "$R/app/whisper" "$CACHE/whisper" || { echo "    warning: the Whisper engine couldn't be built; the app keeps its other speech engines"; rm -rf "$R/app/whisper"; }
 step "Offline speech engine"
 bash "$ROOT/scripts/get-offline-speech.sh" "$R/app/speech" "$CACHE/speech" || fail "Couldn't get the offline speech engine. Check the internet connection and run the build again."
 step "Bible text and cross-references"

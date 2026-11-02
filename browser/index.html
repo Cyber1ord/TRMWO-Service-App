@@ -149,6 +149,34 @@ textarea.inp,.field textarea{resize:vertical;line-height:1.45}
 .live-text{font:500 16px/1.45 "Lora",Georgia,serif;color:var(--fg);max-height:9.5em;overflow:auto}
 .live-empty{color:var(--faint);font-style:italic}
 .tabs{display:flex;border-bottom:1px solid var(--line)}
+.ovlist{max-height:46vh;overflow:auto}.ovlist:empty{display:none}
+.ovrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:7px 9px;border-bottom:1px solid var(--line)}
+.ovrow .n{font-weight:600}.ovrow .m{grid-column:1;font-size:12px;color:var(--muted)}.ovrow .m a{color:var(--muted)}.ovrow .btn{grid-row:1/3;grid-column:2}
+.ovrow .have{grid-row:1/3;grid-column:2;color:var(--pvw);font-weight:600;font-size:13px}
+.posgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:4px 18px;margin-bottom:6px}
+.posrow{display:grid;grid-template-columns:92px minmax(0,1fr) 70px auto;align-items:center;gap:6px;min-height:32px}
+.posrow .k{font-size:12.5px;color:var(--muted);text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:3px}.posrow .k.b{color:var(--fg);font-weight:600}
+.posrow input[type=number]{padding:3px 6px;text-align:center;font-variant-numeric:tabular-nums}
+.posrow .btn.sm{padding:3px 8px}.posrow .rot90{font-weight:600}
+.btn.posall{width:100%;margin:8px 0 4px;padding:9px}
+/* Search tab: every verse in a table, like vMix's scripture list */
+.tabpanel.scr{display:flex;flex-direction:column;gap:8px;padding:10px 12px}.tabpanel.scr[hidden]{display:none}
+.scrbar{display:flex;gap:6px}.scrbar input{flex:1;min-width:0}.scrbar select{width:auto;max-width:110px}
+.scrwrap{border:1px solid var(--line-2);border-radius:6px;background:#0a0d12;height:clamp(220px,calc(100vh - 440px),900px);display:flex;flex-direction:column;outline:none}
+.scrwrap:focus-visible{border-color:var(--gold)}
+.scrhead{display:grid;grid-template-columns:118px minmax(0,1fr) 32px;background:#1a2029;border-bottom:1px solid var(--line-2);border-radius:6px 6px 0 0}
+.scrhead span{padding:6px 8px;font:600 12px var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border-right:1px solid var(--line-2);cursor:pointer;user-select:none;white-space:nowrap}
+.scrhead span:last-child{border:0;cursor:default}.scrhead span.up::after{content:" ▲";color:var(--gold)}.scrhead span.down::after{content:" ▼";color:var(--gold)}
+.scrbody{flex:1;overflow-y:auto;position:relative;contain:strict}.scrspace{position:relative}
+.scrrow{position:absolute;left:0;right:0;height:28px;display:grid;grid-template-columns:118px minmax(0,1fr) 32px;font-size:13px;line-height:28px;cursor:default;border-bottom:1px solid #ffffff0b}
+.scrrow>span{padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-right:1px solid #ffffff0b;color:#d9dee6}
+.scrrow>span:first-child{color:#aeb7c4;font-variant-numeric:tabular-nums}
+.scrrow:hover>span{background:#ffffff08}.scrrow.sel>span{background:#3a4352;color:#fff}.scrrow.on>span:first-child{color:var(--pgm);font-weight:600}
+.scrrow button{background:none;border:0;color:var(--gold);font:700 16px/28px system-ui;cursor:pointer;width:100%}.scrrow button:hover{color:#fff}
+.scrrow mark{background:#f2b13444;color:#fff;border-radius:2px}
+.scrsel{background:#0a0d12;border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:13.5px;line-height:1.45;min-height:54px;max-height:130px;overflow:auto}
+.scrsel b{color:var(--gold);margin-right:6px}
+.scrfoot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 8px;flex:none;font-size:12px;color:var(--muted)}.scrfoot b{color:var(--gold)}
 .tabs button{flex:1;background:none;border:0;border-bottom:2px solid transparent;padding:9px 6px;font:600 13px var(--cond);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 .tabs button[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--gold)}
 .tabpanel{padding:10px 12px;display:flex;flex-direction:column;gap:10px}
@@ -175,6 +203,7 @@ textarea.inp,.field textarea{resize:vertical;line-height:1.45}
 dialog{background:var(--panel);color:var(--fg);border:1px solid var(--line-2);border-radius:10px;padding:0;width:min(520px,calc(100vw - 32px))}
 dialog::backdrop{background:#000a}
 dialog .ph{font-size:14px;color:var(--fg)}
+.toast.warn{background:#b3261e;border-color:#ff6b61;color:#fff;font-weight:500}.toast.warn .ticon{margin-right:8px;color:#fff}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--panel-2);border:1px solid var(--line-2);padding:9px 14px;border-radius:8px;z-index:50;box-shadow:0 8px 30px #0008;max-width:calc(100vw - 32px)}
 kbd{font:500 11px var(--mono);background:var(--panel-2);border:1px solid var(--line-2);border-bottom-width:2px;border-radius:4px;padding:1px 5px}
 .keys{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:13px}
@@ -189,6 +218,7 @@ kbd{font:500 11px var(--mono);background:var(--panel-2);border:1px solid var(--l
 .rail{overflow-y:auto;overflow-x:hidden;scrollbar-width:none}.rail::-webkit-scrollbar{display:none}   /* short screens (a MacBook Air): the menu scrolls, nothing is cut off */
 @media (max-height:860px){.rail{gap:1px;padding-top:6px}.rail button{padding:5px 2px}}
 .rail button.vready #railVer{color:var(--pvw)}.rail button[aria-expanded="true"] #railVer{color:inherit}
+.rail button.onair{color:#fff;background:#1f8f4e;border-color:#36d27a}.rail button.onair svg{stroke:#fff}
 .rail button[aria-expanded="true"]{color:var(--gold);background:var(--panel-2);border-color:#f2b13455}
 .rail .dot{position:absolute;top:5px;right:13px;width:8px;height:8px;border-radius:50%;background:var(--pgm);box-shadow:0 0 0 2px var(--panel)}
 .rail .sep{height:1px;background:var(--line);margin:6px 6px;flex:none}
@@ -537,7 +567,7 @@ svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 .btn.fxon{background:var(--gold);border-color:var(--gold);color:#111}
 .grgrid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px}
 @media (max-width:820px){.grgrid{grid-template-columns:1fr}}
-#dlgGrade .fxrow{grid-template-columns:minmax(96px,1fr) 1.2fr 52px}
+#dlgGrade .fxrow{grid-template-columns:minmax(150px,1fr) 1.6fr 60px auto}#dlgGrade .fxsec .btn.sm{margin-left:6px;text-transform:none;letter-spacing:0}
 #grView{width:100%;aspect-ratio:16/9;background:#000;border-radius:6px;display:block}
 .grstate{position:absolute;left:8px;top:8px;font:600 10px var(--mono);background:#000a;color:var(--gold);padding:2px 6px;border-radius:4px}
 .tile .cfg:hover,.tile .au:hover,.tile .cg:hover{color:var(--fg);border-color:var(--muted)}
@@ -556,6 +586,7 @@ svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 .orbtn .orf{font:700 30px/1 var(--ui);display:inline-block;color:var(--gold)}
 .orbtn.cur{border-color:var(--gold);box-shadow:0 0 0 2px #f2b13444}
 dialog.wide{width:min(640px,calc(100vw - 32px))}
+#dlgGrade{width:min(1240px,calc(100vw - 32px))}#dlgGrade .grgrid{grid-template-columns:minmax(0,.85fr) minmax(0,1.5fr)}
 .mvlays{display:flex;flex-wrap:wrap;gap:6px}
 .mvlay{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px;border:2px solid var(--line-2);border-radius:7px;background:var(--panel-2);color:var(--muted);font-size:11px;width:84px}
 .mvlay svg{width:64px;height:36px;display:block}
@@ -600,6 +631,9 @@ dialog.wide{width:min(640px,calc(100vw - 32px))}
 .sdbtns .sdic svg{width:18px;height:18px;display:block;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .hdot.off{background:#5d6878;box-shadow:none}
 .sdbtns .btn.live{background:var(--pgm);border-color:var(--pgm);color:#fff}
+.sdbtns .sdic.logo img{height:20px;width:auto;max-width:44px;display:block;object-fit:contain}
+.sdbtns .btn.sdi .hdot{width:9px;height:9px}.sdbtns .btn.sdi .hdot.off{background:#5d6878}
+.dlogo{grid-column:1/-1;display:flex;align-items:center;gap:8px;margin-top:6px;font-size:12px;color:var(--muted)}.dlogo img{height:22px;max-width:60px;object-fit:contain;background:#0006;border-radius:4px;padding:2px}
 .sdbtns .btn.wait{border-color:var(--gold);color:var(--gold)}
 .hdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:1px;box-shadow:0 0 0 1.5px #0006}
 .hdot.good{background:#36d27a}.hdot.weak{background:#f2b134}.hdot.bad{background:#ff4d4d}
@@ -676,6 +710,8 @@ dialog.addsel{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 40px)}
   /* the Listen and Queue tabs scroll as a whole, so the Detected list always keeps room for a few items */
   .app>.col:last-child>.panel:first-child .tabpanel:not([hidden]){flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
   .app>.col:last-child>.panel:first-child .tabpanel .list{flex:1 0 auto;min-height:190px;max-height:none;overflow:visible}
+  .app>.col:last-child>.panel:first-child .tabpanel.scr:not([hidden]){overflow:hidden;scrollbar-gutter:auto}
+  .app>.col:last-child>.panel:first-child .tabpanel.scr .scrwrap{flex:1 1 0;height:auto;min-height:150px}
   .app>.col:last-child>.panel:last-child{flex:1 1 0;min-height:0;display:flex;flex-direction:column;overflow:hidden}
   .app>.col:last-child>.panel:last-child>.pb{flex:1;min-height:0}
   .app>.col:last-child .relbox{flex:1;min-height:0;display:flex;flex-direction:column}
@@ -1154,9 +1190,13 @@ Finish what God started in you</textarea></div>
         <div class="hint">Downloads once and stays on this computer. Import accepts common Bible JSON layouts: one file with the whole Bible, or <b>many files at once</b>, one per book or per chapter (for example “John 3.json” or files that say which book and chapter they hold). Importing more files later adds to the same version.</div>
       </div>
       <div class="pb" data-ovp="bmore" hidden>
-        <b class="ph" style="padding:0;border:0">More versions (need internet the first time)</b>
+        <b class="ph" style="padding:0;border:0">Find a version online</b>
+        <div class="line"><input class="inp grow" id="ovQ" placeholder="Name, short name or language: Yoruba, Hausa, WEB, Douay…" aria-label="Search Bible versions online"><button class="btn primary" id="ovGo" type="button">Search online</button></div>
+        <div class="hint" id="ovInfo">Searches over 1,000 Bibles that their owners allow to be shared freely (Free Use Bible API). Press Add to download one; it is then kept on this computer and works offline.</div>
+        <div class="list ovlist" id="ovList"></div>
+        <b class="ph" style="padding:0;border:0;margin-top:6px">More versions (need internet the first time)</b>
         <div class="hint">World English Bible, American Standard Version, Young's Literal, Darby and Douay-Rheims. Pick one in the version list above the live verse. Each chapter is fetched once, then kept for offline use.</div>
-        <div class="banner"><span><b>NIV, AMP, NKJV, ESV</b> and other modern versions are copyrighted, so they can't be downloaded here. If your church has a licensed file of one, import it above.</span></div>
+        <div class="banner"><span><b>NIV, AMP, NKJV, ESV</b> and other modern versions are copyrighted, so they can't be downloaded here. If your church has a licensed file of one, import it on the Version tab (Import Bible file(s)…).</span></div>
       </div>
   </section>
 </aside>
@@ -1261,6 +1301,7 @@ Finish what God started in you</textarea></div>
       <div class="tabs" role="tablist">
         <button role="tab" aria-selected="true" data-tab="listen">Listen</button>
         <button role="tab" aria-selected="false" data-tab="queue">Queue <span id="qCount"></span></button>
+        <button role="tab" aria-selected="false" data-tab="scr">Search</button>
       </div>
 
       <div class="tabpanel" data-panel="listen">
@@ -1270,7 +1311,7 @@ Finish what God started in you</textarea></div>
             <option value="en-NG">English (Nigeria)</option><option value="en-GB">English (UK)</option><option value="en-US">English (US)</option><option value="en-GH">English (Ghana)</option><option value="en-KE">English (Kenya)</option><option value="en-ZA">English (South Africa)</option>
           </select>
           <select class="inp" id="verSel" style="width:auto;max-width:200px" aria-label="Bible version shown on screen"></select>
-          <select class="inp" id="lEngine" style="width:auto;max-width:190px" aria-label="Speech engine" title="Automatic listens on this computer and, when there is internet, also uses the online service to catch more references."><option value="auto">Speech: automatic (offline + online)</option><option value="offline">Speech: offline only</option><option value="accurate">Speech: offline, accurate (fast computers)</option><option value="online">Speech: online only</option></select>
+          <select class="inp" id="lEngine" style="width:auto;max-width:190px" aria-label="Speech engine" title="Automatic listens on this computer and, when there is internet, also uses the online service to catch more references."><option value="auto">Speech: automatic (offline + online)</option><option value="offline">Speech: offline only</option><option value="accurate">Speech: offline, accurate (fast computers)</option><option value="online">Speech: online only</option><option value="whisper">Speech: Whisper (offline, most accurate)</option><option value="whisperacc">Speech: Whisper large (strong computers)</option></select>
           <select class="inp" id="lMic" style="width:auto;max-width:170px" aria-label="Listening microphone" title="Which microphone the verse detection listens to"><option value="prog">Mic: same as program</option><option value="default">Mic: computer default</option></select>
           <div class="lmeter" id="lMeter" role="status" aria-live="polite" title="Shows whether the listening microphone hears anything"><canvas id="lCanvas" width="240" height="36" aria-hidden="true"></canvas><span id="lState">Not listening</span><span class="lengine" id="lEngineBadge" hidden></span></div>
         </div>
@@ -1293,6 +1334,16 @@ Finish what God started in you</textarea></div>
         <input class="inp" id="searchBox" placeholder="Reference (Jn 3:16, 1 Cor 13) or words (love is patient)" aria-label="Search the Bible">
         <div class="hint" id="searchInfo">Type a reference or any words from a verse.</div>
         <div class="list" id="searchList"></div>
+      </div>
+
+      <div class="tabpanel scr" data-panel="scr" hidden>
+        <div class="scrbar"><input class="inp" id="scrQ" placeholder="Filter: Gen 1, John 3:16, or words like 'let there be light'" aria-label="Filter verses" autocomplete="off" spellcheck="false"><select class="inp" id="scrVer" aria-label="Bible version"></select></div>
+        <div class="scrwrap" id="scrWrap" tabindex="0" aria-label="Verses: arrow keys move, Enter puts the verse on the program">
+          <div class="scrhead"><span data-sort="ref">Reference</span><span data-sort="txt">Scripture</span><span></span></div>
+          <div class="scrbody" id="scrBody"><div class="scrspace" id="scrSpace"></div></div>
+        </div>
+        <div class="scrsel" id="scrSel"><span class="hint">Click a verse to put it on Preview, double-click to put it on the program, + to add it to the queue.</span></div>
+        <div class="scrfoot"><span>Click: Preview · Double-click: Program · <b>+</b> Queue</span><span id="scrN"></span></div>
       </div>
 
       <div class="tabpanel" data-panel="queue" hidden>
@@ -1531,9 +1582,10 @@ Finish what God started in you</textarea></div>
 <dialog id="dlgTpl">
   <div class="ph">Service templates</div>
   <div class="pb">
-    <div class="hint">A template keeps the preacher, topic, points, ticker, colours, themes, transition, Bible version, verse queue and stream destinations (not the keys).</div>
+    <div class="hint">A template keeps every input (cameras, videos, pictures, slideshows, audio, titles, colours, stream links, Zoom input, multiview; the files are kept on this computer), which input is on preview and program, the preacher, topic, points, ticker, colours, themes, transition, Bible version, verse queue and stream destinations (not the keys).</div>
     <div class="line"><input class="inp grow" id="tplName" placeholder="Template name, e.g. Sunday First Service" aria-label="Template name"><button class="btn primary" id="tplSave">Save current setup</button></div>
     <div class="list" id="tplList"></div>
+    <label class="check"><input type="checkbox" id="tplAuto"> Open the last loaded or saved template when the app starts</label>
     <div class="line"><button class="btn sm" id="tplExport">Export all to a file</button><button class="btn sm" id="tplImport">Import from a file…</button><input type="file" id="tplFile" accept=".json,application/json" hidden></div>
     <div class="line" style="justify-content:flex-end"><button class="btn" data-close>Close</button></div>
   </div>
@@ -1953,7 +2005,7 @@ const STORIES=[
  ["Balaam and the donkey","balaam and the donkey|balaams ass|balaam's ass|talking donkey|*balaam",["Numbers 22:21-35","2 Peter 2:15-16"]],
  ["Rahab and the spies","*rahab|rahab the harlot|scarlet thread",["Joshua 2","Joshua 6:22-25","Hebrews 11:31","James 2:25"]],
  ["Crossing the Jordan","crossing the jordan|crossed the jordan|twelve stones",["Joshua 3","Joshua 4"]],
- ["The walls of Jericho","walls of jericho|battle of jericho|*jericho",["Joshua 6","Hebrews 11:30"]],
+ ["The walls of Jericho","walls of jericho|battle of jericho|jericho fell|jericho",["Joshua 6","Hebrews 11:30"]],
  ["Achan's sin","*achan|achans sin",["Joshua 7"]],
  ["The sun stands still","sun stood still|sun stand still|joshuas long day",["Joshua 10:1-15"]],
  ["Deborah, Barak and Jael","*deborah|deborah and barak|*jael",["Judges 4","Judges 5"]],
@@ -2138,19 +2190,122 @@ function storyRefs(s){
   return s.refs.map(x=>{const m=/^(.+?)\s+(\d+)(?::(\d+)(?:-(\d+))?)?$/.exec(x);if(!m)return null;const bi=bookIndexByName(m[1]);if(bi<0)return null;
     const c=+m[2],whole=!m[3];return {bi,c,vs:whole?1:+m[3],ve:whole?(Bible.verses(bi,c)||1):(m[4]?+m[4]:+m[3]),label:x,whole};}).filter(Boolean);
 }
+/* how preachers tell a story in their own words: groups of words (a word, or a word start with "*"); when words from two or more
+   groups are heard close together, the story is listed ("when David killed the giant with a sling" → David and Goliath) */
+const STORY_CUES={
+ "David and Goliath":"david|goliath giant philistine|sling slew stone* elah kill* defeat*",
+ "Daniel in the lions' den":"daniel|lion* lines lyin*|den thrown cast* mouth* shut*",
+ "Jonah and the big fish":"jonah|fish whale swallow* belly|nineveh",
+ "Feeding the five thousand":"five 5000 thousand multitude jesus multipl*|loaves loaf* ~bread|fish* ~two",
+ "Crossing the Red Sea":"moses israelite*|red sea|part* divid* cross* dry",
+ "Jesus walks on water":"jesus peter|walk*|water* sea ~wave*",
+ "Elijah on Mount Carmel":"elijah|fire baal carmel altar|prophet* call* down",
+ "Samson":"samson|hair delilah strength philistine* pillar*",
+ "Joseph sold by his brothers (coat of many colours)":"joseph|~brother* coat pit|sold slave* egypt* colour* color*",
+ "Shadrach, Meshach and Abednego (the fiery furnace)":"hebrew shadrach meshach abednego|furnace fire fiery|thrown cast* three bow* image",
+ "The woman with the issue of blood":"woman|hem garment touch* issue blood twelve",
+ "Zacchaeus":"zacchaeus zacheus zakeus zakayos zakkeus|tree sycamore climb*|tax short jesus",
+ "The prodigal son":"son ~boy|inheritance wast* swine pig* prodigal|came home return* father* ran ~back",
+ "The good Samaritan":"samaritan|robber* thieves ~road jericho wound* neighbour neighbor",
+ "Water turned into wine at Cana":"water|wine|wedding cana jesus",
+ "The raising of Lazarus":"lazarus|raise* dead tomb grave four come forth|martha mary",
+ "The walls of Jericho":"jericho|wall* march* shout* trumpet* fell ~seven",
+ "Noah and the ark (the flood)":"noah|ark flood rain* animal* rainbow",
+ "The valley of dry bones":"valley|dry|bone*",
+ "Blind Bartimaeus":"bartimaeus blind|son david|cried mercy jericho",
+ "Hannah prays for a son":"hannah|pray* child son barren shiloh samuel womb",
+ "Elisha and the widow's oil":"widow*|oil|jar* pot* vessel* debt* elisha",
+ "Paul and Silas in prison":"paul|silas|prison midnight jail* prais* sang",
+ "Saul's conversion on the road to Damascus":"saul paul|damascus|road light blind* convert*",
+ "Jesus calms the storm":"jesus|storm wind* wave*|calm* peace still rebuk* obey*",
+ "The Samaritan woman at the well":"woman samaritan samaria|well|water jesus",
+ "Abraham offers Isaac":"abraham|isaac|sacrific* offer* ram mountain moriah altar knife",
+ "Jacob wrestles with God":"jacob|wrestl*|angel god man night bless* hip",
+ "Gideon":"gideon|three hundred 300 fleece midian* trumpet* pitcher*",
+ "Ruth and Naomi":"ruth|naomi boaz moab* glean*",
+ "Esther: for such a time as this":"esther|king haman mordecai queen|such time perish",
+ "Nehemiah rebuilds the wall":"nehemiah|wall* jerusalem rebuil* build*",
+ "The ten lepers":"ten|leper* heal*|thanks return* samaritan",
+ "Pentecost: the Holy Spirit comes":"pentecost upper|tongue* fire wind holy ghost spirit",
+ "Moses and the burning bush":"moses|bush burning fire|shoe* holy ground",
+ "Manna from heaven":"manna bread quail*|wilderness heaven israelite* ate",
+ "Jesus washes the disciples' feet":"wash*|feet foot|disciple* jesus peter towel",
+ "The ten virgins":"virgin*|ten five wise foolish|lamp* oil bridegroom",
+ "Naaman healed of leprosy":"naaman|dip* seven jordan leprosy leper elisha",
+ "The lame man at the Beautiful gate":"lame cripple*|beautiful gate temple|peter john silver gold",
+ "Lot's wife":"lot lot's|wife|salt pillar look* back sodom",
+ "Cain and Abel":"cain|abel brother* kill* murder*",
+ "The tower of Babel":"tower|babel babylon language* confus*",
+ "Baby Moses in the basket":"moses baby|basket bulrush* river nile pharaoh daughter",
+ "The ten plagues of Egypt":"plague*|egypt pharaoh moses|frog* locust* boil* hail darkness firstborn",
+ "The golden calf":"golden gold|calf idol aaron",
+ "Balaam and the donkey":"balaam|donkey ass talk* angel",
+ "David and Bathsheba":"david|bathsheba uriah roof bath*",
+ "Solomon and the two mothers":"solomon|two mother* women baby child|divide* sword cut",
+ "Elijah fed by ravens":"elijah|raven* brook cherith fed",
+ "Elijah taken up to heaven":"elijah|chariot whirlwind mantle double portion|heaven taken",
+ "The man born blind":"blind|born|clay spit siloam eye*",
+ "The man at the pool of Bethesda":"pool bethesda|thirty eight 38 bed|walk heal* angel water",
+ "The paralysed man let down through the roof":"roof|let lower* four friend* paraly* palsy bed",
+ "Jairus' daughter raised":"jairus|daughter girl|dead sleep* rais* twelve",
+ "The rich young ruler":"rich|young ruler|camel needle sell* eternal",
+ "The lost sheep":"sheep|lost ninety 99 shepherd",
+ "Peter denies Jesus":"peter|deni* deny|cock rooster crow* three",
+ "Judas betrays Jesus":"judas|betray* kiss silver thirty",
+ "Doubting Thomas":"thomas|doubt* nail* side believe*",
+ "The road to Emmaus":"emmaus|road disciple* two walk* bread",
+ "The thief on the cross":"thief thieves|cross paradise",
+ "Philip and the Ethiopian eunuch":"philip|ethiopian eunuch chariot baptiz*",
+ "Peter freed from prison":"peter|prison chain* angel rhoda ~gate",
+ "The burial of Jesus":"joseph|arimathea tomb burial buried",
+ "Ananias and Sapphira":"ananias|sapphira lie* lied dead land",
+ "Elijah and the widow of Zarephath":"elijah|widow zarephath|meal flour oil cake son",
+ "Hezekiah's life extended":"hezekiah|sick die* fifteen years wall wept",
+ "Jehoshaphat: the battle is the Lord's":"jehoshaphat|battle|lord* sing* prais* ambush*",
+ "The rich man and Lazarus":"rich|lazarus beggar|abraham bosom hell torment* crumb*",
+ "Dorcas (Tabitha) raised":"dorcas tabitha|peter|dead rais* garment* widow*",
+};
+let CUE_IDX=null;
+function cueIndex(){if(CUE_IDX)return CUE_IDX;CUE_IDX=Object.entries(STORY_CUES).map(([title,g])=>({title,groups:g.split("|").map(x=>x.trim().split(/\s+/).map(w=>{const weak=w.startsWith("~"),ww=w.replace(/^~/,"").replace(/\*$/,"");return {w:ww,pre:w.endsWith("*"),weak,k:phon(ww)};}))}));return CUE_IDX;}
+const CUE_SKIP=new Set("the and a an of in on to was were is he she they his her him them it that this with for from by at as be".split(" "));
+// a heard word counts as a story word when it is the same, starts the same (for "lion*"), or sounds the same ("goliad" → goliath, "lines" → lions)
+function cueHit(h,c){if(h===c.w)return true;const hs=h.replace(/'s$/,"").replace(/s$/,"");if(hs===c.w||hs===c.w.replace(/s$/,""))return true;
+  if(c.pre&&c.w.length>=3&&h.startsWith(c.w))return true;
+  if(h[0]!==c.w[0])return false;
+  if(h.length>=4&&c.w.length>=4&&c.k.length>=2&&phon(h)===c.k&&editDist(h,c.w)<=(c.w.length<=6?1:Math.ceil(c.w.length/3)))return true;
+  if(h.length>=6&&c.w.length>=6&&editDist(h,c.w)<=Math.floor(c.w.length/4))return true;return false;}
+function storyCues(text){
+  const ws=storyKey(text).trim().split(" ").filter(w=>w&&!CUE_SKIP.has(w)).slice(-28);if(ws.length<2)return [];
+  const out=[];
+  for(const st of cueIndex()){const used=new Set();let n=0;
+    // everyday words ("~brother", "~road") count half: "brother Joseph" alone is not the story of Joseph
+    for(const g of st.groups){let hit=0;for(let i=0;i<ws.length&&hit<1;i++){if(used.has(i))continue;const c=g.find(c=>cueHit(ws[i],c));if(c){used.add(i);hit=Math.max(hit,c.weak?.5:1);}}n+=hit;}
+    if(n>=2)out.push({title:st.title,score:8+n*6+(n>=st.groups.length?4:0)});}
+  return out;
+}
+// an alias heard with small speech mistakes ("shadrack meshack and abednigo", "zakayos"): word by word, sounding the same
+function aliasFuzzy(qw,ak){const aw=ak.trim().split(" ").filter(w=>!CUE_SKIP.has(w));if(!aw.length)return false;
+  const qs=qw.filter(w=>!CUE_SKIP.has(w));
+  for(let i=0;i+aw.length<=qs.length;i++){let ok=true;for(let j=0;j<aw.length&&ok;j++){const h=qs[i+j],a=aw[j];
+      ok=h===a||(a.length>=5&&h.length>=4&&h[0]===a[0]&&(phon(h)===phon(a)&&editDist(h,a)<=(a.length<=6?1:Math.ceil(a.length/3))||editDist(h,a)<=Math.floor(a.length/4)));}
+    if(ok)return true;}
+  return false;}
 /** Stories that match typed or heard words. heard: only clear phrases and the distinctive names marked "*" */
 function findStories(text,{heard=false}={}){
   const q=storyKey(text);if(q.trim().length<3)return [];
-  const out=[];
+  const out=[],qw=q.trim().split(" ");
   for(const s of storyIndex()){
     let best=0;
     for(const a of s.aliases){
       if(heard&&!a.heard)continue;
       if(q.includes(a.k))best=Math.max(best,a.k.length+(a.k.split(" ").length>3?4:0));
       else if(!heard&&a.k.trim().length>=4&&a.k.includes(q))best=Math.max(best,q.length*.8);
+      else if(heard&&a.k.trim().length>=5&&aliasFuzzy(qw,a.k))best=Math.max(best,a.k.length*.8);
     }
     if(best)out.push({s,score:best});
   }
+  // the story told in other words
+  for(const c of storyCues(text)){const s=storyIndex().find(x=>x.title===c.title);if(!s)continue;const e=out.find(x=>x.s===s);if(e)e.score+=c.score;else out.push({s,score:c.score});}
   out.sort((a,b)=>b.score-a.score);
   return out.slice(0,heard?2:8).map(x=>({title:x.s.title,refs:storyRefs(x.s)}));
 }
@@ -2235,7 +2390,12 @@ const $=s=>{if(s.charCodeAt(0)===35&&s.indexOf(" ")<0&&s.indexOf("[")<0&&s.index
 const setTxt=(el,v)=>{if(el&&el._t!==v){el.textContent=v;el._t=v;}};
 const setCls=(el,c,on)=>{if(el&&el.classList.contains(c)!==!!on)el.classList.toggle(c,!!on);};
 const store={get(k,d){try{const v=localStorage.getItem("smx:"+k);return v==null?d:JSON.parse(v);}catch{return d;}},set(k,v){try{localStorage.setItem("smx:"+k,JSON.stringify(v));}catch{}}};
-let toastT;function toast(msg,ms=3200){let el=$(".toast");if(!el){el=document.createElement("div");el.className="toast";el.setAttribute("role","status");document.body.appendChild(el);}el.textContent=msg;el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>el.hidden=true,ms);}
+// warnings (something failed, is missing, blocked or needs the operator) show red with a warning sign
+const WARN_RE=/^⚠|\b(?:can['’]?t|cannot|couldn['’]?t|could not|failed|fails|isn['’]?t|aren['’]?t|wasn['’]?t|not (?:found|running|connected|saved|allowed|available|reach)|no (?:microphone|camera|internet|connection|signal|space)|blocked|denied|error|lost|dropped|unplugged|switched off|problem|hears nothing|is over \d|no screens|needs (?:chrome|the app)|could be opened|too (?:slow|big|large)|needs? the internet|weak|almost full|disconnected|reconnecting|expired|ending soon|missing|invalid|wrong|should start with|add the .* key|turn on .* first)\b/i;
+let toastT;function toast(msg,ms=3200,kind){let el=$(".toast");if(!el){el=document.createElement("div");el.className="toast";el.setAttribute("role","status");document.body.appendChild(el);}
+  const warn=kind?kind==="warn":WARN_RE.test(String(msg));el.classList.toggle("warn",warn);el.setAttribute("role",warn?"alert":"status");
+  el.textContent=warn?String(msg).replace(/^⚠\s*/,""):msg;if(warn){const i=document.createElement("b");i.className="ticon";i.textContent="⚠";el.prepend(i);}
+  el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>el.hidden=true,warn?Math.max(ms,4500):ms);}
 const now=()=>performance.now();
 const fmtTime=s=>{s=Math.floor(s);return [s/3600|0,(s/60|0)%60,s%60].map(n=>String(n).padStart(2,"0")).join(":");};
 
@@ -2933,7 +3093,7 @@ function addAudioFile(f,loop){
 async function addAudioInput(devId,label){
   ensureAudio();
   const s=await navigator.mediaDevices.getUserMedia({audio:{deviceId:devId?{exact:devId}:undefined,echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
-  const inp=addInput({type:"audioin",name:(label||s.getAudioTracks()[0].label||"Audio input").replace(/\s*\(.*\)$/,"").slice(0,28)});inp.astream=s;
+  const inp=addInput({type:"audioin",name:(label||s.getAudioTracks()[0].label||"Audio input").replace(/\s*\(.*\)$/,"").slice(0,28)});inp.astream=s;inp.devId=devId||"";
   addAudioStrip(inp,audio.ctx.createMediaStreamSource(s));return inp;
 }
 function addTitle(tt){const inp=addInput({type:"title",name:(tt.text||"Title").split("\n")[0].slice(0,28)});inp.tt=tt;inp._drawn=0;return inp;}
@@ -3287,17 +3447,17 @@ function drawInput(ctx,inp,w,h,t,fit,depth){
   }
 }
 /* ---------- picture frame per input: zoom, move, crop, rotate, soften, vignette (pictures, cameras, videos) ---------- */
-const FR_DEF={zoom:100,px:0,py:0,cl:0,cr:0,ct:0,cb:0,rot:0,blur:0,vig:0};
+const FR_DEF={zoom:100,zx:1,zy:1,px:0,py:0,cl:0,cr:0,ct:0,cb:0,rot:0,blur:0,vig:0};
 const frameMem=store.get("frame",{});
 const frameOf=inp=>({...FR_DEF,...(frameMem[orientKey(inp)]||{})});
-const frameActive=f=>f&&(f.zoom!==100||f.px||f.py||f.cl||f.cr||f.ct||f.cb||f.rot||f.blur||f.vig);
+const frameActive=f=>f&&(f.zoom!==100||(f.zx??1)!==1||(f.zy??1)!==1||f.px||f.py||f.cl||f.cr||f.ct||f.cb||f.rot||f.blur||f.vig);
 function drawFramed(ctx,inp,src,w,h,fit){
   if(inp._frame===undefined)inp._frame=frameOf(inp);
   const F=inp._frame;if(!frameActive(F)){drawMedia(ctx,src,w,h,inp.orient,fit);return;}
   const iw=src.videoWidth||src.naturalWidth||(src.tagName==="CANVAS"?src.width:0),ih=src.videoHeight||src.naturalHeight||(src.tagName==="CANVAS"?src.height:0);
   if(!iw||!ih)return;if(src.tagName==="VIDEO"&&src.readyState<2)return;
   const sx=iw*F.cl/100,sy=ih*F.ct/100,sw=Math.max(8,iw*(1-(F.cl+F.cr)/100)),sh=Math.max(8,ih*(1-(F.ct+F.cb)/100));
-  const z=F.zoom/100,sc=(fit==="cover"?Math.max(w/sw,h/sh):Math.min(w/sw,h/sh))*z,dw=sw*sc,dh=sh*sc,o=inp.orient||"normal";
+  const z=F.zoom/100,sc=(fit==="cover"?Math.max(w/sw,h/sh):Math.min(w/sw,h/sh))*z,dw=sw*sc*(F.zx??1),dh=sh*sc*(F.zy??1),o=inp.orient||"normal";
   ctx.save();ctx.beginPath();ctx.rect(0,0,w,h);ctx.clip();
   ctx.translate(w/2+F.px/100*w,h/2+F.py/100*h);if(F.rot)ctx.rotate(F.rot*Math.PI/180);
   if(o!=="normal")ctx.scale(o==="flip"?1:-1,o==="mirror"?1:-1);
@@ -3427,15 +3587,53 @@ const GR_UI=[
   ["Grading",[["lift","Lift (shadows)",-100,100,1,""],["gain","Gain (highlights)",-100,100,1,""],["sharp","Sharpen",0,100,1,""]]]
 ];
 let grInp=null,grRaf=0,grHold=false;
+/* Position, like vMix: Zoom, Zoom X, Zoom Y, Pan X, Pan Y, Rotate (with a 90° button) and Crop X1 Y1 X2 Y2 in the picture's own pixels,
+   each with a slider, a number box and Reset; Copy / Paste between inputs and Reset All */
+let POSCLIP=null;const POS_KEYS=["zoom","zx","zy","px","py","rot","cl","cr","ct","cb"];
+function srcSize(inp){const e=inp.el;const w=e&&(e.videoWidth||e.naturalWidth||(e.tagName==="CANVAS"?e.width:0)),h=e&&(e.videoHeight||e.naturalHeight||(e.tagName==="CANVAS"?e.height:0));return w&&h?[w,h]:[1920,1080];}
+function posPanel(inp,box){
+  inp._frame=frameOf(inp);const [iw,ih]=srcSize(inp);
+  const sec=document.createElement("div");sec.className="fxsec";sec.innerHTML='Position <span class="spacer"></span>';box.appendChild(sec);
+  const mk=(t,title,fn)=>{const b=document.createElement("button");b.type="button";b.className="btn sm";b.textContent=t;b.title=title;b.onclick=fn;sec.appendChild(b);return b;};
+  mk("Copy","Copy this input's position and crop",()=>{const F=frameOf(inp);POSCLIP=Object.fromEntries(POS_KEYS.map(k=>[k,F[k]??FR_DEF[k]]));toast("Position copied. Open another input and press Paste.",2200);paste.disabled=false;});
+  const paste=mk("Paste","Give this input the copied position and crop",()=>{if(!POSCLIP)return;frameSet(inp,{...POSCLIP});openGrade(inp);toast("Position pasted.",1600);});paste.disabled=!POSCLIP;
+  const grid=document.createElement("div");grid.className="posgrid";box.appendChild(grid);
+  const colL=document.createElement("div"),colR=document.createElement("div");grid.append(colL,colR);
+  // [key, label, min, max, step, to-display, from-display, default shown]
+  const rows=[
+    [colL,"zoom","Zoom",.25,4,.01,F=>F.zoom/100,v=>({zoom:Math.round(v*100)}),true],
+    [colL,"zx","Zoom X",.25,4,.01,F=>F.zx??1,v=>({zx:v})],
+    [colL,"zy","Zoom Y",.25,4,.01,F=>F.zy??1,v=>({zy:v})],
+    [colL,"px","Pan X",-2,2,.01,F=>F.px/100,v=>({px:Math.round(v*1000)/10}),true],
+    [colL,"py","Pan Y",-2,2,.01,F=>F.py/100,v=>({py:Math.round(v*1000)/10}),true],
+    [colL,"rot","Rotate",-180,180,1,F=>F.rot,v=>({rot:v}),true],
+    [colR,"cl","Crop X1",0,iw,1,F=>Math.round(F.cl/100*iw),v=>({cl:Math.min(45,v/iw*100)}),true],
+    [colR,"ct","Crop Y1",0,ih,1,F=>Math.round(F.ct/100*ih),v=>({ct:Math.min(45,v/ih*100)}),true],
+    [colR,"cr","Crop X2",0,iw,1,F=>Math.round(iw-F.cr/100*iw),v=>({cr:Math.min(45,(iw-v)/iw*100)}),true],
+    [colR,"cb","Crop Y2",0,ih,1,F=>Math.round(ih-F.cb/100*ih),v=>({cb:Math.min(45,(ih-v)/ih*100)}),true]];
+  const all=[];
+  for(const [col,k,label,mn,mx,step,get,put,bold] of rows){
+    const row=document.createElement("div");row.className="posrow";
+    row.innerHTML=`<span class="k${bold?" b":""}"></span><input type="range" min="${mn}" max="${mx}" step="${step}" aria-label="${label}"><input type="number" class="inp" min="${mn}" max="${mx}" step="${step}" aria-label="${label} value"><button type="button" class="btn sm">Reset</button>`;
+    row.querySelector(".k").textContent=label+":";const r=row.querySelector('input[type="range"]'),n=row.querySelector('input[type="number"]'),rb=row.querySelector("button");
+    const show=()=>{const v=get(frameOf(inp));r.value=v;n.value=step<1?(+v).toFixed(2):Math.round(v);};show();all.push(show);
+    const setv=v=>{v=Math.max(mn,Math.min(mx,+v));if(!isFinite(v))return;frameSet(inp,put(v));show();};
+    r.oninput=()=>setv(r.value);n.onchange=()=>setv(n.value);n.onkeydown=e=>{if(e.key==="Enter")setv(n.value);};
+    const reset=()=>{frameSet(inp,{[k]:FR_DEF[k]});show();};rb.onclick=reset;r.ondblclick=reset;
+    if(k==="rot"){const turn=document.createElement("button");turn.type="button";turn.className="btn sm rot90";turn.textContent="⟳ 90°";turn.title="Turn a quarter turn";
+      turn.onclick=()=>{const F=frameOf(inp);frameSet(inp,{rot:((F.rot+90+540)%360)-180});show();};row.querySelector(".k").appendChild(turn);}
+    col.appendChild(row);}
+  const ra=document.createElement("button");ra.type="button";ra.className="btn posall";ra.textContent="Reset All";ra.title="Put zoom, pan, rotate and crop back to normal";
+  ra.onclick=()=>{frameSet(inp,Object.fromEntries(POS_KEYS.map(k=>[k,FR_DEF[k]])));all.forEach(f=>f());};colR.appendChild(ra);
+  const hint=document.createElement("div");hint.className="hint";hint.textContent=`Crop is in the picture's own pixels (${iw}×${ih}). Type a value and press Enter, or double-click a slider to reset it.`;colR.appendChild(hint);
+  // soften and vignette stay as before
+  for(const [k,label,mn,mx,step] of [["blur","Soften (blur)",0,30,1],["vig","Vignette (dark edges)",0,100,1]]){const row=document.createElement("div");row.className="fxrow";row.innerHTML=`<span class="k"></span><input type="range" min="${mn}" max="${mx}" step="${step}"><output></output>`;
+    row.querySelector(".k").textContent=label;const r=row.querySelector("input"),o=row.querySelector("output"),F=frameOf(inp);r.value=F[k];o.textContent=F[k];
+    r.oninput=()=>{o.textContent=r.value;frameSet(inp,{[k]:+r.value});};r.ondblclick=()=>{r.value=FR_DEF[k];r.oninput();};box.appendChild(row);}
+}
 function openGrade(inp){
   grInp=inp;inp._grade=gradeOf(inp);const g=inp._grade,box=$("#grBody");$("#grTitle").textContent=`${inp.name}: picture, colour and LUT`;box.innerHTML="";
-  {inp._frame=frameOf(inp);const F=inp._frame,h=document.createElement("div");h.className="fxsec";h.innerHTML='Frame <span class="spacer"></span>';
-    const mk=(t,fn)=>{const b=document.createElement("button");b.type="button";b.className="btn sm";b.style.cssText="text-transform:none;letter-spacing:0;margin-left:4px";b.textContent=t;b.onclick=fn;h.appendChild(b);};
-    mk("⟲ 90°",()=>{frameSet(inp,{rot:((F.rot-90+540)%360)-180});openGrade(inp);});mk("⟳ 90°",()=>{frameSet(inp,{rot:((F.rot+90+540)%360)-180});openGrade(inp);});mk("Reset frame",()=>{frameSet(inp,{...FR_DEF});openGrade(inp);});
-    box.appendChild(h);
-    for(const [k,label,mn,mx,step,u] of FR_UI){const row=document.createElement("div");row.className="fxrow";row.innerHTML=`<span class="k"></span><input type="range" min="${mn}" max="${mx}" step="${step}"><output></output>`;
-      row.querySelector(".k").textContent=label;const r=row.querySelector("input"),o=row.querySelector("output"),fm=v=>v+(u?" "+u:"");r.value=F[k];o.textContent=fm(+F[k]);
-      r.oninput=()=>{o.textContent=fm(+r.value);frameSet(inp,{[k]:+r.value});};r.ondblclick=()=>{r.value=FR_DEF[k];r.oninput();};box.appendChild(row);}}
+  posPanel(inp,box);
   {// green screen (chroma key)
     const h=document.createElement("div");h.className="fxsec";h.innerHTML='Green screen (chroma key) <span class="spacer"></span>';box.appendChild(h);
     const on=document.createElement("div");on.className="fxrow";on.innerHTML='<label class="check"><input type="checkbox" data-k="key"> <span>Remove the key colour (it becomes see-through)</span></label>';box.appendChild(on);
@@ -5232,18 +5430,19 @@ const idb={
   async keys(){const db=await this.open();return new Promise((res)=>{const q=db.transaction("bibles").objectStore("bibles").getAllKeys();q.onsuccess=()=>res(q.result);q.onerror=()=>res([]);});}
 };
 let cachedKeys=[];
-const offlineKeys=()=>cachedKeys.filter(k=>typeof k==="string"&&!k.startsWith("ch:"));
+const offlineKeys=()=>cachedKeys.filter(k=>typeof k==="string"&&!/^(?:ch|gfx|file):/.test(k));
 async function refreshTrans(){
   try{cachedKeys=await idb.keys();}catch{cachedKeys=[];}
   const off=offlineKeys();
   const sel=$("#transSel");const codes=new Set([...Object.keys(SOURCES),...off]);
-  sel.innerHTML=[...codes].map(c=>`<option value="${c}">${(SOURCES[c]?.name||c.toUpperCase())}${off.includes(c)?" ✓":""}</option>`).join("");
+  sel.innerHTML=[...codes].map(c=>`<option value="${c}">${(SOURCES[c]?.name||VERNAMES[c]||c.toUpperCase())}${off.includes(c)?" ✓":""}</option>`).join("");
   sel.value=Bible.code||store.get("trans","kjv");bibleInfo();renderVerSel();
 }
+const VERNAMES=store.get("verNames",{});   // names of versions added from the online catalogue
 function renderVerSel(){
   const off=new Set(offlineKeys());if(Bible.code)off.add(Bible.code);if(!off.size)off.add("kjv");
   const opt=(c,name)=>`<option value="${c}">${c.toUpperCase()} · ${name}</option>`;
-  $("#verSel").innerHTML=`<optgroup label="Offline">${[...off].map(c=>opt(c,SOURCES[c]?.name||(c===Bible.code||!Bible.code?"Bible":"Imported"))).join("")}</optgroup><optgroup label="Online (fetched per chapter)">${Object.entries(ONLINE).filter(([c])=>!off.has(c)).map(([c,n])=>opt(c,n)).join("")}</optgroup>`;
+  $("#verSel").innerHTML=`<optgroup label="Offline">${[...off].map(c=>opt(c,SOURCES[c]?.name||VERNAMES[c]||(c===Bible.code||!Bible.code?"Bible":"Imported"))).join("")}</optgroup><optgroup label="Online (fetched per chapter)">${Object.entries(ONLINE).filter(([c])=>!off.has(c)).map(([c,n])=>opt(c,n)).join("")}</optgroup>`;
   if(![...$("#verSel").options].some(o=>o.value===translation))translation=Bible.code||"kjv";
   $("#verSel").value=translation;
 }
@@ -5293,6 +5492,56 @@ async function download(code){
   finally{btn.disabled=false;bibleInfo();}
 }
 $("#transSel").onchange=bibleInfo;
+/* ---------- find more Bible versions online: the Free Use Bible API (bible.helloao.org), only versions that may be shared freely ---------- */
+const BOV={cat:null,busy:false};
+async function ovGet(path){
+  try{const r=await fetch("https://bible.helloao.org/api/"+path,{cache:"force-cache"});if(r.ok)return await r.json();throw new Error("Server answered "+r.status);}
+  catch(e){try{const r=await fetch(helperHttp()+"/bible-online?p="+encodeURIComponent(path),{cache:"no-store"});if(r.ok)return await r.json();}catch{}throw e;}
+}
+let langName=c=>c;try{const dn=new Intl.DisplayNames(["en"],{type:"language"});langName=c=>{try{return dn.of(c)||c;}catch{return c;}};}catch{}
+async function ovSearch(){
+  const q=$("#ovQ").value.trim().toLowerCase(),box=$("#ovList"),info=$("#ovInfo"),btn=$("#ovGo");
+  if(!BOV.cat){btn.disabled=true;btn.textContent="Searching…";
+    try{const j=await ovGet("available_translations.json");BOV.cat=(j.translations||j||[]).filter(t=>t&&t.id);}
+    catch(e){info.textContent="Couldn't reach the online Bible catalogue ("+e.message+"). Check the internet connection and try again.";toast("Couldn't reach the online Bible catalogue. Check the internet connection.");return;}
+    finally{btn.disabled=false;btn.textContent="Search online";}}
+  const words=q.split(/\s+/).filter(Boolean);
+  const hit=t=>{const hay=[t.id,t.name,t.englishName,t.shortName,t.language,langName(t.language)].join(" ").toLowerCase();return words.every(w=>hay.includes(w));};
+  let list=BOV.cat.filter(hit);
+  list.sort((a,b)=>(String(a.language).startsWith("en")?0:1)-(String(b.language).startsWith("en")?0:1)||String(a.englishName||a.name).localeCompare(String(b.englishName||b.name)));
+  info.textContent=list.length?`${list.length} version${list.length>1?"s":""} found${list.length>60?" (showing 60: type more to narrow it)":""}.`:"Nothing found. Try the language's name (Yoruba, Igbo, Hausa, French) or a short name.";
+  box.innerHTML="";const have=new Set(offlineKeys());
+  for(const t of list.slice(0,60)){const code=ovCode(t),row=document.createElement("div");row.className="ovrow";
+    row.innerHTML='<span class="n"></span><span class="m"></span>';row.querySelector(".n").textContent=(t.englishName||t.name)+(t.shortName?" ("+t.shortName+")":"");
+    const m=row.querySelector(".m");m.textContent=`${langName(t.language)} · ${t.name&&t.name!==t.englishName?t.name+" · ":""}`;
+    if(t.licenseUrl){const a=document.createElement("a");a.href=t.licenseUrl;a.target="_blank";a.rel="noopener";a.textContent="licence";m.appendChild(a);}
+    if(have.has(code)){const h=document.createElement("span");h.className="have";h.textContent="✓ Saved";row.appendChild(h);}
+    else{const b=document.createElement("button");b.className="btn sm";b.type="button";b.textContent="Add";b.onclick=()=>ovAdd(t,b);row.appendChild(b);}
+    box.appendChild(row);}
+}
+const ovCode=t=>String(t.shortName||t.id).toLowerCase().replace(/[^a-z0-9]+/g,"").slice(0,12)||String(t.id).toLowerCase();
+function ovText(content){let out="";for(const x of content||[]){if(typeof x==="string")out+=" "+x;else if(x&&typeof x.text==="string")out+=" "+x.text;else if(x&&x.lineBreak)out+=" ";}return out.replace(/\s+/g," ").trim();}
+async function ovAdd(t,btn){
+  if(BOV.busy){toast("Another version is still downloading. Try again when it finishes.");return;}
+  BOV.busy=true;btn.disabled=true;const code=ovCode(t),name=t.englishName||t.name||code.toUpperCase();
+  try{
+    const bj=await ovGet(encodeURIComponent(t.id)+"/books.json");const list=(bj.books||[]).map(b=>({b,bi:USFM_IDS.indexOf(String(b.id).toUpperCase())})).filter(x=>x.bi>=0);
+    if(!list.length)throw new Error("this version has no books the app knows");
+    const books=Array.from({length:66},()=>[]),jobs=[];for(const {b,bi} of list)for(let c=1;c<=(+b.numberOfChapters||0);c++)jobs.push([b.id,bi,c]);
+    let done=0;const total=jobs.length;
+    const worker=async()=>{while(jobs.length){const [id,bi,c]=jobs.shift();let j=null;
+      for(let k=0;k<3&&!j;k++){try{j=await ovGet(`${encodeURIComponent(t.id)}/${encodeURIComponent(id)}/${c}.json`);}catch(e){if(k===2)throw e;await new Promise(r=>setTimeout(r,800*(k+1)));}}
+      const vs=[];for(const it of (j.chapter&&j.chapter.content)||[])if(it&&it.type==="verse"&&+it.number>0)vs[+it.number-1]=((vs[+it.number-1]||"")+" "+ovText(it.content)).trim();
+      for(let i=0;i<vs.length;i++)if(vs[i]==null)vs[i]="";books[bi][c-1]=vs;done++;btn.textContent=Math.round(done/total*100)+"%";}};
+    await Promise.all(Array.from({length:6},worker));
+    for(const B of books)for(let i=0;i<B.length;i++)if(!B[i])B[i]=[];
+    await idb.put(code,JSON.stringify(books));VERNAMES[code]=name;store.set("verNames",VERNAMES);Bible.versions.set(code,books);
+    await refreshTrans();toast(`${name} (${code.toUpperCase()}) is saved and works offline. Pick it in the version list.`,5000);
+    const h=document.createElement("span");h.className="have";h.textContent="✓ Saved";btn.replaceWith(h);
+  }catch(e){btn.disabled=false;btn.textContent="Add";toast(`Couldn't download ${name}: ${e.message}. Check the internet connection and try again.`,6000);}
+  finally{BOV.busy=false;}
+}
+$("#ovGo").onclick=ovSearch;$("#ovQ").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();ovSearch();}});
 $("#btnDownload").onclick=async()=>{const c=$("#transSel").value;if(cachedKeys.includes(c)&&Bible.code!==c){await loadCached(c);toast("Now using "+(SOURCES[c]?.name||c.toUpperCase())+".");}else download(c);};
 $("#btnImport").onclick=()=>$("#fileBible").click();
 $("#fileBible").onchange=async e=>{
@@ -5479,11 +5728,83 @@ function doSearch(){
   searchInto($("#searchList"),q,{info:$("#searchInfo")});
 }
 
+/* ---------- Search tab: the whole Bible as a table (Reference | Scripture), filter, sort, Preview / Program / Queue ---------- */
+const SCR={rows:[],sort:"ref",dir:1,sel:-1,code:"",re:null,H:28,books:null};
+function scrBooks(code){if(code===Bible.code&&Bible.books)return Bible.books;return Bible.versions.get(code)||null;}
+function scrVersions(){const sel=$("#scrVer"),cur=sel.value||translation;sel.innerHTML="";
+  const seen=new Set();for(const o of $("#verSel").options){if(seen.has(o.value))continue;seen.add(o.value);const op=document.createElement("option");op.value=o.value;op.textContent=o.value.toUpperCase();op.title=o.textContent;sel.appendChild(op);}
+  sel.value=[...sel.options].some(o=>o.value===cur)?cur:translation;}
+// "Gen 1", "1 cor 13:4", "john 3 16", "ps 23" → a book (and chapter, verse); anything else is words to find
+function scrParse(q){
+  const t=q.toLowerCase().replace(/[.,]/g," ").replace(/\s+/g," ").trim();
+  const m=/^((?:[123]\s?)?[a-z][a-z ]*?)\s*(?:(\d{1,3})(?:\s*[: ]\s*(\d{1,3}))?)?$/.exec(t);if(!m)return null;
+  const name=m[1].trim().replace(/^([123])\s?/,"$1 ");let bi=bookIndexByName(name);if(bi<0)bi=null;
+  if(bi==null&&name.replace(/^[123] /,"").length>=2){const k=name.replace(/\s+/g,"");bi=BOOKS.findIndex(b=>b[0].toLowerCase().replace(/\s+/g,"").startsWith(k));if(bi<0)bi=null;}
+  if(bi==null)return null;if(!m[2]&&/ /.test(name)&&!/^[123] /.test(name))return null;   // "let there" is words, not a book
+  return {bi,c:m[2]?+m[2]:0,vs:m[3]?+m[3]:0};
+}
+function scrBuild(){
+  const code=$("#scrVer").value||translation,books=scrBooks(code);SCR.code=code;SCR.books=books;
+  const q=$("#scrQ").value.trim(),out=[];SCR.re=null;SCR.jump=-1;
+  if(!books){SCR.rows=[];scrRender();setTxt($("#scrN"),"");
+    $("#scrSel").innerHTML=`<span class="hint">${code.toUpperCase()} isn't saved on this computer, so it can't be listed. Download it in the Bible panel, or pick another version.</span>`;return;}
+  const ref=q?scrParse(q):null;
+  if(ref){const B=books[ref.bi]||[];const cs=ref.c?[ref.c]:B.map((_,i)=>i+1);
+    for(const c of cs){const ch=B[c-1];if(!ch)continue;for(let v=1;v<=ch.length;v++){if(ch[v-1]==null)continue;if(ref.vs&&c===ref.c&&v===ref.vs)SCR.jump=out.length;out.push([ref.bi,c,v]);}}}
+  else if(q){const words=q.toLowerCase().replace(/[^a-z0-9' ]+/g," ").split(" ").filter(Boolean);
+    if(words.length){SCR.re=new RegExp("("+words.map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("|")+")","gi");
+      const ws=words.map(w=>new RegExp("\\b"+w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"i"));
+      books.forEach((B,bi)=>B&&B.forEach((ch,ci)=>ch&&ch.forEach((t,vi)=>{if(t!=null&&ws.every(r=>r.test(t)))out.push([bi,ci+1,vi+1]);})));}}
+  else books.forEach((B,bi)=>B&&B.forEach((ch,ci)=>ch&&ch.forEach((t,vi)=>{if(t!=null)out.push([bi,ci+1,vi+1]);})));
+  SCR.rows=out;scrSort(false);SCR.sel=SCR.jump>=0?SCR.jump:-1;
+  setTxt($("#scrN"),out.length.toLocaleString()+(q?(ref?" verses":" matching verses"):" references"));
+  const body=$("#scrBody");body.scrollTop=SCR.sel>=0?Math.max(0,SCR.sel*SCR.H-SCR.H*2):0;scrRender();scrSelUi();
+}
+function scrText(r){const b=SCR.books;return b&&b[r[0]]&&b[r[0]][r[1]-1]?cleanVerse(b[r[0]][r[1]-1][r[2]-1]||""):"";}
+function scrSort(render=true){const d=SCR.dir;
+  if(SCR.sort==="ref")SCR.rows.sort((a,b)=>d*((a[0]-b[0])||(a[1]-b[1])||(a[2]-b[2])));
+  else{const k=new Map(SCR.rows.map(r=>[r,scrText(r).replace(/^[^a-z]+/i,"").toLowerCase()]));SCR.rows.sort((a,b)=>d*k.get(a).localeCompare(k.get(b)));}
+  $$(".scrhead [data-sort]").forEach(h=>h.className=h.dataset.sort===SCR.sort?(d>0?"up":"down"):"");
+  if(render){SCR.sel=-1;$("#scrBody").scrollTop=0;scrRender();scrSelUi();}}
+const scrEsc=t=>t.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
+// only the rows in view are drawn, so 31,000 verses scroll smoothly
+function scrRender(){
+  const body=$("#scrBody"),sp=$("#scrSpace");if(!body||$('[data-panel="scr"]').hidden)return;sp.style.height=SCR.rows.length*SCR.H+"px";
+  const first=Math.max(0,Math.floor(body.scrollTop/SCR.H)-5),last=Math.min(SCR.rows.length,first+Math.ceil(body.clientHeight/SCR.H)+12);
+  const lv=S.live;let h="";
+  for(let i=first;i<last;i++){const r=SCR.rows[i],t=scrEsc(scrText(r)),on=lv&&lv.bi===r[0]&&lv.c===r[1]&&r[2]>=lv.vs&&r[2]<=lv.ve;
+    h+=`<div class="scrrow${i===SCR.sel?" sel":""}${on?" on":""}" data-i="${i}" style="top:${i*SCR.H}px"><span>${BOOKS[r[0]][0]} ${r[1]}:${r[2]}</span><span title="${t}">${SCR.re?t.replace(SCR.re,"<mark>$1</mark>"):t}</span><span><button type="button" data-q="${i}" title="Add to the queue">+</button></span></div>`;}
+  sp.innerHTML=h;
+}
+function scrSelUi(){const box=$("#scrSel"),r=SCR.rows[SCR.sel];if(!r){if(SCR.books)box.innerHTML='<span class="hint">Click a verse to put it on Preview, double-click to put it on the program, + to add it to the queue.</span>';return;}
+  box.innerHTML=`<b>${BOOKS[r[0]][0]} ${r[1]}:${r[2]} · ${SCR.code.toUpperCase()}</b>`;box.append(scrText(r));}
+const scrRef=r=>({bi:r[0],c:r[1],vs:r[2],ve:r[2],kind:"search"});
+function scrUse(i,prog){const r=SCR.rows[i];if(!r)return;SCR.sel=i;scrRender();scrSelUi();
+  if(SCR.code!==translation&&$("#verSel").querySelector(`option[value="${SCR.code}"]`))setVersion(SCR.code);
+  if(prog){S.pend=null;renderPend();showRef(scrRef(r));setTimeout(scrRender,50);}else verseToPreview(scrRef(r));}
+function scrMove(d){if(!SCR.rows.length)return;const i=Math.max(0,Math.min(SCR.rows.length-1,(SCR.sel<0?-1:SCR.sel)+d));SCR.sel=i;
+  const body=$("#scrBody"),y=i*SCR.H;if(y<body.scrollTop)body.scrollTop=y;else if(y+SCR.H>body.scrollTop+body.clientHeight)body.scrollTop=y+SCR.H-body.clientHeight;scrRender();scrSelUi();verseToPreview(scrRef(SCR.rows[i]));}
+{let t=0;$("#scrQ").addEventListener("input",()=>{clearTimeout(t);t=setTimeout(scrBuild,160);});
+ $("#scrQ").addEventListener("keydown",e=>{if(e.key==="ArrowDown"){e.preventDefault();$("#scrWrap").focus();scrMove(1);}else if(e.key==="Enter"){e.preventDefault();if(SCR.sel<0&&SCR.rows.length)SCR.sel=0;scrUse(SCR.sel,true);}});
+ $("#scrVer").onchange=scrBuild;
+ $("#scrBody").addEventListener("scroll",()=>requestAnimationFrame(scrRender),{passive:true});
+ $("#scrBody").addEventListener("click",e=>{const q=e.target.closest("[data-q]");if(q){const r=SCR.rows[+q.dataset.q];if(r)addQueue(scrRef(r));return;}const row=e.target.closest(".scrrow");if(row)scrUse(+row.dataset.i,false);});
+ $("#scrBody").addEventListener("dblclick",e=>{if(e.target.closest("[data-q]"))return;const row=e.target.closest(".scrrow");if(row)scrUse(+row.dataset.i,true);});
+ $("#scrWrap").addEventListener("keydown",e=>{const pg=Math.max(1,Math.floor($("#scrBody").clientHeight/SCR.H)-1);
+   const k={ArrowDown:1,ArrowUp:-1,PageDown:pg,PageUp:-pg}[e.key];if(k){e.preventDefault();e.stopPropagation();scrMove(k);}
+   else if(e.key==="Enter"&&SCR.sel>=0){e.preventDefault();e.stopPropagation();scrUse(SCR.sel,true);}
+   else if(e.key==="Home"||e.key==="End"){e.preventDefault();e.stopPropagation();scrMove(e.key==="Home"?-1e9:1e9);}});
+ $$(".scrhead [data-sort]").forEach(h=>h.onclick=()=>{if(SCR.sort===h.dataset.sort)SCR.dir=-SCR.dir;else{SCR.sort=h.dataset.sort;SCR.dir=1;}scrSort();});
+ try{new ResizeObserver(()=>scrRender()).observe($("#scrBody"));}catch{}
+ setInterval(()=>{if(!$('[data-panel="scr"]').hidden){const k=S.live?S.live.bi+":"+S.live.c+":"+S.live.vs:"";if(SCR._lv!==k){SCR._lv=k;scrRender();}}},700);}
+function scrOpen(){scrVersions();if(SCR.code!==$("#scrVer").value||!SCR.rows.length||SCR.books!==scrBooks($("#scrVer").value))scrBuild();else scrRender();}
+
 /* ---------- tabs ---------- */
 $$(".tabs button").forEach(b=>b.onclick=()=>{
   $$(".tabs button").forEach(x=>x.setAttribute("aria-selected",x===b));
   $$(".tabpanel").forEach(p=>p.hidden=p.dataset.panel!==b.dataset.tab);
   if(b.dataset.tab==="search")$("#searchBox").focus();
+  if(b.dataset.tab==="scr")scrOpen();
 });
 
 /* ---------- speech ---------- */
@@ -5658,7 +5979,8 @@ function onHelperSpeech(text,final){
 }
 function engineBadge(){const b=$("#lEngineBadge");if(!b)return;
   const off=!!OFF.rec,on=!!listen.rec;b.hidden=!listen.on||!(off||on);
-  b.textContent=off&&on?"Offline + online":off?"Offline":"Online";b.classList.toggle("off",off);}
+  const wh=WHS.on;b.hidden=!listen.on||!(off||on||wh);
+  b.textContent=wh?(on?"Whisper + online":"Whisper"):off&&on?"Offline + online":off?"Offline":"Online";b.classList.toggle("off",off||wh);}
 async function startListening(){
   listen.on=true;listen.t0=now();listen.hinted=0;listen.onTail="";
   $("#btnListen").innerHTML='<span class="listen-dot on"></span> Stop listening';$("#btnListen").classList.remove("green");
@@ -5670,6 +5992,11 @@ async function startListening(){
 async function startEngines(){
   stopEngine();if(!listen.on)return;const mode=engineMode();
   if(mode==="online"){startOnline(false);return;}
+  if(mode==="whisper"||mode==="whisperacc"){
+    try{await whStart(mode==="whisperacc"?"small":"base");}
+    catch(e){if(!listen.on)return;toast("Whisper couldn't start: "+e.message+". Using the standard offline engine.",7000);try{await offStart("small");}catch{}}
+    if(SR&&navigator.onLine&&listen.on)startOnline(true);   // the online service still catches references quickly
+    engineBadge();return;}
   let offOk=true;
   try{await offStart(mode==="accurate"?"large":"small");}
   catch(e){offOk=false;
@@ -5685,8 +6012,29 @@ function bestAlt(r){const a0=(r[0]&&r[0].transcript||"").trim();if(!r.isFinal||r
   try{if(detectRefs(applyLearned(a0),{final:true,last:S.last}).length)return a0;
     for(let k=1;k<r.length;k++){const t=(r[k].transcript||"").trim();if(t&&detectRefs(applyLearned(t),{final:true}).length)return t;}}catch{}
   return a0;}
+// The desktop app can't use Google's or Microsoft's speech service itself (only real Chrome and Edge can), so a small
+// Chrome / Edge window started by the helper listens and passes the words on
+const IS_DESKTOP=/Electron/.test(navigator.userAgent);
+function bestAltList(alts){const a=(alts||[]).map(x=>String(x||"").trim()).filter(Boolean);if(a.length<2)return a[0]||"";
+  try{if(detectRefs(applyLearned(a[0]),{final:true,last:S.last}).length)return a[0];for(const t of a.slice(1))if(detectRefs(applyLearned(t),{final:true}).length)return t;}catch{}return a[0];}
+function startBridge(helper){
+  const base=helperHttp();let es=null,dead=false;
+  const br={bridge:true,_helper:helper,abort(){dead=true;try{es&&es.close();}catch{}fetch(base+"/speech/stop",{method:"POST",headers:{"x-trmwo":"speech"}}).catch(()=>{});},stop(){this.abort();}};
+  listen.rec=br;engineBadge();
+  fetch(base+"/speech/start?lang="+encodeURIComponent(lang.value),{method:"POST",headers:{"x-trmwo":"speech"}}).then(r=>r.json()).then(j=>{
+    if(dead)return;if(!j.ok){listen.rec=null;engineBadge();toast("Online speech couldn't start: "+(j.error||"unknown problem")+(helper?" The offline engine keeps listening.":""),7000);if(!helper&&listen.on)stopListening();return;}
+    es=new EventSource(base+"/speech/events");
+    es.onmessage=e=>{if(dead||listen.rec!==br)return;let m;try{m=JSON.parse(e.data);}catch{return;}
+      if(m.state==="error"){if(m.error==="not-allowed"||m.error==="audio-capture")toast("The online speech window can't use the microphone. Check the computer's default microphone and its privacy settings.",7000);
+        else if(m.error==="network")toast("Online speech can't reach the speech service. Check the internet connection.",6000);return;}
+      if(m.state==="closed"){if(listen.on&&listen.rec===br)setTimeout(()=>{if(listen.on&&listen.rec===br){br.abort();startBridge(helper);}},1500);return;}
+      if(m.text==null)return;const txt=m.final?bestAltList(m.alts||[m.text]):m.text;
+      if(helper)onHelperSpeech(txt,!!m.final);else{if(!m.final)LM.speech=true;onSpeech(txt,!!m.final);}};
+  }).catch(()=>{if(dead)return;listen.rec=null;engineBadge();toast("Online speech needs the app's helper, which isn't answering.",6000);});
+}
 function startOnline(helper){
   if(listen.rec){try{listen.rec.onend=null;listen.rec.abort();}catch{}listen.rec=null;}
+  if(IS_DESKTOP){startBridge(helper);return;}
   const rec=new SR();rec.lang=lang.value;rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=4;rec._helper=helper;
   if(!helper){rec.onsoundstart=()=>{LM.sound=true;};rec.onsoundend=()=>{LM.sound=false;};rec.onspeechstart=()=>{LM.speech=true;};rec.onspeechend=()=>{LM.speech=false;};}
   rec.onresult=e=>{
@@ -5707,12 +6055,69 @@ function startOnline(helper){
 }
 function stopEngine(){
   const r=listen.rec;listen.rec=null;if(r){try{r.onend=null;r.abort?r.abort():r.stop();}catch{}}
-  offStop();listen.interim="";
+  offStop();whStop();listen.interim="";
+}
+/* ---------- Whisper: the helper runs whisper.cpp on this computer. The mic is cut into pieces at the speaker's pauses
+   (or every 10 s at most); each piece is written out as text. Slower to appear than the other engines, but more accurate. ---------- */
+const WHS={on:false,node:null,src:null,sink:null,buf:[],len:0,talk:0,quiet:0,floor:.004,queue:[],busy:false,rate:48000,gen:0};
+const whModel=size=>(String(lang.value||"en").startsWith("en")?size+".en":size);
+async function whApi(path,opt){const r=await fetch(helperHttp()+path,{method:"POST",headers:{"x-trmwo":"whisper"},...(opt||{})});return r.json();}
+async function whStart(size){
+  const base=helperHttp();let st;try{st=await (await fetch(base+"/whisper/state",{cache:"no-store"})).json();}catch{throw new Error("the app's helper isn't answering");}
+  if(!st.available)throw new Error("it isn't part of this installation (it comes with the desktop app 1.26.0 and later)");
+  const m=whModel(size);
+  if(!st.models[m]?.have){toast(`Downloading the Whisper ${size} model (${st.models[m]?.mb||150} MB), once. Listening starts when it's ready.`,6000);
+    await whApi("/whisper/download?m="+m);
+    for(;;){await new Promise(r=>setTimeout(r,1500));if(!listen.on)return;const s2=await (await fetch(base+"/whisper/state",{cache:"no-store"})).json();const d=s2.download;
+      setTxt($("#lEngineBadge"),"Whisper "+(d?d.pct:0)+"%");$("#lEngineBadge").hidden=false;
+      if(d&&d.error)throw new Error("the model download failed: "+d.error);if(s2.models[m]?.have)break;}}
+  setTxt($("#lEngineBadge"),"Whisper: starting…");
+  const r=await whApi("/whisper/start?m="+m+"&lang="+encodeURIComponent(String(lang.value||"en").slice(0,2)));
+  if(!r.ok)throw new Error(r.error||"unknown problem");
+  if(!listen.on)return;
+  const ctx=ensureAudio();if(ctx.state==="suspended")await ctx.resume().catch(()=>{});if(!LM.stream)throw new Error("no microphone");
+  whStop(true);WHS.on=true;WHS.gen++;WHS.rate=ctx.sampleRate;WHS.buf=[];WHS.len=0;WHS.talk=0;WHS.quiet=0;
+  const src=LM.boost||ctx.createMediaStreamSource(LM.stream),node=ctx.createScriptProcessor(4096,1,1),sink=ctx.createGain();sink.gain.value=0;
+  node.onaudioprocess=e=>whFeed(e.inputBuffer.getChannelData(0));
+  src.connect(node);node.connect(sink);sink.connect(ctx.destination);Object.assign(WHS,{node,src,sink});
+  $("#lMeter").title=`Listening with Whisper (${m}) to: ${LM.label||"the default microphone"}`;
+}
+function whStop(keepServer){WHS.on=false;try{WHS.node&&WHS.node.disconnect();}catch{}try{WHS.sink&&WHS.sink.disconnect();}catch{}if(WHS.src&&WHS.src!==LM.boost)try{WHS.src.disconnect();}catch{}
+  WHS.node=WHS.src=WHS.sink=null;WHS.buf=[];WHS.len=0;WHS.queue=[];if(!keepServer&&WHS.gen)fetch(helperHttp()+"/whisper/stop",{method:"POST",headers:{"x-trmwo":"whisper"}}).catch(()=>{});}
+// a simple voice detector: louder than the room for a moment = talking; 0.7 s quieter = a pause, so the piece is sent
+function whFeed(x){
+  if(!WHS.on)return;let s=0;for(let i=0;i<x.length;i++)s+=x[i]*x[i];const rms=Math.sqrt(s/x.length),dt=x.length/WHS.rate;
+  const loud=rms>Math.max(.006,WHS.floor*3);if(!loud)WHS.floor=WHS.floor*.97+rms*.03;
+  if(loud){WHS.talk+=dt;WHS.quiet=0;}else WHS.quiet+=dt;
+  if(WHS.talk>0){WHS.buf.push(new Float32Array(x));WHS.len+=x.length;}
+  const secs=WHS.len/WHS.rate;
+  if(WHS.talk>0&&((WHS.quiet>.7&&secs>1.2)||secs>10)){const pcm=whJoin();WHS.buf=[];WHS.len=0;WHS.talk=0;WHS.quiet=0;if(pcm)whSend(pcm);}
+  else if(WHS.talk>0&&WHS.quiet>1.5&&secs<=1.2){WHS.buf=[];WHS.len=0;WHS.talk=0;}   // a cough or a click
+}
+function whJoin(){const out=new Float32Array(WHS.len);let o=0;for(const b of WHS.buf){out.set(b,o);o+=b.length;}
+  // to 16 kHz mono, 16-bit WAV
+  const r=WHS.rate/16000,n=Math.floor(out.length/r),pcm=new Int16Array(n);
+  for(let i=0;i<n;i++){const a=Math.floor(i*r),b=Math.min(out.length,Math.floor((i+1)*r));let s=0;for(let k=a;k<b;k++)s+=out[k];const v=Math.max(-1,Math.min(1,s/Math.max(1,b-a)));pcm[i]=v<0?v*32768:v*32767;}
+  const buf=new ArrayBuffer(44+pcm.length*2),d=new DataView(buf),w=(o,t)=>{for(let i=0;i<t.length;i++)d.setUint8(o+i,t.charCodeAt(i));};
+  w(0,"RIFF");d.setUint32(4,36+pcm.length*2,true);w(8,"WAVE");w(12,"fmt ");d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,16000,true);d.setUint32(28,32000,true);d.setUint16(32,2,true);d.setUint16(34,16,true);w(36,"data");d.setUint32(40,pcm.length*2,true);
+  new Int16Array(buf,44).set(pcm);return new Blob([buf],{type:"audio/wav"});}
+// a hint for Whisper: the words that came just before, and Bible book names, so names and references are spelt right
+const WH_HINT="Genesis, Exodus, Leviticus, Deuteronomy, Psalms, Proverbs, Isaiah, Jeremiah, Ezekiel, Habakkuk, Matthew, Luke, John, Romans, Corinthians, Galatians, Ephesians, Philippians, Colossians, Thessalonians, Hebrews, Revelation. Chapter 3 verse 16.";
+async function whSend(wav){
+  WHS.queue.push(wav);if(WHS.queue.length>3)WHS.queue.splice(0,WHS.queue.length-3);   // fall behind no more than a few pieces
+  if(WHS.busy)return;WHS.busy=true;const gen=WHS.gen;
+  try{while(WHS.queue.length&&WHS.on&&WHS.gen===gen){const b=WHS.queue.shift();if(!listen.interim)onSpeech("…",false);
+      const prev=listen.finals.slice(-2).join(" ").slice(-200);
+      let j=null;try{j=await (await fetch(helperHttp()+"/whisper/transcribe?prompt="+encodeURIComponent((WH_HINT+" "+prev).slice(-600)),{method:"POST",headers:{"x-trmwo":"whisper","content-type":"audio/wav"},body:b})).json();}catch{}
+      if(!WHS.on||WHS.gen!==gen)break;
+      if(j&&j.ok){const t=String(j.text||"").trim();if(t&&!/^(?:you|thank you\.?|thanks for watching!?|\.+)$/i.test(t))onSpeech(t,true);else onSpeech("",false);}
+      else if(j&&j.error==="not-running"){toast("The Whisper engine stopped. Listening restarts it.",5000);onSpeech("",false);break;}}}
+  finally{WHS.busy=false;}
 }
 window.addEventListener("offline",()=>{if(listen.on&&listen.rec){
   if(listen.rec._helper){const r=listen.rec;listen.rec=null;try{r.onend=null;r.abort();}catch{}engineBadge();}
   else if(engineMode()!=="online"){toast("Internet lost: switched to the offline speech engine.",4000);startEngines();}}});
-window.addEventListener("online",()=>{if(listen.on&&engineMode()==="auto"&&SR&&OFF.rec&&!listen.rec)startOnline(true);});
+window.addEventListener("online",()=>{if(listen.on&&SR&&!listen.rec&&((engineMode()==="auto"&&OFF.rec)||(/^whisper/.test(engineMode())&&WHS.on)))startOnline(true);});
 
 /* offline engine (Vosk). Two English models: "large" (more accurate, about 130 MB) and "small" (light) */
 const OFF={models:{},loading:{},rec:null,ref:null,node:null,src:null,sink:null,kind:""};
@@ -6168,7 +6573,7 @@ function openDrawer(key,{toggle=false}={}){
   if(key==="graphics")renderGfxDrawer();
   if(key==="remote")rmRender();
   if(key==="bible")syncVerSel2();
-  if(key==="stream"){checkHelper();nwUi();autostartUi();engineUi();upNeed();}
+  if(key==="stream"){logoUi();checkHelper();nwUi();autostartUi();engineUi();upNeed();}
   d.classList.toggle("wide",key==="stream");
 }
 function closeDrawer(){$("#drawer").hidden=true;drawerKey=null;$$(".rail [data-open]").forEach(b=>b.setAttribute("aria-expanded","false"));$("#btnStreamSet")?.setAttribute("aria-expanded","false");}
@@ -6967,7 +7372,7 @@ $("#keyImport").onclick=()=>$("#keyFile").click();
 $("#keyFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;try{const j=JSON.parse(await f.text()),k=j.keys||j;if(typeof k!=="object")throw new Error("not a keys file");
   const ok={};for(const [id,v] of Object.entries(k))if(KEY_ACTIONS.some(a=>a[0]===id)&&Array.isArray(v))ok[id]=v.filter(x=>typeof x==="string").slice(0,2);KEYMAP=ok;keySave();toast("Keys imported.",2500);}catch(err){toast("Import failed: "+err.message,4000);}};
 keyBuild();
-window.TRMWO_DEBUG={get audio(){return audio;},VU,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
+window.TRMWO_DEBUG={get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
 
 
 /* ---------- templates ---------- */
@@ -6988,6 +7393,80 @@ function applySnapshot(s){
   OV.pt.idx=0;fitCache.clear();updatePtPos();opOut();
 }
 function saveTemplates(){store.set("templates",templates);renderTpl();}
+/* inputs in a template: how to make each one again. Files (videos, pictures, sound) are kept on this computer in the app's storage */
+async function keepFile(url,name){
+  if(!url||!/^blob:/.test(url))return null;
+  try{const b=await (await fetch(url)).blob();const key="file:"+b.size+":"+String(name||"file").slice(0,60);
+    if(!cachedKeys.includes(key)){await idb.put(key,b);cachedKeys.push(key);}return {key,name:name||"file",type:b.type};}catch{return null;}}
+async function inputsSnapshot(){
+  const out=[],skipped=[];const idx=new Map(inputs.map((i,k)=>[i.id,k]));
+  for(const i of inputs){let r=null;const base={name:i.name,type:i.type,orient:i.orient||"normal"};
+    try{switch(i.type){
+      case "pattern":case "scripture":case "black":r={...base,fixed:true};break;
+      case "color":r={...base,color:i.color};break;
+      case "title":r={...base,tt:JSON.parse(JSON.stringify(i.tt||{}))};break;
+      case "camera":r={...base,deviceId:i.deviceId||"",label:i.stream?.getVideoTracks()[0]?.label||i.name};break;
+      case "audioin":r={...base,deviceId:i.devId||"",label:i.astream?.getAudioTracks()[0]?.label||i.name};break;
+      case "multi":r={...base,mv:{...JSON.parse(JSON.stringify(i.mv)),slots:(i.mv.slots||[]).map(id=>idx.has(id)?idx.get(id):-1)}};break;
+      case "image":{const f=await keepFile(i.url||i.el?.src,i.name);if(f)r={...base,file:f};break;}
+      case "audio":{const f=await keepFile(i.media?.src,i.name);if(f)r={...base,file:f,loop:!!i.media?.loop};break;}
+      case "photos":{const fs=[];for(const im of i.ph?.imgs||[]){const f=await keepFile(im.src,i.name+" "+(fs.length+1));if(f)fs.push(f);}if(fs.length)r={...base,files:fs,secs:i.ph.secs,loop:i.ph.loop,fit:i.ph.fit};break;}
+      case "video":
+        if(i.net)r={...base,net:{port:i.net.port,key:i.net.key}};
+        else if(i.list){const fs=[];for(const x of i.list){const f=await keepFile(x.url,x.name);if(f)fs.push(f);}if(fs.length)r={...base,list:fs,loop:!!i.listLoop};}
+        else if(i.el&&/^blob:/.test(i.url||i.el.src||"")){const f=await keepFile(i.url||i.el.src,i.name);if(f)r={...base,file:f,loop:!!i.el.loop};}
+        else if(i.el&&i.el.src&&/^https?:/.test(i.el.src))r={...base,url:i.el.src};
+        break;
+      case "screen":skipped.push(i.name);break;}}catch(e){console.warn("template input",i.name,e);}
+    if(r){r.key=KEYL.has(i.id);r.pgm=i.id===programId;r.pvw=i.id===previewId;out.push(r);}else if(i.type!=="screen")skipped.push(i.name);}
+  return {list:out,skipped};
+}
+// make the template's inputs again (the current ones are closed first)
+async function inputsRestore(list){
+  if(!Array.isArray(list))return [];
+  for(const i of [...inputs])removeInput(i.id);
+  const made=[],failed=[];
+  const fileUrl=async f=>{const b=await idb.get(f.key);if(!b)throw new Error("file missing");return URL.createObjectURL(b instanceof Blob?b:new Blob([b],{type:f.type||""}));};
+  for(const r of list){let inp=null;
+    try{switch(r.type){
+      case "pattern":case "scripture":case "black":inp=addInput({type:r.type,name:BUILTINS[r.type]||r.name,fixed:true});break;
+      case "color":inp=addInput({type:"color",name:r.name,color:r.color});break;
+      case "title":inp=addTitle(r.tt||{});inp.name=r.name;break;
+      case "multi":inp=addInput({type:"multi",name:r.name});inp.mv=r.mv;inp._slotIdx=true;break;
+      case "image":{const url=await fileUrl(r.file),im=new Image();im.src=url;inp=addInput({type:"image",name:r.name,el:im,url});break;}
+      case "audio":{const b=await idb.get(r.file.key);if(!b)throw 0;const f=new File([b],r.file.name,{type:r.file.type||b.type});inp=addAudioFile(f,!!r.loop);inp.name=r.name;break;}
+      case "photos":{const fs=[];for(const f of r.files){const b=await idb.get(f.key);if(b)fs.push(new File([b],f.name,{type:f.type||b.type}));}inp=await addPhotos(fs,r.secs||5,r.loop!==false,r.fit);if(inp)inp.name=r.name;break;}
+      case "video":
+        if(r.net)inp=await addNetInput(r.net.port,r.net.key);
+        else if(r.list){const fs=[];for(const f of r.list){const b=await idb.get(f.key);if(b)fs.push(new File([b],f.name,{type:f.type||b.type}));}if(fs.length){inp=addVideoList(fs,r.loop);inp.name=r.name;}}
+        else if(r.file){const url=await fileUrl(r.file),v=mkVideo();v.src=url;v.loop=r.loop!==false;v.play().catch(()=>{});inp=addInput({type:"video",name:r.name,el:v,url});}
+        else if(r.url)inp=addStreamUrl(r.url,r.name);
+        break;
+      case "camera":{let id=r.deviceId;try{const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==="videoinput");if(!ds.some(d=>d.deviceId===id)){const m=ds.find(d=>d.label&&r.label&&d.label===r.label)||ds.find(d=>d.label&&d.label.replace(/\s*\(.*\)$/,"").slice(0,28)===r.name);if(m)id=m.deviceId;}}catch{}
+        const memo=camCfgMem[r.name];const [mw,mh]=memo?.res?memo.res.split("x").map(Number):[1920,1080];
+        const st=await navigator.mediaDevices.getUserMedia({video:{deviceId:id?{exact:id}:undefined,width:{ideal:mw},height:{ideal:mh},frameRate:{ideal:memo?.fps||30}},audio:false});
+        const v=mkVideo();v.srcObject=st;v.play().catch(()=>{});inp=addInput({type:"camera",name:r.name,el:v,stream:st,deviceId:id});
+        if(inp.akey&&mixCfg(inp.akey).a)camAudioSet(inp,true);st.getVideoTracks()[0].onended=()=>{inp.ended=true;renderInputs();};break;}
+      case "audioin":{let id=r.deviceId;try{const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==="audioinput");if(!ds.some(d=>d.deviceId===id)){const m=ds.find(d=>d.label===r.label);id=m?m.deviceId:"";}}catch{}
+        inp=await addAudioInput(id,r.name);break;}
+    }}catch(e){console.warn("restore",r.name,e);}
+    made.push(inp);if(!inp)failed.push(r.name);else if(r.orient&&r.orient!=="normal"&&inp.el)try{setOrient(inp,r.orient);}catch{}}
+  // multiview slots point at inputs by their place in the list
+  for(const inp of made)if(inp&&inp._slotIdx){inp.mv.slots=inp.mv.slots.map(k=>made[k]?.id??null);delete inp._slotIdx;}
+  list.forEach((r,k)=>{const inp=made[k];if(!inp)return;if(r.key)keyLayer(inp.id,true);});
+  const pv=list.findIndex(r=>r.pvw),pg=list.findIndex(r=>r.pgm);
+  if(made[pv])previewId=made[pv].id;if(made[pg]&&live.state==="off"&&!rec.mr)programId=made[pg].id;
+  saveBuiltins();renderInputs();updateAudioRouting();renderMixerSoon();
+  return failed;
+}
+async function snapshotFull(){const s=snapshot();const r=await inputsSnapshot();s.inputs=r.list;if(r.skipped.length)toast(`Not kept in the template: ${r.skipped.join(", ")} (screen captures must be chosen again each time).`,5000);return s;}
+async function loadTemplate(n,{quiet=false}={}){
+  const t=templates[n];if(!t)return;applySnapshot(t);store.set("tplLast",n);
+  if(Array.isArray(t.inputs)&&t.inputs.length){if(!quiet)toast(`Loading “${n}”: opening its inputs…`,2500);
+    const failed=await inputsRestore(t.inputs);
+    toast(failed.length?`Loaded “${n}”, but couldn't open: ${failed.join(", ")}. Check the camera or file, then add it again.`:`Loaded “${n}” with ${t.inputs.length} input${t.inputs.length>1?"s":""}.`,failed.length?6000:2500);}
+  else if(!quiet)toast("Loaded “"+n+"”. (Saved before inputs were kept in templates: press Update to add the inputs.)",4500);
+}
 function renderTpl(){
   const box=$("#tplList");box.innerHTML="";
   const names=Object.keys(templates).sort((a,b)=>(templates[b].saved||0)-(templates[a].saved||0));
@@ -6996,8 +7475,8 @@ function renderTpl(){
     const t=templates[n];const el=document.createElement("div");el.className="tpl";
     el.innerHTML='<span class="n"></span><span class="tm"></span><button class="btn sm primary" data-a="load">Load</button><button class="btn sm" data-a="upd">Update</button><button class="btn sm" data-a="del">Delete</button>';
     el.querySelector(".n").textContent=n;el.querySelector(".tm").textContent=t.saved?new Date(t.saved).toLocaleDateString([], {day:"numeric",month:"short"}):"";
-    el.querySelector('[data-a="load"]').onclick=()=>{applySnapshot(t);$("#dlgTpl").close();toast("Loaded “"+n+"”.");};
-    el.querySelector('[data-a="upd"]').onclick=()=>{templates[n]=snapshot();saveTemplates();toast("Updated “"+n+"” with the current setup.");};
+    el.querySelector('[data-a="load"]').onclick=()=>{$("#dlgTpl").close();loadTemplate(n);};
+    el.querySelector('[data-a="upd"]').onclick=async()=>{templates[n]=await snapshotFull();saveTemplates();store.set("tplLast",n);toast("Updated “"+n+"” with the current setup and inputs.");};
     const del=el.querySelector('[data-a="del"]');
     del.onclick=()=>{if(del.dataset.armed){delete templates[n];saveTemplates();toast("Deleted “"+n+"”.",1800);}else{del.dataset.armed=1;del.textContent="Confirm";del.classList.add("red");setTimeout(()=>{if(del.isConnected){delete del.dataset.armed;del.textContent="Delete";del.classList.remove("red");}},3000);}};
     box.appendChild(el);
@@ -7006,9 +7485,10 @@ function renderTpl(){
 $("#btnTemplates").onclick=()=>{renderTpl();$("#dlgTpl").showModal();$("#tplName").focus();};
 $("#tplSave").onclick=()=>{
   const n=$("#tplName").value.trim();if(!n){toast("Type a name for the template first.");$("#tplName").focus();return;}
-  const existed=!!templates[n];templates[n]=snapshot();saveTemplates();$("#tplName").value="";toast((existed?"Updated “":"Saved “")+n+"”.");
+  const existed=!!templates[n];snapshotFull().then(sn=>{templates[n]=sn;saveTemplates();store.set("tplLast",n);$("#tplName").value="";toast((existed?"Updated “":"Saved “")+n+"” with "+(sn.inputs||[]).length+" inputs.");});
 };
 $("#tplName").addEventListener("keydown",e=>{if(e.key==="Enter")$("#tplSave").click();});
+$("#tplAuto").checked=!!store.get("tplAuto",false);$("#tplAuto").onchange=e=>store.set("tplAuto",e.target.checked);
 $("#tplExport").onclick=()=>{
   if(!Object.keys(templates).length){toast("There are no templates to export yet.");return;}
   gfxSnapshot(true).then(g=>saveBlob(new Blob([JSON.stringify({app:"TRMWO Service App",type:"templates",templates,gfxImages:g.imgs},null,2)],{type:"application/json"}),`trmwo-templates-${stamp()}.json`));
@@ -7034,6 +7514,18 @@ const SDICON={yt:SDI('<rect x="2.5" y="5" width="19" height="13" rx="3"/><path d
   fb:SDI('<circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c3 3 3 16 0 19M12 2.5c-3 3-3 16 0 19"/>'),
   cu:SDI('<circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5"/>'),
   nw:SDI('<rect x="9" y="2.5" width="6" height="5" rx="1"/><rect x="2.5" y="16.5" width="6" height="5" rx="1"/><rect x="15.5" y="16.5" width="6" height="5" rx="1"/><path d="M12 7.5v5M5.5 16.5v-4h13v4"/>')};
+// a logo picture per destination, added by the operator (for example the official YouTube or Facebook logo); kept on this computer
+const destLogo=id=>store.get("dlogo:"+id,"");
+function setDestLogo(id,file){
+  if(!file){store.set("dlogo:"+id,"");logoUi();$("#sdTop")._sig="";renderDests();return;}
+  const img=new Image(),u=URL.createObjectURL(file);img.onload=()=>{const h=64,w=Math.max(1,Math.round(img.width*h/img.height));const c=document.createElement("canvas");c.width=Math.min(w,200);c.height=h;
+    const x=c.getContext("2d");x.drawImage(img,0,0,c.width,h);URL.revokeObjectURL(u);store.set("dlogo:"+id,c.toDataURL("image/png"));logoUi();$("#sdTop")._sig="";renderDests();toast("Logo added.",1600);};
+  img.onerror=()=>{URL.revokeObjectURL(u);toast("Couldn't open that picture. Use a PNG, JPG or SVG file.");};img.src=u;}
+function logoUi(){$$(".dest[data-dest]").forEach(box=>{const id=box.dataset.dest;let row=box.querySelector(".dlogo");
+  if(!row){row=document.createElement("div");row.className="dlogo";row.innerHTML='<span>Logo on the top bar:</span><img hidden alt=""><button class="btn sm" type="button" data-lg="pick">Choose picture…</button><button class="btn sm" type="button" data-lg="rm" hidden>Remove</button><input type="file" accept="image/*" hidden>';box.appendChild(row);}
+  if(row._id!==id){row._id=id;const f=row.querySelector("input");row.querySelector('[data-lg="pick"]').onclick=()=>f.click();f.onchange=()=>{if(f.files[0])setDestLogo(id,f.files[0]);f.value="";};
+    row.querySelector('[data-lg="rm"]').onclick=()=>setDestLogo(id,null);}
+  const lg=destLogo(id),im=row.querySelector("img");im.hidden=!lg;if(lg)im.src=lg;row.querySelector('[data-lg="rm"]').hidden=!lg;});}
 function nwUrl(){const lat="latency=200000&pkt_size=1316";
   if($("#dNwMode").value==="caller"){const h=$("#dNwHost").value.trim().replace(/^srt:\/\//i,"");return h?`srt://${h}?mode=caller&${lat}`:"";}
   return `srt://0.0.0.0:${Math.max(1024,Math.min(65535,+$("#dNwPort").value||9000))}?mode=listener&${lat}`;}
@@ -7068,10 +7560,13 @@ function renderDests(){
   if(top._sig!==sig){top._sig=sig;top.innerHTML="";
     for(const id of show){const st=dState(id),b=document.createElement("button");b.type="button";
       const hl=live.ds[id]?.health||"good";
-      b.className="btn"+(st==="live"?" live":st==="connecting"||st==="retrying"?" wait":"")+(st==="live"&&hl==="weak"?" weak":"");
-      // icon only, with its status light; the name shows on hover
-      b.classList.add("sdi");const dot=document.createElement("i");dot.className="hdot "+(dActive(id)?(st==="live"?hl:"bad"):"off");
-      const ic=document.createElement("span");ic.className="sdic";ic.innerHTML=SDICON[id]||SDICON.cu;b.append(dot,ic);b.setAttribute("aria-label",SHORT[id]);
+      b.className="btn sdi";
+      // the platform's logo (added by the operator in Stream settings) or a plain icon, with its light:
+      // green = live, amber = connecting / reconnecting / weak, red = not connected, grey = off
+      const lc=st==="live"?(hl==="good"?"good":hl==="weak"?"weak":"bad"):st==="connecting"||st==="retrying"?"weak":st==="error"?"bad":"off";
+      const dot=document.createElement("i");dot.className="hdot "+lc;
+      const ic=document.createElement("span");ic.className="sdic";const lg=destLogo(id);if(lg){const im=new Image();im.src=lg;im.alt="";ic.appendChild(im);ic.classList.add("logo");}else ic.innerHTML=SDICON[id]||SDICON.cu;
+      b.append(ic,dot);b.setAttribute("aria-label",SHORT[id]||id);
       b.title=st==="off"||st==="error"?`Start streaming to ${SHORT[id]} only`:`${SHORT[id]}: ${st==="live"?{good:"running well",weak:"weak",bad:"not connected"}[hl]:st}${live.ds[id]?.note?" ("+live.ds[id].note+")":""}. Click to stop this stream only.`;
       b.onclick=()=>toggleDest(id);top.appendChild(b);}}
   $$("[data-sdst]").forEach(el=>{const id=el.dataset.sdst,st=dState(id),info=live.ds[id]||{};
@@ -7083,7 +7578,9 @@ function renderDests(){
   const sb=$("#btnStandby");if(sb){sb.hidden=live.state!=="live";sb.classList.toggle("on",live.standby);sb.textContent=live.standby?"● STANDBY":"Standby";}
   $$("[data-sdbtn]").forEach(b=>{const on=dActive(b.dataset.sdbtn);b.textContent=on?"■ Stop":"▶ Start";b.classList.toggle("red",on);});
 }
-setInterval(()=>{if(live.state!=="off")renderDests();},1000);
+setInterval(()=>{if(live.state!=="off")renderDests();railLive();},1000);
+// the Stream button on the left turns green while any stream is live
+function railLive(){const b=$("#btnStreamSet");if(!b)return;const on=live.state!=="off"&&Object.keys(live.ds).some(id=>dState(id)==="live");setCls(b,"onair",on);b.title=on?"Stream settings (live now)":"Stream settings";}
 // start or stop one destination on its own
 function toggleDest(id){
   const k=id[0].toUpperCase()+id.slice(1),d=destOf(k,DESTS.find(x=>x[0]===k)[1]);
@@ -7109,7 +7606,7 @@ function setLive(state){
   [["#btnLive","Go live"],["#btnLive2","Start all"]].forEach(([s,l])=>{const b=$(s);b.textContent=label||l;b.classList.toggle("red",state!=="off");b.classList.toggle("primary",state==="off");});
   $("#btnLiveRest").hidden=state!=="live";
   if(state==="off"){live.ds={};live.standby=false;live.resuming=false;clearTimeout(live.rcTimer);}
-  renderDests();
+  renderDests();railLive();
 }
 function liveCleanup(){
   try{if(live.mr&&live.mr.state!=="inactive")live.mr.stop();}catch{}
@@ -7432,6 +7929,8 @@ window.addEventListener("beforeunload",e=>{if(live.state==="live"||rec.mr){e.pre
   for(const k of Object.keys(BUILTINS))if(keep.includes(k))addInput({type:k,name:BUILTINS[k],fixed:true});
   programId=inputs[0]?.id??null;previewId=(inputs.find(i=>i.type==="scripture")||inputs[1]||inputs[0])?.id??null;renderInputs();}
 initPersist();ovButtons();tmRender();renderTmList();
+// open the last template when the app starts, if asked to
+if(store.get("tplAuto",false)){const n=store.get("tplLast","");if(n&&templates[n])setTimeout(async()=>{try{await refreshTrans();}catch{}loadTemplate(n,{quiet:true});},2500);}
 // when served by the desktop program, tell it the window is still open (it quits a little after the window closes)
 if(location.protocol==="http:"&&/^(localhost|127\.0\.0\.1)$/.test(location.hostname)){
   // the background worker keeps checking in even when the window is minimised (normal timers slow down then)

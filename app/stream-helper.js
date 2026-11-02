@@ -279,9 +279,62 @@ const server = http.createServer((req, res) => {
     return send({ on: startWithComputer(), supported: autostartSupported(), background: BACKGROUND });
   }
   if (p === "/net") { netTotals().then(t => { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" }); res.end(JSON.stringify({ ...t, at: Date.now() })); }); return; }
-  if (p === "/health") { res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ ok: true, app: "trmwo", root: ROOT, version: APP_VERSION, activated: ACTIVATED, machine: MACHINE_ID, ips: lanIps().map(x => x.address || x).slice(0, 3), speech: fs.existsSync(path.join(ROOT, "speech", "model-en.tar.gz")), ffmpeg: FFMPEG, live: !!session, desktop: DESKTOP, aliveAgo: lastAlive ? Date.now() - lastAlive : null, hw: hwEncoder === undefined ? "checking" : hwEncoder ? HW_NAMES[hwEncoder] : "", issues: issueReport(), watch: !!(cdp && cdp.ok), background: BACKGROUND, autostart: startWithComputer(), lgpl: LGPL, licenceEnds: LIC_INFO.expires })); }
+  if (p === "/health") { res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ ok: true, app: "trmwo", root: ROOT, version: APP_VERSION, activated: ACTIVATED, machine: MACHINE_ID, ips: lanIps().map(x => x.address || x).slice(0, 3), speech: fs.existsSync(path.join(ROOT, "speech", "model-en.tar.gz")), ffmpeg: FFMPEG, live: !!session, desktop: DESKTOP, aliveAgo: lastAlive ? Date.now() - lastAlive : null, hw: hwEncoder === undefined ? "checking" : hwEncoder ? HW_NAMES[hwEncoder] : "", issues: issueReport(), watch: !!(cdp && cdp.ok), background: BACKGROUND, autostart: startWithComputer(), lgpl: LGPL, licenceEnds: LIC_INFO.expires, whisper: !!WHISPER_BIN })); }
   // lyrics search for the Lyrics panel (LRCLIB, a free online lyrics library); done here so the browser isn't blocked
   // the operator's own lyrics search address: JSON answers become results; a web page is opened for copying instead
+  // Whisper, the offline speech engine: model download, start / stop, and transcribing pieces of speech the app sends
+  if (p.startsWith("/whisper/")) {
+    const send = (code, j) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*", "access-control-allow-headers": "x-trmwo, content-type" }); res.end(JSON.stringify(j)); };
+    if (req.method === "OPTIONS") return send(204, {});
+    if (p === "/whisper/state") return send(200, whisperState());
+    if (req.headers["x-trmwo"] !== "whisper") return send(403, { error: "forbidden" });
+    const qs = new URL(req.url, "http://x").searchParams, m = String(qs.get("m") || "base.en");
+    if (p === "/whisper/download") { if (!WHISPER_MODELS[m]) return send(400, { error: "model" }); whisperDownload(m); return send(200, whisperState()); }
+    if (p === "/whisper/start") { if (!WHISPER_MODELS[m]) return send(400, { error: "model" }); whisperStart(m, String(qs.get("lang") || "en").slice(0, 5)).then(r => send(r.ok ? 200 : 500, r)); return; }
+    if (p === "/whisper/stop") { whisperStop(); return send(200, { ok: true }); }
+    if (p === "/whisper/transcribe") {
+      const chunks = []; let n = 0; req.on("data", c => { n += c.length; if (n > 8e6) req.destroy(); else chunks.push(c); });
+      req.on("end", () => whisperTranscribe(Buffer.concat(chunks), String(qs.get("prompt") || "").slice(0, 600)).then(r => send(r.ok ? 200 : 500, r)));
+      return;
+    }
+    return send(404, { error: "unknown" });
+  }
+  // online speech for the desktop app: a small Chrome / Edge window does the listening (Google's or Microsoft's speech service
+  // only works inside those browsers) and sends the words here; the app hears them through /speech/events
+  if (p === "/speech-bridge") { res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }); return res.end(SPEECH_PAGE); }
+  if (p === "/speech/events") {
+    res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive", "access-control-allow-origin": "*" });
+    res.write("retry: 2000\n\n"); SPEECH.clients.add(res); clearTimeout(SPEECH.idle);
+    if (SPEECH.state) res.write("data: " + JSON.stringify({ state: SPEECH.state }) + "\n\n");
+    const ka = setInterval(() => { try { res.write(": k\n\n"); } catch {} }, 15000);
+    req.on("close", () => { clearInterval(ka); SPEECH.clients.delete(res); if (!SPEECH.clients.size) SPEECH.idle = setTimeout(speechStop, 20000); });
+    return;
+  }
+  if (p.startsWith("/speech/")) {
+    const send = (code, j) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*", "access-control-allow-headers": "x-trmwo, content-type" }); res.end(JSON.stringify(j)); };
+    if (req.method === "OPTIONS") return send(204, {});
+    if (p === "/speech/push") {
+      let b = ""; req.on("data", c => { b += c; if (b.length > 2e5) req.destroy(); });
+      req.on("end", () => { let m = null; try { m = JSON.parse(b); } catch {} if (m) { if (m.state) SPEECH.state = m.state; speechSend(m); } send(200, { ok: true }); });
+      return;
+    }
+    if (req.headers["x-trmwo"] !== "speech") return send(403, { error: "forbidden" });
+    if (p === "/speech/start") { const lang = String(new URL(req.url, "http://x").searchParams.get("lang") || "en-US").replace(/[^A-Za-z\-]/g, "").slice(0, 12); const r = speechStart(lang); return send(r.ok ? 200 : 500, r); }
+    if (p === "/speech/stop") { speechStop(); return send(200, { ok: true }); }
+    return send(404, { error: "unknown" });
+  }
+  // free Bible versions from the Free Use Bible API (bible.helloao.org), fetched for the app when the browser can't reach it directly
+  if (p === "/bible-online") {
+    const send = (code, body, type) => { res.writeHead(code, { "content-type": type || "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" }); res.end(body); };
+    const path = String(new URL(req.url, "http://x").searchParams.get("p") || "");
+    if (!/^[A-Za-z0-9_\-]+(?:\/[A-Za-z0-9_\-]+)*\.json$/.test(path)) return send(400, '{"error":"path"}');
+    const g = https.get("https://bible.helloao.org/api/" + path, { headers: { "user-agent": "TRMWO Service App (church presentation software)" }, timeout: 20000 }, rs => {
+      const chunks = []; let n = 0; rs.on("data", c => { n += c.length; if (n > 20e6) rs.destroy(); else chunks.push(c); });
+      rs.on("end", () => send(rs.statusCode || 502, Buffer.concat(chunks)));
+    });
+    g.on("timeout", () => g.destroy(new Error("timeout"))); g.on("error", () => { try { send(502, '{"error":"unreachable"}'); } catch {} });
+    return;
+  }
   if (p === "/lyrics-custom") {
     const send = (code, j) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*", "access-control-allow-headers": "x-trmwo" }); res.end(JSON.stringify(j)); };
     if (req.method === "OPTIONS") return send(204, {});
@@ -1070,6 +1123,118 @@ function findBrowser() {
   }
   return c.find(p => { try { return fs.existsSync(p); } catch { return false; } }) || null;
 }
+/* ---------------- Whisper (whisper.cpp server): offline speech, more accurate than the light engine ---------------- */
+const WHISPER_BIN = (() => { const p = path.join(ROOT, "whisper", process.platform === "win32" ? "whisper-server.exe" : "whisper-server"); return fs.existsSync(p) ? p : null; })();
+const WHISPER_MODELS = { "base.en": 148, "small.en": 488, "base": 148, "small": 488 };   // MB
+const WH = { proc: null, model: "", port: 8092, dl: null, busy: false };
+const whisperDir = () => path.join(DATA_DIR, "whisper-models");
+const whisperFile = m => path.join(whisperDir(), "ggml-" + m + ".bin");
+function whisperState() {
+  const models = {}; for (const [m, mb] of Object.entries(WHISPER_MODELS)) { let have = false; try { have = fs.statSync(whisperFile(m)).size > 1e5; } catch {} models[m] = { have, mb }; }
+  return { available: !!WHISPER_BIN, models, running: !!(WH.proc && WH.proc.exitCode == null), model: WH.model, download: WH.dl ? { m: WH.dl.m, pct: WH.dl.pct, error: WH.dl.error || "" } : null };
+}
+function whisperDownload(m) {
+  if (WH.dl && !WH.dl.done && !WH.dl.error) return;
+  try { fs.mkdirSync(whisperDir(), { recursive: true }); } catch {}
+  const dl = WH.dl = { m, pct: 0, done: false, error: "" }, dest = whisperFile(m), part = dest + ".part";
+  const get = (u, hops) => {
+    const g = https.get(u, { headers: { "user-agent": "TRMWO Service App" }, timeout: 30000 }, rs => {
+      if (rs.statusCode >= 300 && rs.statusCode < 400 && rs.headers.location && hops < 6) { rs.resume(); return get(new URL(rs.headers.location, u).href, hops + 1); }
+      if (rs.statusCode !== 200) { rs.resume(); dl.error = "the download server answered " + rs.statusCode; return; }
+      const total = +rs.headers["content-length"] || WHISPER_MODELS[m] * 1e6; let got = 0;
+      const out = fs.createWriteStream(part); rs.on("data", c => { got += c.length; dl.pct = Math.min(99, Math.round(got / total * 100)); }); rs.pipe(out);
+      out.on("finish", () => { try { fs.renameSync(part, dest); dl.pct = 100; dl.done = true; log("Whisper model " + m + " downloaded"); } catch (e) { dl.error = e.message; } });
+      rs.on("error", e => { dl.error = e.message; }); out.on("error", e => { dl.error = e.message; });
+    });
+    g.on("timeout", () => g.destroy(new Error("the download timed out"))); g.on("error", e => { dl.error = e.message; });
+  };
+  get("https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-" + m + ".bin", 0);
+}
+function whisperStop() { const p = WH.proc; WH.proc = null; WH.model = ""; if (p) try { p.kill(); } catch {} }
+async function whisperStart(m, lang) {
+  if (!WHISPER_BIN) return { ok: false, error: "The Whisper engine isn't part of this installation." };
+  if (!whisperState().models[m].have) return { ok: false, error: "need-model" };
+  if (WH.proc && WH.proc.exitCode == null && WH.model === m) return { ok: true, running: true };
+  whisperStop();
+  const threads = Math.max(2, Math.min(8, (os.cpus() || []).length - 1));
+  const args = ["-m", whisperFile(m), "--host", "127.0.0.1", "--port", String(WH.port), "-t", String(threads)];
+  if (!/\.en$/.test(m)) args.push("-l", lang || "en");
+  let p; try { p = spawn(WHISPER_BIN, args, { stdio: ["ignore", "ignore", "pipe"], cwd: path.dirname(WHISPER_BIN), ...NOWIN }); } catch (e) { return { ok: false, error: e.message }; }
+  WH.proc = p; WH.model = m; let errTail = "";
+  p.stderr.on("data", d => { errTail = (errTail + d).slice(-600); });
+  p.on("exit", c => { if (WH.proc === p) { WH.proc = null; WH.model = ""; log("Whisper engine stopped" + (c ? " (code " + c + "): " + errTail.split("\n").filter(Boolean).slice(-2).join(" ") : "")); } });
+  // ready when it answers (loading a model takes a few seconds)
+  for (let i = 0; i < 60; i++) { await new Promise(r => setTimeout(r, 500)); if (WH.proc !== p) return { ok: false, error: "the engine stopped while starting: " + errTail.split("\n").filter(Boolean).slice(-1)[0] };
+    const up = await new Promise(r => { const q = http.get({ host: "127.0.0.1", port: WH.port, path: "/health", timeout: 800 }, rs => { rs.resume(); r(rs.statusCode === 200); }); q.on("error", () => r(false)); q.on("timeout", () => { q.destroy(); r(false); }); });
+    if (up) { log("Whisper engine ready (" + m + ", " + threads + " threads)"); return { ok: true }; } }
+  return { ok: false, error: "the engine took too long to start" };
+}
+function whisperTranscribe(wav, prompt) {
+  return new Promise(resolve => {
+    if (!WH.proc || WH.proc.exitCode != null) return resolve({ ok: false, error: "not-running" });
+    const b = "----trmwo" + Date.now().toString(16), parts = [];
+    const field = (k, v) => parts.push(Buffer.from(`--${b}\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}\r\n`));
+    parts.push(Buffer.from(`--${b}\r\nContent-Disposition: form-data; name="file"; filename="speech.wav"\r\nContent-Type: audio/wav\r\n\r\n`), wav, Buffer.from("\r\n"));
+    field("response_format", "json"); field("temperature", "0.0"); field("temperature_inc", "0.2"); field("suppress_non_speech", "true"); if (prompt) field("prompt", prompt);
+    parts.push(Buffer.from(`--${b}--\r\n`));
+    const body = Buffer.concat(parts), t0 = Date.now();
+    const q = http.request({ host: "127.0.0.1", port: WH.port, path: "/inference", method: "POST", headers: { "content-type": "multipart/form-data; boundary=" + b, "content-length": body.length }, timeout: 60000 }, rs => {
+      let d = ""; rs.setEncoding("utf8"); rs.on("data", c => d += c);
+      rs.on("end", () => { let j = null; try { j = JSON.parse(d); } catch {} resolve(j && typeof j.text === "string" ? { ok: true, text: j.text.replace(/\[[A-Z _]+\]|\([a-z ]+\)/gi, " ").replace(/\s+/g, " ").trim(), ms: Date.now() - t0 } : { ok: false, error: (j && j.error) || "bad answer" }); });
+    });
+    q.on("timeout", () => q.destroy(new Error("timeout"))); q.on("error", e => resolve({ ok: false, error: e.message }));
+    q.end(body);
+  });
+}
+process.on("exit", () => { try { WH.proc && WH.proc.kill(); } catch {} });
+/* ---------------- online speech bridge (desktop app) ---------------- */
+const SPEECH = { proc: null, lang: "", clients: new Set(), state: "", idle: null };
+function speechSend(m) { const d = "data: " + JSON.stringify(m) + "\n\n"; for (const c of SPEECH.clients) { try { c.write(d); } catch {} } }
+function speechStop() { const p = SPEECH.proc; SPEECH.proc = null; SPEECH.state = ""; if (p) { try { p.kill(); } catch {} log("Online speech window closed"); } }
+function speechStart(lang) {
+  if (SPEECH.proc && SPEECH.lang === lang && SPEECH.proc.exitCode == null) return { ok: true, running: true };
+  speechStop();
+  const exe = findBrowser();
+  if (!exe) return { ok: false, error: process.platform === "darwin" ? "Google Chrome isn't installed. Install it (google.com/chrome) to use online speech in the desktop app." : "Microsoft Edge or Google Chrome wasn't found on this computer." };
+  const profile = path.join(DATA_DIR, "SpeechBrowser");
+  try { fs.mkdirSync(profile, { recursive: true }); } catch {}
+  grantPermissions(profile);
+  const args = [`--app=http://localhost:${PORT}/speech-bridge?lang=${encodeURIComponent(lang)}`, `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check",
+    "--use-fake-ui-for-media-stream", "--window-size=420,180", "--window-position=-3200,-3200", "--hide-crash-restore-bubble", "--disable-translate",
+    "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding", "--disable-background-timer-throttling",
+    "--disable-features=Translate,msEdgeTranslate,CalculateNativeWinOcclusion,IntensiveWakeUpThrottling"];
+  if (process.env.TRMWO_BROWSER_ARGS) args.push(...process.env.TRMWO_BROWSER_ARGS.split(" ").filter(Boolean));
+  let p; try { p = spawn(exe, args, { stdio: "ignore", ...NOWIN }); } catch (e) { return { ok: false, error: e.message }; }
+  SPEECH.proc = p; SPEECH.lang = lang; SPEECH.state = "starting";
+  p.on("error", e => { log("Online speech window failed: " + e.message); speechSend({ state: "error", error: "browser" }); });
+  p.on("exit", () => { if (SPEECH.proc === p) { SPEECH.proc = null; SPEECH.state = ""; speechSend({ state: "closed" }); } });
+  log("Online speech window opened with " + path.basename(exe) + " (" + lang + ")");
+  return { ok: true, browser: path.basename(exe) };
+}
+process.on("exit", () => { try { SPEECH.proc && SPEECH.proc.kill(); } catch {} });
+const SPEECH_PAGE = `<!doctype html><meta charset="utf-8"><title>TRMWO online speech</title><meta name="viewport" content="width=device-width">
+<style>body{margin:0;font:14px system-ui,sans-serif;background:#0b0f14;color:#e7ebf1;display:flex;align-items:center;justify-content:center;height:100vh;text-align:center}b{color:#f2b134}</style>
+<div><b>TRMWO Service App</b><br>Online speech is listening. Keep this window open;<br>it closes by itself when listening stops.<div id="s" style="margin-top:6px;color:#8c96a6"></div></div>
+<script>
+const lang=new URLSearchParams(location.search).get("lang")||"en-US",SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const post=o=>fetch("/speech/push",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(o)}).catch(()=>{});
+const st=t=>{document.getElementById("s").textContent=t;};
+let fails=0;
+function go(){
+  if(!SR){post({state:"error",error:"no-speech"});st("This browser has no online speech.");return;}
+  const r=new SR();r.lang=lang;r.continuous=true;r.interimResults=true;r.maxAlternatives=4;
+  r.onstart=()=>{post({state:"listening"});st("Listening ("+lang+")");};
+  r.onresult=e=>{fails=0;let interim="";
+    for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];
+      if(x.isFinal){const alts=[];for(let k=0;k<x.length;k++)alts.push(x[k].transcript);post({final:true,text:x[0].transcript,alts});}
+      else interim+=" "+x[0].transcript;}
+    if(interim.trim())post({final:false,text:interim.trim()});};
+  r.onerror=e=>{if(e.error==="no-speech"||e.error==="aborted")return;fails++;post({state:"error",error:e.error});st("Problem: "+e.error);};
+  r.onend=()=>setTimeout(go,fails>3?5000:250);
+  try{r.start();}catch(e){setTimeout(go,1000);}
+}
+go();
+</script>`;
 let browserGone = false, browserStarted = 0;
 function openAppWindow(url, opt = {}) {
   if (ELECTRON) { browserGone = false; browserStarted = Date.now(); ELECTRON.openWindow(url); return; }

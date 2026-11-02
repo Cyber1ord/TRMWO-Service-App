@@ -1,7 +1,7 @@
 {
   "name": "trmwo-service-app",
   "productName": "TRMWO Service App",
-  "version": "1.25.0",
+  "version": "1.26.0",
   "description": "Live production, scripture, lyrics and streaming for church services",
   "author": "Adeyemo Raphael <rooda43@gmail.com>",
   "main": "main.js",
