@@ -2,7 +2,7 @@
    The same app as the browser version, in its own window: the built-in server (stream-helper.js) runs inside this
    program, screens and permissions are handled here, and output windows go fullscreen on their screen by themselves. */
 const { app, BrowserWindow, session, screen, Tray, Menu, desktopCapturer, nativeImage, shell } = require("electron");
-const path = require("path"), fs = require("fs");
+const path = require("path"), fs = require("fs"), http = require("http");
 
 const APP_DIR = path.join(__dirname, "app");
 const URL0 = "http://localhost:" + (process.env.PORT || 8090) + "/";
@@ -130,7 +130,57 @@ const linkOpens = a => /trmwo:\/\/(open|app)/i.test(String(a || ""));
 app.on("second-instance", (e, argv) => { const link = argv.find(a => /^trmwo:/i.test(a)); if (!link || linkOpens(link)) openWindow(); });
 app.on("open-url", (e, url) => { e.preventDefault(); if (linkOpens(url) && app.isReady()) openWindow(); });
 
+
+// helper watchdog: if the built-in server stops answering for about 30 seconds, restart the app (never while a stream or recording runs)
+let wdFails = 0;
+app.whenReady().then(() => setInterval(() => {
+  const bad = () => { wdFails++; if (wdFails < 3) return; const H = global.TRMWO_HELPER;
+    try { H && H.log("The helper stopped answering"); } catch {}
+    if (H && H.busy()) return; wdFails = 0; quitting = true; app.relaunch(); app.exit(0); };
+  const q = http.get({ host: "127.0.0.1", port: process.env.PORT || 8090, path: "/health", timeout: 3000 }, rs => { rs.resume(); wdFails = 0; });
+  q.on("error", bad); q.on("timeout", () => q.destroy());
+}, 10000));
+app.on("child-process-gone", (e, d) => { try { global.TRMWO_HELPER.log("A background process stopped: " + d.type + " (" + d.reason + ")"); } catch {} });
 app.on("window-all-closed", () => { /* decided in afterClose() */ });
+
+/* ---------- automatic updates ----------
+ * Windows: looks for a newer release on GitHub (on start, then every 4 hours), downloads it quietly in the background and installs it
+ *   when the app is closed, or at once if the operator presses "Restart and install". It never restarts by itself, so a stream or recording is never cut.
+ * Mac: the app isn't signed by Apple, so it can't replace itself; it tells the operator that a newer version exists and opens the download page. */
+const REPO = "abhamedzone-dot/Service-App";
+const UPD = { state: "idle", current: app.getVersion(), latest: "", progress: 0, error: "", at: 0, url: "https://github.com/" + REPO + "/releases/latest", auto: process.platform === "win32" };
+const ulog = m => { try { global.TRMWO_HELPER.log("[update] " + m); } catch {} };
+let au = null;
+const vnum = v => String(v).replace(/^v/i, "").split(/[.-]/).slice(0, 3).map(x => parseInt(x, 10) || 0);
+const newer = (a, b) => { const x = vnum(a), y = vnum(b); for (let i = 0; i < 3; i++) { if (x[i] !== y[i]) return x[i] > y[i]; } return false; };
+function updInit() {
+  if (!app.isPackaged) { UPD.state = "dev"; return; }
+  if (!UPD.auto) return;
+  try { au = require("electron-updater").autoUpdater; } catch (e) { UPD.state = "unavailable"; UPD.error = String(e.message || e); ulog("updater not available: " + UPD.error); return; }
+  au.logger = { info: m => ulog(String(m)), warn: m => ulog(String(m)), error: m => ulog(String(m)), debug() {} };
+  au.autoDownload = true; au.autoInstallOnAppQuit = true; au.allowPrerelease = false; au.allowDowngrade = false;
+  au.on("checking-for-update", () => { UPD.state = "checking"; });
+  au.on("update-available", i => { UPD.state = "downloading"; UPD.latest = i.version; UPD.progress = 0; });
+  au.on("update-not-available", () => { UPD.state = "current"; UPD.at = Date.now(); });
+  au.on("download-progress", p => { UPD.state = "downloading"; UPD.progress = Math.round(p.percent || 0); });
+  au.on("update-downloaded", i => { UPD.state = "ready"; UPD.latest = i.version; UPD.progress = 100; ulog("version " + i.version + " is ready to install"); });
+  au.on("error", e => { if (UPD.state !== "ready") { UPD.state = "error"; UPD.error = String(e && e.message || e).slice(0, 200); } });
+}
+function updCheck() {
+  if (UPD.state === "dev" || UPD.state === "unavailable" || UPD.state === "checking" || UPD.state === "downloading" || UPD.state === "ready") return;
+  UPD.state = "checking";
+  if (au) { au.checkForUpdates().catch(e => { UPD.state = "error"; UPD.error = String(e && e.message || e).slice(0, 200); }); return; }
+  // Mac (or anywhere the updater isn't used): ask GitHub for the newest release number
+  require("https").get({ host: "api.github.com", path: "/repos/" + REPO + "/releases/latest", headers: { "user-agent": "TRMWO Service App", accept: "application/vnd.github+json" }, timeout: 10000 }, rs => {
+    let d = ""; rs.setEncoding("utf8"); rs.on("data", c => { if (d.length < 2e6) d += c; });
+    rs.on("end", () => { try { const j = JSON.parse(d); if (rs.statusCode !== 200 || !j.tag_name) throw new Error("no release found"); UPD.at = Date.now();
+      if (newer(j.tag_name, UPD.current)) { UPD.state = "available"; UPD.latest = String(j.tag_name).replace(/^v/i, ""); UPD.url = j.html_url || UPD.url; } else UPD.state = "current"; }
+      catch (e) { UPD.state = "error"; UPD.error = String(e.message || e); } });
+  }).on("error", e => { UPD.state = "error"; UPD.error = String(e.message || e); }).on("timeout", function () { this.destroy(); });
+}
+function updInstall() { if (!au || UPD.state !== "ready") return false; quitting = true; try { au.quitAndInstall(false, true); } catch (e) { quitting = false; ulog("install failed: " + e.message); return false; } return true; }
+global.TRMWO_UPDATE = { get state() { return { ...UPD }; }, check: updCheck, install: updInstall };
+app.whenReady().then(() => { updInit(); if (UPD.state === "dev") return; setTimeout(updCheck, 20000); setInterval(updCheck, 4 * 3600e3); });
 app.on("before-quit", () => { quitting = true; });
 app.on("activate", () => { if (app.isReady()) openWindow(); });
 

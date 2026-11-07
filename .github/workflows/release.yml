@@ -7,14 +7,14 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version number, e.g. 1.27.0"
+        description: "Version number, e.g. 1.27.1"
         required: true
-        default: "1.27.0"
+        default: "1.27.1"
       desktop_only:
-        description: "Only the desktop apps (Windows, Mac Intel, Mac Apple chip)"
+        description: "Only the desktop apps (Windows and Mac Intel)"
         type: boolean
         required: false
-        default: false
+        default: true
 
 permissions:
   contents: write

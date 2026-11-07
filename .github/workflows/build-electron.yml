@@ -6,17 +6,17 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version number, e.g. 1.27.0"
+        description: "Version number, e.g. 1.27.1"
         required: true
-        default: "1.27.0"
+        default: "1.27.1"
       upload_to:
-        description: "Add the downloads to this release (e.g. v1.27.0); leave empty to keep them as run artifacts"
+        description: "Add the downloads to this release (e.g. v1.27.1); leave empty to keep them as run artifacts"
         required: false
         default: ""
       only:
-        description: "Build only these (comma-separated: windows, mac-intel, mac-apple-silicon); empty = all"
+        description: "Build only these (comma-separated: windows, mac-intel); empty = both"
         required: false
-        default: ""
+        default: "windows"
   workflow_call:
     inputs:
       version:
@@ -42,7 +42,6 @@ jobs:
         include:
           - { os: windows-latest, arch: x64, name: windows }
           - { os: macos-latest, arch: x64, name: mac-intel }
-          - { os: macos-latest, arch: arm64, name: mac-apple-silicon }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     name: desktop (${{ matrix.name }})
@@ -110,6 +109,8 @@ jobs:
           path: |
             electron/dist/*.exe
             electron/dist/*.dmg
+            electron/dist/latest.yml
+            electron/dist/*.blockmap
           if-no-files-found: error
 
       - name: Add to the release being prepared
@@ -119,4 +120,4 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cd electron/dist
-          for f in *.exe *.dmg; do [ -f "$f" ] && gh release upload "${{ inputs.upload_to }}" "$f" --clobber --repo "${{ github.repository }}"; done; true
+          for f in *.exe *.dmg latest.yml *.blockmap; do [ -f "$f" ] && gh release upload "${{ inputs.upload_to }}" "$f" --clobber --repo "${{ github.repository }}"; done; true

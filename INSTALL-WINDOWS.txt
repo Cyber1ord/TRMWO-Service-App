@@ -1,0 +1,25 @@
+TRMWO Service App - how to get the Windows installer (Electron)
+
+1. Put ALL the files from this folder in your GitHub repository (abhamedzone-dot/Service-App),
+   including the hidden ".github" folder. You can delete the two old .zip files that are there.
+2. On GitHub open the "Actions" tab. If it asks, click "I understand my workflows, go ahead and enable them".
+3. Choose "Build desktop app (Electron)" (or "Release (all downloads)"), click "Run workflow", keep the version (1.27.1) and the
+   word "windows", then click the green "Run workflow" button.
+4. Wait about 15-30 minutes. When it shows a green tick, open the run and, under "Artifacts", download
+   "TRMWO-Desktop-windows". Unzip it: inside is TRMWO-Service-App-Desktop-Setup-1.27.1.exe
+5. Double-click that .exe on the Windows computer to install. A desktop shortcut is created.
+   (Windows may say "unknown publisher"; click "More info" then "Run anyway".)
+
+EVERYTHING IN ONE (helper built in, starts by itself, Whisper offline, streaming, recording, Bible and speech data included):
+Actions tab -> "Release (all downloads)" -> Run workflow -> version 1.27.1 -> Run workflow.
+When it finishes, the Windows installer (and the Mac Intel app) are on the repository's Releases page.
+
+APPROVING AND REMOVING COMPUTERS (Activator tool)
+1. Open activator.html (double-click it; it opens in your browser). Nothing to install.
+2. Type your repository (abhamedzone-dot/Service-App), paste your GitHub token, press "Connect and load".
+   (The token is a fine-grained token with "Contents: Read and write" on that one repository. The page explains how to make it.)
+3. To approve a computer: paste the Computer ID shown on its "not approved yet" page and press Approve.
+   That computer opens the app by itself within about 5 minutes (or at once after pressing "Check if it is approved now").
+4. To remove a computer: press Remove. It stops working the next time it is online. "Also block it" (on by default) also
+   stops any activation code that was typed in on that computer. "Approve again" lets it back in.
+Keep approved.json and revoked.json at the top of the repository: the apps read them from there.

@@ -1,11 +1,14 @@
 {
   "name": "trmwo-service-app",
   "productName": "TRMWO Service App",
-  "version": "1.27.0",
+  "version": "1.27.1",
   "description": "Live production, scripture, lyrics and streaming for church services",
   "author": "Adeyemo Raphael <rooda43@gmail.com>",
   "main": "main.js",
   "private": true,
+  "dependencies": {
+    "electron-updater": "^6.3.9"
+  },
   "devDependencies": {
     "electron": "^33.2.0",
     "electron-builder": "^25.1.8"
@@ -72,14 +75,14 @@
     "publish": [
       {
         "provider": "github",
-        "owner": "Cyber1ord",
-        "repo": "TRMWO-Service-App",
+        "owner": "abhamedzone-dot",
+        "repo": "Service-App",
         "releaseType": "release"
       }
     ]
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/Cyber1ord/TRMWO-Service-App.git"
+    "url": "https://github.com/abhamedzone-dot/Service-App.git"
   }
 }

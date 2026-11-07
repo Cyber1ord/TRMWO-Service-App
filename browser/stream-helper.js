@@ -74,7 +74,87 @@ function codeInfo(code) {
   } catch { return { ok: false }; }
 }
 function licSeen() { try { return +JSON.parse(fs.readFileSync(LICENSE_FILE, "utf8")).seen || 0; } catch { return 0; } }
-function checkCode(code) { const i = codeInfo(code); if (i.ok || i.expired) LIC_INFO = { expires: i.expires || null, expired: !!i.expired }; return !!i.ok; }
+function checkCode(code) { if (isRevoked(code)) return false; const i = codeInfo(code); if (i.ok || i.expired) LIC_INFO = { expires: i.expires || null, expired: !!i.expired }; return !!i.ok; }
+/* Switching a computer off from a distance. The ministry keeps a small public list (revoked.json in the repository) holding
+ * a one-way fingerprint (SHA-256) of every computer ID or activation code that is withdrawn. Whenever this computer is online
+ * it reads the list; if its own ID or code is on it, the activation is removed and the activation page comes back. The last
+ * list is kept on the computer, so a withdrawn code can't be typed in again, even offline. Nothing about the computer is sent. */
+const REVOKE_URL = "https://raw.githubusercontent.com/abhamedzone-dot/Service-App/main/revoked.json";
+const REVOKE_FILES = [path.join(DATA_DIR, "revoked-cache.json"), path.join(os.homedir(), process.platform === "win32" ? "AppData/Local/.trmwo-rv" : ".trmwo-rv")];
+const revNorm = x => String(x || "").toUpperCase().replace(/O/g, "0").replace(/[IL]/g, "1").replace(/[^0-9A-Z]/g, "");
+const revHash = x => crypto.createHash("sha256").update("trmwo-revoke:" + revNorm(x)).digest("hex");
+let REV = null;   // Set of fingerprints, loaded from the saved copy
+function revLoad() {
+  if (REV) return REV; REV = new Set();
+  for (const f of REVOKE_FILES) { try { const j = JSON.parse(fs.readFileSync(f, "utf8")); if (Array.isArray(j.list)) for (const h of j.list) REV.add(String(h)); } catch {} }
+  return REV;
+}
+function isRevoked(code) { const r = revLoad(); if (!r.size) return false; return r.has(revHash(MACHINE_ID)) || (!!code && r.has(revHash(code))); }
+function revSave(list) { REV = new Set(list); for (const f of REVOKE_FILES) { try { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify({ at: new Date().toISOString(), list })); } catch {} } }
+function revParse(txt) {
+  let j; try { j = JSON.parse(txt); } catch { return null; }
+  const arr = Array.isArray(j) ? j : j && Array.isArray(j.revoked) ? j.revoked : null; if (!arr) return null;
+  const out = []; for (const e of arr) { const v = typeof e === "string" ? e : e && typeof e.id === "string" ? e.id : ""; if (!v) continue; out.push(/^[0-9a-f]{64}$/i.test(v.trim()) ? v.trim().toLowerCase() : revHash(v)); }
+  return out;
+}
+let revLast = { ok: false, at: 0 };
+function revCheck() {
+  const url = process.env.TRMWO_REVOKE_URL && !SEAL ? process.env.TRMWO_REVOKE_URL : REVOKE_URL;
+  if (!url) return;
+  const get = (u, hops) => {
+    let g; try { g = (!SEAL && /^http:/.test(u) ? require("http") : https).get(u, { headers: { "user-agent": "TRMWO Service App", "cache-control": "no-cache" }, timeout: 8000 }, rs => {
+      if (rs.statusCode >= 300 && rs.statusCode < 400 && rs.headers.location && hops < 4) { rs.resume(); return get(new URL(rs.headers.location, u).href, hops + 1); }
+      if (rs.statusCode !== 200) { rs.resume(); return; }
+      let d = ""; rs.setEncoding("utf8"); rs.on("data", c => { d += c; if (d.length > 2e6) rs.destroy(); });
+      rs.on("end", () => { const list = revParse(d); if (!list) return; revLast = { ok: true, at: Date.now() }; revSave(list);
+        if (ACTIVATED && isRevoked(readCode())) { ACTIVATED = false; ACT_BY = ""; try { fs.unlinkSync(LICENSE_FILE); } catch {} log("This computer's activation was withdrawn by the ministry (" + MACHINE_ID + ")"); }
+        try { apApply(); } catch {} });
+    }); } catch { return; }
+    g.on("timeout", () => g.destroy()); g.on("error", () => {});
+  };
+  get(url, 0);
+}
+function readCode() { try { return JSON.parse(fs.readFileSync(LICENSE_FILE, "utf8")).code; } catch { return ""; } }
+/* Approved devices. The ministry keeps a public list (approved.json in the repository) of computer IDs allowed to run the app.
+ * A computer whose ID is on the list is activated by itself the next time it is online (no code needed); one that is taken off the list
+ * (and put on revoked.json) is switched off. The last list is kept on the computer, so an approved computer keeps working offline. */
+const APPROVED_URL = "https://raw.githubusercontent.com/abhamedzone-dot/Service-App/main/approved.json";
+const APPROVED_FILES = [path.join(DATA_DIR, "approved-cache.json"), path.join(os.homedir(), process.platform === "win32" ? "AppData/Local/.trmwo-ap" : ".trmwo-ap")];
+let APPR = null;
+function apLoad() {
+  if (APPR) return APPR; APPR = new Set();
+  for (const f of APPROVED_FILES) { try { const j = JSON.parse(fs.readFileSync(f, "utf8")); if (Array.isArray(j.list)) for (const h of j.list) APPR.add(String(h)); } catch {} }
+  return APPR;
+}
+const apHas = () => apLoad().has(revNorm(MACHINE_ID));
+function apSave(list) { APPR = new Set(list); for (const f of APPROVED_FILES) { try { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify({ at: new Date().toISOString(), list })); } catch {} } }
+function apParse(txt) {
+  let j; try { j = JSON.parse(txt); } catch { return null; }
+  const arr = Array.isArray(j) ? j : j && Array.isArray(j.devices) ? j.devices : null; if (!arr) return null;
+  const out = []; for (const e of arr) { const v = typeof e === "string" ? e : e && typeof e.id === "string" ? e.id : ""; if (v) out.push(revNorm(v)); }
+  return out;
+}
+let ACT_BY = "";   // how this computer was activated: "code", "approved" or "dev"
+function apApply() {
+  if (TAMPERED) return;
+  const ok = apHas() && !isRevoked("");
+  if (ok && !ACTIVATED) { ACTIVATED = true; ACT_BY = "approved"; log("This computer is on the approved list (" + MACHINE_ID + "); the app is active"); }
+  else if (!ok && ACTIVATED && ACT_BY === "approved") { ACTIVATED = false; ACT_BY = ""; log("This computer is no longer on the approved list (" + MACHINE_ID + ")"); }
+}
+function apCheck() {
+  const url = process.env.TRMWO_APPROVED_URL && !SEAL ? process.env.TRMWO_APPROVED_URL : APPROVED_URL;
+  if (!url) return;
+  const get = (u, hops) => {
+    let g; try { g = (!SEAL && /^http:/.test(u) ? require("http") : https).get(u, { headers: { "user-agent": "TRMWO Service App", "cache-control": "no-cache" }, timeout: 8000 }, rs => {
+      if (rs.statusCode >= 300 && rs.statusCode < 400 && rs.headers.location && hops < 4) { rs.resume(); return get(new URL(rs.headers.location, u).href, hops + 1); }
+      if (rs.statusCode !== 200) { rs.resume(); return; }
+      let d = ""; rs.setEncoding("utf8"); rs.on("data", c => { d += c; if (d.length > 2e6) rs.destroy(); });
+      rs.on("end", () => { const list = apParse(d); if (!list) return; apSave(list); apApply(); });
+    }); } catch { return; }
+    g.on("timeout", () => g.destroy()); g.on("error", () => {});
+  };
+  get(url, 0);
+}
 /* Tamper protection: release builds carry the fingerprints of the app's own files (filled in by scripts/seal.js).
    A changed file means the copy was altered, and the app refuses to run. Test switches are ignored in sealed builds. */
 const SEAL = null; /*SEAL*/
@@ -83,11 +163,14 @@ function sealOk(rel, buf) { if (!SEAL || !(rel in SEAL)) return true; try { retu
 const TAMPERED = !!SEAL && Object.keys(SEAL).some(rel => !sealOk(rel));
 const TAMPER_PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>TRMWO Service App</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0a1428;color:#e7ebf1;font:17px/1.5 system-ui,sans-serif;text-align:center}div{max-width:560px;padding:30px}h1{color:#ff6b70;font-size:24px}</style></head><body><div><h1>This copy of TRMWO Service App has been changed</h1><p>Some of the app's files are not the ones that were installed, so it will not run. Install it again from the official installer you were given.</p></div></body></html>`;
 let ACTIVATED = !TAMPERED && ((!SEAL && !!process.env.TRMWO_NO_LICENSE) || (() => { try { return checkCode(JSON.parse(fs.readFileSync(LICENSE_FILE, "utf8")).code); } catch { return false; } })());
+if (ACTIVATED) ACT_BY = SEAL || !process.env.TRMWO_NO_LICENSE ? "code" : "dev";
+if (!ACTIVATED && !TAMPERED && apHas() && !isRevoked("")) { ACTIVATED = true; ACT_BY = "approved"; }
 if (ACTIVATED && LIC_INFO.expires) {
   const touch = () => { try { const j = JSON.parse(fs.readFileSync(LICENSE_FILE, "utf8")); if (Date.now() > (j.seen || 0)) { j.seen = Date.now(); fs.writeFileSync(LICENSE_FILE, JSON.stringify(j)); } } catch {} };
   touch();
   setInterval(() => { touch(); try { if (!checkCode(JSON.parse(fs.readFileSync(LICENSE_FILE, "utf8")).code)) { ACTIVATED = false; log("This computer's activation code has ended (" + LIC_INFO.expires + ")"); } } catch {} }, 3600000);
 }
+const listsCheck = () => { revCheck(); apCheck(); }; setTimeout(listsCheck, 15000); setInterval(listsCheck, 5 * 60000);   // both lists, every 5 minutes while online   // every 5 minutes while the computer is online
 /* wrong activation codes: after 3, the page locks for 10 minutes, then 30 minutes, 3 hours, then a day; every try is logged */
 const LOCKS = [10 * 60e3, 30 * 60e3, 3 * 3600e3, 24 * 3600e3];
 const ATTEMPT_FILES = [path.join(DATA_DIR, "activation-attempts.json"), path.join(os.homedir(), process.platform === "win32" ? "AppData/Local/.trmwo-ac" : ".trmwo-ac")];
@@ -106,8 +189,8 @@ textarea{width:100%;box-sizing:border-box;min-height:96px;background:#06080b;col
 button{font:600 15px system-ui;border-radius:8px;border:1px solid #3a4554;background:#1a212b;color:#e7ebf1;padding:9px 16px;cursor:pointer;margin:6px}button.p{background:#f2b134;border-color:#f2b134;color:#1a1200}
 .m{min-height:1.4em;margin-top:8px}.ok{color:#2fbf71}.bad{color:#ff6b70}</style></head><body><div class="c">
 <img src="icon-512.png" alt=""><h1>This computer isn't approved yet</h1>
-<p>TRMWO Service App runs only on computers approved by the ministry. Send this computer's ID to your administrator. They send back an activation code.</p>
-<div class="id" id="id">__ID__</div><button id="cp">Copy the ID</button>
+<p>TRMWO Service App runs only on computers approved by the ministry. Send this computer's ID to your administrator. They either add it to the approved list (this page then opens the app by itself within a few minutes) or send back an activation code.</p>
+<div class="id" id="id">__ID__</div><button id="cp">Copy the ID</button> <button id="ck">Check if it is approved now</button>
 <p style="margin-top:22px">Paste the activation code here:</p><textarea id="code" placeholder="XXXXX-XXXXX-…" spellcheck="false"></textarea>
 <div><button class="p" id="go">Activate</button></div><div class="m" id="m"></div><p class="m" id="log" style="font-size:13px;color:#8b97a8"></p></div>
 <script>const fmt=s=>s>=3600?Math.ceil(s/3600)+" hour"+(s>=7200?"s":""):s>=60?Math.ceil(s/60)+" minute"+(s>=120?"s":""):s+" seconds";let lockT=0;
@@ -117,6 +200,9 @@ function showState(st){const m=document.getElementById("m"),g=document.getElemen
   if(st.locked>0){let s=st.locked;g.disabled=true;const tick=()=>{m.className="m bad";m.textContent="Too many wrong codes. Activation is locked for "+fmt(s)+".";if(--s<=0){clearInterval(lockT);g.disabled=false;m.textContent="";}};tick();lockT=setInterval(tick,1000);}
   else g.disabled=false;}
 fetch("/activate-state",{headers:{"x-trmwo":"activate"}}).then(r=>r.json()).then(showState).catch(()=>{});
+const chk=async(manual)=>{try{if(manual){document.getElementById("m").className="m";document.getElementById("m").textContent="Checking the approved list…";await fetch("/approval/check",{method:"POST",headers:{"x-trmwo":"activate"}});await new Promise(r=>setTimeout(r,3500));}
+  const j=await (await fetch("/health",{cache:"no-store"})).json();if(j.activated){document.getElementById("m").className="m ok";document.getElementById("m").textContent="Approved. Starting the app…";setTimeout(()=>location.replace("/"),700);}else if(manual){document.getElementById("m").textContent="Not on the approved list yet. Ask the administrator, then try again.";}}catch{}};
+document.getElementById("ck").onclick=()=>chk(true);setInterval(()=>chk(false),20000);
 document.getElementById("cp").onclick=async()=>{try{await navigator.clipboard.writeText("__ID__");document.getElementById("m").textContent="ID copied.";}catch{document.getElementById("m").textContent="Select the ID above and copy it.";}};
 document.getElementById("go").onclick=async()=>{const m=document.getElementById("m");m.className="m";m.textContent="Checking…";
 try{const r=await fetch("/activate",{method:"POST",headers:{"content-type":"application/json","x-trmwo":"activate"},body:JSON.stringify({code:document.getElementById("code").value})});
@@ -133,6 +219,11 @@ function findFfmpeg() {
 const FFMPEG = findFfmpeg();
 // the LGPL ffmpeg (no GPL parts): OpenH264 on the processor on Windows, Apple's own encoder on a Mac, or the graphics card
 const FFMPEG_LGPL = (() => { const exe = process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg", p = path.join(ROOT, "ffmpeg-lgpl", exe); return fs.existsSync(p) ? p : null; })();
+// which audio/video filters this ffmpeg has (read once at start), so a filter is only used when it exists
+const FF_FILTERS = new Map();
+function probeFilters(bin) { if (!bin || FF_FILTERS.has(bin)) return; FF_FILTERS.set(bin, ""); try { require("child_process").execFile(bin, ["-hide_banner", "-filters"], { timeout: 8000, windowsHide: true }, (e, out) => { if (!e && out) FF_FILTERS.set(bin, out); }); } catch {} }
+const hasFilter = (bin, name) => new RegExp("\\s" + name + "\\s").test(FF_FILTERS.get(bin) || "");
+probeFilters(FFMPEG); probeFilters(FFMPEG_LGPL);
 const LGPL = { available: !!FFMPEG_LGPL, openh264: false, videotoolbox: process.platform === "darwin" };
 if (FFMPEG_LGPL) { try { const out = require("child_process").execFileSync(FFMPEG_LGPL, ["-hide_banner", "-encoders"], { encoding: "utf8", timeout: 8000, windowsHide: true }); LGPL.openh264 = /libopenh264/.test(out); LGPL.videotoolbox = /h264_videotoolbox/.test(out); } catch { LGPL.available = false; } }
 
@@ -277,6 +368,12 @@ const server = http.createServer((req, res) => {
     const send = j => { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }); res.end(JSON.stringify(j)); };
     if (req.method === "POST" && req.headers["x-trmwo"] === "autostart") { const on = new URL(req.url, "http://x").searchParams.get("on") === "1"; setStartWithComputer(on).then(ok => send({ ok, on: startWithComputer(), supported: autostartSupported() })); return; }
     return send({ on: startWithComputer(), supported: autostartSupported(), background: BACKGROUND });
+  }
+  if (p === "/approval/check" && req.method === "POST" && req.headers["x-trmwo"] === "activate") { try { listsCheck(); } catch {} res.writeHead(200, { "content-type": "application/json" }); return res.end("{\"ok\":true}"); }
+  if (p === "/update/state") { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }); return res.end(JSON.stringify(global.TRMWO_UPDATE ? global.TRMWO_UPDATE.state : { state: "none" })); }
+  if ((p === "/update/check" || p === "/update/install") && req.method === "POST" && req.headers["x-trmwo"] === "update") {
+    let ok = false; try { if (global.TRMWO_UPDATE) { if (p === "/update/check") { global.TRMWO_UPDATE.check(); ok = true; } else ok = !!global.TRMWO_UPDATE.install(); } } catch {}
+    res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify({ ok }));
   }
   if (p === "/net") { netTotals().then(t => { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" }); res.end(JSON.stringify({ ...t, at: Date.now() })); }); return; }
   if (p === "/health") { res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ ok: true, app: "trmwo", root: ROOT, version: APP_VERSION, activated: ACTIVATED, machine: MACHINE_ID, ips: lanIps().map(x => x.address || x).slice(0, 3), speech: fs.existsSync(path.join(ROOT, "speech", "model-en.tar.gz")), ffmpeg: FFMPEG, live: !!session, desktop: DESKTOP, aliveAgo: lastAlive ? Date.now() - lastAlive : null, hw: hwEncoder === undefined ? "checking" : hwEncoder ? HW_NAMES[hwEncoder] : "", issues: issueReport(), watch: !!(cdp && cdp.ok), background: BACKGROUND, autostart: startWithComputer(), lgpl: LGPL, licenceEnds: LIC_INFO.expires, whisper: !!WHISPER_BIN })); }
@@ -590,6 +687,9 @@ function buildArgs(o) {
   const args = ["-hide_banner", "-loglevel", "info", "-stats_period", "1",
     "-fflags", "+genpts", "-thread_queue_size", "1024", "-i", "pipe:0",
     "-map", "0:v:0", "-map", "0:a:0?", ...v,
+    // a safety limiter just under full scale (-1 dB): sound below that is not touched, but a too-hot peak can't clip into distortion
+    // (YouTube plays it as it comes; Facebook quietly tames loud peaks, which is why a hot mix can sound fine there and harsh on YouTube)
+    ...((P.o && P.o.audioProtect === false) || !hasFilter(P.bin, "alimiter") ? [] : ["-af", "alimiter=limit=0.89:attack=5:release=60:level=disabled"]),
     "-c:a", "aac", "-b:a", P.ak + "k", "-ar", "48000", "-ac", String(P.ach),
     "-f", "mpegts", "-mpegts_flags", "+resend_headers", "-muxdelay", "0", "-flush_packets", "1", "pipe:1"];
   args.info = `${P.h}p: ${P.copy ? "passed through from the browser" : (HW_NAMES[P.encoder] || (P.encoder === "libopenh264" ? "processor (OpenH264)" : P.encoder === "h264_videotoolbox" ? "Apple encoder" : "processor (x264)"))}${P.engine === "lgpl" ? " · LGPL ffmpeg" : ""}`;
@@ -885,7 +985,10 @@ function netTotals() {
       const cmd = process.platform === "win32" ? ["netstat", ["-e"]] : ["netstat", ["-ib"]];
       require("child_process").execFile(cmd[0], cmd[1], { timeout: 4000, windowsHide: true }, (err, out) => {
         if (err || !out) return done(0, 0);
-        if (process.platform === "win32") { const l = out.split(/\r?\n/).find(x => /^\S.*?\s(\d{4,})\s+(\d{4,})\s*$/.test(x)); const m = l && l.match(/(\d+)\s+(\d+)\s*$/); return done(m ? +m[1] : 0, m ? +m[2] : 0); }
+        if (process.platform === "win32") { const l = out.split(/\r?\n/).find(x => /^\S.*?\s(\d{4,})\s+(\d{4,})\s*$/.test(x)); const m = l && l.match(/(\d+)\s+(\d+)\s*$/);
+          if (m) return done(+m[1], +m[2]);
+          // netstat gave nothing readable (another language, or blocked): ask the network adapters directly
+          return require("child_process").execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "$a=Get-NetAdapterStatistics -ErrorAction SilentlyContinue;\"$((($a|Measure-Object ReceivedBytes -Sum).Sum)) $((($a|Measure-Object SentBytes -Sum).Sum))\""], { timeout: 6000, windowsHide: true }, (e2, o2) => { const q = !e2 && /(\d+)\s+(\d+)/.exec(o2 || ""); done(q ? +q[1] : 0, q ? +q[2] : 0); }); }
         const seen = new Set(); let rx = 0, tx = 0; const lines = out.split("\n"), head = (lines[0] || "").trim().split(/\s+/), iI = head.indexOf("Ibytes"), oI = head.indexOf("Obytes");
         for (const l of lines.slice(1)) { const c = l.trim().split(/\s+/); if (!c[0] || c[0].startsWith("lo") || seen.has(c[0]) || !/<Link/.test(l)) continue; seen.add(c[0]); const off = c.length - head.length; rx += +c[iI + off] || 0; tx += +c[oI + off] || 0; }
         done(rx, tx);
@@ -1104,7 +1207,17 @@ function log(m) {
   const line = new Date().toLocaleString() + "  " + m;
   if (logFile) { try { fs.appendFileSync(logFile, line + os.EOL); } catch {} } else console.log(line);
 }
-process.on("uncaughtException", e => { log("Unexpected error: " + (e && e.stack || e)); if (DESKTOP) alertBox("Something went wrong in TRMWO Service App:\n" + (e && e.message || e)); });
+// a stray error is written to the log and the app carries on (no pop-up for every one; streams and recordings keep running)
+let lastErrAt = 0;
+function strayError(kind, e) {
+  log(kind + ": " + (e && e.stack || e));
+  try { if (typeof noteIssue === "function") noteIssue("helper", String(e && e.message || e).slice(0, 200)); } catch {}
+  // only a repeated burst of errors gets a message, at most once every 10 minutes
+  const t = Date.now(); strayError.n = (strayError.n || []).filter(x => t - x < 60000); strayError.n.push(t);
+  if (DESKTOP && strayError.n.length >= 8 && t - lastErrAt > 600000) { lastErrAt = t; alertBox("TRMWO Service App hit repeated errors. It keeps running; if something stops working, close and open the app. Details are in helper.log."); }
+}
+process.on("uncaughtException", e => strayError("Unexpected error", e));
+process.on("unhandledRejection", e => strayError("Unhandled promise error", e));
 /* ---------------- desktop window ---------------- */
 let lastAlive = 0;
 function alertBox(msg) {
@@ -1160,8 +1273,11 @@ function physicalMonitors(fresh) {
 }
 /* ---------------- Whisper (whisper.cpp server): offline speech, more accurate than the light engine ---------------- */
 const WHISPER_BIN = (() => { const p = path.join(ROOT, "whisper", process.platform === "win32" ? "whisper-server.exe" : "whisper-server"); return fs.existsSync(p) ? p : null; })();
-const WHISPER_MODELS = { "base.en": 148, "small.en": 488, "medium.en": 1533, "base": 148, "small": 488, "medium": 1533 };   // MB
-const WH = { proc: null, model: "", port: 8092, dl: null, busy: false };
+// MB. The "-q5" files are compressed copies of the same models: about a third of the size, quicker, and as accurate in practice.
+// large-v3-turbo is the newest and most accurate Whisper that is still fast (best on a strong computer).
+const WHISPER_MODELS = { "base.en-q5_1": 57, "base-q5_1": 57, "small.en-q5_1": 181, "medium.en-q5_0": 514, "small-q5_1": 181, "medium-q5_0": 514, "large-v3-turbo-q5_0": 574,
+  "base.en": 148, "small.en": 488, "medium.en": 1533, "base": 148, "small": 488, "medium": 1533 };
+const WH = { proc: null, model: "", port: 8092, dl: null, busy: false, want: null, restarting: null, rs: [] };
 const whisperDir = () => path.join(DATA_DIR, "whisper-models");
 const whisperFile = m => path.join(whisperDir(), "ggml-" + m + ".bin");
 function whisperState() {
@@ -1185,26 +1301,42 @@ function whisperDownload(m) {
   };
   get("https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-" + m + ".bin", 0);
 }
-function whisperStop() { const p = WH.proc; WH.proc = null; WH.model = ""; if (p) try { p.kill(); } catch {} }
+function whisperStop(keep) { if (!keep) WH.want = null; const p = WH.proc; WH.proc = null; WH.model = ""; if (p) try { p.kill(); } catch {} }
 async function whisperStart(m, lang) {
   if (!WHISPER_BIN) return { ok: false, error: "The Whisper engine isn't part of this installation." };
   if (!whisperState().models[m].have) return { ok: false, error: "need-model" };
   if (WH.proc && WH.proc.exitCode == null && WH.model === m) return { ok: true, running: true };
-  whisperStop();
+  whisperStop(true); WH.want = { m, lang };
   const threads = Math.max(2, Math.min(12, Math.floor((os.cpus() || []).length * 0.6)));   // strong computers get more threads; the app keeps the rest
   const args = ["-m", whisperFile(m), "--host", "127.0.0.1", "--port", String(WH.port), "-t", String(threads)];
-  if (!/\.en$/.test(m)) args.push("-l", lang || "en");
+  if (!/\.en(-q\d_\d)?$/.test(m)) args.push("-l", lang || "en");
   let p; try { p = spawn(WHISPER_BIN, args, { stdio: ["ignore", "ignore", "pipe"], cwd: path.dirname(WHISPER_BIN), ...NOWIN }); } catch (e) { return { ok: false, error: e.message }; }
   WH.proc = p; WH.model = m; let errTail = "";
   p.stderr.on("data", d => { errTail = (errTail + d).slice(-600); });
-  p.on("exit", c => { if (WH.proc === p) { WH.proc = null; WH.model = ""; log("Whisper engine stopped" + (c ? " (code " + c + "): " + errTail.split("\n").filter(Boolean).slice(-2).join(" ") : "")); } });
+  p.on("exit", c => { if (WH.proc === p) { WH.proc = null; WH.model = ""; log("Whisper engine stopped" + (c ? " (code " + c + "): " + errTail.split("\n").filter(Boolean).slice(-2).join(" ") : "")); whisperAutoRestart(); } });
   // ready when it answers (loading a model takes a few seconds)
   for (let i = 0; i < 60; i++) { await new Promise(r => setTimeout(r, 500)); if (WH.proc !== p) return { ok: false, error: "the engine stopped while starting: " + errTail.split("\n").filter(Boolean).slice(-1)[0] };
     const up = await new Promise(r => { const q = http.get({ host: "127.0.0.1", port: WH.port, path: "/health", timeout: 800 }, rs => { rs.resume(); r(rs.statusCode === 200); }); q.on("error", () => r(false)); q.on("timeout", () => { q.destroy(); r(false); }); });
     if (up) { log("Whisper engine ready (" + m + ", " + threads + " threads)"); return { ok: true }; } }
   return { ok: false, error: "the engine took too long to start" };
 }
-function whisperTranscribe(wav, prompt) {
+// the engine stopped by itself (not because listening was stopped): start it again, up to 5 times in 5 minutes
+function whisperAutoRestart() {
+  if (!WH.want || WH.restarting) return;
+  const t = Date.now(); WH.rs = WH.rs.filter(x => t - x < 300000);
+  if (WH.rs.length >= 5) { log("The Whisper engine keeps stopping; it is not restarted again for a while"); return; }
+  WH.rs.push(t); const w = WH.want;
+  WH.restarting = whisperStart(w.m, w.lang).then(r => { log("Whisper engine restart: " + (r.ok ? "ok" : r.error)); return r; }).catch(() => ({ ok: false })).finally(() => { WH.restarting = null; });
+}
+async function whisperTranscribe(wav, prompt) {
+  let r = await whisperTranscribeOnce(wav, prompt);
+  if (!r.ok && WH.want && (r.error === "not-running" || /ECONNREFUSED|ECONNRESET|socket hang up/i.test(String(r.error)))) {
+    if (!WH.restarting) { WH.proc = null; whisperAutoRestart(); }
+    if (WH.restarting) { const rr = await WH.restarting; if (rr && rr.ok) r = await whisperTranscribeOnce(wav, prompt); }
+  }
+  return r;
+}
+function whisperTranscribeOnce(wav, prompt) {
   return new Promise(resolve => {
     if (!WH.proc || WH.proc.exitCode != null) return resolve({ ok: false, error: "not-running" });
     const b = "----trmwo" + Date.now().toString(16), parts = [];
@@ -1235,7 +1367,7 @@ function speechStart(lang) {
   try { fs.mkdirSync(profile, { recursive: true }); } catch {}
   grantPermissions(profile);
   const args = [`--app=http://localhost:${PORT}/speech-bridge?lang=${encodeURIComponent(lang)}`, `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check",
-    "--use-fake-ui-for-media-stream", "--window-size=420,180", "--window-position=-3200,-3200", "--hide-crash-restore-bubble", "--disable-translate",
+    "--window-size=420,180", "--window-position=-3200,-3200", "--hide-crash-restore-bubble", "--disable-translate",
     "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding", "--disable-background-timer-throttling",
     "--disable-features=Translate,msEdgeTranslate,CalculateNativeWinOcclusion,IntensiveWakeUpThrottling"];
   if (process.env.TRMWO_BROWSER_ARGS) args.push(...process.env.TRMWO_BROWSER_ARGS.split(" ").filter(Boolean));

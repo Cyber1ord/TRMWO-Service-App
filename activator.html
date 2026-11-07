@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TRMWO Device Activator</title>
+<style>
+:root{--bg:#0c1015;--panel:#141a22;--panel2:#1a212b;--line:#27303c;--line2:#34404f;--fg:#e7ebf1;--muted:#8c96a6;--gold:#f2b134;--ok:#2fbf71;--bad:#e5484d;--info:#5aa9ff}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 50% -10%,#16305e,#0a1428 55%,#05080f);color:var(--fg);font:15px/1.5 system-ui,Segoe UI,Roboto,sans-serif;min-height:100vh}
+.wrap{max-width:980px;margin:0 auto;padding:22px 16px 60px}
+h1{font-size:22px;margin:0 0 2px;letter-spacing:.03em}h1 small{color:var(--gold);font-weight:600;font-size:13px;letter-spacing:.12em;margin-left:8px}
+.sub{color:var(--muted);margin:0 0 18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+.card h2{margin:0 0 10px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}.row>.f{flex:1;min-width:160px}
+label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+input,textarea,select{width:100%;background:#06080b;color:var(--fg);border:1px solid var(--line2);border-radius:8px;padding:9px 10px;font:inherit}
+input.mono,textarea.mono{font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em}
+textarea{min-height:86px;resize:vertical}
+button{font:600 14px system-ui;border-radius:8px;border:1px solid var(--line2);background:var(--panel2);color:var(--fg);padding:9px 14px;cursor:pointer}
+button:hover{border-color:#566579}button.p{background:var(--gold);border-color:var(--gold);color:#1a1200}button.d{border-color:#6b2a2d;color:#ff9a9d}
+button:disabled{opacity:.45;cursor:not-allowed}
+.hint{color:var(--muted);font-size:13px;margin-top:8px}.hint b{color:var(--fg)}
+.msg{min-height:1.4em;margin-top:10px;font-size:14px}.ok{color:var(--ok)}.bad{color:#ff7b80}.info{color:var(--info)}
+table{width:100%;border-collapse:collapse}th{text-align:left;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:8px 10px;border-bottom:1px solid var(--line2)}
+td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}tr:hover td{background:#ffffff06}
+.id{font:600 14px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.05em;color:#f2c45a;white-space:nowrap}
+.pill{display:inline-block;border:1px solid var(--line2);border-radius:99px;padding:1px 9px;font-size:12px;color:var(--muted)}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}.tools input{max-width:280px}.spacer{flex:1}
+.acts{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}.acts button{padding:5px 10px;font-size:13px}
+.empty{color:var(--muted);padding:16px 4px}
+dialog{background:var(--panel);color:var(--fg);border:1px solid var(--line2);border-radius:12px;max-width:460px;width:92%}
+dialog::backdrop{background:#000a}dialog h3{margin:0 0 8px}dialog .acts{margin-top:14px}
+.chk{display:flex;gap:8px;align-items:flex-start;margin-top:10px;color:var(--fg);font-size:14px}.chk input{width:auto;margin-top:4px}
+.steps{margin:6px 0 0 18px;padding:0;color:var(--muted);font-size:13.5px}.steps li{margin:3px 0}
+details summary{cursor:pointer;color:var(--info)}
+.lock{opacity:.55;pointer-events:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>TRMWO Device Activator <small>ADMIN</small></h1>
+  <p class="sub">Approve or remove computers that may run TRMWO Service App. The list lives in your GitHub repository; each computer reads it whenever it is online.</p>
+
+  <div class="card" id="cConn">
+    <h2>1 · Connect to GitHub</h2>
+    <div class="row">
+      <div class="f"><label for="repo">Repository (owner/name)</label><input id="repo" class="mono" value="abhamedzone-dot/Service-App" spellcheck="false"></div>
+      <div class="f" style="max-width:150px;min-width:110px"><label for="branch">Branch</label><input id="branch" class="mono" value="main" spellcheck="false"></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <div class="f"><label for="token">Access token (only needed to make changes)</label><input id="token" type="password" class="mono" placeholder="github_pat_…" autocomplete="off" spellcheck="false"></div>
+      <button class="p" id="btnLoad" type="button">Connect and load</button>
+    </div>
+    <label class="chk"><input type="checkbox" id="remember"> <span>Remember the token on this computer (leave this off on a shared computer)</span></label>
+    <div class="msg" id="mConn"></div>
+    <details style="margin-top:8px"><summary>How do I get a token?</summary>
+      <ol class="steps">
+        <li>On GitHub open <b>Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token</b>.</li>
+        <li>Name it “TRMWO Activator”. Under <b>Repository access</b> choose <b>Only select repositories</b> and pick your TRMWO repository.</li>
+        <li>Under <b>Permissions → Repository permissions</b> set <b>Contents: Read and write</b>. Nothing else is needed.</li>
+        <li>Create the token, copy it and paste it above. Keep it private: anyone with it can change the list.</li>
+      </ol>
+    </details>
+  </div>
+
+  <div id="main" class="lock">
+    <div class="card">
+      <h2>2 · Approve a new computer</h2>
+      <div class="row">
+        <div class="f"><label for="newId">Computer ID (shown on the app's “not approved yet” page)</label><input id="newId" class="mono" placeholder="TRMWO-XXXX-XXXX-XXXX-XXXX" spellcheck="false"></div>
+        <div class="f"><label for="newName">Name or note (e.g. Main hall laptop)</label><input id="newName" placeholder="Main hall laptop"></div>
+        <button class="p" id="btnAdd" type="button">Approve</button>
+      </div>
+      <details style="margin-top:10px"><summary>Approve several at once</summary>
+        <label for="bulk" style="margin-top:8px">One per line: <i>ID, name</i></label>
+        <textarea id="bulk" class="mono" placeholder="TRMWO-AAAA-BBBB-CCCC-DDDD, Media desk&#10;TRMWO-EEEE-FFFF-GGGG-HHHH, Overflow room"></textarea>
+        <div style="margin-top:8px"><button id="btnBulk" type="button">Approve all of them</button></div>
+      </details>
+      <div class="msg" id="mAdd"></div>
+    </div>
+
+    <div class="card">
+      <h2>3 · Approved computers <span class="pill" id="count">0</span></h2>
+      <div class="tools"><input id="search" placeholder="Search by name or ID" spellcheck="false"><span class="spacer"></span><button id="btnReload" type="button">Reload from GitHub</button></div>
+      <div id="tbl"></div>
+      <div class="msg" id="mTbl"></div>
+    </div>
+
+    <div class="card">
+      <h2>Removed (blocked) computers <span class="pill" id="count2">0</span></h2>
+      <div id="tbl2"></div>
+      <div class="hint">A removed computer stops working the next time it is online (within about 5 minutes). “Blocked” also stops any activation code that was used on it. Approve it again to let it back in.</div>
+    </div>
+  </div>
+</div>
+
+<dialog id="dlgRm"><h3 id="rmTitle">Remove this computer?</h3><div id="rmBody"></div>
+  <label class="chk"><input type="checkbox" id="rmBlock" checked> <span><b>Also block it</b> (recommended). This also stops any activation code that was typed in on that computer.</span></label>
+  <div class="acts"><button id="rmNo" type="button">Cancel</button><button class="d" id="rmYes" type="button">Remove</button></div></dialog>
+<dialog id="dlgRn"><h3>Rename</h3><label for="rnName">Name or note</label><input id="rnName">
+  <div class="acts"><button id="rnNo" type="button">Cancel</button><button class="p" id="rnYes" type="button">Save</button></div></dialog>
+
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const API="https://api.github.com";
+const FILES={approved:"approved.json",revoked:"revoked.json"};
+const S={repo:"",branch:"main",token:"",approved:{devices:[],removed:[]},aSha:null,revoked:{revoked:[]},rSha:null,canWrite:false};
+
+/* ---- helpers shared with the app: how an ID is normalised and fingerprinted (must match the app) ---- */
+const norm=x=>String(x||"").toUpperCase().replace(/O/g,"0").replace(/[IL]/g,"1").replace(/[^0-9A-Z]/g,"");
+const hashId=async x=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode("trmwo-revoke:"+norm(x))))].map(b=>b.toString(16).padStart(2,"0")).join("");
+const cleanId=x=>{const t=String(x||"").toUpperCase().replace(/[^A-Z0-9]/g,"");if(!t.startsWith("TRMWO"))return "";const body=t.slice(5).replace(/O/g,"0").replace(/[IL]/g,"1");   // the app's IDs use digits and letters without I, L, O, U
+  return /^[0-9A-HJKMNP-TV-Z]{16}$/.test(body)?"TRMWO-"+body.match(/.{4}/g).join("-"):"";};
+const b64e=t=>{const b=new TextEncoder().encode(t);let s="";for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(s);};
+const b64d=t=>new TextDecoder().decode(Uint8Array.from(atob(String(t).replace(/\s/g,"")),c=>c.charCodeAt(0)));
+const esc=s=>String(s==null?"":s).replace(/[<&>"]/g,c=>({"<":"&lt;","&":"&amp;",">":"&gt;",'"':"&quot;"}[c]));
+const today=()=>new Date().toISOString().slice(0,10);
+function say(sel,msg,cls){const e=$(sel);e.className="msg "+(cls||"");e.textContent=msg;}
+
+/* ---- GitHub contents API ---- */
+async function gh(method,path,body){
+  const h={"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"};if(S.token)h.Authorization="Bearer "+S.token;if(body)h["Content-Type"]="application/json";
+  const r=await fetch(API+path,{method,headers:h,body:body?JSON.stringify(body):undefined,cache:"no-store"});
+  let j=null;try{j=await r.json();}catch{}
+  if(!r.ok){const e=new Error(j&&j.message||("GitHub answered "+r.status));e.status=r.status;throw e;}
+  return j;
+}
+const cpath=f=>`/repos/${S.repo}/contents/${encodeURIComponent(f)}`;
+async function readFile(f){
+  try{const j=await gh("GET",cpath(f)+"?ref="+encodeURIComponent(S.branch));return {text:b64d(j.content),sha:j.sha};}
+  catch(e){if(e.status===404)return {text:null,sha:null};throw e;}
+}
+async function writeFile(f,obj,sha,message){
+  const body={message,content:b64e(JSON.stringify(obj,null,2)+"\n"),branch:S.branch};if(sha)body.sha=sha;
+  const j=await gh("PUT",cpath(f),body);return j.content.sha;
+}
+function friendly(e){
+  if(e.status===401)return "GitHub did not accept the token (wrong or expired).";
+  if(e.status===403)return "GitHub refused: the token needs “Contents: Read and write” on this repository (or the limit was reached; try again later).";
+  if(e.status===404)return "Repository or branch not found. Check the name (owner/name) and the branch.";
+  if(e.status===409||e.status===422)return "The list changed on GitHub while you were editing. Press “Reload from GitHub” and try again.";
+  return e.message||"Something went wrong.";
+}
+
+/* ---- load ---- */
+const norm2=o=>({devices:Array.isArray(o&&o.devices)?o.devices.filter(d=>d&&d.id):[],removed:Array.isArray(o&&o.removed)?o.removed.filter(d=>d&&d.id):[],...(o&&typeof o==="object"&&!Array.isArray(o)?Object.fromEntries(Object.entries(o).filter(([k])=>!["devices","removed"].includes(k))):{})});
+async function load(){
+  S.repo=$("#repo").value.trim().replace(/^https?:\/\/github\.com\//i,"").replace(/\.git$/,"").replace(/\/+$/,"");S.branch=$("#branch").value.trim()||"main";S.token=$("#token").value.trim();
+  if(!/^[\w.-]+\/[\w.-]+$/.test(S.repo)){say("#mConn","Type the repository as owner/name, for example abhamedzone-dot/Service-App.","bad");return;}
+  say("#mConn","Loading…","info");$("#btnLoad").disabled=true;
+  try{
+    const a=await readFile(FILES.approved),r=await readFile(FILES.revoked);
+    let ao=null,ro=null;try{ao=a.text?JSON.parse(a.text):null;}catch{throw new Error("approved.json on GitHub is not valid JSON. Fix or delete it there first.");}
+    try{ro=r.text?JSON.parse(r.text):null;}catch{throw new Error("revoked.json on GitHub is not valid JSON. Fix or delete it there first.");}
+    S.approved=Array.isArray(ao)?norm2({devices:ao.map(x=>typeof x==="string"?{id:x}:x)}):norm2(ao||{});S.aSha=a.sha;
+    S.revoked=Array.isArray(ro)?{revoked:ro}:(ro&&typeof ro==="object"?ro:{});if(!Array.isArray(S.revoked.revoked))S.revoked.revoked=[];S.rSha=r.sha;
+    S.canWrite=!!S.token;
+    if(S.token){try{localStorage[$("#remember").checked?"setItem":"removeItem"]("trmwo.act.token",S.token);}catch{}}
+    try{localStorage.setItem("trmwo.act.repo",S.repo+"|"+S.branch);}catch{}
+    $("#main").classList.remove("lock");render();
+    say("#mConn",S.canWrite?`Connected to ${S.repo} (${S.branch}). You can make changes.`:`Loaded ${S.repo} (${S.branch}) in read-only mode. Add a token to make changes.`,"ok");
+    for(const id of ["#btnAdd","#btnBulk"])$(id).disabled=!S.canWrite;
+  }catch(e){say("#mConn",friendly(e),"bad");}
+  $("#btnLoad").disabled=false;
+}
+
+/* ---- render ---- */
+function render(){
+  const q=$("#search").value.trim().toLowerCase(),list=S.approved.devices.filter(d=>!q||(d.name||"").toLowerCase().includes(q)||String(d.id).toLowerCase().includes(q));
+  $("#count").textContent=S.approved.devices.length;$("#count2").textContent=S.approved.removed.length;
+  $("#tbl").innerHTML=list.length?`<table><thead><tr><th>Name / note</th><th>Computer ID</th><th>Added</th><th></th></tr></thead><tbody>${list.map(d=>`<tr><td>${esc(d.name)||'<span class="pill">no name</span>'}</td><td class="id">${esc(d.id)}</td><td>${esc(d.added||"")}</td><td><div class="acts"><button data-a="rn" data-id="${esc(d.id)}">Rename</button><button class="d" data-a="rm" data-id="${esc(d.id)}">Remove</button></div></td></tr>`).join("")}</tbody></table>`:`<div class="empty">${S.approved.devices.length?"Nothing matches your search.":"No computer is approved yet. Add the first one above."}</div>`;
+  const rem=S.approved.removed;
+  $("#tbl2").innerHTML=rem.length?`<table><thead><tr><th>Name / note</th><th>Computer ID</th><th>Removed</th><th></th></tr></thead><tbody>${rem.map(d=>`<tr><td>${esc(d.name)||""}</td><td class="id">${esc(d.id)}</td><td>${esc(d.removed||"")}${d.blocked?' <span class="pill">blocked</span>':""}</td><td><div class="acts"><button data-a="re" data-id="${esc(d.id)}">Approve again</button></div></td></tr>`).join("")}</tbody></table>`:`<div class="empty">Nothing removed yet.</div>`;
+  for(const b of document.querySelectorAll("#main [data-a]"))b.disabled=!S.canWrite;
+}
+
+/* ---- save both files together ---- */
+async function saveAll(message,touchRevoked){
+  S.aSha=await writeFile(FILES.approved,S.approved,S.aSha,message);
+  if(touchRevoked)S.rSha=await writeFile(FILES.revoked,S.revoked,S.rSha,message+" (blocked list)");
+}
+async function approve(id,name){
+  const cid=cleanId(id);if(!cid)return {ok:false,why:`“${id}” is not a valid computer ID. It looks like TRMWO-XXXX-XXXX-XXXX-XXXX.`};
+  if(S.approved.devices.some(d=>norm(d.id)===norm(cid)))return {ok:false,why:`${cid} is already approved.`};
+  S.approved.devices.push({id:cid,name:(name||"").trim(),added:today()});
+  S.approved.removed=S.approved.removed.filter(d=>norm(d.id)!==norm(cid));
+  const h=await hashId(cid);let touch=false;const n=S.revoked.revoked.length;S.revoked.revoked=S.revoked.revoked.filter(x=>String(x).toLowerCase()!==h);touch=S.revoked.revoked.length!==n;   // an approved computer must not stay blocked
+  return {ok:true,id:cid,touch};
+}
+$("#btnAdd").onclick=async()=>{
+  const b=$("#btnAdd");b.disabled=true;say("#mAdd","Saving to GitHub…","info");
+  try{const r=await approve($("#newId").value,$("#newName").value);if(!r.ok){say("#mAdd",r.why,"bad");b.disabled=false;return;}
+    await saveAll(`Approve device ${r.id}${$("#newName").value.trim()?" ("+$("#newName").value.trim()+")":""}`,r.touch);
+    $("#newId").value="";$("#newName").value="";render();say("#mAdd",`${r.id} is approved. It starts working the next time that computer is online (within about 5 minutes, or at once if its page's “Check” button is pressed).`,"ok");}
+  catch(e){say("#mAdd",friendly(e),"bad");await load();}
+  b.disabled=!S.canWrite;
+};
+$("#btnBulk").onclick=async()=>{
+  const lines=$("#bulk").value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);if(!lines.length){say("#mAdd","Type one computer per line.","bad");return;}
+  const b=$("#btnBulk");b.disabled=true;say("#mAdd","Saving to GitHub…","info");let ok=0,bad=[],touch=false;
+  try{for(const l of lines){const [id,...rest]=l.split(/[,;\t]/);const r=await approve(id,rest.join(",").trim());if(r.ok){ok++;touch=touch||r.touch;}else bad.push(r.why);}
+    if(ok)await saveAll(`Approve ${ok} device${ok>1?"s":""}`,touch);
+    render();$("#bulk").value=bad.length?lines.filter((_,i)=>false).join("\n"):"";
+    say("#mAdd",`${ok} approved.${bad.length?" Skipped: "+bad.join(" "):""}`,bad.length&&!ok?"bad":"ok");}
+  catch(e){say("#mAdd",friendly(e),"bad");await load();}
+  b.disabled=!S.canWrite;
+};
+
+/* ---- table actions ---- */
+let target=null;
+document.addEventListener("click",e=>{
+  const b=e.target.closest("#main [data-a]");if(!b)return;const id=b.dataset.id,a=b.dataset.a;
+  if(a==="rm"){target=S.approved.devices.find(d=>d.id===id);if(!target)return;$("#rmBody").textContent=`${target.name?target.name+" · ":""}${target.id}\nIt will stop working the next time it is online.`;$("#rmBody").style.whiteSpace="pre-line";$("#rmBlock").checked=true;$("#dlgRm").showModal();}
+  else if(a==="rn"){target=S.approved.devices.find(d=>d.id===id);if(!target)return;$("#rnName").value=target.name||"";$("#dlgRn").showModal();}
+  else if(a==="re"){reapprove(id);}
+});
+$("#rmNo").onclick=()=>$("#dlgRm").close();$("#rnNo").onclick=()=>$("#dlgRn").close();
+$("#rmYes").onclick=async()=>{
+  const d=target;$("#dlgRm").close();if(!d)return;say("#mTbl","Saving to GitHub…","info");
+  try{const block=$("#rmBlock").checked;S.approved.devices=S.approved.devices.filter(x=>x!==d);
+    S.approved.removed=S.approved.removed.filter(x=>norm(x.id)!==norm(d.id));S.approved.removed.push({id:d.id,name:d.name||"",removed:today(),blocked:block});
+    let touch=false;if(block){const h=await hashId(d.id);if(!S.revoked.revoked.map(x=>String(x).toLowerCase()).includes(h)){S.revoked.revoked.push(h);touch=true;}}
+    await saveAll(`Remove device ${d.id}${block?" and block it":""}`,touch);render();say("#mTbl",`${d.id} was removed${block?" and blocked":""}. It stops working the next time it is online.`,"ok");}
+  catch(e){say("#mTbl",friendly(e),"bad");await load();}
+};
+$("#rnYes").onclick=async()=>{
+  const d=target;$("#dlgRn").close();if(!d)return;say("#mTbl","Saving to GitHub…","info");
+  try{d.name=$("#rnName").value.trim();await saveAll(`Rename device ${d.id}`,false);render();say("#mTbl","Saved.","ok");}catch(e){say("#mTbl",friendly(e),"bad");await load();}
+};
+async function reapprove(id){
+  const d=S.approved.removed.find(x=>x.id===id);if(!d)return;say("#mTbl","Saving to GitHub…","info");
+  try{const r=await approve(d.id,d.name);if(!r.ok){say("#mTbl",r.why,"bad");return;}await saveAll(`Approve device ${r.id} again`,r.touch);render();say("#mTbl",`${r.id} is approved again.`,"ok");}
+  catch(e){say("#mTbl",friendly(e),"bad");await load();}
+}
+$("#btnLoad").onclick=load;$("#btnReload").onclick=load;$("#search").oninput=render;
+$("#newId").addEventListener("keydown",e=>{if(e.key==="Enter")$("#btnAdd").click();});
+try{const t=localStorage.getItem("trmwo.act.token");if(t){$("#token").value=t;$("#remember").checked=true;}const r=(localStorage.getItem("trmwo.act.repo")||"").split("|");if(r[0]){$("#repo").value=r[0];$("#branch").value=r[1]||"main";}}catch{}
+</script>
+</body>
+</html>

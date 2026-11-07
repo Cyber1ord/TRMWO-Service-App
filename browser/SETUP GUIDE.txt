@@ -4,6 +4,7 @@ TRMWO SERVICE APP – SETUP GUIDE
 WHAT IS IN THIS FOLDER
   index.html ..................... the app
   stream-helper.js ............... sends your stream to YouTube and Facebook
+  run-helper.bat ................. keeps the helper running; it restarts it by itself if it stops (Windows)
   Start TRMWO (Windows).bat ...... starts everything on Windows
   Start TRMWO (Mac).command ...... starts everything on a Mac
   manifest.webmanifest, sw.js, icon-*.png ... let Chrome/Edge install it as an app
@@ -28,10 +29,11 @@ ONE-TIME SETUP (about 10 minutes)
 EVERY SERVICE
 -------------
 1. Double-click "Start TRMWO (Windows).bat" (or the Mac file).
-   A black window opens. Keep it open for the whole service.
-   The app opens in your browser at http://localhost:8090
-   (Always open the app at this address. Cameras, microphones and
-   streaming all work from here.)
+   A small helper window opens (minimized on Windows). Keep it open for the whole service.
+   The app opens by itself as its own window with NO address bar
+   (it uses Chrome, Edge or Brave). It runs from http://localhost:8090
+   Cameras, microphones and streaming all work from there.
+   To stop everything, close the app window and then the helper window.
 
 2. Allow the camera and microphone when the browser asks.
 
