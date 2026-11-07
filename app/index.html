@@ -264,21 +264,21 @@ html[data-theme="light"] .netmenu canvas{background:#eef2f7}
 html[data-theme="light"] .askcard.askfloat{background:#fff;box-shadow:0 16px 60px #0004,0 0 0 3px #6b4fe066}
 html[data-theme="light"] .askfloat .at{color:var(--fg)}
 html[data-theme="light"] .trline .tt{color:var(--fg)}html[data-theme="light"] .trline .tt .interim{color:var(--muted)}
-/* v1.27.1: the Preview/Program screens and the live transcript stay in place; Inputs, On Air and everything below scroll underneath */
+/* v1.27.2: the Preview/Program screens and the live transcript stay in place; Inputs, On Air and everything below scroll underneath */
 .pinned{position:sticky;top:calc(var(--hdr,52px) + 12px);z-index:25;display:flex;flex-direction:column;gap:12px}
 .pinned::before{content:"";position:absolute;left:-10px;right:-10px;top:-16px;bottom:-8px;background:var(--bg);z-index:-1}
-/* v1.27.1: the pills are one line, whatever is on; long names are shortened with … (hover shows the whole name) */
+/* v1.27.2: the pills are one line, whatever is on; long names are shortened with … (hover shows the whole name) */
 #onAir{flex-wrap:nowrap;gap:5px;padding-top:6px}
 #onAir .oachip{flex:1 1 auto;min-width:0;max-width:none;justify-content:center;padding:3px 7px 3px 6px;font-size:11.5px;gap:5px}
 #onAir .oachip span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#onAir .oachip i{width:7px;height:7px}
 /* drag to re-arrange the inputs */
 .tile.dragging{opacity:.45}.tile.dropL{box-shadow:-4px 0 0 0 var(--gold)}.tile.dropR{box-shadow:4px 0 0 0 var(--gold)}
 .tile[draggable="true"]{cursor:grab}.tile[draggable="true"] button{cursor:pointer}
-/* v1.27.1 (2): always pinned; a short window makes the two screens smaller instead of un-pinning them */
+/* v1.27.2 (2): always pinned; a short window makes the two screens smaller instead of un-pinning them */
 .pinned{--ch:clamp(96px,calc(100vh - var(--hdr,56px) - 470px),420px)}
 .pinned .mon{max-width:calc(var(--ch)*16/9);width:100%;justify-self:center}
 #ocHead{flex-wrap:wrap;row-gap:6px}#ocHead .grp,#ocHead>.btn{text-transform:none;letter-spacing:normal}
-/* v1.27.1: the Verse controls card stays at the bottom of the right column; everything else is for the Listen list */
+/* v1.27.2: the Verse controls card stays at the bottom of the right column; everything else is for the Listen list */
 .rsplit{display:none!important}
 .app>.col:last-child>.panel:first-child{flex:1 1 0!important}
 .app>.col:last-child>.panel:last-child{flex:0 0 auto!important;max-height:46%;overflow:auto}
@@ -287,7 +287,7 @@ html[data-theme="light"] .trline .tt{color:var(--fg)}html[data-theme="light"] .t
 .lssearch{display:flex;align-items:center;gap:6px}.lssearch .inp{flex:1;min-width:0}.lssearch .lsclear{flex:none;position:static!important;margin:0}
 .trwrap{display:none!important}
 .app>.col:last-child>.panel:last-child .line{flex-wrap:wrap;row-gap:4px;column-gap:12px}
-/* v1.27.1: the jump-to-verse box and the old transcript box are gone (their buttons stay) */
+/* v1.27.2: the jump-to-verse box and the old transcript box are gone (their buttons stay) */
 .lvsearch{display:none!important}
 .trwrap{position:static!important;display:flex;justify-content:flex-end;margin:2px 0}.trwrap .transcript{display:none!important}.trwrap .trclear{position:static!important;margin:0}
 /* v1.30: one-line live transcript, pure sound */

@@ -36,6 +36,7 @@ dialog::backdrop{background:#000a}dialog h3{margin:0 0 8px}dialog .acts{margin-t
 .steps{margin:6px 0 0 18px;padding:0;color:var(--muted);font-size:13.5px}.steps li{margin:3px 0}
 details summary{cursor:pointer;color:var(--info)}
 .lock{opacity:.55;pointer-events:none}
+.pill.ok{color:var(--ok)}.pill.warn{color:var(--gold)}.pill.bad{color:var(--bad)}.qk{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
 </style>
 </head>
 <body>
@@ -71,6 +72,7 @@ details summary{cursor:pointer;color:var(--info)}
       <div class="row">
         <div class="f"><label for="newId">Computer ID (shown on the app's “not approved yet” page)</label><input id="newId" class="mono" placeholder="TRMWO-XXXX-XXXX-XXXX-XXXX" spellcheck="false"></div>
         <div class="f"><label for="newName">Name or note (e.g. Main hall laptop)</label><input id="newName" placeholder="Main hall laptop"></div>
+        <div class="f" style="max-width:170px;min-width:140px"><label for="newExp">Valid until (optional)</label><input id="newExp" type="date"></div>
         <button class="p" id="btnAdd" type="button">Approve</button>
       </div>
       <details style="margin-top:10px"><summary>Approve several at once</summary>
@@ -99,6 +101,11 @@ details summary{cursor:pointer;color:var(--info)}
 <dialog id="dlgRm"><h3 id="rmTitle">Remove this computer?</h3><div id="rmBody"></div>
   <label class="chk"><input type="checkbox" id="rmBlock" checked> <span><b>Also block it</b> (recommended). This also stops any activation code that was typed in on that computer.</span></label>
   <div class="acts"><button id="rmNo" type="button">Cancel</button><button class="d" id="rmYes" type="button">Remove</button></div></dialog>
+<dialog id="dlgEx"><h3>Extend the usage period</h3><div id="exBody" style="white-space:pre-line;color:var(--muted)"></div>
+  <div class="qk"><button type="button" data-add="30">+1 month</button><button type="button" data-add="90">+3 months</button><button type="button" data-add="180">+6 months</button><button type="button" data-add="365">+1 year</button></div>
+  <label for="exDate">Or pick the last day it may run</label><input id="exDate" type="date">
+  <label class="chk"><input type="checkbox" id="exNo"> <span>No time limit</span></label>
+  <div class="acts"><button id="exNoBtn" type="button">Cancel</button><button class="p" id="exYes" type="button">Save</button></div></dialog>
 <dialog id="dlgRn"><h3>Rename</h3><label for="rnName">Name or note</label><input id="rnName">
   <div class="acts"><button id="rnNo" type="button">Cancel</button><button class="p" id="rnYes" type="button">Save</button></div></dialog>
 
@@ -167,11 +174,16 @@ async function load(){
   $("#btnLoad").disabled=false;
 }
 
+/* ---- usage period ---- */
+const DAY=864e5,ymd=t=>new Date(t).toISOString().slice(0,10);
+function expInfo(d){if(!d.expires)return {cls:"ok",txt:"No limit"};const left=Math.ceil((Date.parse(d.expires+"T23:59:59Z")-Date.now())/DAY);
+  return left<0?{cls:"bad",txt:`Ended ${d.expires}`}:{cls:left<=14?"warn":"ok",txt:`${d.expires} (${left} day${left===1?"":"s"} left)`};}
+function expCell(d){const i=expInfo(d);return `<span class="pill ${i.cls}">${esc(i.txt)}</span>`;}
 /* ---- render ---- */
 function render(){
   const q=$("#search").value.trim().toLowerCase(),list=S.approved.devices.filter(d=>!q||(d.name||"").toLowerCase().includes(q)||String(d.id).toLowerCase().includes(q));
   $("#count").textContent=S.approved.devices.length;$("#count2").textContent=S.approved.removed.length;
-  $("#tbl").innerHTML=list.length?`<table><thead><tr><th>Name / note</th><th>Computer ID</th><th>Added</th><th></th></tr></thead><tbody>${list.map(d=>`<tr><td>${esc(d.name)||'<span class="pill">no name</span>'}</td><td class="id">${esc(d.id)}</td><td>${esc(d.added||"")}</td><td><div class="acts"><button data-a="rn" data-id="${esc(d.id)}">Rename</button><button class="d" data-a="rm" data-id="${esc(d.id)}">Remove</button></div></td></tr>`).join("")}</tbody></table>`:`<div class="empty">${S.approved.devices.length?"Nothing matches your search.":"No computer is approved yet. Add the first one above."}</div>`;
+  $("#tbl").innerHTML=list.length?`<table><thead><tr><th>Name / note</th><th>Computer ID</th><th>Added</th><th>Valid until</th><th></th></tr></thead><tbody>${list.map(d=>`<tr><td>${esc(d.name)||'<span class="pill">no name</span>'}</td><td class="id">${esc(d.id)}</td><td>${esc(d.added||"")}</td><td>${expCell(d)}</td><td><div class="acts"><button data-a="ex" data-id="${esc(d.id)}">Extend</button><button data-a="rn" data-id="${esc(d.id)}">Rename</button><button class="d" data-a="rm" data-id="${esc(d.id)}">Remove</button></div></td></tr>`).join("")}</tbody></table>`:`<div class="empty">${S.approved.devices.length?"Nothing matches your search.":"No computer is approved yet. Add the first one above."}</div>`;
   const rem=S.approved.removed;
   $("#tbl2").innerHTML=rem.length?`<table><thead><tr><th>Name / note</th><th>Computer ID</th><th>Removed</th><th></th></tr></thead><tbody>${rem.map(d=>`<tr><td>${esc(d.name)||""}</td><td class="id">${esc(d.id)}</td><td>${esc(d.removed||"")}${d.blocked?' <span class="pill">blocked</span>':""}</td><td><div class="acts"><button data-a="re" data-id="${esc(d.id)}">Approve again</button></div></td></tr>`).join("")}</tbody></table>`:`<div class="empty">Nothing removed yet.</div>`;
   for(const b of document.querySelectorAll("#main [data-a]"))b.disabled=!S.canWrite;
@@ -182,19 +194,19 @@ async function saveAll(message,touchRevoked){
   S.aSha=await writeFile(FILES.approved,S.approved,S.aSha,message);
   if(touchRevoked)S.rSha=await writeFile(FILES.revoked,S.revoked,S.rSha,message+" (blocked list)");
 }
-async function approve(id,name){
+async function approve(id,name,exp){
   const cid=cleanId(id);if(!cid)return {ok:false,why:`“${id}” is not a valid computer ID. It looks like TRMWO-XXXX-XXXX-XXXX-XXXX.`};
   if(S.approved.devices.some(d=>norm(d.id)===norm(cid)))return {ok:false,why:`${cid} is already approved.`};
-  S.approved.devices.push({id:cid,name:(name||"").trim(),added:today()});
+  S.approved.devices.push({id:cid,name:(name||"").trim(),added:today(),...(exp?{expires:exp}:{})});
   S.approved.removed=S.approved.removed.filter(d=>norm(d.id)!==norm(cid));
   const h=await hashId(cid);let touch=false;const n=S.revoked.revoked.length;S.revoked.revoked=S.revoked.revoked.filter(x=>String(x).toLowerCase()!==h);touch=S.revoked.revoked.length!==n;   // an approved computer must not stay blocked
   return {ok:true,id:cid,touch};
 }
 $("#btnAdd").onclick=async()=>{
   const b=$("#btnAdd");b.disabled=true;say("#mAdd","Saving to GitHub…","info");
-  try{const r=await approve($("#newId").value,$("#newName").value);if(!r.ok){say("#mAdd",r.why,"bad");b.disabled=false;return;}
+  try{const r=await approve($("#newId").value,$("#newName").value,$("#newExp").value);if(!r.ok){say("#mAdd",r.why,"bad");b.disabled=false;return;}
     await saveAll(`Approve device ${r.id}${$("#newName").value.trim()?" ("+$("#newName").value.trim()+")":""}`,r.touch);
-    $("#newId").value="";$("#newName").value="";render();say("#mAdd",`${r.id} is approved. It starts working the next time that computer is online (within about 5 minutes, or at once if its page's “Check” button is pressed).`,"ok");}
+    $("#newId").value="";$("#newName").value="";$("#newExp").value="";render();say("#mAdd",`${r.id} is approved. It starts working the next time that computer is online (within about 5 minutes, or at once if its page's “Check” button is pressed).`,"ok");}
   catch(e){say("#mAdd",friendly(e),"bad");await load();}
   b.disabled=!S.canWrite;
 };
@@ -216,7 +228,16 @@ document.addEventListener("click",e=>{
   if(a==="rm"){target=S.approved.devices.find(d=>d.id===id);if(!target)return;$("#rmBody").textContent=`${target.name?target.name+" · ":""}${target.id}\nIt will stop working the next time it is online.`;$("#rmBody").style.whiteSpace="pre-line";$("#rmBlock").checked=true;$("#dlgRm").showModal();}
   else if(a==="rn"){target=S.approved.devices.find(d=>d.id===id);if(!target)return;$("#rnName").value=target.name||"";$("#dlgRn").showModal();}
   else if(a==="re"){reapprove(id);}
+  else if(a==="ex"){target=S.approved.devices.find(d=>d.id===id);if(!target)return;$("#exBody").textContent=`${target.name?target.name+" · ":""}${target.id}\nNow: ${expInfo(target).txt}`;$("#exDate").value=target.expires||"";$("#exNo").checked=!target.expires;$("#dlgEx").showModal();}
 });
+$("#exNoBtn").onclick=()=>$("#dlgEx").close();
+for(const b of document.querySelectorAll("[data-add]"))b.onclick=()=>{const cur=target&&target.expires?Date.parse(target.expires+"T12:00:00Z"):0;$("#exDate").value=ymd(Math.max(Date.now(),cur)+(+b.dataset.add)*DAY);$("#exNo").checked=false;};
+$("#exDate").oninput=()=>{$("#exNo").checked=false;};
+$("#exYes").onclick=async()=>{const d=target;if(!d)return;const none=$("#exNo").checked,v=$("#exDate").value;
+  if(!none&&!/^\d{4}-\d{2}-\d{2}$/.test(v)){alert("Pick a date, or tick “No time limit”.");return;}
+  $("#dlgEx").close();say("#mTbl","Saving to GitHub…","info");
+  try{if(none)delete d.expires;else d.expires=v;await saveAll(`${none?"Remove the time limit of":"Extend"} device ${d.id}${none?"":" to "+v}`,false);render();say("#mTbl",none?`${d.id} has no time limit now.`:`${d.id} may run until ${v}. The computer picks this up the next time it is online.`,"ok");}
+  catch(e){say("#mTbl",friendly(e),"bad");await load();}};
 $("#rmNo").onclick=()=>$("#dlgRm").close();$("#rnNo").onclick=()=>$("#dlgRn").close();
 $("#rmYes").onclick=async()=>{
   const d=target;$("#dlgRm").close();if(!d)return;say("#mTbl","Saving to GitHub…","info");

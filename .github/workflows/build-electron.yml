@@ -6,11 +6,11 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version number, e.g. 1.27.1"
+        description: "Version number, e.g. 1.27.2"
         required: true
-        default: "1.27.1"
+        default: "1.27.2"
       upload_to:
-        description: "Add the downloads to this release (e.g. v1.27.1); leave empty to keep them as run artifacts"
+        description: "Add the downloads to this release (e.g. v1.27.2); leave empty to keep them as run artifacts"
         required: false
         default: ""
       only:

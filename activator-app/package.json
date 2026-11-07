@@ -1,0 +1,20 @@
+{
+  "name": "trmwo-activator",
+  "productName": "TRMWO Activator",
+  "version": "1.0.0",
+  "description": "Approve, remove and extend the computers that may run TRMWO Service App",
+  "author": "Adeyemo Raphael <rooda43@gmail.com>",
+  "main": "main.js",
+  "private": true,
+  "devDependencies": { "electron": "^33.2.0", "electron-builder": "^25.1.8" },
+  "build": {
+    "appId": "org.trmwo.activator",
+    "productName": "TRMWO Activator",
+    "asar": false,
+    "files": ["main.js", "package.json", "activator.html"],
+    "directories": { "output": "dist" },
+    "mac": { "target": [{ "target": "dmg" }], "icon": "build/icon.icns", "category": "public.app-category.utilities", "identity": null, "minimumSystemVersion": "11.0",
+      "artifactName": "TRMWO-Activator-${version}-mac-${arch}.${ext}" },
+    "afterPack": "build/after-pack.js"
+  }
+}
