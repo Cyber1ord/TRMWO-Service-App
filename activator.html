@@ -46,6 +46,7 @@ details summary{cursor:pointer;color:var(--info)}
 
   <div class="card" id="cConn">
     <h2>1 · Connect to GitHub</h2>
+    <div class="qk" id="repoChips" aria-label="Saved repositories"></div>
     <div class="row">
       <div class="f"><label for="repo">Repository (owner/name)</label><input id="repo" class="mono" value="abhamedzone-dot/Service-App" spellcheck="false"></div>
       <div class="f" style="max-width:150px;min-width:110px"><label for="branch">Branch</label><input id="branch" class="mono" value="main" spellcheck="false"></div>
@@ -152,6 +153,16 @@ function friendly(e){
   return e.message||"Something went wrong.";
 }
 
+/* ---- saved repositories: switch between more than one (each keeps its own token on this device if "Remember" is ticked) ---- */
+const REPOS_KEY="trmwo.act.repos";
+const DEFAULT_REPOS=[{repo:"abhamedzone-dot/Service-App",branch:"main"},{repo:"Cyber1ord/TRMWO-Service-App",branch:"main"}];
+function savedRepos(){let a=[];try{a=JSON.parse(localStorage.getItem(REPOS_KEY)||"[]");}catch{}if(!Array.isArray(a)||!a.length)a=[];for(const d of DEFAULT_REPOS)if(!a.some(x=>x.repo.toLowerCase()===d.repo.toLowerCase()))a.push({...d});return a;}
+function putRepos(a){try{localStorage.setItem(REPOS_KEY,JSON.stringify(a));}catch{}}
+function rememberRepo(repo,branch,token,keep){const a=savedRepos(),i=a.findIndex(x=>x.repo.toLowerCase()===repo.toLowerCase());const e={repo,branch,...(keep&&token?{token}:{})};if(i>=0)a[i]=e;else a.push(e);putRepos(a);drawChips();}
+function drawChips(){const box=$("#repoChips");if(!box)return;box.innerHTML="";
+  for(const r of savedRepos()){const b=document.createElement("button");b.type="button";b.textContent=r.repo.split("/")[1]+" · "+r.repo.split("/")[0];b.title=r.repo+(r.token?" (token saved)":" (read only until you add a token)");
+    if(S.repo&&S.repo.toLowerCase()===r.repo.toLowerCase()&&S.canWrite!==undefined&&!$("#main").classList.contains("lock"))b.className="p";
+    b.onclick=()=>{$("#repo").value=r.repo;$("#branch").value=r.branch||"main";$("#token").value=r.token||"";$("#remember").checked=!!r.token;load();};box.appendChild(b);}}
 /* ---- load ---- */
 const norm2=o=>({devices:Array.isArray(o&&o.devices)?o.devices.filter(d=>d&&d.id):[],removed:Array.isArray(o&&o.removed)?o.removed.filter(d=>d&&d.id):[],...(o&&typeof o==="object"&&!Array.isArray(o)?Object.fromEntries(Object.entries(o).filter(([k])=>!["devices","removed"].includes(k))):{})});
 async function load(){
@@ -165,9 +176,9 @@ async function load(){
     S.approved=Array.isArray(ao)?norm2({devices:ao.map(x=>typeof x==="string"?{id:x}:x)}):norm2(ao||{});S.aSha=a.sha;
     S.revoked=Array.isArray(ro)?{revoked:ro}:(ro&&typeof ro==="object"?ro:{});if(!Array.isArray(S.revoked.revoked))S.revoked.revoked=[];S.rSha=r.sha;
     S.canWrite=!!S.token;
-    if(S.token){try{localStorage[$("#remember").checked?"setItem":"removeItem"]("trmwo.act.token",S.token);}catch{}}
+    rememberRepo(S.repo,S.branch,S.token,$("#remember").checked);
     try{localStorage.setItem("trmwo.act.repo",S.repo+"|"+S.branch);}catch{}
-    $("#main").classList.remove("lock");render();
+    $("#main").classList.remove("lock");render();drawChips();
     say("#mConn",S.canWrite?`Connected to ${S.repo} (${S.branch}). You can make changes.`:`Loaded ${S.repo} (${S.branch}) in read-only mode. Add a token to make changes.`,"ok");
     for(const id of ["#btnAdd","#btnBulk"])$(id).disabled=!S.canWrite;
   }catch(e){say("#mConn",friendly(e),"bad");}
@@ -258,7 +269,10 @@ async function reapprove(id){
 }
 $("#btnLoad").onclick=load;$("#btnReload").onclick=load;$("#search").oninput=render;
 $("#newId").addEventListener("keydown",e=>{if(e.key==="Enter")$("#btnAdd").click();});
-try{const t=localStorage.getItem("trmwo.act.token");if(t){$("#token").value=t;$("#remember").checked=true;}const r=(localStorage.getItem("trmwo.act.repo")||"").split("|");if(r[0]){$("#repo").value=r[0];$("#branch").value=r[1]||"main";}}catch{}
+try{const old=localStorage.getItem("trmwo.act.token"),r=(localStorage.getItem("trmwo.act.repo")||"").split("|");
+  if(old&&r[0]){rememberRepo(r[0],r[1]||"main",old,true);localStorage.removeItem("trmwo.act.token");}   // from the older single-repository version
+  if(r[0]){$("#repo").value=r[0];$("#branch").value=r[1]||"main";const e=savedRepos().find(x=>x.repo.toLowerCase()===r[0].toLowerCase());if(e&&e.token){$("#token").value=e.token;$("#remember").checked=true;}}}catch{}
+drawChips();
 </script>
 </body>
 </html>

@@ -1,0 +1,49 @@
+name: Build activator app (Android APK)
+
+# The administrator's phone tool: approve, remove and extend computers from a phone. Not part of the public downloads.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version number, e.g. 1.0.0"
+        required: true
+        default: "1.0.0"
+      upload_to:
+        description: "Add the APK to this release (e.g. v1.27.3); empty = keep as a run artifact"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+      - name: Use the current activator page
+        run: cp activator.html android-activator/app/src/main/assets/activator.html
+      - name: Build
+        working-directory: android-activator
+        run: gradle --no-daemon :app:assembleRelease -PappVersion="${{ inputs.version }}" -PappCode="$(date +%s | cut -c1-9)"
+      - name: Name the file
+        run: cp android-activator/app/build/outputs/apk/release/app-release.apk "TRMWO-Activator-${{ inputs.version }}.apk"
+      - uses: actions/upload-artifact@v4
+        if: inputs.upload_to == ''
+        with:
+          name: TRMWO-Activator-apk
+          path: TRMWO-Activator-*.apk
+          if-no-files-found: error
+      - name: Add to the release
+        if: inputs.upload_to != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "${{ inputs.upload_to }}" "TRMWO-Activator-${{ inputs.version }}.apk" --clobber --repo "${{ github.repository }}"
