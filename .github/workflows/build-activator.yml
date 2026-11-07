@@ -27,7 +27,7 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
         run: |
           cp ../activator.html activator.html
-          cp ../mac/icon.icns build/icon.icns
+          mkdir -p build; cp ../electron/build/after-pack.js build/; cp ../mac/icon.icns build/icon.icns
           npm install --no-audit --no-fund
           npx electron-builder --mac --x64 --publish never
           ls -la dist
