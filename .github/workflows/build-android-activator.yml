@@ -30,7 +30,7 @@ jobs:
         with:
           gradle-version: 8.9
       - name: Use the current activator page
-        run: cp activator.html android-activator/app/src/main/assets/activator.html
+        run: mkdir -p android-activator/app/src/main/assets && cp activator.html android-activator/app/src/main/assets/activator.html
       - name: Build
         working-directory: android-activator
         run: gradle --no-daemon :app:assembleRelease -PappVersion="${{ inputs.version }}" -PappCode="$(date +%s | cut -c1-9)"
