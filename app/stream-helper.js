@@ -398,6 +398,16 @@ const server = http.createServer((req, res) => {
     });
     return;
   }
+  // screen copy / magnifier: where the mouse is (desktop app), and which screen the next capture should take
+  if (p === "/cursor") {
+    let c = null; try { if (ELECTRON && ELECTRON.cursor) c = ELECTRON.cursor(); } catch {}
+    res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }); res.end(JSON.stringify(c || { ok: false })); return;
+  }
+  if (p === "/pick-screen" && req.method === "POST" && req.headers["x-trmwo"] === "pick") {
+    let d = ""; req.on("data", c => { d += c; if (d.length > 1e4) req.destroy(); });
+    req.on("end", () => { try { const j = JSON.parse(d || "{}"); if (ELECTRON) ELECTRON.nextScreen = j.id ? String(j.id) : ""; } catch {} res.writeHead(204); res.end(); });
+    return;
+  }
   // Whisper, the offline speech engine: model download, start / stop, and transcribing pieces of speech the app sends
   if (p.startsWith("/whisper/")) {
     const send = (code, j) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*", "access-control-allow-headers": "x-trmwo, content-type" }); res.end(JSON.stringify(j)); };

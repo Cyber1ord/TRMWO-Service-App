@@ -153,6 +153,9 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;user-
 
   <div class="sec" data-tab="bible" hidden>
     <div class="card"><div id="verse"></div></div>
+    <div class="row" style="margin-top:8px"><button class="btn" id="bSay" type="button" style="flex:2;min-height:54px;font-size:17px">&#127908; Speak a verse</button></div>
+    <div class="hint" id="sayTxt" style="min-height:1.3em;margin-top:4px"></div>
+    <div class="row" style="margin-top:4px"><input id="sayIn" type="text" placeholder="…or type: John 3:16" autocomplete="off" style="flex:1;min-width:0;background:#06080b;color:inherit;border:1px solid #34404f;border-radius:8px;padding:10px;font:inherit"><button class="btn" id="saySend" type="button">Show</button></div>
     <div class="row" style="margin-top:8px"><button class="btn" id="vPrev" type="button">◀ Prev</button><button class="btn" id="vNext" type="button">Next ▶</button><button class="btn red" id="vClear" type="button">Clear</button></div>
     <div class="row" style="margin-top:8px"><button class="tog" id="bListen" type="button"><span>Listening<small id="hear">Off</small></span><span class="st"></span></button><button class="tog" id="bAutoShow" type="button"><span>Auto-show<small>heard verses</small></span><span class="st"></span></button></div>
     <div class="sech" style="margin-top:12px">Detected</div><div class="list" id="detList"></div>
@@ -258,6 +261,21 @@ $("#lyPrev").onclick=()=>send("lyPrev");$("#lyNext").onclick=()=>send("lyNext");
 $("#tmPlay").onclick=()=>send("tmPlay");$("#tmReset").onclick=()=>send("tmReset");$("#tmPrev").onclick=()=>send("tmPrev");$("#tmNextB").onclick=()=>send("tmNext");
 $("#tmMinus").onclick=()=>send("tmMinus");$("#tmPlus").onclick=()=>send("tmPlus");
 $("#bMic").onclick=()=>send("mic");
+/* spoken verse: the phone listens, the words go to the computer, which shows the verse on the program */
+{const say=t=>{t=String(t||"").trim();if(t){$("#sayTxt").textContent="Heard: \u201c"+t+"\u201d";send("say",t);}};
+ let rec=null,busy=false;const done=()=>{busy=false;$("#bSay").textContent="\u{1F3A4} Speak a verse";$("#bSay").classList.remove("red");};
+ window.__nativeSpeech=(t,final,err)=>{if(err){done();$("#sayTxt").textContent=err;return;}if(!final){$("#sayTxt").textContent="\u201c"+t+"\u201d…";return;}done();say(t);};
+ $("#bSay").onclick=()=>{
+  if(busy){try{rec&&rec.stop();}catch{}if(window.TRMWO_NATIVE)try{TRMWO_NATIVE.stop();}catch{}done();return;}
+  if(window.TRMWO_NATIVE){busy=true;$("#bSay").textContent="Listening… tap to stop";$("#bSay").classList.add("red");$("#sayTxt").textContent="Say the verse, for example “John chapter 3 verse 16”.";TRMWO_NATIVE.listen();return;}
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR||!window.isSecureContext){$("#sayTxt").textContent="This browser can't use the microphone on this address. Use the TRMWO Controller app, or type the verse below.";return;}
+  rec=new SR();rec.lang="en-US";rec.interimResults=true;rec.maxAlternatives=1;busy=true;$("#bSay").textContent="Listening… tap to stop";$("#bSay").classList.add("red");
+  rec.onresult=e=>{let t="",f=false;for(const r of e.results){t+=r[0].transcript;if(r.isFinal)f=true;}if(f){done();say(t);}else $("#sayTxt").textContent="\u201c"+t+"\u201d…";};
+  rec.onerror=e=>{done();$("#sayTxt").textContent=e.error==="not-allowed"?"The microphone is blocked for this page.":"Didn't hear anything. Try again.";};
+  rec.onend=done;try{rec.start();}catch{done();}};
+ $("#saySend").onclick=()=>{say($("#sayIn").value);$("#sayIn").value="";};
+ $("#sayIn").addEventListener("keydown",e=>{if(e.key==="Enter")$("#saySend").click();});}
 // stream and record ask for a second tap before stopping
 function twoTap(btn,label,fire){if(btn.dataset.armed){delete btn.dataset.armed;fire();return;}btn.dataset.armed=1;const old=btn.textContent;btn.textContent=label;setTimeout(()=>{if(btn.dataset.armed){delete btn.dataset.armed;btn.textContent=old;}},3000);}
 $("#bLive").onclick=e=>{const st=S.live?.state||"off";if(st==="off")twoTap(e.currentTarget,"Tap again to go live",()=>send("goLive"));else if(st==="live")twoTap(e.currentTarget,"Tap again to END the stream",()=>send("endLive"));};

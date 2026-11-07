@@ -1,0 +1,19 @@
+plugins { id "com.android.application" }
+def ver = project.findProperty("appVersion") ?: "1.0.0"
+android {
+    namespace "org.trmwo.controller"
+    compileSdk 34
+    defaultConfig {
+        applicationId "org.trmwo.controller"
+        minSdk 23
+        targetSdk 34
+        versionCode (project.findProperty("appCode") ?: "1").toInteger()
+        versionName ver
+    }
+    signingConfigs {
+        main { storeFile file("../trmwo-controller.keystore"); storePassword "trmwo-controller"; keyAlias "trmwo"; keyPassword "trmwo-controller" }
+    }
+    buildTypes {
+        release { signingConfig signingConfigs.main; minifyEnabled false }
+    }
+}

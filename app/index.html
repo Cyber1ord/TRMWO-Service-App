@@ -264,21 +264,21 @@ html[data-theme="light"] .netmenu canvas{background:#eef2f7}
 html[data-theme="light"] .askcard.askfloat{background:#fff;box-shadow:0 16px 60px #0004,0 0 0 3px #6b4fe066}
 html[data-theme="light"] .askfloat .at{color:var(--fg)}
 html[data-theme="light"] .trline .tt{color:var(--fg)}html[data-theme="light"] .trline .tt .interim{color:var(--muted)}
-/* v1.27.2: the Preview/Program screens and the live transcript stay in place; Inputs, On Air and everything below scroll underneath */
+/* v1.27.3: the Preview/Program screens and the live transcript stay in place; Inputs, On Air and everything below scroll underneath */
 .pinned{position:sticky;top:calc(var(--hdr,52px) + 12px);z-index:25;display:flex;flex-direction:column;gap:12px}
 .pinned::before{content:"";position:absolute;left:-10px;right:-10px;top:-16px;bottom:-8px;background:var(--bg);z-index:-1}
-/* v1.27.2: the pills are one line, whatever is on; long names are shortened with … (hover shows the whole name) */
+/* v1.27.3: the pills are one line, whatever is on; long names are shortened with … (hover shows the whole name) */
 #onAir{flex-wrap:nowrap;gap:5px;padding-top:6px}
 #onAir .oachip{flex:1 1 auto;min-width:0;max-width:none;justify-content:center;padding:3px 7px 3px 6px;font-size:11.5px;gap:5px}
 #onAir .oachip span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#onAir .oachip i{width:7px;height:7px}
 /* drag to re-arrange the inputs */
 .tile.dragging{opacity:.45}.tile.dropL{box-shadow:-4px 0 0 0 var(--gold)}.tile.dropR{box-shadow:4px 0 0 0 var(--gold)}
 .tile[draggable="true"]{cursor:grab}.tile[draggable="true"] button{cursor:pointer}
-/* v1.27.2 (2): always pinned; a short window makes the two screens smaller instead of un-pinning them */
+/* v1.27.3 (2): always pinned; a short window makes the two screens smaller instead of un-pinning them */
 .pinned{--ch:clamp(96px,calc(100vh - var(--hdr,56px) - 470px),420px)}
 .pinned .mon{max-width:calc(var(--ch)*16/9);width:100%;justify-self:center}
 #ocHead{flex-wrap:wrap;row-gap:6px}#ocHead .grp,#ocHead>.btn{text-transform:none;letter-spacing:normal}
-/* v1.27.2: the Verse controls card stays at the bottom of the right column; everything else is for the Listen list */
+/* v1.27.3: the Verse controls card stays at the bottom of the right column; everything else is for the Listen list */
 .rsplit{display:none!important}
 .app>.col:last-child>.panel:first-child{flex:1 1 0!important}
 .app>.col:last-child>.panel:last-child{flex:0 0 auto!important;max-height:46%;overflow:auto}
@@ -287,7 +287,7 @@ html[data-theme="light"] .trline .tt{color:var(--fg)}html[data-theme="light"] .t
 .lssearch{display:flex;align-items:center;gap:6px}.lssearch .inp{flex:1;min-width:0}.lssearch .lsclear{flex:none;position:static!important;margin:0}
 .trwrap{display:none!important}
 .app>.col:last-child>.panel:last-child .line{flex-wrap:wrap;row-gap:4px;column-gap:12px}
-/* v1.27.2: the jump-to-verse box and the old transcript box are gone (their buttons stay) */
+/* v1.27.3: the jump-to-verse box and the old transcript box are gone (their buttons stay) */
 .lvsearch{display:none!important}
 .trwrap{position:static!important;display:flex;justify-content:flex-end;margin:2px 0}.trwrap .transcript{display:none!important}.trwrap .trclear{position:static!important;margin:0}
 /* v1.30: one-line live transcript, pure sound */
@@ -324,6 +324,15 @@ kbd{font:500 11px var(--mono);background:var(--panel-2);border:1px solid var(--l
 
 
 /* shell: icon rail + slide-out setup drawer */
+@media (min-width:761px){
+  body.railauto .shell{grid-template-columns:minmax(0,1fr)}
+  body.railauto .rail{position:fixed;left:0;top:var(--hdr,52px);width:76px;box-sizing:border-box;transform:translateX(-102%);transition:transform .16s ease;box-shadow:12px 0 30px #000a;z-index:47}
+  body.railauto .rail.show{transform:none}
+  body.railauto .drawer{left:0;width:min(440px,100vw)}body.railauto .drawer.wide{width:min(540px,100vw)}
+  body.railauto #railHot{display:block}
+}
+#railHot{display:none;position:fixed;left:0;top:var(--hdr,52px);bottom:0;width:10px;z-index:46}
+#railPin{margin-top:auto}#railPin[aria-pressed="true"]{color:var(--gold)}
 .top{position:sticky;top:0;z-index:45}
 .shell{display:grid;grid-template-columns:76px minmax(0,1fr)}
 .rail{position:sticky;top:var(--hdr,52px);align-self:start;height:calc(100vh - var(--hdr,52px));display:flex;flex-direction:column;gap:4px;padding:10px 6px;border-right:1px solid var(--line);background:var(--panel);overflow-y:auto;z-index:41}
@@ -597,6 +606,9 @@ svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 .tile .au{flex:0 0 auto;background:#000;border:1px solid var(--line-2);border-radius:5px;color:var(--muted);font-size:11px;line-height:1;padding:2px 5px;cursor:pointer}
 .tile .au.on{background:#2fbf71;border-color:#2fbf71;color:#04110a}
 .tile .au.na{opacity:.55}
+.tile .so{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:24px;height:22px;padding:0;background:#000;border:1px solid var(--line-2);border-radius:5px;color:#c9d1dc;font-size:12px;line-height:1;cursor:pointer}
+.tile .so.on,.btn.sobtn.on{background:#f2b134;border-color:#f2b134;color:#1a1200}
+.tile.mini .so{display:none}
 
 
 /* input picture options and multi-view */
@@ -934,6 +946,7 @@ dialog.addsel{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 40px)}
   <span class="winbtns" id="winBtns" hidden><button type="button" id="winMin" title="Minimise the app window" aria-label="Minimise">&#x2013;</button><button type="button" id="winMax" title="Maximise or full screen" aria-label="Maximise">&#x25A2;</button><button type="button" class="wclose" id="winClose" title="Close TRMWO Service App" aria-label="Close the app">&#x2715;</button></span>
 </header>
 
+<div id="railHot" aria-hidden="true"></div>
 <div class="shell">
 <nav class="rail" id="rail" aria-label="Setup">
   <button type="button" id="railAdd" title="Add an input: camera, video, pictures, audio, title…"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/></svg><span>Add input</span></button>
@@ -950,6 +963,7 @@ dialog.addsel{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 40px)}
   <button type="button" id="btnStreamSet" title="Stream"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5"/></svg><span>Stream</span></button>
   <button type="button" id="btnTemplates" title="Templates"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg><span>Templates</span></button>
   <button type="button" id="btnCredits" title="About this app: version and credits"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r=".6" fill="currentColor"/></svg><span>Credits</span></button>
+  <button type="button" id="railPin" aria-pressed="false" title="The left menu hides itself when you are not using it. Click to keep it showing."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3-1-6zM12 14v7"/></svg><span>Auto-hide</span></button>
   <button type="button" id="btnHelp" title="Keys"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg><span>Keys</span></button>
 </nav>
 
@@ -1146,6 +1160,10 @@ Finish what God started in you</textarea></div>
       <div class="field"><span>Background motion</span><select id="bgmStyle"></select></div>
        <label class="field"><span>Strength <output id="bgmAmtV"></output></span><input type="range" id="bgmAmt" min="10" max="100" step="5"></label>
        <label class="field"><span>Speed <output id="bgmSpdV"></output></span><input type="range" id="bgmSpd" min="10" max="100" step="5"></label>
+       <label class="field"><span>Camera behind the Bible and verses</span><select class="inp" id="bbCam"><option value="">None (normal background)</option></select></label>
+       <label class="field"><span>Blur while a verse is showing <output id="bbBlurV"></output></span><input type="range" id="bbBlur" min="0" max="60" step="1" value="24"></label>
+       <label class="field"><span>Darken the picture <output id="bbDimV"></output></span><input type="range" id="bbDim" min="0" max="80" step="5" value="30"></label>
+       <span class="hint">Pick a camera and the Scripture (full screen) input and the full-screen verse use it as their background. With no verse the picture is sharp; when a verse comes up it blurs smoothly by the amount you set, and clears again when the verse goes.</span>
        <span class="hint">Soft and slow on purpose, so the words stay easy to read. It is used behind verses, lyrics and points, and your overlays (logo, lower thirds, ticker) still show on top. Choose Static to turn it off.</span>
        <span class="hint">To show it on the projector: Outputs (left menu or top bar) → choose the projector screen for “Projector” → Open. Any input can also go to its own screen there.</span>
     </div>
@@ -1207,6 +1225,7 @@ Finish what God started in you</textarea></div>
       <button role="tab" aria-selected="true" data-ov="oscr">Screens</button>
       <button role="tab" aria-selected="false" data-ov="oout">Outputs</button>
       <button role="tab" aria-selected="false" data-ov="onet">Network (SRT)</button>
+      <button role="tab" aria-selected="false" data-ov="omag">Magnify</button>
     </div>
     <div class="pb" data-ovp="oscr">
       <div class="srephd"><b>Screens on this computer</b><span class="hint" id="scrCount"></span><span class="spacer"></span><button class="btn sm" id="scrFind"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="4" width="13" height="9" rx="1.5"/><rect x="9.5" y="9" width="13" height="9" rx="1.5"/><path d="M5 17h5M16 21h3"/></svg> <span id="scrFindTxt">Find connected screens</span></button></div>
@@ -1224,6 +1243,16 @@ Finish what God started in you</textarea></div>
       <div class="outrow"><div><b>Stage timer</b><span class="hint">The service timer on its own screen, for the preacher. Never on the program or projector.</span></div><select class="inp" id="outScrStage" aria-label="Screen for stage timer"></select><button class="btn primary sm" id="btnOutStage">Open</button><span class="ost" id="ostStage"></span><div class="outcfg" data-out="stage"></div></div>
       <div id="xOuts"></div>
       <div class="line"><button class="btn sm" id="btnAddOut" type="button" title="Another screen output: a lobby TV, an overflow room, a confidence monitor…">+ Add output</button><span class="hint" style="margin:0">Each output can show the program, the preview, the projector, the timer or any input.</span></div>
+    </div>
+    <div class="pb" data-ovp="omag" hidden>
+      <div class="outrow"><div><b>Copy of this computer's screen</b><span class="hint">Shows a live copy of one of your screens on another screen or projector, so it can be made bigger. Nothing goes to the stream unless you add it.</span></div></div>
+      <label class="field"><span>Screen to copy</span><select class="inp" id="magSrc"></select></label>
+      <label class="field"><span>Show the copy on</span><select class="inp" id="outScrMag"></select></label>
+      <label class="field"><span>Magnify <output id="magZV"></output></span><input type="range" id="magZ" min="100" max="500" step="10" value="200"></label>
+      <label class="check"><input type="checkbox" id="magFollow" checked> Follow the mouse (the enlarged part moves with the pointer)</label>
+      <div class="line" id="magPan" hidden><label class="field"><span>Across <output id="magXV"></output></span><input type="range" id="magX" min="0" max="100" value="50"></label><label class="field"><span>Down <output id="magYV"></output></span><input type="range" id="magY" min="0" max="100" value="50"></label></div>
+      <div class="line"><button class="btn primary" id="btnMagGo" type="button">&#9654; Start the copy</button><button class="btn" id="btnOutMag" type="button">Open</button><span class="hint" id="ostMag">Closed</span></div>
+      <div class="hint" id="magMsg">Pick the screen to copy and the screen to show it on, then press Start the copy. If both are the same screen you would see a mirror inside a mirror, so pick two different ones.</div>
     </div>
     <div class="pb" data-ovp="onet" hidden>
       <div class="outrow nwrow" data-dest="nw">
@@ -1527,6 +1556,7 @@ Finish what God started in you</textarea></div>
           <label class="check"><input type="checkbox" id="optProj" checked> On projector</label>
           <label class="check" title="Heard and quoted verses appear on the Preview screen first; press Show on program when it is the right one"><input type="checkbox" id="optPvwVerse" checked> …on Preview first</label>
           <label class="check"><input type="checkbox" id="optBar" checked> On program as</label><select class="inp" id="verseMode" aria-label="How verses show on the program" style="width:auto;height:28px;padding:0 6px;font-size:12.5px"><option value="bar">Lower bar</option><option value="full">Full screen</option><option value="sbs">Side by side: camera left ⅓, verse ⅔</option><option value="sbsr">Side by side: verse ⅔, camera right ⅓</option></select>
+          <label class="check" title="The lower bar fades out by itself after this many seconds. A new verse or slide brings it back."><input type="checkbox" id="optBarHide" checked> Hide the lower bar after <input class="inp" type="number" id="barHideSec" min="3" max="300" value="10" style="width:56px;height:26px;padding:0 4px"> s</label>
           <label class="check"><input type="checkbox" id="optAuto" checked> Auto-show heard verses</label>
         </div>
         <div class="lvsearch">
@@ -2693,7 +2723,7 @@ function mkStrip(key,name,o={}){
   st.an.fftSize=1024;st.fx=fxChain(ctx);mxBuild(st,o);st.fx.out.connect(st.pan);fxApply(st,fxOf(key));st.pan.connect(st.fader);st.fader.connect(st.an);st.fader.connect(o.out||audio.master);
   strips.set(key,st);applyStrip(st,true);renderMixerSoon();return st;
 }
-function dropStrip(key){const st=strips.get(key);if(!st)return;try{st.fader.disconnect();st.in.disconnect();st.hpg&&st.hpg.disconnect();st.hgate&&st.hgate.disconnect();}catch{}strips.delete(key);hpFallback();renderMixerSoon();}
+function dropStrip(key){const st=strips.get(key);if(!st)return;SOLO.delete(key);try{st.solo&&st.solo.disconnect();}catch{}try{st.fader.disconnect();st.in.disconnect();st.hpg&&st.hpg.disconnect();st.hgate&&st.hgate.disconnect();}catch{}strips.delete(key);hpFallback();renderMixerSoon();}
 function applyStrip(st,now0){
   if(!st||!audio.ctx)return;const cf=mixCfg(st.key),t=audio.ctx.currentTime,v=cf.m?0:cf.v/100;
   if(now0){st.fader.gain.value=v;st.pan.pan.value=cf.p/100;}else{st.fader.gain.setTargetAtTime(v,t,.03);st.pan.pan.setTargetAtTime(cf.p/100,t,.03);}
@@ -2867,7 +2897,25 @@ function hpInit(ctx){
 }
 // nothing ticked for headphones anywhere → the headphones hear the full master mix, so a headset is never silent by mistake
 function hpFallback(){if(!audio.hpMaster)return;let any=false;for(const st of [...strips.values(),...(audio.mst?[audio.mst]:[])]){const m=mxOf(st.key);if(m[2].some(Boolean)||m[3].some(Boolean)){any=true;break;}}
-  audio.hpMaster.gain.setTargetAtTime(any?0:1,audio.ctx.currentTime,.05);HP.fromMaster=!any;hpStatus();}
+  audio.hpMaster.gain.setTargetAtTime(any||SOLO.size?0:1,audio.ctx.currentTime,.05);HP.fromMaster=!any&&!SOLO.size;hpStatus();}
+/* Solo (PFL): hear only the chosen input(s) in the headphones. It taps the sound before the fader, so a muted or quiet input can still be
+   checked, and nothing that goes to the stream, the recording or the screens is touched. */
+const SOLO=new Set();
+function soloNode(st){if(!st||!audio.hpOut)return null;if(!st.solo){st.solo=audio.ctx.createGain();st.solo.gain.value=0;try{st.pan.connect(st.solo);st.solo.connect(audio.hpOut);}catch{}}return st.solo;}
+function soloApply(){
+  if(!audio.ctx||!audio.hp)return;const t=audio.ctx.currentTime;
+  for(const st of strips.values()){const n=soloNode(st);if(n)n.gain.setTargetAtTime(SOLO.has(st.key)?1:0,t,.03);}
+  audio.hp.gain.setTargetAtTime(SOLO.size?0:1,t,.03);hpFallback();soloRefresh();
+}
+function soloRefresh(){for(const b of document.querySelectorAll("[data-solo-k],.tile .so")){const k=b.dataset.soloK||b.dataset.k,on=SOLO.has(k);b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on));}
+  const h=$("#hpTop");if(h)h.classList.toggle("solo",SOLO.size>0);}
+function soloToggle(key){
+  ensureAudio();if(!strips.has(key)){toast("That input has no sound to solo.",1800);return;}
+  if(SOLO.has(key))SOLO.delete(key);else SOLO.add(key);
+  if(SOLO.size&&!HP.on){$("#hpTop").click();}
+  soloApply();toast(SOLO.size?"Solo: headphones hear only "+[...SOLO].map(k=>strips.get(k)?.name||k).join(", ")+".":"Solo off: headphones are back to normal.",2200);
+}
+function soloClear(){if(!SOLO.size)return;SOLO.clear();soloApply();}
 function hpVolApply(){if(audio.hpOut)audio.hpOut.gain.setTargetAtTime(HP.vol/100,audio.ctx.currentTime,.03);setTxt($("#hpVolV"),HP.vol+"%");}
 async function hpStart(){
   if(!HP.el)return;
@@ -2990,6 +3038,7 @@ function renderMixer(){
     {const mb=document.createElement("button");mb.className="btn sm mxbtn"+(mxCustom(key)?" fxon":"");mb.textContent="Matrix";mb.title="Channel Matrix: which sound channels go to the master (stream and recording) and to the headphones";mb.onclick=()=>openMx(key,name);bx.appendChild(mb);}
     bx.appendChild(rstBtn("Reset "+name+": volume 100%, balance centre, not muted, normal channel matrix",()=>{const c=mixCfg(key);c.v=100;c.p=0;c.m=false;delete c.mx;mixSave();
       if(key==="master")applyMaster();else applyStrip(strips.get(key));try{mxApply(stOf(key));}catch{}renderMixer();renderInputs&&renderInputs();toast(name+" is back to normal.",1600);}));
+    if(key!=="master"){const sb=document.createElement("button");sb.className="btn sm sobtn"+(SOLO.has(key)?" on":"");sb.dataset.soloK=key;sb.innerHTML="&#127911; Solo";sb.title="Hear only this input in the headphones. The stream and recording are not changed.";sb.onclick=()=>soloToggle(key);bx.appendChild(sb);}
     const mu=document.createElement("button");mu.className="btn sm"+(cf.m?" muted":"");mu.textContent=cf.m?"Muted":"Mute";mu.setAttribute("aria-pressed",String(!!cf.m));mu.onclick=()=>mixToggleMute(key);bx.appendChild(mu);
     if(st.an)st.bar=el.querySelector(".mxm i");else if(kind==="master")MIXBAR.master=el.querySelector(".mxm i");
     box.appendChild(el);
@@ -3107,7 +3156,7 @@ function renderInputs(){
     let tile=old.get(inp.id);
     if(!tile){
       tile=document.createElement("div");tile.className="tile";tile.dataset.id=inp.id;tile.tabIndex=0;
-      tile.innerHTML=`<div class="thumb"><span class="num"></span></div><div class="meta"><span class="mnum"></span><button class="fold" type="button" title="Collapse or expand this input" aria-label="Collapse or expand"></button><span class="name"></span>${inp.el||inp.type==="multi"?'<button class="cfg" type="button"></button>':""}${inp.el?'<button class="cg" type="button" title="Picture: zoom, crop, rotate, effects, colour and LUT" aria-label="Picture, colour and LUT">'+ICO.adjust+'</button>':""}${inp.akey?'<button class="au" type="button"></button>':""}<button class="x" title="Close this input" aria-label="Close input">${ICO.close}</button></div><div class="acts"><button class="btn pv">Preview</button><button class="btn red ct">Cut</button>${inp.type==="video"||inp.type==="audio"?'<button class="btn pl" title="Pause" aria-label="Play or pause">'+ICO.pause+'</button>':""}</div>`;
+      tile.innerHTML=`<div class="thumb"><span class="num"></span></div><div class="meta"><span class="mnum"></span><button class="fold" type="button" title="Collapse or expand this input" aria-label="Collapse or expand"></button><span class="name"></span>${inp.el||inp.type==="multi"?'<button class="cfg" type="button"></button>':""}${inp.el?'<button class="cg" type="button" title="Picture: zoom, crop, rotate, effects, colour and LUT" aria-label="Picture, colour and LUT">'+ICO.adjust+'</button>':""}${inp.akey?'<button class="au" type="button"></button><button class="so" type="button" title="Solo: hear only this input in the headphones (the stream and recording are not changed)" aria-label="Solo in headphones">&#127911;</button>':""}<button class="x" title="Close this input" aria-label="Close input">${ICO.close}</button></div><div class="acts"><button class="btn pv">Preview</button><button class="btn red ct">Cut</button>${inp.type==="video"||inp.type==="audio"?'<button class="btn pl" title="Pause" aria-label="Play or pause">'+ICO.pause+'</button>':""}</div>`;
       const th=tile.querySelector(".thumb");
       {const c=document.createElement("canvas");c.width=320;c.height=180;inp.thumb=c;th.appendChild(c);}
       tile.draggable=true;tile.title=tile.title||"";
@@ -3127,6 +3176,7 @@ function renderInputs(){
         removeInput(inp.id);
       };
       const au=tile.querySelector(".au");if(au)au.onclick=()=>inputAudioToggle(inp);
+      const so=tile.querySelector(".so");if(so){so.dataset.k=inp.akey;so.onclick=e=>{e.stopPropagation();soloToggle(inp.akey);};}
       const cg=tile.querySelector(".cg");if(cg){cg.onclick=()=>openGrade(inp);cg.classList.toggle("on",!!(gradeActive(gradeOf(inp))||frameActive(frameOf(inp))));}
       tile.querySelector(".fold").onclick=e=>{e.stopPropagation();inFold[inp.name]=!tileMini(inp);store.set("inFold",inFold);renderInputs();};
       const cfg=tile.querySelector(".cfg");if(cfg)cfg.onclick=()=>inp.type==="multi"?openMulti(inp):inp.type==="camera"?openCamCfg(inp):openOrient(inp);
@@ -3235,6 +3285,32 @@ $("#addScreen").onclick=async()=>{
     s.getVideoTracks()[0].onended=()=>{inp.ended=true;renderInputs();};
   }catch(e){if(e.name!=="NotAllowedError")toast("Screen capture isn't available in this browser.");}
 };
+{ // Outputs → Magnify
+  const msg=t=>{$("#magMsg").textContent=t;};
+  const lab=()=>{setTxt($("#magZV"),(+$("#magZ").value/100).toFixed(1)+"×");setTxt($("#magXV"),$("#magX").value+"%");setTxt($("#magYV"),$("#magY").value+"%");$("#magPan").hidden=$("#magFollow").checked;};
+  for(const id of ["magZ","magX","magY","magFollow"])$("#"+id).addEventListener("input",lab);lab();
+  const fillSrc=()=>{const sel=$("#magSrc"),keep=sel.value||store.get("magSrc","");
+    sel.innerHTML=screenList.length?screenList.map((s,i)=>`<option value="${esc(String(s.id||i))}">${esc(screenName(s,i))}</option>`).join(""):'<option value="">This computer\'s screen (you will be asked which)</option>';
+    if([...sel.options].some(o=>o.value===keep))sel.value=keep;};
+  setTimeout(fillSrc,0);setInterval(()=>{if(!$("#drawer").hidden&&drawerKey==="outputs"&&!document.activeElement?.matches?.("#magSrc"))fillSrc();},3000);
+  $("#magSrc").onchange=()=>store.set("magSrc",$("#magSrc").value);
+  const stop=()=>{try{MAG.stream&&MAG.stream.getTracks().forEach(t=>t.stop());}catch{}MAG.stream=null;MAG.video=null;clearInterval(MAG.poll);MAG.poll=0;$("#btnMagGo").innerHTML="&#9654; Start the copy";};
+  $("#btnMagGo").onclick=async()=>{
+    if(MAG.stream){stop();msg("The copy is stopped.");return;}
+    const id=$("#magSrc").value;MAG.disp=id;
+    try{
+      if(DESK_SCR&&id)await fetch(helperHttp()+"/pick-screen",{method:"POST",headers:{"x-trmwo":"pick","content-type":"application/json"},body:JSON.stringify({id})});
+      const s=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:30},audio:false});
+      const v=mkVideo();v.srcObject=s;await v.play().catch(()=>{});MAG.stream=s;MAG.video=v;vHost.appendChild(v);
+      s.getVideoTracks()[0].onended=()=>{stop();msg("The copy ended because the screen was closed.");};
+      $("#btnMagGo").innerHTML="&#9632; Stop the copy";msg("Copying. Press Open to show it on the other screen.");
+      if(DESK_SCR){MAG.poll=setInterval(async()=>{if(!$("#magFollow").checked||!MAG.video)return;
+        try{const c=await (await fetch(helperHttp()+"/cursor",{cache:"no-store"})).json();const d=screenList.find(x=>String(x.id)===String(MAG.disp))||screenList[0];
+          if(c&&c.ok&&d){MAG.tx=Math.min(1,Math.max(0,(c.x-d.left)/d.width));MAG.ty=Math.min(1,Math.max(0,(c.y-d.top)/d.height));}}catch{}},40);}
+      else msg("Copying. (Follow the mouse works in the desktop app; here use the Across and Down sliders.)"),$("#magFollow").checked=false,lab();
+    }catch(e){if(e&&e.name!=="NotAllowedError")msg("Screen capture isn't available here.");}
+  };
+}
 $("#addVideo").onclick=()=>$("#fileVideo").click();
 $("#fileVideo").onchange=e=>{const f=e.target.files[0];if(!f)return;const url=URL.createObjectURL(f);const v=mkVideo();v.src=url;v.loop=true;v.play().catch(()=>{});addInput({type:"video",name:f.name.replace(/\.[^.]+$/,"").slice(0,28),el:v,url});e.target.value="";};
 $("#addImage").onclick=()=>$("#fileImage").click();
@@ -4290,7 +4366,19 @@ async function bgFileSet(kind,file){
   await bgFileLoad(kind);toast((kind==="bible"?"Bible":"Lyrics")+" background set.",2200);
 }
 async function bgFileClear(kind){try{await idb.del("bgfile:"+kind);}catch{}await bgFileLoad(kind);}
-function bg(ctx,w,h,th,kind){const g=ctx.createLinearGradient(0,0,w*.4,h);g.addColorStop(0,th.bg[0]);g.addColorStop(1,th.bg[1]);ctx.fillStyle=g;ctx.fillRect(0,0,w,h);if(kind)bgFileDraw(ctx,w,h,kind);if(BGM.style!=="none")bgMotion(ctx,w,h,th);}
+/* camera behind the Bible: sharp with no verse, blurred (by the chosen amount) while a verse is on */
+const BBC={cam:store.get("bbCam",""),cur:0,at:0};
+function bgCam(ctx,w,h){
+  const inp=BBC.cam&&inputs.find(i=>i.name===BBC.cam&&i.el),el=inp&&inp.el;
+  if(!el||el.tagName!=="VIDEO"||el.readyState<2||!el.videoWidth)return false;
+  const t=now(),dt=Math.min(100,t-(BBC.at||t));BBC.at=t;
+  const target=S.live?(+$("#bbBlur").value||0):0;BBC.cur+=(target-BBC.cur)*Math.min(1,dt/260);if(Math.abs(target-BBC.cur)<.15)BBC.cur=target;
+  const px=BBC.cur*w/1920,sc=1+px*.006,iw=el.videoWidth,ih=el.videoHeight,s2=Math.max(w/iw,h/ih)*sc;
+  ctx.save();if(px>.2)ctx.filter="blur("+px.toFixed(1)+"px)";
+  try{ctx.drawImage(el,(w-iw*s2)/2,(h-ih*s2)/2,iw*s2,ih*s2);}catch{}
+  ctx.restore();ctx.fillStyle="rgba(0,0,0,"+((+$("#bbDim").value||0)/100)+")";ctx.fillRect(0,0,w,h);return true;
+}
+function bg(ctx,w,h,th,kind){const g=ctx.createLinearGradient(0,0,w*.4,h);g.addColorStop(0,th.bg[0]);g.addColorStop(1,th.bg[1]);ctx.fillStyle=g;ctx.fillRect(0,0,w,h);if(kind==="bible"&&bgCam(ctx,w,h))return;if(kind)bgFileDraw(ctx,w,h,kind);if(BGM.style!=="none")bgMotion(ctx,w,h,th);}
 /* background motion controls (Bible drawer, and a copy in the Lyrics drawer) */
 {const mk=(sel)=>{sel.innerHTML=Object.entries(BGM_STYLES).map(([k,v])=>`<option value="${k}">${v}</option>`).join("");};
   const sync=()=>{for(const sel of document.querySelectorAll(".bgmSel"))sel.value=BGM.style;$("#bgmAmt").value=BGM.amt;$("#bgmSpd").value=BGM.spd;$("#bgmAmtV").textContent=BGM.amt+"%";$("#bgmSpdV").textContent=BGM.spd+"%";};
@@ -4427,7 +4515,7 @@ function drawOverlays(ctx,W,H,t){
   {const lyA=ovAlpha(OV.ly),lyM=$("#lyMode")?.value||"bar";if(lyA>0&&lyM!=="bar"&&curLyric())drawLyricsFrame(ctx,W,H,lyA,lyM);}
   drawKeyLayers(ctx,W,H);
   drawGfx(ctx,W,H,false);
-  const barOn=showV&&vm==="bar";
+  const barOn=showV&&vm==="bar"&&!($("#optBarHide")?.checked&&now()-S.changedAt>Math.max(3,+$("#barHideSec").value||10)*1000);
   if(barOn!==OV.bar.on){OV.bar.on=barOn;OV.bar.t=now();}}
   for(const key of LAY_ORDER)(PVPASS?BBPV:BB)[key]=null;
   const ba=ovAlpha(OV.bar),tkA=ovAlpha(OV.tk),tkH=ovsTkH(k);
@@ -5236,6 +5324,7 @@ function projNeedsDraw(t){
     OV.tp.on,OV.tp.t,$("#tpProj").checked,$("#tpText").value,$("#tpLabel").value,NMS.proj?`${OV.lt.on}${OV.lt.t}${NM.drawId}${JSON.stringify(NMS.size)}${NMS.spot}`:"",
     gfx.map((g,i)=>g.proj&&gfxRt[i].img?`${gfxRt[i].on?1:0}${gfxRt[i].t}${g.pos}${g.size}${g.opacity}${g.dx||0}${g.dy||0}`:"").join(",")].join("|");
   if(sig!==projSig){projSig=sig;projUntil=t+900;return true;}
+  if(BBC.cam&&(S.live||BBC.cur>0||inputs.some(i=>i.name===BBC.cam&&i.el)))return true;    // a camera behind the verse keeps moving
   return t<projUntil;    // keep drawing until fades have finished
 }
 function drawProjector(t){
@@ -5591,7 +5680,7 @@ $("#stFont").addEventListener("change",()=>fitCache.clear());
 /* ---------- settings that persist and go into templates ---------- */
 const PERSIST=["ltName","ltTitle","tpLabel","tpText","tpProj","ptText","ptMode","ptProj","tkText",
   "stBg","stFg","stAccent","stAccFg","stOpacity","stFont","sbCustom","sbBg","sbFg","sbRef","sbOpacity",
-  "theme","projIdle","idleText","optProj","optBar","verseMode","lyMode","optAuto","optPvwVerse","txType","txDur","lang","afv",
+  "theme","projIdle","idleText","optProj","optBar","verseMode","lyMode","optAuto","optPvwVerse","optBarHide","barHideSec","bbBlur","bbDim","txType","txDur","lang","afv",
   "streamRes","streamFps","streamQ","streamKbps","streamEnc","streamEng","relayUrl","dYtOn","dYtUrl","dFbOn","dFbUrl","dCuOn","dCuUrl","dYtQ","dYtA","dFbQ","dFbA","dCuQ","dCuA","dNwOn","dNwMode","dNwPort","dNwHost","dNwQ","dNwA","streamAk","streamAch","sbAuto","sbText","lyLines","lyProj","rcEng","rcHFmt","rcHDir","rcFmt","rcVq","rcAq","rcFps","rcName","tmWarn","tmAuto","tmStageClock","tmStageMode","tmClockFmt","tmMsg","idleLogo"];
 const SECRETS=["dYtKey","dFbKey","dCuKey"];   // stream keys: this computer only, never in templates
 function readField(el){return el.type==="checkbox"?el.checked:el.value;}
@@ -5789,9 +5878,10 @@ setInterval(()=>{{const on=!!rec.mr,bd=document.body;if(bd.classList.contains("i
 const streams={};
 const OUTS={program:{name:"Program",canvas:()=>srcCanvas(outSrc("program")),sel:"#outScrProgram",btn:"#btnOutProgram",st:"#ostProgram"},
   projector:{name:"Projector",canvas:()=>srcCanvas(outSrc("projector")),sel:"#outScrProjector",btn:"#btnOutProjector",st:"#ostProjector"},
-  stage:{name:"Stage timer",canvas:()=>srcCanvas(outSrc("stage")),sel:"#outScrStage",btn:"#btnOutStage",st:"#ostStage"}};
+  stage:{name:"Stage timer",canvas:()=>srcCanvas(outSrc("stage")),sel:"#outScrStage",btn:"#btnOutStage",st:"#ostStage"},
+  mag:{name:"Screen copy",canvas:()=>srcCanvas("mag"),sel:"#outScrMag",btn:"#btnOutMag",st:"#ostMag"}};
 /* ---------- what each screen shows: the program, the preview, the projector, the stage timer, or any input (clean or with overlays) ---------- */
-const OUT_DEF_SRC={program:"pgm",projector:"proj",stage:"stage"};
+const OUT_DEF_SRC={program:"pgm",projector:"proj",stage:"stage",mag:"mag"};
 const outSrc=k=>ocfg(k).src||OUT_DEF_SRC[k]||"pgm";
 const SRCC=new Map();   // picture key → its own canvas, drawn at most once a frame however many screens show it
 function srcCanvas(key,t){
@@ -5801,11 +5891,26 @@ function srcCanvas(key,t){
   if(e.f!==frame){e.f=frame;renderSrc(key,e.x,e.c.width,e.c.height,t??now());}
   return e.c;
 }
+/* ---------- screen copy with magnify ---------- */
+const MAG={video:null,stream:null,disp:"",cx:.5,cy:.5,tx:.5,ty:.5,poll:0};
+function drawMag(ctx,W,H){
+  ctx.fillStyle="#000";ctx.fillRect(0,0,W,H);const v=MAG.video;
+  if(!v||v.readyState<2||!v.videoWidth){ctx.fillStyle="#5d6878";ctx.font=`600 ${H/24|0}px ${getComputedStyle(document.body).fontFamily}`;ctx.textAlign="center";ctx.fillText("Outputs → Magnify: press Start the copy",W/2,H/2);return;}
+  const iw=v.videoWidth,ih=v.videoHeight,z=Math.max(1,(+$("#magZ").value||100)/100);
+  if(z<=1.001){const s=Math.min(W/iw,H/ih);ctx.drawImage(v,(W-iw*s)/2,(H-ih*s)/2,iw*s,ih*s);return;}
+  let sw=iw/z,sh=sw*H/W;
+  if(sh>ih){sh=ih;sw=sh*W/H;}
+  const follow=$("#magFollow").checked;
+  if(follow){MAG.cx+=(MAG.tx-MAG.cx)*.28;MAG.cy+=(MAG.ty-MAG.cy)*.28;}else{MAG.cx=(+$("#magX").value||50)/100;MAG.cy=(+$("#magY").value||50)/100;}
+  const sx=Math.min(iw-sw,Math.max(0,MAG.cx*iw-sw/2)),sy=Math.min(ih-sh,Math.max(0,MAG.cy*ih-sh/2));
+  ctx.drawImage(v,sx,sy,sw,sh,0,0,W,H);
+}
 function renderSrc(key,ctx,W,H,t){
   // drawing overlays elsewhere must not move the boxes used by Move & resize on the Program and Preview screens
   const bb={...BB},bbp={...BBPV};
   try{
-    if(key==="pvw"){drawInput(ctx,byId(previewId),W,H,t);drawPreviewOverlays(ctx,W,H,t);if(S.pend)drawPendPreview(ctx,W,H);}
+    if(key==="mag")drawMag(ctx,W,H);
+    else if(key==="pvw"){drawInput(ctx,byId(previewId),W,H,t);drawPreviewOverlays(ctx,W,H,t);if(S.pend)drawPendPreview(ctx,W,H);}
     else{const m=String(key).match(/^in(x?):(\d+)$/),inp=m&&byId(+m[2]);
       if(!inp){ctx.fillStyle="#000";ctx.fillRect(0,0,W,H);ctx.fillStyle="#5d6878";ctx.font=`600 ${H/24|0}px ${getComputedStyle(document.body).fontFamily}`;ctx.textAlign="center";ctx.fillText("This input was closed: choose another picture in Outputs",W/2,H/2);ctx.textAlign="left";}
       else{drawInput(ctx,inp,W,H,t);if(m[1])liveLooks(()=>drawOverlays(ctx,W,H,t));}}
@@ -8272,6 +8377,22 @@ setInterval(()=>{
 
 // commands from phones
 function rmNote(text){rmSend({type:"note",text});}
+/* a spoken command from the phone: "John 3:16", "next verse", "clear" go straight to the program */
+function rmSay(raw){
+  const text=raw.replace(/\s+/g," ").trim().slice(0,300);if(!text)return;
+  const low=text.toLowerCase().replace(/[.,!?]/g,"");
+  if(/^(next|forward)( verse)?$/.test(low)){stepVerse(1);rmNote("Next verse");return;}
+  if(/^(previous|back|last)( verse)?$/.test(low)){stepVerse(-1);rmNote("Previous verse");return;}
+  if(/^(clear|hide|remove|close)( the)?( verse| screen| bible)?$/.test(low)){clearLive();rmNote("Cleared");return;}
+  let refs=[];try{refs=detectRefs(applyLearned(text),{final:true,last:S.last}).filter(r=>r.bi!=null&&r.c);}catch{}
+  if(!refs.length){try{refs=detectRefs(text,{final:true,last:S.last}).filter(r=>r.bi!=null&&r.c);}catch{}}
+  const r=refs[0];
+  if(!r){rmNote("Didn't catch a verse in \u201c"+text+"\u201d. Try \u201cJohn 3:16\u201d.");toast("Phone said: \u201c"+text+"\u201d (no verse found)",2600);return;}
+  const ok=showRef({...r,kind:"phone"},{silent:true});
+  const label=Bible.label(r.bi,r.c,r.vs||1,r.ve||r.vs||1);
+  rmNote(ok?"Showing "+label:label+" isn't in "+translation.toUpperCase());
+  if(ok)toast("Phone: "+label+" is on the program.",2200);
+}
 function rmCommand(a,arg){
   const id=+arg;
   switch(a){
@@ -8306,6 +8427,7 @@ function rmCommand(a,arg){
     case "goLive":if(live.state==="off")goLive();break;
     case "endLive":if(live.state==="live")endLive();break;
     case "rec":$("#btnRec").click();break;
+    case "say":rmSay(String(arg||""));break;
     default:return;
   }
   RM.lastState="";      // send the new state straight away
@@ -8977,6 +9099,28 @@ window.addEventListener("beforeunload",e=>{if(live.state==="live"||rec.mr){e.pre
   for(const k of Object.keys(BUILTINS))if(keep.includes(k))addInput({type:k,name:BUILTINS[k],fixed:true});
   programId=inputs[0]?.id??null;previewId=(inputs.find(i=>i.type==="scripture")||inputs[1]||inputs[0])?.id??null;renderInputs();}
 initPersist();ovButtons();tmRender();renderTmList();
+{ // the left menu hides itself; the mouse at the left edge brings it back
+  const rail=$("#rail"),hot=$("#railHot"),pin=$("#railPin");let auto=store.get("railAuto",true),tm=0;
+  const apply=()=>{document.body.classList.toggle("railauto",auto);pin.setAttribute("aria-pressed",String(!auto));pin.querySelector("span").textContent=auto?"Auto-hide":"Pinned";if(!auto)rail.classList.remove("show");};
+  const show=()=>{clearTimeout(tm);if(auto)rail.classList.add("show");};
+  const hide=()=>{clearTimeout(tm);tm=setTimeout(()=>{if(auto&&!rail.matches(":hover")&&!(rail.contains(document.activeElement)&&document.activeElement.matches(":focus-visible")))rail.classList.remove("show");},450);};
+  hot.addEventListener("mouseenter",show);rail.addEventListener("mouseenter",show);rail.addEventListener("mouseleave",hide);hot.addEventListener("mouseleave",hide);
+  rail.addEventListener("focusin",show);rail.addEventListener("focusout",hide);
+  rail.addEventListener("click",e=>{const b=e.target.closest("button");if(b&&b.id!=="railPin"&&auto)hide();});
+  pin.onclick=()=>{auto=!auto;store.set("railAuto",auto);apply();toast(auto?"The left menu now hides itself. Move the mouse to the left edge to open it.":"The left menu stays showing.",2600);};
+  apply();
+}
+{ // camera behind the Bible
+  const sel=$("#bbCam");
+  const fill=()=>{const keep=BBC.cam;sel.innerHTML='<option value="">None (normal background)</option>'+inputs.filter(i=>i.el&&i.el.tagName==="VIDEO"&&i.type!=="scripture").map(i=>`<option value="${esc(i.name)}">${esc(i.name)}</option>`).join("");
+    sel.value=[...sel.options].some(o=>o.value===keep)?keep:"";};
+  fill();sel.addEventListener("mousedown",fill);sel.addEventListener("focus",fill);
+  sel.onchange=()=>{BBC.cam=sel.value;store.set("bbCam",BBC.cam);projSig="";};
+  const lab=()=>{setTxt($("#bbBlurV"),$("#bbBlur").value+" px");setTxt($("#bbDimV"),$("#bbDim").value+"%");};lab();
+  $("#bbBlur").addEventListener("input",lab);$("#bbDim").addEventListener("input",lab);
+  $("#bbBlur").ondblclick=()=>{$("#bbBlur").value=24;$("#bbBlur").dispatchEvent(new Event("input",{bubbles:true}));};
+  setInterval(()=>{if(!$("#drawer").hidden&&drawerKey==="display"&&document.activeElement!==sel)fill();},2000);setTimeout(fill,1500);
+}
 /* panels in tabs, so each one fits the screen without scrolling */
 {
   // Lyrics: Songs (every saved song, search, edit) · Now showing (the loaded song and how it shows) · Find online

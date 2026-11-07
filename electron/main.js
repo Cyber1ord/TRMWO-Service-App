@@ -118,7 +118,9 @@ global.TRMWO_ELECTRON = {
   // every screen the operating system has, straight from it (names, sizes, scaling, where they sit)
   displays: () => { const p = screen.getPrimaryDisplay(), m = win && !win.isDestroyed() ? screen.getDisplayMatching(win.getBounds()) : p;
     return screen.getAllDisplays().map(d => ({ id: String(d.id), label: d.label || "", bounds: d.bounds, work: d.workArea, scale: d.scaleFactor, rotation: d.rotation, primary: d.id === p.id, app: d.id === m.id, internal: !!d.internal, hz: d.displayFrequency || 0 })); },
-  displaysVersion: () => displaysVersion
+  displaysVersion: () => displaysVersion,
+  cursor: () => { const pt = screen.getCursorScreenPoint(), d = screen.getDisplayNearestPoint(pt); return { ok: true, x: pt.x, y: pt.y, display: String(d.id), bounds: d.bounds }; },
+  nextScreen: ""
 };
 let displaysVersion = 0;
 app.whenReady().then(() => { for (const ev of ["display-added", "display-removed", "display-metrics-changed"]) screen.on(ev, () => { displaysVersion++; }); });
@@ -190,7 +192,9 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb, details) => cb(ok(details.requestingUrl || wc.getURL())));
   session.defaultSession.setPermissionCheckHandler((wc, perm, origin) => ok(origin + "/"));
   session.defaultSession.setDisplayMediaRequestHandler(async (req, cb) => {
-    const src = await pickSource(); if (!src) return cb({});
+    let src = null; const want = global.TRMWO_ELECTRON.nextScreen; global.TRMWO_ELECTRON.nextScreen = "";
+    if (want) { try { const all = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: 0, height: 0 } }); src = all.find(x => x.display_id === want) || null; } catch {} }
+    if (!src) src = await pickSource(); if (!src) return cb({});
     cb({ video: src, audio: process.platform === "win32" && src.id.startsWith("screen") ? "loopback" : undefined });
   });
   try { require(path.join(APP_DIR, "stream-helper.js")); }

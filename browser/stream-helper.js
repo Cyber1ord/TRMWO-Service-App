@@ -126,13 +126,20 @@ function apLoad() {
   for (const f of APPROVED_FILES) { try { const j = JSON.parse(fs.readFileSync(f, "utf8")); if (Array.isArray(j.list)) for (const h of j.list) APPR.add(String(h)); } catch {} }
   return APPR;
 }
-const apHas = () => apLoad().has(revNorm(MACHINE_ID));
-function apSave(list) { APPR = new Set(list); for (const f of APPROVED_FILES) { try { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify({ at: new Date().toISOString(), list })); } catch {} } }
+let APPR_EXP = {};   // approved computer -> last day it may run (ms), when the administrator set one
+function apExpLoad() { for (const f of APPROVED_FILES) { try { const j = JSON.parse(fs.readFileSync(f, "utf8")); if (j && j.exp && typeof j.exp === "object") { APPR_EXP = j.exp; return; } } catch {} } }
+apExpLoad();
+let apSeen = 0;   // latest time this computer has seen, so winding the clock back doesn't extend the access
+function apNow() { if (!apSeen) for (const f of APPROVED_FILES) { try { apSeen = Math.max(apSeen, +JSON.parse(fs.readFileSync(f, "utf8")).seen || 0); } catch {} } return Math.max(Date.now(), apSeen); }
+const apExpired = () => { const e = APPR_EXP[revNorm(MACHINE_ID)]; return !!e && apNow() > e; };
+const apHas = () => apLoad().has(revNorm(MACHINE_ID)) && !apExpired();
+function apSave(list, exp) { APPR = new Set(list); if (exp) APPR_EXP = exp; apSeen = apNow(); for (const f of APPROVED_FILES) { try { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify({ at: new Date().toISOString(), seen: apSeen, list, exp: APPR_EXP })); } catch {} } }
 function apParse(txt) {
   let j; try { j = JSON.parse(txt); } catch { return null; }
   const arr = Array.isArray(j) ? j : j && Array.isArray(j.devices) ? j.devices : null; if (!arr) return null;
-  const out = []; for (const e of arr) { const v = typeof e === "string" ? e : e && typeof e.id === "string" ? e.id : ""; if (v) out.push(revNorm(v)); }
-  return out;
+  const out = [], exp = {}; for (const e of arr) { const v = typeof e === "string" ? e : e && typeof e.id === "string" ? e.id : ""; if (!v) continue; out.push(revNorm(v));
+    const d = e && typeof e === "object" && /^\d{4}-\d{2}-\d{2}$/.test(String(e.expires || "")) ? Date.parse(e.expires + "T23:59:59") : 0; if (d) exp[revNorm(v)] = d; }
+  out.exp = exp; return out;
 }
 let ACT_BY = "";   // how this computer was activated: "code", "approved" or "dev"
 function apApply() {
@@ -149,7 +156,7 @@ function apCheck() {
       if (rs.statusCode >= 300 && rs.statusCode < 400 && rs.headers.location && hops < 4) { rs.resume(); return get(new URL(rs.headers.location, u).href, hops + 1); }
       if (rs.statusCode !== 200) { rs.resume(); return; }
       let d = ""; rs.setEncoding("utf8"); rs.on("data", c => { d += c; if (d.length > 2e6) rs.destroy(); });
-      rs.on("end", () => { const list = apParse(d); if (!list) return; apSave(list); apApply(); });
+      rs.on("end", () => { const list = apParse(d); if (!list) return; apSave(list, list.exp); apApply(); });
     }); } catch { return; }
     g.on("timeout", () => g.destroy()); g.on("error", () => {});
   };
@@ -170,6 +177,7 @@ if (ACTIVATED && LIC_INFO.expires) {
   touch();
   setInterval(() => { touch(); try { if (!checkCode(JSON.parse(fs.readFileSync(LICENSE_FILE, "utf8")).code)) { ACTIVATED = false; log("This computer's activation code has ended (" + LIC_INFO.expires + ")"); } } catch {} }, 3600000);
 }
+setInterval(() => { try { apSave([...apLoad()]); apApply(); } catch {} }, 10 * 60000);   // an end date is noticed while the app stays open
 const listsCheck = () => { revCheck(); apCheck(); }; setTimeout(listsCheck, 15000); setInterval(listsCheck, 5 * 60000);   // both lists, every 5 minutes while online   // every 5 minutes while the computer is online
 /* wrong activation codes: after 3, the page locks for 10 minutes, then 30 minutes, 3 hours, then a day; every try is logged */
 const LOCKS = [10 * 60e3, 30 * 60e3, 3 * 3600e3, 24 * 3600e3];
@@ -388,6 +396,16 @@ const server = http.createServer((req, res) => {
       let displays = null, version = 0; try { if (ELECTRON && ELECTRON.displays) { displays = ELECTRON.displays(); version = ELECTRON.displaysVersion(); } } catch {}
       send({ ok: true, desktop: !!displays, displays, version, physical: phys, platform: process.platform });
     });
+    return;
+  }
+  // screen copy / magnifier: where the mouse is (desktop app), and which screen the next capture should take
+  if (p === "/cursor") {
+    let c = null; try { if (ELECTRON && ELECTRON.cursor) c = ELECTRON.cursor(); } catch {}
+    res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }); res.end(JSON.stringify(c || { ok: false })); return;
+  }
+  if (p === "/pick-screen" && req.method === "POST" && req.headers["x-trmwo"] === "pick") {
+    let d = ""; req.on("data", c => { d += c; if (d.length > 1e4) req.destroy(); });
+    req.on("end", () => { try { const j = JSON.parse(d || "{}"); if (ELECTRON) ELECTRON.nextScreen = j.id ? String(j.id) : ""; } catch {} res.writeHead(204); res.end(); });
     return;
   }
   // Whisper, the offline speech engine: model download, start / stop, and transcribing pieces of speech the app sends
