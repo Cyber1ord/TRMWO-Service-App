@@ -1,5 +1,6 @@
 plugins { id "com.android.application" }
-def ver = project.findProperty("appVersion") ?: "1.0.0"
+def ver = (project.findProperty("appVersion") ?: "1.0.0").toString()
+def vcode = Integer.parseInt((project.findProperty("appCode") ?: "1").toString())
 android {
     namespace "org.trmwo.controller"
     compileSdk 34
@@ -7,8 +8,8 @@ android {
         applicationId "org.trmwo.controller"
         minSdk 23
         targetSdk 34
-        versionCode (project.findProperty("appCode") ?: "1").toInteger()
-        versionName ver
+        versionCode = vcode
+        versionName = ver
     }
     signingConfigs {
         main { storeFile file("../trmwo-controller.keystore"); storePassword "trmwo-controller"; keyAlias "trmwo"; keyPassword "trmwo-controller" }
