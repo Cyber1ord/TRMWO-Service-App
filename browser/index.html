@@ -1624,12 +1624,11 @@ Finish what God started in you</textarea></div>
         <div class="pendbox" id="pendBox" hidden><div class="pl"><span class="pk"></span> waiting on Preview</div><div class="pr"></div><div class="pt"></div>
           <div class="line" style="margin:4px 0 0"><button class="btn primary" id="pendTake" type="button">▶ Show on program</button><button class="btn" id="pendDrop" type="button">✕ Not this one</button></div></div>
         <div id="liveBox" hidden style="display:none!important"><div class="live-empty">No verse on screen. Verses appear here when heard, searched or picked from the queue.</div></div>
-        <div class="folbox" id="folBox" hidden></div>
         <div class="line vc1">
           <button class="btn" id="btnPrev">◀ Prev</button>
           <button class="btn" id="btnNext">Next ▶</button>
           <button class="btn red" id="btnClear">Clear <kbd>Esc</kbd></button>
-          <button class="btn" id="btnQueueLive">+ Queue</button><button class="btn sm folsw" id="folVerse" type="button" aria-pressed="true" title="Follow along: highlight the words of the verse as the speaker reads them">Follow</button>
+          <button class="btn" id="btnQueueLive">+ Queue</button><button class="btn sm folsw" id="folVerse" type="button" aria-pressed="true" title="Follow along: on the program, dim the words already read and colour the words being read now">Follow</button>
         </div>
         <div class="lvsearch vc2">
           <input class="inp" id="lvSearch" type="search" placeholder="Jump to verse 7, John 3:16, or type words from a verse…" aria-label="Find a verse" autocomplete="off">
@@ -4711,7 +4710,14 @@ function drawScripture(ctx,w,h,t,kk){
   const vf=ftpl("verse",th.font),f=fit(ctx,sl.text||" ",vf,w-padX*2,h*.72,104*k|0,38*k|0,th.lh);
   ctx.font=vf.replace("{s}",f.size);ctx.fillStyle=th.fg;
   const blockH=sl.text?f.lines.length*f.size*th.lh:0;const top=(h-refH-blockH)/2;
-  if(sl.text)f.lines.forEach((ln,i)=>ctx.fillText(ln,w/2,top+f.size*th.lh*(i+.5)+rise));
+  if(sl.text){
+    if(typeof FOL!=="undefined"&&FOL&&FOL.on&&FOL.p>0&&FOL.toks.length){   // follow along: words already read are dimmed, the words being read are in the accent colour
+      let gi=0;const sp=ctx.measureText(" ").width;ctx.textAlign="left";
+      f.lines.forEach((ln,i)=>{const y=top+f.size*th.lh*(i+.5)+rise;let x=w/2-ctx.measureText(ln).width/2;
+        for(const wd of ln.split(" ")){const read=gi<FOL.p-2,cur=!read&&gi<FOL.p;
+          ctx.globalAlpha=a*(read?.42:1);ctx.fillStyle=cur?th.ref:th.fg;ctx.fillText(wd,x,y);x+=ctx.measureText(wd).width+sp;gi++;}});
+      ctx.textAlign="center";ctx.globalAlpha=a;ctx.fillStyle=th.fg;}
+    else f.lines.forEach((ln,i)=>ctx.fillText(ln,w/2,top+f.size*th.lh*(i+.5)+rise));}
   ctx.font=ftpl("ref",th.refFont).replace("{s}",54*k|0);ctx.fillStyle=th.ref;
   ctx.fillText((sl.label+"  ·  "+translation.toUpperCase()).toUpperCase(),w/2,top+blockH+refH*.75+rise);
   ctx.globalAlpha=1;
@@ -7901,7 +7907,7 @@ $("#trNew").onclick=async()=>{if(TR.lines&&TR.lines.length){await trSave(true);}
 $("#trAuto").onchange=e=>store.set("trAuto",e.target.checked);
 $("#trOn").onchange=e=>store.set("trOn",e.target.checked);
 $("#trDocxOn").onchange=e=>store.set("trDocx",e.target.checked);
-function clearTranscript(){listen.finals=[];listen.interim="";$("#transcript").innerHTML=listen.on?'<span class="hint">Listening…</span>':'';}
+function clearTranscript(){listen.finals=[];listen.interim="";$("#transcript").innerHTML=listen.on?'<span class="hint">Listening…</span>':'';const tl=$("#trLineText");if(tl)tl.textContent="";try{FOL.p=0;folRender();}catch{}}
 $("#btnClearTr").onclick=clearTranscript;
 $("#btnListen").onclick=()=>listen.on?stopListening():startListening();
 $("#btnSim").onclick=()=>{const t=$("#simText").value.trim();if(!t)return;listen.finals.push(t);renderTranscript();handleText(t,true);};
