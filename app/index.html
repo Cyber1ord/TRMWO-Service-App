@@ -288,7 +288,24 @@ html[data-theme="light"] .trline .tt{color:var(--fg)}html[data-theme="light"] .t
 .trwrap{display:none!important}
 .app>.col:last-child>.panel:last-child .line{flex-wrap:wrap;row-gap:4px;column-gap:12px}
 /* v1.27.3: the jump-to-verse box and the old transcript box are gone (their buttons stay) */
-.lvsearch{display:none!important}
+
+.apwrap{position:relative;display:inline-flex;align-items:center;gap:3px}.aptog{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.aptog .sw{width:26px;height:14px;border-radius:8px;background:#3a4252;position:relative;display:inline-block;transition:.15s}.aptog .sw:after{content:"";position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;background:#fff;transition:.15s}
+.aptog[aria-checked=true]{border-color:#2fbf71;color:#7ef0ad}.aptog[aria-checked=true] .sw{background:#2fbf71}.aptog[aria-checked=true] .sw:after{left:14px}
+.apsec{width:44px!important;height:24px!important;padding:0 2px!important}.apu{display:none}.apwrap .pill{padding:3px 7px}
+.appop{position:absolute;top:100%;left:0;margin-top:6px;z-index:60;min-width:220px;max-height:300px;overflow:auto;background:var(--panel,#14181f);border:1px solid var(--line-2);border-radius:10px;padding:8px;box-shadow:0 10px 30px #0008;display:flex;flex-direction:column;gap:4px}.appop[hidden]{display:none}
+.appop label{display:flex;gap:6px;align-items:center;font-size:12.5px}
+.mixlist:not(.adv) .fxb{display:none!important}
+.sfrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0 10px}.muteall{font:700 15px Inter,system-ui;letter-spacing:.04em;padding:10px 20px;border-radius:10px;border:2px solid #b3261e;background:#3a1210;color:#ffb4ab;cursor:pointer}.muteall.on,.muteall[aria-pressed=true]{background:#b3261e;color:#fff}
+.sflufs{font:600 13px "JetBrains Mono",monospace;padding:4px 9px;border-radius:8px;background:#222a36}.sflufs.ok{background:#12351f;color:#7ef0ad}.sflufs.low{background:#3a3010;color:#f2c14e}.sflufs.hot{background:#3a1210;color:#ff8a80}
+.sfgr{font-size:12px;opacity:.7}.sfgr.act{color:#f2c14e;opacity:1}.muteall.mini{font-size:11px;padding:4px 9px;border-width:1px;border-radius:8px}.sfhint{font-size:11px;opacity:.55}
+.lvsearch{display:flex!important}
+.vc2{flex-direction:row!important;flex-wrap:wrap;align-items:center;gap:6px!important}.vc2 .inp{flex:1;min-width:0}.vc2 .lvres{flex:1 0 100%}
+.vc3,.vc4{flex-wrap:nowrap!important;column-gap:5px!important}.vc3 select{max-width:100px}.pill2{font-size:12px;border:1px solid var(--line-2);border-radius:999px;padding:2px 7px;background:var(--panel-2,transparent);white-space:nowrap}
+.panel .vc1,.panel .vc3,.panel .vc4{margin:4px 0!important}
+.app>.col:last-child>.panel:last-child{position:relative;overflow:visible!important;max-height:none!important}
+.relbox{position:absolute;left:8px;right:8px;bottom:100%;margin:0!important;z-index:30;background:var(--panel,#14181f);border:1px solid var(--line-2);border-radius:10px;padding:8px!important;box-shadow:0 10px 30px #0008;max-height:260px;overflow:auto}
+.relbox[hidden]{display:none!important}
 .trwrap{position:static!important;display:flex;justify-content:flex-end;margin:2px 0}.trwrap .transcript{display:none!important}.trwrap .trclear{position:static!important;margin:0}
 /* v1.30: one-line live transcript, pure sound */
 .trline{display:flex;align-items:center;gap:12px;height:36px;margin:0;padding:0 14px;background:var(--panel-2);border:1px solid var(--line-2);border-radius:8px;overflow:hidden}
@@ -931,12 +948,12 @@ dialog.addsel{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 40px)}
   <span class="pill" id="livePill" title="Live stream status">OFF AIR</span>
   <span class="pill" id="recPill" hidden>REC 00:00:00</span>
   <label class="mvol" title="Master volume: what goes to the stream and recording. Double-click for 100%."><span>Vol</span><input type="range" id="mVolTop" min="0" max="200" value="100" aria-label="Master volume"><output id="mVolTopV">100%</output></label>
-  <button class="btn hpbtn" id="hpTop" type="button" aria-pressed="false" title="Headphones: hear the program sound through your headphones. Off by default."><span aria-hidden="true">🎧</span><span class="hps">Off</span></button>
+  <button type="button" class="muteall mini" id="muteTop" aria-pressed="false" title="Mute all sound"><span class="mt">MUTE</span></button><button class="btn hpbtn" id="hpTop" type="button" aria-pressed="false" title="Headphones: hear the program sound through your headphones. Off by default."><span aria-hidden="true">🎧</span><span class="hps">Off</span></button>
   <button class="btn" id="updTop" type="button" hidden title="A new version is ready. Click for details." aria-label="Update ready">⬆</button>
   <button class="btn" id="themeBtn" type="button" title="Theme: dark, light or automatic (follows the computer)"><span aria-hidden="true">🌙</span> <span class="hps">Dark</span></button>
   <button class="btn" id="pureBtn" type="button" aria-pressed="false"><span aria-hidden="true">🎚</span><span class="hps">Pure</span></button>
   <button class="pill rmpill" id="rmPill" type="button" data-open="remote" hidden title="Phones connected to the remote">📱 0</button>
-  <span class="pill" id="perfPill" title="How smoothly the app is running">-- fps</span><button type="button" class="pill syspill" id="sysPill" title="System monitor: processor, memory, encoders, disk">CPU --</button><button type="button" class="pill syspill" id="diskPill" title="Space left where recordings are saved">DISK --</button><button type="button" class="pill netpill" id="netPill" aria-haspopup="dialog" title="Network monitor: this computer's internet upload ↑ and download ↓ right now. Click for details."><b class="up">↑ --</b><b class="dn">↓ --</b></button><span class="pill batpill" id="batPill" hidden title="Battery"><i class="bat"><i></i></i><span></span></span>
+  <span class="pill" id="perfPill" title="How smoothly the app is running">-- fps</span><button type="button" class="pill syspill" id="sysPill" title="System monitor: processor, memory, encoders, disk">CPU --</button><button type="button" class="pill syspill" id="diskPill" title="Space left where recordings are saved">DISK --</button><span class="apwrap" id="apWrap"><button type="button" class="pill aptog" id="apTog" role="switch" aria-checked="false" title="Auto-pilot: switches the program through the inputs you tick, by itself. It runs until you turn it off."><i class="sw"></i> Auto-pilot</button><input class="inp apsec" id="apSec" type="number" min="5" max="600" value="20" title="Seconds on each input (5 or more)" aria-label="Auto-pilot seconds"><span class="apu">s</span><button type="button" class="pill" id="apPick" title="Choose which inputs auto-pilot steps through" aria-haspopup="true">▾</button><span class="appop" id="apPop" hidden></span></span><button type="button" class="pill netpill" id="netPill" aria-haspopup="dialog" title="Network monitor: this computer's internet upload ↑ and download ↓ right now. Click for details."><b class="up">↑ --</b><b class="dn">↓ --</b></button><span class="pill batpill" id="batPill" hidden title="Battery"><i class="bat"><i></i></i><span></span></span>
   <button class="btn" id="btnInstall" type="button" hidden title="Install TRMWO Service App on this computer, with its own icon">⤓ Install app</button>
   <span class="sdbtns" id="sdTop" aria-label="Start or stop each stream"></span><select class="inp" id="streamSrc" title="What the live stream viewers see. The screens in church keep showing the program." aria-label="Stream shows"><option value="program">Stream: program</option></select><button class="btn sm" id="btnStandby" hidden title="Show the standby picture to viewers instead of the program (press again to go back)">Standby</button>
   <button class="btn primary" id="btnLive" title="Start every ticked stream at once">Go live</button>
@@ -960,6 +977,8 @@ dialog.addsel{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 40px)}
   <button type="button" data-open="outputs" aria-expanded="false" title="Outputs and screens"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="4" width="13" height="9" rx="1.5"/><rect x="9.5" y="9" width="13" height="9" rx="1.5"/><path d="M5 17h5M16 21h3"/></svg><span>Outputs</span></button>
   <button type="button" data-open="remote" aria-expanded="false" title="Control the app from a phone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M10.5 18h3"/><path d="M2.5 9a8 8 0 0 0 0 6M21.5 9a8 8 0 0 1 0 6" opacity=".7"/></svg><span>Remote</span></button>
   <div class="sep"></div>
+  <button type="button" id="btnPre" title="Pre-service check: is everything ready?"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/><rect x="2.5" y="2.5" width="19" height="19" rx="3"/></svg><span>Check</span></button>
+  <button type="button" id="btnEasy" title="Easy mode: big buttons for volunteers. Leaving needs an admin code."><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg><span>Easy</span></button>
   <button type="button" id="btnStreamSet" title="Stream"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5"/></svg><span>Stream</span></button>
   <button type="button" id="btnTemplates" title="Templates"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg><span>Templates</span></button>
   <button type="button" id="btnCredits" title="About this app: version and credits"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r=".6" fill="currentColor"/></svg><span>Credits</span></button>
@@ -1124,7 +1143,9 @@ Finish what God started in you</textarea></div>
   <section data-drawer="audio" hidden>
     <div class="pb">
       <canvas id="vuBig" class="vubig" width="800" height="96" aria-label="Program audio level"></canvas>
+      <div class="sfrow" id="sfRow"><button type="button" class="muteall" aria-pressed="false" title="Mute everything that goes to the stream, the recording and the screens"><span class="mt">MUTE ALL</span></button><span class="sflufs" id="sfLufs" title="Loudness of the program. For streaming aim for -14 to -16 LUFS.">-- LUFS</span><span class="sfgr" id="sfGr">Limiter idle</span><span class="sfhint">Streaming target −14 to −16 LUFS · limiter ceiling −1 dB</span></div>
       <div class="sub">Mixer</div>
+      <label class="check" title="Per-input effects (EQ, gate, compressor, reverb, delay) are hidden so nobody changes them by accident. Every effect is off until you switch it on."><input type="checkbox" id="mxAdv"> Advanced: show per-input effects</label>
       <div class="mixlist" id="mixList"></div>
       <span class="hint">Volume: drag the slider, double-click it for 100%. Balance: left ◀ ▶ right, double-click it for the centre. Camera sound is off until you switch it on (🔈 on the input or here).</span>
       <label class="check"><input type="checkbox" id="afv" checked> Video and camera sound follows the program</label>
@@ -1193,6 +1214,15 @@ Finish what God started in you</textarea></div>
   <section data-drawer="graphics" hidden>
     <div class="pb">
       <div class="hint">Up to 8 images you can put over the program: the church logo, a frame or theme graphic, a QR code for giving, a sponsor or event banner. PNG with a transparent background works best. Turn each one on or off from the On air card.</div>
+      <div class="annbox" id="annBox"><div class="ph" style="padding-left:0">Announcement slides</div>
+        <div class="hint">A slide with a title and text that animates over the program, then leaves by itself. Uses the church colours and logo from Overlays → Style.</div>
+        <canvas id="annPrev" width="480" height="270" style="width:100%;max-width:480px;border-radius:10px;border:1px solid var(--line-2)"></canvas>
+        <label class="field"><span>Template</span><select class="inp" id="annTpl"></select></label>
+        <label class="field"><span>Title</span><input class="inp" id="annTitle" maxlength="80"></label>
+        <label class="field"><span>Text</span><textarea class="inp" id="annText" rows="3" maxlength="240"></textarea></label>
+        <label class="field"><span>Show for (seconds)</span><input class="inp" id="annDur" type="number" min="3" max="120" value="12" style="width:90px"></label>
+        <div class="line"><button class="btn primary" id="annShow" type="button">▶ Show on program</button><button class="btn" id="annHide" type="button">Hide now</button></div>
+      </div>
       <div class="gslots" id="gSlots"></div>
       <input type="file" id="gFile" accept="image/png,image/webp,image/jpeg,image/gif,image/svg+xml" hidden>
     </div>
@@ -1226,6 +1256,7 @@ Finish what God started in you</textarea></div>
       <button role="tab" aria-selected="false" data-ov="oout">Outputs</button>
       <button role="tab" aria-selected="false" data-ov="onet">Network (SRT)</button>
       <button role="tab" aria-selected="false" data-ov="omag">Magnify</button>
+      <button role="tab" aria-selected="false" data-ov="ondi">NDI</button>
     </div>
     <div class="pb" data-ovp="oscr">
       <div class="srephd"><b>Screens on this computer</b><span class="hint" id="scrCount"></span><span class="spacer"></span><button class="btn sm" id="scrFind"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="4" width="13" height="9" rx="1.5"/><rect x="9.5" y="9" width="13" height="9" rx="1.5"/><path d="M5 17h5M16 21h3"/></svg> <span id="scrFindTxt">Find connected screens</span></button></div>
@@ -1241,8 +1272,20 @@ Finish what God started in you</textarea></div>
       <div class="outrow"><div><b>Program</b><span class="hint">The mixed show with overlays</span></div><select class="inp" id="outScrProgram" aria-label="Screen for program"></select><button class="btn primary sm" id="btnOutProgram">Open</button><span class="ost" id="ostProgram"></span><div class="outcfg" data-out="program"></div></div>
       <div class="outrow"><div><b>Projector</b><span class="hint">Verses, lyrics, points for the church</span></div><select class="inp" id="outScrProjector" aria-label="Screen for projector"></select><button class="btn primary sm" id="btnOutProjector">Open</button><span class="ost" id="ostProjector"></span><div class="outcfg" data-out="projector"></div></div>
       <div class="outrow"><div><b>Stage timer</b><span class="hint">The service timer on its own screen, for the preacher. Never on the program or projector.</span></div><select class="inp" id="outScrStage" aria-label="Screen for stage timer"></select><button class="btn primary sm" id="btnOutStage">Open</button><span class="ost" id="ostStage"></span><div class="outcfg" data-out="stage"></div></div>
+      <div class="outrow"><div><b>Status board</b><span class="hint">Everything going on in the system: stream, recording, internet, computer, sound meters. For a screen in the control room.</span></div><select class="inp" id="outScrStatus" aria-label="Screen for status board"></select><button class="btn primary sm" id="btnOutStatus">Open</button><span class="ost" id="ostStatus"></span><div class="outcfg" data-out="status"></div></div>
       <div id="xOuts"></div>
       <div class="line"><button class="btn sm" id="btnAddOut" type="button" title="Another screen output: a lobby TV, an overflow room, a confidence monitor…">+ Add output</button><span class="hint" style="margin:0">Each output can show the program, the preview, the projector, the timer or any input.</span></div>
+    </div>
+    <div class="pb" data-ovp="ondi" hidden>
+      <div class="banner" id="ndiBanner">Checking NDI…</div>
+      <div class="sub">Send out: other NDI programs on this network can pick these</div>
+      <label class="check"><input type="checkbox" id="ndiOutPgm"> Program (picture and sound) as</label><input class="inp" id="ndiNamePgm" value="TRMWO Program" aria-label="NDI name for the program">
+      <label class="check"><input type="checkbox" id="ndiOutPvw"> Preview (picture only) as</label><input class="inp" id="ndiNamePvw" value="TRMWO Preview" aria-label="NDI name for the preview">
+      <div class="line"><label class="field" style="flex:1"><span>Size</span><select class="inp" id="ndiSize"><option value="720">720p</option><option value="1080">1080p</option></select></label><label class="field" style="flex:1"><span>Frames per second</span><select class="inp" id="ndiFps"><option value="30">30</option><option value="25">25</option><option value="60">60</option></select></label></div>
+      <div class="sub">Bring in: NDI sources on this network</div>
+      <div class="line"><button class="btn" id="ndiFind" type="button">Find NDI sources</button></div>
+      <div id="ndiList" class="list"></div>
+      <div class="hint">NDI needs the free NDI Tools on this computer (ndi.video/tools) and works in the desktop apps. This part is new: please test it on your own network before a service.</div>
     </div>
     <div class="pb" data-ovp="omag" hidden>
       <div class="outrow"><div><b>Copy of this computer's screen</b><span class="hint">Shows a live copy of one of your screens on another screen or projector, so it can be made bigger. Nothing goes to the stream unless you add it.</span></div></div>
@@ -1432,6 +1475,7 @@ Finish what God started in you</textarea></div>
             <button class="btn sm" id="addPattern" data-builtin="pattern">Test pattern</button>
             <button class="btn sm" id="addScripture" data-builtin="scripture">Scripture (full screen)</button>
             <button class="btn sm" id="addBlack" data-builtin="black">Black</button>
+            <button class="btn sm" id="addStatus" data-builtin="status">System status board</button>
           </div>
         </div>
       </div>
@@ -1541,27 +1585,31 @@ Finish what God started in you</textarea></div>
 
     <div class="rsplit" id="rSplit" role="separator" aria-orientation="horizontal" title="Drag up or down to give more room to listening or to the live verse (double-click to reset)"><i></i></div>
     <section class="panel">
-      <div class="ph">Verse controls <span class="spacer"></span><span class="tm" id="slideCount"></span></div>
+      <div class="ph">Verse controls <span class="spacer"></span><span class="tm" id="vcHdr"></span><span class="tm" id="slideCount"></span></div>
       <div class="pb">
         <div class="pendbox" id="pendBox" hidden><div class="pl"><span class="pk"></span> waiting on Preview</div><div class="pr"></div><div class="pt"></div>
           <div class="line" style="margin:4px 0 0"><button class="btn primary" id="pendTake" type="button">▶ Show on program</button><button class="btn" id="pendDrop" type="button">✕ Not this one</button></div></div>
         <div id="liveBox" hidden style="display:none!important"><div class="live-empty">No verse on screen. Verses appear here when heard, searched or picked from the queue.</div></div>
-        <div class="line">
+        <div class="line vc1">
           <button class="btn" id="btnPrev">◀ Prev</button>
           <button class="btn" id="btnNext">Next ▶</button>
           <button class="btn red" id="btnClear">Clear <kbd>Esc</kbd></button>
           <button class="btn" id="btnQueueLive">+ Queue</button>
         </div>
-        <div class="line">
-          <label class="check"><input type="checkbox" id="optProj" checked> On projector</label>
-          <label class="check" title="Heard and quoted verses appear on the Preview screen first; press Show on program when it is the right one"><input type="checkbox" id="optPvwVerse" checked> …on Preview first</label>
-          <label class="check"><input type="checkbox" id="optBar" checked> On program as</label><select class="inp" id="verseMode" aria-label="How verses show on the program" style="width:auto;height:28px;padding:0 6px;font-size:12.5px"><option value="bar">Lower bar</option><option value="full">Full screen</option><option value="sbs">Side by side: camera left ⅓, verse ⅔</option><option value="sbsr">Side by side: verse ⅔, camera right ⅓</option></select>
-          <label class="check" title="The lower bar fades out by itself after this many seconds. A new verse or slide brings it back."><input type="checkbox" id="optBarHide" checked> Hide the lower bar after <input class="inp" type="number" id="barHideSec" min="3" max="300" value="10" style="width:56px;height:26px;padding:0 4px"> s</label>
-          <label class="check"><input type="checkbox" id="optAuto" checked> Auto-show heard verses</label>
-        </div>
-        <div class="lvsearch">
+        <div class="lvsearch vc2">
           <input class="inp" id="lvSearch" type="search" placeholder="Jump to verse 7, John 3:16, or type words from a verse…" aria-label="Find a verse" autocomplete="off">
+          <button class="btn" id="lvGo" type="button">Go</button>
           <div class="list lvres" id="lvRes"></div>
+        </div>
+        <div class="line vc3">
+          <label class="check pill2"><input type="checkbox" id="optBar" checked> Program</label><select class="inp" id="verseMode" aria-label="How verses show on the program" style="width:auto;height:26px;padding:0 6px;font-size:12px"><option value="bar">Lower bar</option><option value="full">Full screen</option><option value="sbs">Side by side: camera left ⅓, verse ⅔</option><option value="sbsr">Side by side: verse ⅔, camera right ⅓</option></select>
+          <label class="check pill2"><input type="checkbox" id="optProj" checked> Projector</label>
+          <label class="check pill2" title="Heard and quoted verses appear on the Preview screen first; press Show on program when it is the right one"><input type="checkbox" id="optPvwVerse" checked> Preview first</label>
+        </div>
+        <div class="line vc4">
+          <label class="check pill2"><input type="checkbox" id="optAuto" checked> Auto-show</label>
+          <label class="check pill2" title="The lower bar fades out by itself after this many seconds. A new verse or slide brings it back."><input type="checkbox" id="optBarHide" checked> Hide after <input class="inp" type="number" id="barHideSec" min="3" max="300" value="10" style="width:50px;height:24px;padding:0 4px"> s</label>
+          <button class="btn sm" id="relToggle" type="button" aria-expanded="false" title="Related verses and the whole chapter">Related ▸</button>
         </div>
         <div class="relbox" hidden>
           <div class="reltabs" role="tablist"><button type="button" role="tab" data-rel="xref" aria-selected="true">Related verses</button><button type="button" role="tab" data-rel="chapter" aria-selected="false">Whole chapter</button><span class="relfor" id="relFor"></span><button class="btn sm relclr" type="button" id="relClear" title="Clear these results until the next verse">Clear</button></div>
@@ -1612,6 +1660,35 @@ Finish what God started in you</textarea></div>
   </div>
 </dialog>
 
+<div id="easyMode" hidden>
+  <div class="ezhead"><b>TRMWO</b><span class="ezpill" id="ezLive">OFF AIR</span><span class="ezpill" id="ezRec">NOT RECORDING</span><span class="ezpill" id="ezNet">INTERNET</span><span class="ezpill" id="ezSnd">SOUND</span><span class="spacer"></span><span id="ezVerse"></span><button type="button" class="ezexit" id="ezExit">Leave easy mode</button></div>
+  <div class="ezgrid">
+    <button type="button" class="ezb live" id="ezGo"><span>GO LIVE</span></button>
+    <button type="button" class="ezb rec" id="ezRecB"><span>RECORD</span></button>
+    <button type="button" class="ezb nxt" id="ezNext"><span>NEXT ▶</span></button>
+    <button type="button" class="ezb clr" id="ezClear"><span>CLEAR</span></button>
+    <button type="button" class="ezb mut muteall" id="ezMute"><span class="mt">MUTE ALL</span></button>
+  </div>
+  <div class="ezmeter"><i id="ezL"></i><i id="ezR"></i></div>
+</div>
+<dialog id="dlgEz" style="width:min(380px,calc(100vw - 32px))"><div class="ph" id="ezTitle">Admin code</div><div class="pb"><div class="hint" id="ezMsg"></div><input class="inp" id="ezCode" type="password" inputmode="numeric" autocomplete="off" placeholder="Code" style="margin:8px 0"><div class="line" style="justify-content:flex-end"><button class="btn" id="ezCancel" type="button">Cancel</button> <button class="btn primary" id="ezOk" type="button">OK</button></div></div></dialog>
+<style>#easyMode{position:fixed;inset:0;z-index:9000;background:#0a0e15;display:flex;flex-direction:column;padding:18px;gap:16px}#easyMode[hidden]{display:none}
+.ezhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.ezhead b{font:800 26px Inter,system-ui;color:#f2c14e;margin-right:8px}.ezpill{font:700 16px Inter,system-ui;padding:8px 14px;border-radius:999px;background:#222a36;color:#9fb0c6}.ezpill.on{background:#b3261e;color:#fff}.ezpill.ok{background:#12351f;color:#7ef0ad}.ezpill.bad{background:#3a1210;color:#ff8a80}.ezpill.warn{background:#3a3010;color:#f2c14e}
+#ezVerse{font:600 18px Inter,system-ui;color:#cbd5e1}.ezexit{background:none;border:1px solid #3a4252;color:#7d8aa0;border-radius:8px;padding:6px 10px;cursor:pointer}
+.ezgrid{flex:1;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 1fr;gap:16px}.ezb{border:0;border-radius:22px;font:800 clamp(28px,5vw,64px) Inter,system-ui;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center}.ezb:active{transform:scale(.98)}
+.ezb.live{background:#1f8f4e}.ezb.live.on{background:#b3261e}.ezb.rec{background:#8a2a2a}.ezb.rec.on{background:#e0352b}.ezb.nxt{background:#2a5bd7}.ezb.clr{background:#4a5566}.ezb.mut{background:#7a1f1a;border:0;padding:0;font-size:inherit}.ezb.mut .mt{font:800 clamp(28px,5vw,64px) Inter,system-ui}.ezb.mut.on{background:#e0352b}
+.ezmeter{height:26px;display:flex;flex-direction:column;gap:4px}.ezmeter i{flex:1;background:linear-gradient(90deg,#2fbf71 60%,#f2c14e 85%,#ff5a4f);clip-path:inset(0 100% 0 0);border-radius:3px}</style>
+<dialog id="dlgPre" style="width:min(680px,calc(100vw - 32px))">
+  <div class="ph">Pre-service check <span class="spacer"></span><span class="tm" id="preAt"></span></div>
+  <div class="pb">
+    <div class="prehead" id="preHead">Checking…</div>
+    <div class="prelist" id="preList"></div>
+    <div class="line" style="justify-content:space-between;flex-wrap:wrap"><span><button class="btn" id="preAgain" type="button">Run again</button> <button class="btn" id="preSave" type="button">Save report</button> <button class="btn" id="btnLogRep" type="button" title="Saves a small file of recent errors, stream drops and helper restarts to send for help">Save log report</button></span><span><button class="btn" id="preClose" type="button">Close</button> <button class="btn primary" id="preLive" type="button">Go live anyway</button></span></div>
+  </div>
+</dialog>
+<style>.prehead{font:700 17px Inter,system-ui;padding:10px 14px;border-radius:10px;margin-bottom:8px;background:#222a36}.prehead.ok{background:#12351f;color:#7ef0ad}.prehead.warn{background:#3a3010;color:#f2c14e}.prehead.bad{background:#3a1210;color:#ff8a80}
+.prer{display:grid;grid-template-columns:14px 170px 1fr auto;gap:10px;align-items:center;padding:7px 4px;border-bottom:1px solid var(--line);font-size:13.5px}.prer .dot{width:12px;height:12px;border-radius:50%;background:#2fbf71}.prer.warn .dot{background:#f2c14e}.prer.bad .dot{background:#ff5a4f}.prer span{opacity:.85}.prer b{font-weight:600}
+#btnPre .dot{display:none}</style>
 <dialog id="dlgSys" style="width:min(620px,calc(100vw - 32px))">
   <div class="ph">System monitor <span class="spacer"></span><span class="tm" id="sysAt"></span></div>
   <div class="pb">
@@ -2586,8 +2663,14 @@ const setCls=(el,c,on)=>{if(el&&el.classList.contains(c)!==!!on)el.classList.tog
 const store={get(k,d){try{const v=localStorage.getItem("smx:"+k);return v==null?d:JSON.parse(v);}catch{return d;}},set(k,v){try{localStorage.setItem("smx:"+k,JSON.stringify(v));}catch{}}};
 // warnings (something failed, is missing, blocked or needs the operator) show red with a warning sign
 const WARN_RE=/^⚠|\b(?:can['’]?t|cannot|couldn['’]?t|could not|failed|fails|isn['’]?t|aren['’]?t|wasn['’]?t|not (?:found|running|connected|saved|allowed|available|reach)|no (?:microphone|camera|internet|connection|signal|space)|blocked|denied|error|lost|dropped|unplugged|switched off|problem|hears nothing|is over \d|no screens|needs (?:chrome|the app)|could be opened|too (?:slow|big|large)|needs? the internet|weak|almost full|disconnected|reconnecting|expired|ending soon|missing|invalid|wrong|should start with|add the .* key|turn on .* first)\b/i;
+/* ---------- event log: recent errors, stream drops and helper restarts, for the "Save log report" button and the status board ---------- */
+const LOGB=[];function logEv(m,kind){const t=new Date().toLocaleTimeString([],{hour12:false});LOGB.push(t+"  "+(kind?kind+": ":"")+String(m).slice(0,400));if(LOGB.length>400)LOGB.shift();try{EVT.msg=String(m).slice(0,140);EVT.at=Date.now();}catch{}}
+window.addEventListener("error",e=>logEv((e.message||"error")+(e.filename?" ("+String(e.filename).split("/").pop()+":"+e.lineno+")":""),"error"));
+window.addEventListener("unhandledrejection",e=>logEv(String(e.reason&&e.reason.message||e.reason),"error"));
+{const w=console.warn,er=console.error;console.warn=function(...a){try{logEv(a.map(String).join(" "),"warn");}catch{}return w.apply(console,a);};console.error=function(...a){try{logEv(a.map(String).join(" "),"error");}catch{}return er.apply(console,a);};}
+const EVT={msg:"",at:0};
 let toastT;function toast(msg,ms=3200,kind){let el=$(".toast");if(!el){el=document.createElement("div");el.className="toast";el.setAttribute("role","status");document.body.appendChild(el);}
-  const warn=kind?kind==="warn":WARN_RE.test(String(msg));el.classList.toggle("warn",warn);el.setAttribute("role",warn?"alert":"status");
+  const warn=kind?kind==="warn":WARN_RE.test(String(msg));if(warn)logEv(String(msg).replace(/^⚠\s*/,""));el.classList.toggle("warn",warn);el.setAttribute("role",warn?"alert":"status");
   el.textContent=warn?String(msg).replace(/^⚠\s*/,""):msg;if(warn){const i=document.createElement("b");i.className="ticon";i.textContent="⚠";el.prepend(i);}
   el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>el.hidden=true,warn?Math.max(ms,4500):ms);}
 const now=()=>performance.now();
@@ -2691,7 +2774,7 @@ function ensureAudio(){
     audio.sGain=ctx.createGain();audio.sDest=ctx.createMediaStreamDestination();audio.mOut.connect(audio.sGain);audio.sGain.connect(audio.sRaw=ctx.createGain());audio.sRaw.connect(audio.sDest);
   // stream protection: a limiter plus a soft ceiling just under full scale, ahead of the stream encoder. Sound below about -2 dB is not touched;
   // only a too-hot peak is held back, so it can't clip into harsh distortion (YouTube keeps it as it comes; Facebook tames it).
-  audio.sLim=ctx.createDynamicsCompressor();audio.sLim.threshold.value=-2;audio.sLim.knee.value=0;audio.sLim.ratio.value=20;audio.sLim.attack.value=.002;audio.sLim.release.value=.12;
+  audio.sLim=ctx.createDynamicsCompressor();audio.sLim.threshold.value=-1;audio.sLim.knee.value=0;audio.sLim.ratio.value=20;audio.sLim.attack.value=.002;audio.sLim.release.value=.12;
   audio.sShape=ctx.createWaveShaper();{const n=4096,c=new Float32Array(n),k=.89;for(let i=0;i<n;i++){const x=i/(n-1)*2-1,a=Math.abs(x);c[i]=a<=k?x:Math.sign(x)*(k+(.985-k)*Math.tanh((a-k)/(.985-k)));}audio.sShape.curve=c;audio.sShape.oversample="2x";}
   audio.sPro=ctx.createGain();audio.sMk=ctx.createGain();audio.sMk.gain.value=.877;   // the browser's limiter adds about +1.1 dB of its own; this takes it back so normal sound stays exactly as it is
   audio.sGain.connect(audio.sLim);audio.sLim.connect(audio.sMk);audio.sMk.connect(audio.sShape);audio.sShape.connect(audio.sPro);audio.sPro.connect(audio.sDest);
@@ -2700,7 +2783,7 @@ function ensureAudio(){
     audio.split=ctx.createChannelSplitter(2);out.connect(audio.split);
     audio.anL=ctx.createAnalyser();audio.anR=ctx.createAnalyser();audio.anL.fftSize=audio.anR.fftSize=1024;
     audio.split.connect(audio.anL,0);audio.split.connect(audio.anR,1);
-    applyMaster();
+    applyMaster();sndInit();
     mkStrip("mic","Microphone",{kind:"mic"});
   }catch(e){console.warn(e);}
   return audio.ctx;
@@ -2738,11 +2821,42 @@ function pureUi(){const b=$("#pureBtn");if(!b)return;const on=!!audio.pure;b.set
 function pureSet(on,quiet){ensureAudio();audio.pure=!!on;store.set("pure",!!on);
   strips.forEach((st,key)=>{try{fxApply(st,fxOf(key));}catch{}});if(audio.mfx)try{fxApply({fx:audio.mfx},fxOf("master"));}catch{}
   pureUi();if(!quiet)toast(on?"Pure sound: every effect is off. You hear the input exactly as it comes in.":"Your sound effects are back.",3200);}
+
+$("#mxAdv").checked=store.get("mxAdv",false);$("#mixList").classList.toggle("adv",$("#mxAdv").checked);
+$("#mxAdv").addEventListener("change",e=>{store.set("mxAdv",e.target.checked);$("#mixList").classList.toggle("adv",e.target.checked);});
+/* ---------- sound safety + levels shared by the mixer, the status board and easy mode ---------- */
+const SND={lufs:-70,gr:0,L:-90,R:-90,pkL:-90,pkR:-90,strips:[],buf:[],kL:null,kR:null,t:0};
+function sndInit(){const c=audio.ctx;if(SND.kL)return;
+  const hs=c.createBiquadFilter();hs.type="highshelf";hs.frequency.value=1500;hs.gain.value=4;
+  const hp=c.createBiquadFilter();hp.type="highpass";hp.frequency.value=38;hp.Q.value=.5;
+  const sp=c.createChannelSplitter(2);audio.mOut.connect(hs);hs.connect(hp);hp.connect(sp);
+  SND.kL=c.createAnalyser();SND.kR=c.createAnalyser();SND.kL.fftSize=SND.kR.fftSize=2048;sp.connect(SND.kL,0);sp.connect(SND.kR,1);
+  SND.fb=new Float32Array(2048);
+  SND.t=setInterval(sndTick,100);}
+const dbOf=v=>v>1e-5?20*Math.log10(v):-100;
+function anPeak(an){if(!an)return -100;const b=SND.fb;an.getFloatTimeDomainData(b);let m=0;for(let i=0;i<b.length;i++){const a=Math.abs(b[i]);if(a>m)m=a;}return dbOf(m);}
+function anMs(an){const b=SND.fb;an.getFloatTimeDomainData(b);let q=0;for(let i=0;i<b.length;i++)q+=b[i]*b[i];return q/b.length;}
+function sndTick(){if(!audio.ctx)return;
+  SND.L=anPeak(audio.anL);SND.R=anPeak(audio.anR);
+  SND.pkL=Math.max(SND.L,SND.pkL-1.2);SND.pkR=Math.max(SND.R,SND.pkR-1.2);
+  SND.gr=audio.sLim?audio.sLim.reduction:0;
+  SND.buf.push(anMs(SND.kL)+anMs(SND.kR));if(SND.buf.length>30)SND.buf.shift();   // about 3 s (short-term)
+  const ms=SND.buf.reduce((a,b)=>a+b,0)/SND.buf.length;SND.lufs=ms>1e-9?-.691+10*Math.log10(ms):-70;
+  const l=[];strips.forEach((st,key)=>{if(st.an){const o=audio.ctx&&st.an;const b=new Float32Array(st.an.fftSize);st.an.getFloatTimeDomainData(b);let m=0;for(let i=0;i<b.length;i++){const a=Math.abs(b[i]);if(a>m)m=a;}const d=dbOf(m),prev=(SND.strips.find(x=>x.key===key)||{}).pk??-100;l.push({key,name:st.name||key,db:d,pk:Math.max(d,prev-1.2)});}});
+  SND.strips=l;
+  const lu=$("#sfLufs");if(lu){lu.textContent=SND.lufs<=-69?"-- LUFS":SND.lufs.toFixed(1)+" LUFS";lu.className="sflufs "+(SND.lufs<=-69?"":SND.lufs>-12?"hot":SND.lufs>=-17?"ok":"low");}
+  const g=$("#sfGr");if(g){g.textContent=SND.gr<-.3?"Limiter "+SND.gr.toFixed(1)+" dB":"Limiter idle";g.classList.toggle("act",SND.gr<-.3);}
+}
+function muteAll(on){ensureAudio();const cf=mixCfg("master");const want=on===undefined?!cf.m:!!on;if(!!cf.m!==want){mixSet("master","m",want);syncMixRow("master");}
+  document.querySelectorAll(".muteall").forEach(b=>{b.setAttribute("aria-pressed",String(want));b.classList.toggle("on",want);const t=b.querySelector(".mt");if(t)t.textContent=b.classList.contains("mini")?(want?"MUTED":"MUTE"):(want?"UNMUTE":"MUTE ALL");});
+  if(on===undefined)toast(want?"Everything is muted.":"Sound is back on.",1600);}
+document.addEventListener("click",e=>{const b=e.target.closest(".muteall");if(b)muteAll();});
 function applyMaster(){
   const cf=mixCfg("master");
   if(audio.ctx){const t=audio.ctx.currentTime;audio.mFader.gain.setTargetAtTime(cf.m?0:cf.v/100,t,.03);audio.mPan.pan.setTargetAtTime(cf.p/100,t,.03);}
   const r=$("#mVolTop");if(r&&+r.value!==cf.v)r.value=cf.v;setTxt($("#mVolTopV"),cf.m?"MUTE":cf.v+"%");
   $(".mvol")?.classList.toggle("muted",!!cf.m);
+  document.querySelectorAll(".muteall").forEach(b=>{b.setAttribute("aria-pressed",String(!!cf.m));b.classList.toggle("on",!!cf.m);const t=b.querySelector(".mt");if(t)t.textContent=b.classList.contains("mini")?(cf.m?"MUTED":"MUTE"):(cf.m?"UNMUTE":"MUTE ALL");});
 }
 function mixSet(key,field,val){
   const cf=mixCfg(key);cf[field]=val;mixSave();
@@ -3091,18 +3205,19 @@ $("#fxReset").onclick=()=>{const cf=mixCfg(fxKey);cf.fx={...FX_DEF};fxSet(fxKey,
 let inputs=[];let nextId=1;let previewId=null,programId=null;
 function addInput(def){
   const inp={id:nextId++,name:def.name,type:def.type,color:def.color,el:def.el||null,stream:def.stream||null,url:def.url||null,gain:null,thumb:null,ended:false,fixed:!!def.fixed};
-  if(inp.type==="video"||inp.type==="screen"||inp.type==="camera"){
+  if(inp.type==="video"||inp.type==="screen"||inp.type==="camera"||inp.type==="ndi"){
     try{ensureAudio();
       const hasA=inp.type!=="screen"||(inp.stream&&inp.stream.getAudioTracks().length);
       if(audio.ctx&&hasA){
         inp.deviceId=def.deviceId||"";inp.groupId=def.groupId||"";
-        let k=(inp.type==="camera"?"cam:":inp.type==="video"?"vid:":"scr:")+inp.name,n=2;while(strips.has(k))k=k.replace(/ #\d+$/,"")+" #"+n++;inp.akey=k;
+        let k=(inp.type==="camera"?"cam:":inp.type==="video"?"vid:":inp.type==="ndi"?"ndi:":"scr:")+inp.name,n=2;while(strips.has(k))k=k.replace(/ #\d+$/,"")+" #"+n++;inp.akey=k;
         // a video's own sound starts muted, so it never plays into the master by surprise; press 🔊 on the input to hear it
         if(inp.type==="video"&&!MIX[k]){MIX[k]={v:100,p:0,m:true};mixSave();}
         inp.gain=audio.ctx.createGain();inp.gain.gain.value=0;inp.gain.connect(audio.master);   // follows-program gate
         const st=mkStrip(inp.akey,inp.name,{out:inp.gain,inp,kind:inp.type==="camera"?"cam":"input"});
         if(inp.type==="video"){const src=audio.ctx.createMediaElementSource(inp.el);src.connect(st.in);inp.el.muted=false;}
         else if(inp.type==="screen"){const src=audio.ctx.createMediaStreamSource(inp.stream);src.connect(st.in);}
+        else if(inp.type==="ndi"){def.audioNode.connect(st.in);}
       }
     }catch(e){console.warn(e);}
   }
@@ -3112,7 +3227,7 @@ function addInput(def){
   renderInputs();updateAudioRouting();renderMixerSoon();
   return inp;
 }
-const BUILTINS={pattern:"Test pattern",scripture:"Scripture (full screen)",black:"Black"};
+const BUILTINS={pattern:"Test pattern",scripture:"Scripture (full screen)",black:"Black",status:"System status board"};
 function saveBuiltins(){store.set("builtins",Object.keys(BUILTINS).filter(k=>inputs.some(i=>i.type===k)));}
 function addBuiltin(type){if(inputs.some(i=>i.type===type))return;const inp=addInput({type,name:BUILTINS[type],fixed:true});saveBuiltins();return inp;}
 /* clear icons for the input tiles (drawn, so they stay sharp and readable at any size) */
@@ -3130,6 +3245,7 @@ function removeInput(id){
   if(inp.list)inp.list.forEach(x=>URL.revokeObjectURL(x.url));
   if(inp.ph)inp.ph.imgs.forEach(im=>URL.revokeObjectURL(im.src));
   if(inp.aSrc)try{inp.aSrc.disconnect();}catch{}
+  if(inp.ndiWs){try{inp.ndiWs.close();}catch{}}
   if(inp.akey)dropStrip(inp.akey);
   KEYL.delete(id);
   if(inp.net){inp.closed=true;if(!inputs.some(i=>i.net&&i!==inp))fetch(helperHttp()+"/ingest/stop",{method:"POST",headers:{"x-trmwo":"ingest"}}).catch(()=>{});}
@@ -3730,6 +3846,24 @@ function auto(){
 }
 function finishTx(){const to=tx.to,from=tx.from;tx.active=false;programId=to;previewId=from;$("#tbar").value=0;renderInputs();updateAudioRouting();}
 $("#btnCut").onclick=cut;$("#btnAuto").onclick=auto;
+/* ---------- auto-pilot (top bar): steps through the ticked inputs; stops only when it is switched off ---------- */
+const AP={on:false,t:0,sel:new Set(store.get("apSel",[])),left:0};
+function apList(){const l=inputs.filter(i=>AP.sel.has(i.id)&&i.type!=="scripture"||AP.sel.has(i.id));return l.length?l:inputs;}
+function apStep(){if(!AP.on||tx.active)return;const l=apList();if(l.length<2&&l[0]?.id===programId)return;
+  let i=l.findIndex(x=>x.id===programId);const nx=l[(i+1)%l.length];if(!nx||nx.id===programId)return;
+  previewId=nx.id;renderInputs();auto();}
+function apSet(on){AP.on=on;$("#apTog").setAttribute("aria-checked",String(on));clearInterval(AP.t);
+  if(on){AP.left=Math.max(5,+$("#apSec").value||20);AP.t=setInterval(()=>{if(--AP.left<=0){AP.left=Math.max(5,+$("#apSec").value||20);apStep();}},1000);toast("Auto-pilot is on. It switches every "+AP.left+" s until you turn it off.",3000);}
+  else toast("Auto-pilot is off.",1800);}
+$("#apTog").onclick=()=>apSet(!AP.on);
+$("#apSec").addEventListener("change",()=>{const v=Math.max(5,+$("#apSec").value||20);$("#apSec").value=v;store.set("apSec",v);if(AP.on)AP.left=v;});
+try{const v=store.get("apSec",20);$("#apSec").value=v;}catch{}
+function apFill(){const pop=$("#apPop");pop.innerHTML='<b style="font-size:12px">Step through these inputs</b>';
+  for(const inp of inputs){const l=document.createElement("label"),c=document.createElement("input");c.type="checkbox";c.checked=AP.sel.has(inp.id)||!AP.sel.size;c.onchange=()=>{if(!AP.sel.size)for(const x of inputs)AP.sel.add(x.id);c.checked?AP.sel.add(inp.id):AP.sel.delete(inp.id);store.set("apSel",[...AP.sel]);};l.append(c," "+inp.name);pop.append(l);}
+  if(!inputs.length)pop.append("No inputs yet.");}
+$("#apPick").onclick=()=>{const p=$("#apPop");p.hidden=!p.hidden;if(!p.hidden)apFill();};
+document.addEventListener("pointerdown",e=>{if(!e.target.closest("#apWrap"))$("#apPop").hidden=true;});
+
 /* the transition column: Quick Play runs the chosen transition; ▾ (hover or click) shows the list, the pick becomes the default */
 function vxUi(){const sel=$("#txType"),o=sel.selectedOptions[0];setTxt($("#vxTxName"),o?o.textContent:"Fade");setTxt($("#vxTxDur"),(+$("#txDur").value||700)+" ms");
   const L=$("#vxList");if(!L.children.length)for(const op of sel.options){const b=document.createElement("button");b.type="button";b.dataset.v=op.value;b.textContent=op.textContent;
@@ -3786,6 +3920,7 @@ function drawInput(ctx,inp,w,h,t,fit,depth){
     case "audio":case "audioin":drawAudioCard(ctx,inp,w,h);break;
     case "color":ctx.fillStyle=inp.color;ctx.fillRect(0,0,w,h);break;
     case "pattern":drawPattern(ctx,w,h,t);break;
+    case "status":drawStatus(ctx,w,h,t);break;
     case "scripture":drawScripture(ctx,w,h,t,true);break;
     case "black":break;
     default:if(inp.el){if(inp._grade===undefined){inp._grade=gradeOf(inp);if(gradeActive(inp._grade))inp.el.style.filter=gradeCss(inp._grade);}
@@ -4310,6 +4445,10 @@ function renderLive(){renderRelatedSoon();
 }
 $("#btnPrev").onclick=()=>stepVerse(-1);$("#btnNext").onclick=()=>stepVerse(1);$("#btnClear").onclick=clearLive;
 $("#btnQueueLive").onclick=()=>{if(S.live)addQueue(S.live);};
+$("#lvGo").onclick=()=>{const r=lvFind()[0];if(r&&showRef(r))toast(Bible.label(r.bi,r.c,r.vs,r.ve)+" is on screen.",1600);};
+$("#relToggle").onclick=()=>{const rb=$(".relbox"),o=rb.hidden;rb.hidden=!o;$("#relToggle").setAttribute("aria-expanded",String(o));$("#relToggle").textContent=o?"Related ▾":"Related ▸";if(o)renderRelated();};
+document.addEventListener("pointerdown",e=>{const rb=$(".relbox");if(rb&&!rb.hidden&&!e.target.closest(".relbox,#relToggle")){rb.hidden=true;$("#relToggle").textContent="Related ▸";$("#relToggle").setAttribute("aria-expanded","false");}});
+setInterval(()=>{const h=$("#vcHdr");if(!h)return;if(!S.live){h.textContent="";return;}let t=S.slides[S.slide]?.label||"";const hide=$("#optBarHide")?.checked&&$("#verseMode").value==="bar"&&$("#optBar").checked;if(hide){const left=Math.ceil(Math.max(3,+$("#barHideSec").value||10)-(now()-S.changedAt)/1000);t+=left>0?" · hides in "+left+" s":" · hidden";}h.textContent=t+"  ";},500);
 $("#theme").value=S.theme;$("#theme").onchange=e=>{S.theme=e.target.value;store.set("theme",S.theme);fitCache.clear();};
 const projIdle=$("#projIdle");
 const idleText=$("#idleText");
@@ -4514,7 +4653,7 @@ function drawOverlays(ctx,W,H,t){
   const va=ovAlpha(OV.vf);if(va>0)drawVerseFrame(ctx,W,H,t,va);
   {const lyA=ovAlpha(OV.ly),lyM=$("#lyMode")?.value||"bar";if(lyA>0&&lyM!=="bar"&&curLyric())drawLyricsFrame(ctx,W,H,lyA,lyM);}
   drawKeyLayers(ctx,W,H);
-  drawGfx(ctx,W,H,false);
+  drawGfx(ctx,W,H,false);drawAnn(ctx,W,H,t);
   const barOn=showV&&vm==="bar"&&!($("#optBarHide")?.checked&&now()-S.changedAt>Math.max(3,+$("#barHideSec").value||10)*1000);
   if(barOn!==OV.bar.on){OV.bar.on=barOn;OV.bar.t=now();}}
   for(const key of LAY_ORDER)(PVPASS?BBPV:BB)[key]=null;
@@ -5680,7 +5819,7 @@ $("#stFont").addEventListener("change",()=>fitCache.clear());
 /* ---------- settings that persist and go into templates ---------- */
 const PERSIST=["ltName","ltTitle","tpLabel","tpText","tpProj","ptText","ptMode","ptProj","tkText",
   "stBg","stFg","stAccent","stAccFg","stOpacity","stFont","sbCustom","sbBg","sbFg","sbRef","sbOpacity",
-  "theme","projIdle","idleText","optProj","optBar","verseMode","lyMode","optAuto","optPvwVerse","optBarHide","barHideSec","bbBlur","bbDim","txType","txDur","lang","afv",
+  "theme","projIdle","ndiSize","ndiFps","ndiNamePgm","ndiNamePvw","idleText","optProj","optBar","verseMode","lyMode","optAuto","optPvwVerse","optBarHide","barHideSec","bbBlur","bbDim","txType","txDur","lang","afv",
   "streamRes","streamFps","streamQ","streamKbps","streamEnc","streamEng","relayUrl","dYtOn","dYtUrl","dFbOn","dFbUrl","dCuOn","dCuUrl","dYtQ","dYtA","dFbQ","dFbA","dCuQ","dCuA","dNwOn","dNwMode","dNwPort","dNwHost","dNwQ","dNwA","streamAk","streamAch","sbAuto","sbText","lyLines","lyProj","rcEng","rcHFmt","rcHDir","rcFmt","rcVq","rcAq","rcFps","rcName","tmWarn","tmAuto","tmStageClock","tmStageMode","tmClockFmt","tmMsg","idleLogo"];
 const SECRETS=["dYtKey","dFbKey","dCuKey"];   // stream keys: this computer only, never in templates
 function readField(el){return el.type==="checkbox"?el.checked:el.value;}
@@ -5710,7 +5849,7 @@ function render(){
   renderOpenSources(t);drawOutScales();drawDirectOutputs();      // a countdown needs no more than 15 fps
   // input thumbnails: moving pictures about 15 times a second, still ones 5 times; folded or hidden tiles are skipped
   {const live=frame%2===0,still=frame%6===0;if(live||still)inputs.forEach(i=>{const th=i.thumb;if(!th||!th.isConnected||!th.offsetParent)return;
-    const moving=!!i.el||i.type==="multi"||i.type==="scripture"||i.type==="pattern";if(!(moving?live:still))return;
+    const moving=!!i.el||i.type==="multi"||i.type==="scripture"||i.type==="pattern"||i.type==="status";if(!(moving?live:still))return;
     if((i.type==="color"||i.type==="black")&&i._drawn)return;drawInput(th._c||(th._c=th.getContext("2d",{alpha:false})),i,320,180,t);i._drawn=1;});}
   if(frame%2===0)updateMeters();
   drawStreamFeed(t);
@@ -5879,9 +6018,10 @@ const streams={};
 const OUTS={program:{name:"Program",canvas:()=>srcCanvas(outSrc("program")),sel:"#outScrProgram",btn:"#btnOutProgram",st:"#ostProgram"},
   projector:{name:"Projector",canvas:()=>srcCanvas(outSrc("projector")),sel:"#outScrProjector",btn:"#btnOutProjector",st:"#ostProjector"},
   stage:{name:"Stage timer",canvas:()=>srcCanvas(outSrc("stage")),sel:"#outScrStage",btn:"#btnOutStage",st:"#ostStage"},
-  mag:{name:"Screen copy",canvas:()=>srcCanvas("mag"),sel:"#outScrMag",btn:"#btnOutMag",st:"#ostMag"}};
+  mag:{name:"Screen copy",canvas:()=>srcCanvas("mag"),sel:"#outScrMag",btn:"#btnOutMag",st:"#ostMag"},
+  status:{name:"Status board",canvas:()=>srcCanvas(outSrc("status")),sel:"#outScrStatus",btn:"#btnOutStatus",st:"#ostStatus"}};
 /* ---------- what each screen shows: the program, the preview, the projector, the stage timer, or any input (clean or with overlays) ---------- */
-const OUT_DEF_SRC={program:"pgm",projector:"proj",stage:"stage",mag:"mag"};
+const OUT_DEF_SRC={program:"pgm",projector:"proj",stage:"stage",mag:"mag",status:"stat"};
 const outSrc=k=>ocfg(k).src||OUT_DEF_SRC[k]||"pgm";
 const SRCC=new Map();   // picture key → its own canvas, drawn at most once a frame however many screens show it
 function srcCanvas(key,t){
@@ -5890,6 +6030,68 @@ function srcCanvas(key,t){
   if(e.c.width!==pgm.width||e.c.height!==pgm.height){e.c.width=pgm.width;e.c.height=pgm.height;e.f=-1;}
   if(e.f!==frame){e.f=frame;renderSrc(key,e.x,e.c.width,e.c.height,t??now());}
   return e.c;
+}
+/* ---------- system status board: one picture of everything going on, for any screen or as an input ---------- */
+const dbPos=d=>{d=Math.max(-60,Math.min(0,d));return d<-40?(d+60)/20*.2:d<-20?.2+(d+40)/20*.3:d<-6?.5+(d+20)/14*.35:.85+(d+6)/6*.15;};
+function statGather(){
+  const g={},j=SYS.ok?SYS.j:null;
+  g.live=live.state==="live";g.liveTxt=live.state==="live"?"LIVE "+fmtTime((now()-live.start)/1000):live.state==="off"?"OFF AIR":String(live.state).toUpperCase();
+  g.kbps=live.kbps||0;g.drops=Math.round((PERF.drops||[]).reduce((a,b)=>a+b,0));
+  g.rec=!!rec.mr;g.recTxt=rec.mr?fmtTime((now()-rec.start)/1000):"not recording";g.recSize=rec.mr&&rec.bytes?fmtBytes(rec.bytes):"";
+  if(j&&j.disk){const kb=(streamKbps?streamKbps():6000)+(+$("#streamAk")?.value||160),left=j.disk.free*8/1000/kb;g.disk=gb(j.disk.free)+" free";g.left=hm(left);g.diskC=left<1200?"bad":left<3600?"warn":"ok";}
+  g.up=NET.up||0;g.dn=NET.dn||0;const c=navigator.connection||{};g.ping=c.rtt||0;g.online=navigator.onLine;
+  g.cpu=j&&j.cpu!=null?Math.round(j.cpu):null;g.ram=j&&j.mem?Math.round(100*(1-j.mem.free/j.mem.total)):null;g.fps=PERF.fps||0;g.temp=j&&j.gpu&&j.gpu.temp?j.gpu.temp:null;
+  g.pgm=byId(programId)?.name||"—";g.pvw=byId(previewId)?.name||"—";
+  g.ap=AP.on?AP.left:null;g.lufs=SND.lufs;g.gr=SND.gr;
+  g.verse=S.live&&S.slides[S.slide]?S.slides[S.slide].label:"";g.listen=!!listen.on;
+  g.dots=[["Helper",!!j],["Cameras "+inputs.filter(i=>i.type==="camera").length,inputs.some(i=>i.type==="camera")],["Mics "+(strips.size?[...strips.values()].filter(s=>s.kind==="mic").length||strips.size:0),strips.size>0],["Projector",!!(outWin.projector&&!outWin.projector.closed)],["Phone remote "+(RM.count||0),!!RM.count]];
+  return g;
+}
+function drawStatus(ctx,W,H,t){
+  const k=W/1920,F=getComputedStyle(document.body).fontFamily,M='"JetBrains Mono",ui-monospace,monospace',g=statGather();
+  ctx.fillStyle="#0a0e15";ctx.fillRect(0,0,W,H);ctx.textBaseline="alphabetic";
+  const tx=(s,x,y,sz,col,w=600,al="left",f=F)=>{ctx.font=`${w} ${sz*k}px ${f}`;ctx.fillStyle=col;ctx.textAlign=al;ctx.fillText(s,x*k,y*k);};
+  const G="#2fbf71",A="#f2c14e",R="#ff5a4f",D="#8b97a8",C=lv=>lv==="bad"?R:lv==="warn"?A:G;
+  tx("TRMWO",40,62,34,"#f2c14e",800);tx("SYSTEM STATUS",200,62,26,"#cbd5e1",600);
+  tx(new Date().toLocaleTimeString([],{hour12:false}),1880,62,38,"#fff",600,"right",M);
+  // tiles
+  const cols=4,tw=440,th=170,gx=20,x0=40,y0=100;
+  const tiles=[
+   ["STREAM",g.liveTxt,g.live?G:D,g.live?`${g.kbps} kbps · dropped ${g.drops}`:"not streaming",g.drops>30?R:D],
+   ["RECORDING",g.recTxt,g.rec?R:D,g.rec?(g.recSize+" saved"):"",D,g.disk?`${g.disk} · about ${g.left} left`:"",C(g.diskC)],
+   ["INTERNET",g.online?"↑ "+fmtRate(g.up):"OFFLINE",g.online?G:R,"↓ "+fmtRate(g.dn)+(g.ping?" · ping "+g.ping+" ms":""),D],
+   ["COMPUTER",(g.cpu==null?"CPU --":"CPU "+g.cpu+"%"),g.cpu>85?R:g.cpu>70?A:G,(g.ram==null?"":"RAM "+g.ram+"% · ")+g.fps+" fps"+(g.temp?" · "+g.temp+" °C":""),D],
+   ["PROGRAM",g.pgm,"#ff6b6b","Preview: "+g.pvw,"#7ef0ad"],
+   ["AUTO-PILOT",g.ap==null?"OFF":"ON · next in "+g.ap+" s",g.ap==null?D:G,g.ap==null?"manual switching":"steps through the ticked inputs",D],
+   ["SOUND",g.lufs<=-69?"-- LUFS":g.lufs.toFixed(1)+" LUFS",g.lufs<=-69?D:g.lufs>-12?R:g.lufs>=-17?G:A,g.gr<-.3?"limiter working "+g.gr.toFixed(1)+" dB":"limiter idle · target −14 to −16",g.gr<-.3?A:D],
+   ["BIBLE",g.verse||"no verse on screen",g.verse?"#fff":D,g.listen?"● listening":"listening off",g.listen?G:D]];
+  tiles.forEach((T,i)=>{const cx=x0+(i%cols)*(tw+gx),cy=y0+Math.floor(i/cols)*(th+gx);
+    ctx.fillStyle="#131a26";ctx.beginPath();ctx.roundRect(cx*k,cy*k,tw*k,th*k,14*k);ctx.fill();
+    ctx.fillStyle=T[2];ctx.fillRect(cx*k,(cy+18)*k,5*k,40*k);
+    tx(T[0],cx+24,cy+38,18,D,700);
+    let v=T[1],sz=44;ctx.font=`700 ${sz*k}px ${F}`;while(ctx.measureText(v).width>(tw-48)*k&&sz>20){sz-=2;ctx.font=`700 ${sz*k}px ${F}`;}
+    tx(v,cx+24,cy+92,sz,T[2],700);
+    tx(T[3]||"",cx+24,cy+126,21,T[4]||D,500);if(T[5])tx(T[5],cx+24,cy+154,21,T[6]||D,500);});
+  // dots + last event
+  let dx=40;const dy=y0+2*(th+gx)+10;
+  for(const [n,ok] of g.dots){ctx.fillStyle=ok?G:"#4a5566";ctx.beginPath();ctx.arc((dx+9)*k,(dy+8)*k,9*k,0,7);ctx.fill();tx(n,dx+28,dy+16,22,ok?"#e2e8f0":D,600);ctx.font=`600 ${22*k}px ${F}`;dx+=44+ctx.measureText(n).width/k+30;}
+  const ev=EVT.msg&&now()-EVT.at<600000?EVT.msg:"";tx(ev?"Last event · "+ev:"No problems reported",40,dy+62,22,ev?A:D,500);
+  // sound meters, edge to edge across the bottom
+  const rows=[{n:"MASTER L",db:SND.L,pk:SND.pkL,big:1},{n:"MASTER R",db:SND.R,pk:SND.pkR,big:1}];
+  for(const s of SND.strips)if(s.key!=="master")rows.push({n:String(s.name||s.key).toUpperCase().slice(0,14),db:s.db,pk:s.pk});
+  const top=(dy+90)*k,bot=H-8*k,avail=bot-top,scaleH=26*k,lab=175*k,end=96*k;
+  let units=0;rows.forEach(r=>units+=r.big?2:1);const un=Math.min(34*k,(avail-scaleH)/Math.max(1,units)),mx0=lab,mx1=W-end;
+  let y=top;
+  rows.forEach(r=>{const h=un*(r.big?2:1),bh=Math.max(4*k,h-6*k);
+    ctx.font=`700 ${Math.min(20*k,bh*.8)}px ${F}`;ctx.fillStyle="#9fb0c6";ctx.textAlign="left";ctx.textBaseline="middle";ctx.fillText(r.n,16*k,y+bh/2);
+    const w=mx1-mx0;ctx.fillStyle="#18202d";ctx.fillRect(mx0,y,w,bh);
+    const gr=ctx.createLinearGradient(mx0,0,mx1,0);gr.addColorStop(0,"#2fbf71");gr.addColorStop(dbPos(-20),"#2fbf71");gr.addColorStop(dbPos(-12),"#e2c13a");gr.addColorStop(dbPos(-6),"#f2a03a");gr.addColorStop(dbPos(-3),"#ff5a4f");gr.addColorStop(1,"#ff3b30");
+    const lvl=dbPos(r.db);ctx.fillStyle=gr;ctx.save();ctx.beginPath();ctx.rect(mx0,y,w*lvl,bh);ctx.clip();ctx.fillRect(mx0,y,w,bh);ctx.restore();
+    if(r.pk>-59){ctx.fillStyle="#fff";ctx.fillRect(mx0+w*dbPos(r.pk)-2*k,y,3*k,bh);}
+    ctx.font=`600 ${Math.min(22*k,bh*.8)}px ${M}`;ctx.fillStyle=r.db>-3?R:"#cbd5e1";ctx.textAlign="right";ctx.fillText(r.db<=-59?"-∞":r.db.toFixed(0),W-14*k,y+bh/2);
+    y+=h;});
+  ctx.textBaseline="alphabetic";
+  for(const d of [-60,-50,-40,-30,-20,-12,-6,-3,0]){const px=mx0+(mx1-mx0)*dbPos(d);ctx.fillStyle="#2a3445";ctx.fillRect(px,top,1*k,y-top);ctx.font=`500 ${17*k}px ${M}`;ctx.fillStyle=D;ctx.textAlign="center";ctx.fillText(String(d),px,y+20*k);}
 }
 /* ---------- screen copy with magnify ---------- */
 const MAG={video:null,stream:null,disp:"",cx:.5,cy:.5,tx:.5,ty:.5,poll:0};
@@ -5910,6 +6112,7 @@ function renderSrc(key,ctx,W,H,t){
   const bb={...BB},bbp={...BBPV};
   try{
     if(key==="mag")drawMag(ctx,W,H);
+    else if(key==="stat")drawStatus(ctx,W,H,t);
     else if(key==="pvw"){drawInput(ctx,byId(previewId),W,H,t);drawPreviewOverlays(ctx,W,H,t);if(S.pend)drawPendPreview(ctx,W,H);}
     else{const m=String(key).match(/^in(x?):(\d+)$/),inp=m&&byId(+m[2]);
       if(!inp){ctx.fillStyle="#000";ctx.fillRect(0,0,W,H);ctx.fillStyle="#5d6878";ctx.font=`600 ${H/24|0}px ${getComputedStyle(document.body).fontFamily}`;ctx.textAlign="center";ctx.fillText("This input was closed: choose another picture in Outputs",W/2,H/2);ctx.textAlign="left";}
@@ -6065,7 +6268,7 @@ function renderOutCfg(){
 }
 // the pictures an output can show
 function outSrcOptions(k){
-  const o=[["pgm","Program (what goes to the stream)"],["pvw","Preview (the next shot – not for the congregation)"],["proj","Projector (verses, lyrics, points)"],["stage","Stage timer"]];
+  const o=[["pgm","Program (what goes to the stream)"],["pvw","Preview (the next shot – not for the congregation)"],["proj","Projector (verses, lyrics, points)"],["stage","Stage timer"],["stat","System status board"]];
   inputs.filter(i=>i.type!=="audio"&&i.type!=="audioin").forEach((i,n)=>{o.push(["in:"+i.id,`Input ${inputs.indexOf(i)+1}: ${i.name} (clean)`]);o.push(["inx:"+i.id,`Input ${inputs.indexOf(i)+1}: ${i.name} + overlays`]);});
   const cur=outSrc(k);if(!o.some(x=>x[0]===cur))o.push([cur,"(an input that was closed)"]);
   return o.map(([v,l])=>`<option value="${v}">${l.replace(/[<&]/g,"")}</option>`).join("");
@@ -6159,8 +6362,194 @@ XOUTS.forEach(xoutMount);
 $("#btnAddOut").onclick=()=>{const n=1+XOUTS.reduce((m,x)=>Math.max(m,+x.k.slice(1)||0),0),x={k:"x"+n,name:"Screen output "+(3+XOUTS.length+1)};
   XOUTS.push(x);store.set("xOuts",XOUTS);ocfg(x.k).src="pgm";store.set("outCfg",outCfg);xoutMount(x);fillScreenSelects();renderOutCfg();outStatus();
   const el=$(`.xout[data-k="${x.k}"] .xoname`);el.focus();el.select();};
-$("#btnOutProgram").onclick=()=>openOutput("program");$("#btnOutProjector").onclick=()=>openOutput("projector");$("#btnOutStage").onclick=()=>openOutput("stage");
+$("#btnOutProgram").onclick=()=>openOutput("program");$("#btnOutProjector").onclick=()=>openOutput("projector");$("#btnOutStage").onclick=()=>openOutput("stage");$("#btnOutStatus").onclick=()=>openOutput("status");
 
+
+/* ---------- easy mode for volunteers ---------- */
+const EZ={on:false};
+async function ezHash(c){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("trmwo-easy:"+c));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");}
+function ezAsk(title,msg){return new Promise(res=>{const d=$("#dlgEz");$("#ezTitle").textContent=title;$("#ezMsg").textContent=msg;$("#ezCode").value="";let done=false;const fin=v=>{if(done)return;done=true;d.close();res(v);};
+  $("#ezOk").onclick=()=>fin($("#ezCode").value);$("#ezCancel").onclick=()=>fin(null);$("#ezCode").onkeydown=e=>{if(e.key==="Enter")fin($("#ezCode").value);};d.oncancel=()=>fin(null);d.showModal();$("#ezCode").focus();});}
+async function ezEnter(){let h=store.get("easyCode","");
+  if(!h){const c=await ezAsk("Set an admin code","Easy mode locks the screen to big buttons. Choose a code (4 or more characters) that is needed to leave it. Keep it safe.");if(c==null)return;if(c.length<4){toast("The code needs at least 4 characters.",2500);return;}store.set("easyCode",await ezHash(c));}
+  closeDrawer();EZ.on=true;$("#easyMode").hidden=false;try{document.documentElement.requestFullscreen&&!document.fullscreenElement&&document.documentElement.requestFullscreen().catch(()=>{});}catch{}ezTick();}
+async function ezLeave(){const c=await ezAsk("Admin code","Enter the admin code to leave easy mode.");if(c==null)return;if(await ezHash(c)!==store.get("easyCode","")){toast("Wrong code.",2000);return;}EZ.on=false;$("#easyMode").hidden=true;}
+$("#btnEasy").onclick=ezEnter;$("#ezExit").onclick=ezLeave;
+$("#ezGo").onclick=()=>$("#btnLive").click();$("#ezRecB").onclick=()=>$("#btnRec").click();$("#ezNext").onclick=()=>$("#btnNext").click();$("#ezClear").onclick=()=>$("#btnClear").click();
+function ezTick(){if(!EZ.on)return;const lv=live.state==="live",rc=!!rec.mr;
+  const a=$("#ezLive");a.textContent=lv?"LIVE "+fmtTime((now()-live.start)/1000):"OFF AIR";a.className="ezpill"+(lv?" on":"");
+  const r=$("#ezRec");r.textContent=rc?"REC "+fmtTime((now()-rec.start)/1000):"NOT RECORDING";r.className="ezpill"+(rc?" on":"");
+  $("#ezGo").classList.toggle("on",lv);$("#ezGo span").textContent=lv?"STOP STREAM":"GO LIVE";$("#ezRecB").classList.toggle("on",rc);$("#ezRecB span").textContent=rc?"STOP RECORDING":"RECORD";
+  const n=$("#ezNet");const ok=navigator.onLine&&!(NET.fail>2);n.textContent=ok?"INTERNET OK":"NO INTERNET";n.className="ezpill "+(ok?"ok":"bad");
+  const sn=$("#ezSnd");const lu=SND.lufs;sn.textContent=SND.L<-60&&SND.R<-60?"NO SOUND":"SOUND OK";sn.className="ezpill "+(SND.L<-60&&SND.R<-60?"warn":SND.pkL>-1||SND.pkR>-1?"bad":"ok");
+  $("#ezVerse").textContent=S.live&&S.slides[S.slide]?S.slides[S.slide].label:"";
+  const m=v=>"inset(0 "+((1-dbPos(v))*100).toFixed(1)+"% 0 0)";$("#ezL").style.clipPath=m(SND.L);$("#ezR").style.clipPath=m(SND.R);}
+setInterval(ezTick,200);
+/* ---------- announcement slides: 12 templates with animation, drawn over the program ---------- */
+const ANN_TPL=[["slide","Slide in"],["zoom","Zoom + glow"],["type","Typewriter"],["curtain","Curtain open"],["rise","Fade rise"],["split","Split reveal"],["bounce","Bounce"],["flip","Flip"],["ticker","Ticker scroll"],["spot","Spotlight"],["confetti","Confetti"],["fade","Clean fade"]];
+const ANN={on:false,start:0,until:0,tpl:store.get("annTpl","slide"),title:store.get("annTitle","Welcome to the House of God"),text:store.get("annText","Join us for our midweek service every Wednesday at 6 PM."),dur:store.get("annDur",12),out:0};
+const eo=x=>1-Math.pow(1-Math.max(0,Math.min(1,x)),3),clamp01=x=>Math.max(0,Math.min(1,x));
+function annWrap(ctx,s,maxW){const out=[];for(const para of String(s).split("\n")){let line="";for(const w of para.split(/\s+/)){const t=line?line+" "+w:w;if(ctx.measureText(t).width>maxW&&line){out.push(line);line=w;}else line=t;}out.push(line);}return out;}
+function annCard(ctx,x,y,w,h,k,st,T,o={}){
+  const r=22*k;ctx.save();
+  if(o.glow){ctx.shadowColor=st.acc;ctx.shadowBlur=o.glow*k;}
+  ctx.fillStyle="#0b1220f2";ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill();ctx.shadowBlur=0;
+  const g=ctx.createLinearGradient(x,y,x+w,y+h);g.addColorStop(0,st.acc+"33");g.addColorStop(1,"#00000000");ctx.fillStyle=g;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill();
+  ctx.fillStyle=st.acc;ctx.fillRect(x,y+r,8*k,h-2*r);
+  const pad=48*k;let lx=x+pad+8*k;
+  if(LOGO.complete&&LOGO.naturalWidth){const lh=Math.min(h-2*pad,110*k);ctx.drawImage(LOGO,lx,y+(h-lh)/2,lh,lh);lx+=lh+pad*.7;}
+  const maxW=x+w-pad-lx,fam=st.fam;let tl=o.tl==null?1:o.tl,tt=o.tt==null?1:o.tt;
+  const tf=Math.round(66*k);ctx.font=oFont(800,tf,fam);ctx.fillStyle=st.fg;ctx.textAlign="left";ctx.textBaseline="top";
+  let title=String(T.title||"");if(tl<1)title=title.slice(0,Math.floor(title.length*tl));
+  const tls=annWrap(ctx,title,maxW);const bf=Math.round(42*k);ctx.font=oFont(500,bf,fam);
+  let body=String(T.text||"");if(tt<1)body=body.slice(0,Math.floor(body.length*tt));const bls=annWrap(ctx,body,maxW);
+  const th=tls.length*tf*1.15+(bls.length?14*k:0)+bls.length*bf*1.3;let ty=y+(h-th)/2;
+  ctx.font=oFont(800,tf,fam);ctx.fillStyle=st.acc;tls.forEach(l=>{ctx.fillText(l,lx,ty);ty+=tf*1.15;});ty+=14*k;
+  ctx.font=oFont(500,bf,fam);ctx.fillStyle=st.fg;bls.forEach(l=>{ctx.fillText(l,lx,ty);ty+=bf*1.3;});
+  ctx.restore();ctx.textBaseline="alphabetic";
+}
+function drawAnn(ctx,W,H,t){
+  if(!ANN.on&&!ANN.out)return;const n=now();
+  if(ANN.on&&n>ANN.until){ANN.on=false;ANN.out=n;}
+  const e=(ANN.on?n-ANN.start:ANN.until-ANN.start)/1000,ex=ANN.on?1:1-clamp01((n-ANN.out)/500);if(ex<=0){ANN.out=0;return;}
+  const k=W/1920,st=sty(),T=ANN,cw=Math.min(W-160*k,1500*k),ch=340*k,cx=(W-cw)/2,cy=H-ch-110*k;
+  ctx.save();ctx.globalAlpha=ex;
+  switch(T.tpl){
+    case"slide":{const p=eo(e/.8);annCard(ctx,cx-(1-p)*(cx+cw+40*k),cy,cw,ch,k,st,T);break;}
+    case"zoom":{const p=eo(e/.7),s=.6+.4*p;ctx.translate(W/2,cy+ch/2);ctx.scale(s,s);ctx.globalAlpha=ex*p;annCard(ctx,-cw/2,-ch/2,cw,ch,k,st,T,{glow:50*(.6+.4*Math.sin(e*3))});break;}
+    case"type":annCard(ctx,cx,cy,cw,ch,k,st,T,{tl:clamp01((e-.3)/1.2),tt:clamp01((e-1.5)/2.2)});break;
+    case"curtain":{const p=eo(e/1.1);annCard(ctx,cx,cy,cw,ch,k,st,T);ctx.fillStyle=st.acc;const hw=cw/2*(1-p);ctx.fillRect(cx,cy,hw,ch);ctx.fillRect(cx+cw-hw,cy,hw,ch);break;}
+    case"rise":{const p=eo(e/.9);ctx.globalAlpha=ex*p;annCard(ctx,cx,cy+(1-p)*70*k,cw,ch,k,st,T);break;}
+    case"split":{const p=eo(e/.9);ctx.save();ctx.beginPath();ctx.rect(cx,cy,cw,ch/2);ctx.clip();ctx.translate(-(1-p)*cw,0);annCard(ctx,cx,cy,cw,ch,k,st,T);ctx.restore();
+      ctx.save();ctx.beginPath();ctx.rect(cx,cy+ch/2,cw,ch/2);ctx.clip();ctx.translate((1-p)*cw,0);annCard(ctx,cx,cy,cw,ch,k,st,T);ctx.restore();break;}
+    case"bounce":{const p=clamp01(e/1.1),b=p<1?Math.abs(Math.cos(p*Math.PI*2.5))*(1-p)*(1-p):0;annCard(ctx,cx,cy-(b*500*k),cw,ch,k,st,T);break;}
+    case"flip":{const p=eo(e/.9),sx=Math.cos((1-p)*Math.PI/2);ctx.translate(W/2,0);ctx.scale(Math.max(.001,sx),1);ctx.translate(-W/2,0);annCard(ctx,cx,cy,cw,ch,k,st,T);break;}
+    case"ticker":{const bh=96*k,by=H-bh-70*k,p=eo(e/.5);ctx.fillStyle=st.acc;ctx.fillRect(0,by+(1-p)*bh,W,bh);ctx.save();ctx.beginPath();ctx.rect(0,by,W,bh);ctx.clip();
+      const msg="  "+T.title+"   •   "+String(T.text).replace(/\n/g," ")+"   •   ";ctx.font=oFont(800,Math.round(46*k),st.fam);ctx.fillStyle=st.accFg;ctx.textBaseline="middle";ctx.textAlign="left";const mw=ctx.measureText(msg).width;
+      let x0=-((e*160*k)%mw);for(let x=x0;x<W;x+=mw)ctx.fillText(msg,x,by+bh/2+(1-p)*bh);ctx.restore();ctx.textBaseline="alphabetic";break;}
+    case"spot":{const p=eo(e/1.2);ctx.fillStyle="rgba(0,0,0,"+(.65*p)+")";ctx.fillRect(0,0,W,H);ctx.save();ctx.beginPath();ctx.ellipse(W/2,cy+ch/2,(cw/2+60*k)*p,(ch/2+60*k)*p,0,0,7);ctx.clip();ctx.restore();
+      annCard(ctx,cx,cy,cw,ch,k,st,T,{glow:70*p});break;}
+    case"confetti":{annCard(ctx,cx,cy,cw,ch,k,st,T);const cols=[st.acc,"#fff","#ff6b6b","#4dd0e1","#ffd54f"];for(let i=0;i<70;i++){const sd=(i*9301+49297)%233280/233280,sd2=(i*4271+13)%1000/1000,t0=sd2*1.2,tt=e-t0;if(tt<0||tt>3.2)continue;
+        const x=sd*W+Math.sin(tt*3+i)*30*k,y=-40*k+tt*(H+80*k)/3.2;ctx.save();ctx.translate(x,y);ctx.rotate(tt*5+i);ctx.fillStyle=cols[i%cols.length];ctx.fillRect(-7*k,-4*k,14*k,8*k);ctx.restore();}break;}
+    default:{const p=eo(e/.8);ctx.globalAlpha=ex*p;annCard(ctx,cx,cy,cw,ch,k,st,T);}
+  }
+  ctx.restore();
+}
+function annShow(){ANN.title=$("#annTitle").value;ANN.text=$("#annText").value;ANN.dur=Math.max(3,+$("#annDur").value||12);ANN.tpl=$("#annTpl").value;
+  store.set("annTpl",ANN.tpl);store.set("annTitle",ANN.title);store.set("annText",ANN.text);store.set("annDur",ANN.dur);
+  ANN.out=0;ANN.on=true;ANN.start=now();ANN.until=ANN.start+ANN.dur*1000;}
+function annHide(){if(ANN.on){ANN.on=false;ANN.until=now();ANN.out=now();}}
+$("#annTitle").value=ANN.title;$("#annText").value=ANN.text;$("#annDur").value=ANN.dur;
+$("#annTpl").innerHTML=ANN_TPL.map(([v,n],i)=>`<option value="${v}">${i+1}. ${n}</option>`).join("");$("#annTpl").value=ANN.tpl;
+$("#annShow").onclick=annShow;$("#annHide").onclick=annHide;
+// a small moving preview of the chosen template
+{const c=$("#annPrev"),x=c.getContext("2d");let ps=0;setInterval(()=>{if($("#drawer").hidden||drawerKey!=="graphics")return;const sv={on:ANN.on,start:ANN.start,until:ANN.until,out:ANN.out,tpl:ANN.tpl,title:ANN.title,text:ANN.text};
+  const e=((now()-ps)/1000)%(5.5);if(e<.05||!ps)ps=now();x.fillStyle="#222a36";x.fillRect(0,0,c.width,c.height);
+  Object.assign(ANN,{on:true,start:now()-e*1000,until:now()+99999,out:0,tpl:$("#annTpl").value,title:$("#annTitle").value||"Title",text:$("#annText").value});
+  ctxPrev(x,c.width,c.height);Object.assign(ANN,sv);},60);}
+function ctxPrev(x,W,H){try{drawAnn(x,W,H,0);}catch(e){}}
+/* ---------- NDI: send the program and preview to other computers, and bring NDI sources in as inputs ---------- */
+const NDI={out:{pgm:null,pvw:null},ins:new Map(),ok:false};
+const ndiWs=path=>(helperHttp().replace(/^http/,"ws"))+path;
+async function ndiCheck(){const b=$("#ndiBanner");if(!b)return;
+  try{const j=await (await fetch(helperHttp()+"/ndi/status",{cache:"no-store"})).json();NDI.ok=!!j.ok&&(j.desktop||j.fake);if(j.ok&&!NDI.ok)j.why="NDI works in the desktop apps (Windows or Mac), not in the browser version.";
+    b.className="banner"+(NDI.ok?"":" warn");b.textContent=NDI.ok?(j.fake?"NDI test mode (no real network). ":"NDI Tools found. ")+"Other NDI programs on this network can now see what you switch on below.":(j.why||"NDI is not available.");}
+  catch{b.textContent="Could not reach the app's helper to check NDI.";}}
+function ndiOutStop(kind){const o=NDI.out[kind];if(!o)return;NDI.out[kind]=null;clearInterval(o.t);try{o.proc&&(o.proc.onaudioprocess=null,o.proc.disconnect());}catch{}try{o.ws.close();}catch{}}
+function ndiOutStart(kind){
+  ndiOutStop(kind);const chk=$(kind==="pgm"?"#ndiOutPgm":"#ndiOutPvw"),name=($(kind==="pgm"?"#ndiNamePgm":"#ndiNamePvw").value||(kind==="pgm"?"TRMWO Program":"TRMWO Preview")).trim();
+  const h=+$("#ndiSize").value||720,w=Math.round(h*16/9),fps=+$("#ndiFps").value||30;
+  const ws=new WebSocket(ndiWs("/ndi-out"));ws.binaryType="arraybuffer";const o={ws,t:0,proc:null};NDI.out[kind]=o;
+  const cv=document.createElement("canvas");cv.width=w;cv.height=h;const cx=cv.getContext("2d",{willReadFrequently:true,alpha:false});const buf=new Uint8Array(1+w*h*4);buf[0]=1;
+  ws.onopen=()=>ws.send(JSON.stringify({type:"start",name,w,h,fps,rate:audio.ctx?.sampleRate||48000,ch:2}));
+  ws.onmessage=e=>{if(typeof e.data!=="string")return;const m=JSON.parse(e.data);
+    if(m.type==="error"){toast("NDI: "+m.message,6000);chk.checked=false;ndiOutStop(kind);return;}
+    if(m.type==="ready"){toast("NDI: sending “"+m.name+"”.",2600);
+      o.t=setInterval(()=>{if(ws.bufferedAmount>w*h*4*3)return;const src=kind==="pgm"?pgm:srcCanvas("pvw");cx.drawImage(src,0,0,w,h);buf.set(cx.getImageData(0,0,w,h).data,1);ws.send(buf);},1000/fps);
+      if(kind==="pgm"){ensureAudio();const c=audio.ctx,pr=c.createScriptProcessor(2048,2,2),mute=c.createGain();mute.gain.value=0;pr.onaudioprocess=ev=>{if(ws.readyState!==1||ws.bufferedAmount>2e6)return;
+          const L=ev.inputBuffer.getChannelData(0),R=ev.inputBuffer.getChannelData(1),n=L.length,f=new Float32Array(n*2),b=new Uint8Array(1+n*8);f.set(L,0);f.set(R,n);b[0]=2;b.set(new Uint8Array(f.buffer),1);ws.send(b);};
+        audio.mOut.connect(pr);pr.connect(mute);mute.connect(c.destination);o.proc=pr;}}};
+  ws.onclose=()=>{if(NDI.out[kind]===o){NDI.out[kind]=null;clearInterval(o.t);chk.checked=false;}};
+  ws.onerror=()=>{toast("NDI: could not reach the app's helper.",3000);chk.checked=false;};
+}
+$("#ndiOutPgm").onchange=e=>e.target.checked?ndiOutStart("pgm"):ndiOutStop("pgm");
+$("#ndiOutPvw").onchange=e=>e.target.checked?ndiOutStart("pvw"):ndiOutStop("pvw");
+["ndiSize","ndiFps","ndiNamePgm","ndiNamePvw"].forEach(id=>$("#"+id).addEventListener("change",()=>{for(const k of ["pgm","pvw"])if(NDI.out[k])ndiOutStart(k);}));
+async function ndiFind(){const L=$("#ndiList");L.textContent="Looking for NDI sources…";
+  try{const j=await (await fetch(helperHttp()+"/ndi/sources",{cache:"no-store"})).json();
+    if(!j.ok){L.textContent=j.why||"NDI is not available.";return;}
+    if(!j.sources.length){L.innerHTML='<div class="hint">No NDI sources found on this network. Check that the other program has NDI output on, and that both computers are on the same network.</div>';return;}
+    L.innerHTML="";for(const s of j.sources){const r=document.createElement("div");r.className="line";r.style.cssText="justify-content:space-between;padding:4px 0";const n=document.createElement("span");n.textContent=s.name;const b=document.createElement("button");b.className="btn sm primary";b.textContent=NDI.ins.has(s.name)?"Added":"Use as input";b.disabled=NDI.ins.has(s.name);b.onclick=()=>{ndiAddInput(s.name);b.textContent="Added";b.disabled=true;};r.append(n,b);L.append(r);}
+  }catch{L.textContent="Could not reach the app's helper.";}}
+$("#ndiFind").onclick=ndiFind;document.querySelector('[data-ov="ondi"]').addEventListener("click",ndiCheck);
+function ndiAddInput(source){
+  ensureAudio();const c=audio.ctx,cv=document.createElement("canvas");cv.width=1280;cv.height=720;const cx=cv.getContext("2d",{alpha:false});cx.fillStyle="#000";cx.fillRect(0,0,1280,720);
+  const q=[];let qn=0;const pr=c.createScriptProcessor(2048,0,2);
+  pr.onaudioprocess=ev=>{const L=ev.outputBuffer.getChannelData(0),R=ev.outputBuffer.getChannelData(1);let i=0;
+    while(i<L.length&&q.length){const b=q[0],n=Math.min(L.length-i,b.n-b.o);L.set(b.L.subarray(b.o,b.o+n),i);R.set(b.R.subarray(b.o,b.o+n),i);b.o+=n;i+=n;qn-=n;if(b.o>=b.n)q.shift();}
+    for(;i<L.length;i++){L[i]=0;R[i]=0;}if(qn>48000)while(qn>9600&&q.length){qn-=q[0].n-q[0].o;q.shift();}};   // never lag more than about a second behind
+  const inp=addInput({type:"ndi",name:"NDI: "+source,el:cv,audioNode:pr});
+  const ws=new WebSocket(ndiWs("/ndi-in"));ws.binaryType="arraybuffer";const st={ws,inp};NDI.ins.set(source,st);
+  ws.onopen=()=>ws.send(JSON.stringify({type:"start",source}));
+  ws.onmessage=e=>{if(typeof e.data==="string"){const m=JSON.parse(e.data);if(m.type==="error"){toast("NDI: "+m.message,6000);}return;}
+    const d=new DataView(e.data),kind=d.getUint8(0);
+    if(kind===1){const w=d.getInt32(1,true),h=d.getInt32(5,true);if(w<2||h<2||e.data.byteLength<9+w*h*4)return;if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}
+      cx.putImageData(new ImageData(new Uint8ClampedArray(e.data,9,w*h*4),w,h),0,0);}
+    else if(kind===2){const rate=d.getInt32(1,true),ch=d.getInt32(5,true),ns=d.getInt32(9,true);if(!ns||ch<1)return;const f=new Float32Array(e.data.slice(13,13+ns*ch*4));
+      let L=f.slice(0,ns),R=ch>1?f.slice(ns,ns*2):L;if(rate!==c.sampleRate&&rate>0){const r=rate/c.sampleRate,n2=Math.floor(ns/r),a=new Float32Array(n2),b2=new Float32Array(n2);for(let i=0;i<n2;i++){const p=i*r,j=p|0,t=p-j;a[i]=L[j]*(1-t)+(L[j+1]??L[j])*t;b2[i]=R[j]*(1-t)+(R[j+1]??R[j])*t;}L=a;R=b2;}
+      q.push({L,R,o:0,n:L.length});qn+=L.length;}};
+  ws.onclose=()=>{NDI.ins.delete(source);};
+  const old=inp.close;inp.ndiWs=ws;toast("NDI: “"+source+"” added as an input.",2600);return inp;
+}
+/* ---------- pre-service check ---------- */
+const PRE={res:[],running:false};
+async function preRun(){
+  if(PRE.running)return;PRE.running=true;ensureAudio();const out=[],add=(id,name,c,msg,fix)=>out.push({id,name,c,msg,fix});
+  const R="bad",Y="warn",G="ok";
+  // camera
+  {const cams=inputs.filter(i=>i.type==="camera");if(!cams.length)add("cam","Camera",Y,"No camera added yet.",["Add a camera",()=>$("#railAdd").click()]);
+    else{const dead=cams.filter(c=>c.stream&&c.stream.getVideoTracks().every(t=>t.readyState!=="live"));add("cam","Camera",dead.length?R:G,dead.length?dead.map(c=>c.name).join(", ")+" lost its picture.":cams.length+" camera"+(cams.length>1?"s":"")+" working.");}}
+  // sound
+  {await new Promise(r=>setTimeout(r,700));const sig=SND.strips.some(s=>s.db>-70)||SND.L>-70;const hasMic=strips.size>0;
+    add("snd","Sound",!hasMic?R:sig?G:Y,!hasMic?"No sound input found.":sig?"Sound is coming in.":"Sound inputs found but quiet: say something into the microphone.",["Open audio",()=>openDrawer("audio")]);
+    add("loud","Loudness",SND.lufs<=-69?Y:SND.lufs>-12?R:G,SND.lufs<=-69?"Not measured yet (no sound).":SND.lufs.toFixed(1)+" LUFS (aim for -14 to -16).");}
+  // helper
+  const sj=await (async()=>{try{const r=await fetch((typeof recH!=="undefined"&&recH.base||"")+"/sys?detail=0",{cache:"no-store"});return r.ok?await r.json():null;}catch{return null;}})();
+  add("hlp","Helper (streaming engine)",sj?G:R,sj?"Running.":"Not answering. Streaming and recording need it. Restart the app.");
+  // screens
+  {const n=screenList.length;add("scr","Screens",n>=2?G:Y,n>=2?n+" screens found.":n===1?"Only one screen: the projector and stage timer can't be on separate screens.":"Screens not read yet.",["Open outputs",()=>openDrawer("outputs")]);}
+  // stream key
+  {const ds=DESTS.filter(([k])=>$("#d"+k+"On")?.checked).map(([k,n])=>({n,d:destOf(k,n)}));const bad=ds.filter(x=>!x.d.ok);
+    add("key","Stream key",!ds.length?Y:bad.length?R:G,!ds.length?"No stream destination ticked.":bad.length?bad.map(x=>x.n).join(", ")+": address or key missing.":ds.map(x=>x.n).join(", ")+" ready.",["Stream settings",()=>$("#btnStreamSet").click()]);}
+  // upload speed
+  {let sp=null;try{sp=await (await fetch((typeof recH!=="undefined"&&recH.base||"")+"/upspeed",{cache:"no-store"})).json();}catch{}
+    const need=((streamKbps?streamKbps():6000)+160)/1000*1.5;
+    add("up","Upload speed",!sp||!sp.ok?Y:sp.mbps<need?R:sp.mbps<need*1.5?Y:G,!sp||!sp.ok?"Could not measure (is the internet connected?).":`${sp.mbps} Mbps up${sp.ping?" · ping "+sp.ping+" ms":""}. The stream needs about ${need.toFixed(1)} Mbps.`);}
+  // disk
+  {const d=sj&&sj.disk;if(!d)add("dsk","Disk space",Y,"Not known.");else{const kb=(streamKbps?streamKbps():6000)+160,left=d.free*8/1000/kb;add("dsk","Disk space",left<1800?R:left<7200?Y:G,`${gb(d.free)} free: about ${hm(left)} of recording.`);}}
+  // bible / listening engine
+  {const full=Bible.loaded();add("bib","Bible and listening",!full?Y:G,!full?"Only sample verses: download the full Bible to detect any verse.":"Bible ready"+(listen.on?" and listening.":". Press Start listening when the service starts."),["Open Bible",()=>openDrawer("bible")]);}
+  PRE.res=out;PRE.running=false;PRE.at=new Date();preRender();return out;
+}
+function preRender(){
+  const L=$("#preList");L.innerHTML="";
+  for(const r of PRE.res){const el=document.createElement("div");el.className="prer "+r.c;
+    el.innerHTML='<i class="dot"></i><b></b><span></span>';el.querySelector("b").textContent=r.name;el.querySelector("span").textContent=r.msg;
+    if(r.fix&&r.c!=="ok"){const b=document.createElement("button");b.className="btn sm";b.textContent="Fix it: "+r.fix[0];b.onclick=()=>{$("#dlgPre").close();r.fix[1]();};el.append(b);}L.append(el);}
+  const bad=PRE.res.filter(r=>r.c==="bad").length,warn=PRE.res.filter(r=>r.c==="warn").length;
+  const h=$("#preHead");h.className="prehead "+(bad?"bad":warn?"warn":"ok");h.textContent=!PRE.res.length?"Checking…":bad?bad+" problem"+(bad>1?"s":"")+" to fix before going live":warn?"Nearly ready: "+warn+" thing"+(warn>1?"s":"")+" to look at":"All good. Ready to go live.";
+  $("#preLive").className="btn "+(bad?"red":"primary");
+}
+function preOpen(){const d=$("#dlgPre");if(!d.open)d.showModal();$("#preHead").textContent="Checking…";$("#preHead").className="prehead";$("#preList").innerHTML="";preRun();}
+$("#btnPre").onclick=preOpen;$("#preAgain").onclick=()=>{$("#preHead").textContent="Checking…";preRun();};
+$("#preClose").onclick=()=>$("#dlgPre").close();
+$("#preLive").onclick=()=>{$("#dlgPre").close();$("#btnLive").click();};
+$("#preSave").onclick=()=>{const t=["TRMWO pre-service check · "+new Date().toLocaleString(),"",...PRE.res.map(r=>(r.c==="ok"?"OK    ":r.c==="warn"?"CHECK ":"FIX   ")+r.name+": "+r.msg)].join("\n");saveBlob(new Blob([t],{type:"text/plain"}),"pre-service-check "+stamp()+".txt");};
+/* log report: recent errors, stream drops and helper restarts in one small file */
+async function saveLogReport(){let h=null;for(const base of [recH.base||"",helperHttp()]){try{const r=await fetch(base+"/diag",{cache:"no-store"});if(r.ok){h=await r.json();break;}}catch{}}
+  const t=["TRMWO log report · "+new Date().toLocaleString(),"App "+(h&&h.version||"?")+" · "+(h?h.platform:"helper not reachable")+" · "+navigator.userAgent,"","== App events (newest last) ==",...LOGB,"","== Problems the helper noted ==",...((h&&h.issues&&JSON.stringify(h.issues,null,1).split("\n"))||["(none or helper not reachable)"]),"","== Helper log (last lines) ==",...((h&&h.log)||[])].join("\n");
+  saveBlob(new Blob([t],{type:"text/plain"}),"trmwo-log-report "+stamp()+".txt");toast("Log report saved.",2200);}
+$("#btnLogRep").onclick=saveLogReport;
 /* ---------- recording & snapshot ---------- */
 let _pgmStream=null;const programStream=()=>_pgmStream||(_pgmStream=pgm.captureStream(+$("#streamFps").value||30));
 const rec={mr:null,chunks:[],start:0,writer:null,bytes:0};
@@ -8539,7 +8928,7 @@ $("#keyImport").onclick=()=>$("#keyFile").click();
 $("#keyFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;try{const j=JSON.parse(await f.text()),k=j.keys||j;if(typeof k!=="object")throw new Error("not a keys file");
   const ok={};for(const [id,v] of Object.entries(k))if(KEY_ACTIONS.some(a=>a[0]===id)&&Array.isArray(v))ok[id]=v.filter(x=>typeof x==="string").slice(0,2);KEYMAP=ok;keySave();toast("Keys imported.",2500);}catch(err){toast("Import failed: "+err.message,4000);}};
 keyBuild();
-window.TRMWO_DEBUG={get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
+window.TRMWO_DEBUG={get programId(){return programId;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
 
 
 /* ---------- templates ---------- */
@@ -8569,7 +8958,7 @@ async function inputsSnapshot(){
   const out=[],skipped=[];const idx=new Map(inputs.map((i,k)=>[i.id,k]));
   for(const i of inputs){let r=null;const base={name:i.name,type:i.type,orient:i.orient||"normal"};
     try{switch(i.type){
-      case "pattern":case "scripture":case "black":r={...base,fixed:true};break;
+      case "pattern":case "scripture":case "black":case "status":r={...base,fixed:true};break;
       case "color":r={...base,color:i.color};break;
       case "title":r={...base,tt:JSON.parse(JSON.stringify(i.tt||{}))};break;
       case "camera":r={...base,deviceId:i.deviceId||"",label:i.stream?.getVideoTracks()[0]?.label||i.name};break;
@@ -8596,7 +8985,7 @@ async function inputsRestore(list){
   const fileUrl=async f=>{const b=await idb.get(f.key);if(!b)throw new Error("file missing");return URL.createObjectURL(b instanceof Blob?b:new Blob([b],{type:f.type||""}));};
   for(const r of list){let inp=null;
     try{switch(r.type){
-      case "pattern":case "scripture":case "black":inp=addInput({type:r.type,name:BUILTINS[r.type]||r.name,fixed:true});break;
+      case "pattern":case "scripture":case "black":case "status":inp=addInput({type:r.type,name:BUILTINS[r.type]||r.name,fixed:true});break;
       case "color":inp=addInput({type:"color",name:r.name,color:r.color});break;
       case "title":inp=addTitle(r.tt||{});inp.name=r.name;break;
       case "multi":inp=addInput({type:"multi",name:r.name});inp.mv=r.mv;inp._slotIdx=true;break;

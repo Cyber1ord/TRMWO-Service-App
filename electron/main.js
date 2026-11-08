@@ -39,8 +39,10 @@ function openWindow(url) {
       w.webContents.executeJavaScript("window.TRMWO_DEBUG&&TRMWO_DEBUG.showCredits&&TRMWO_DEBUG.showCredits()").catch(() => {});
       setTimeout(() => { if (!w.isDestroyed()) w.close(); }, 3200); return;
     }
-    if (!quitting && H && H.busy()) {   // a stream or recording is running: keep it going, hide the window
-      e.preventDefault(); win.hide(); trayUp(); tray && tray.displayBalloon && tray.displayBalloon({ title: "TRMWO is still streaming", content: "The stream or recording keeps going. Open TRMWO from the tray icon." });
+    if (!quitting && H && H.busy()) {   // a stream or recording is running: ask, never quit silently and never hide
+      const r = require("electron").dialog.showMessageBoxSync(win, { type: "warning", buttons: ["Quit anyway", "Keep running"], defaultId: 1, cancelId: 1, title: "TRMWO Service App", message: "A stream is live. Quit anyway?", detail: "Quitting ends the stream and saves any recording." });
+      if (r !== 0) { e.preventDefault(); return; }
+      quitting = true;
     }
   });
   win.on("closed", () => { win = null; afterClose(); });
@@ -48,7 +50,6 @@ function openWindow(url) {
 function afterClose() {
   const H = global.TRMWO_HELPER;
   if (quitting) return;
-  if (H && (H.busy() || H.background)) { trayUp(); return; }
   quitting = true; try { H && H.endRun("the app window was closed"); } catch {} app.quit();
 }
 function trayUp() {
@@ -111,7 +112,7 @@ async function pickSource() {
 global.TRMWO_ELECTRON = {
   openWindow,
   closeWindow: () => { if (win && !win.isDestroyed()) { quitting = false; const w = win; win = null; w.destroy(); trayUp(); } },
-  quit: () => { quitting = true; app.quit(); },
+  quit: () => { quitting = true; try { global.TRMWO_KILL && global.TRMWO_KILL(); } catch {} app.quit(); setTimeout(() => app.exit(0), 6000); },
   winAction: act => { if (!win || win.isDestroyed()) return false; if (act === "min") win.minimize(); else if (act === "max") { if (win.isFullScreen()) win.setFullScreen(false); else if (win.isMaximized()) win.unmaximize(); else win.maximize(); } return true; },
   getLogin: () => { try { return app.getLoginItemSettings({ args: ["--background"] }).openAtLogin; } catch { return false; } },
   setLogin: on => { try { app.setLoginItemSettings({ openAtLogin: !!on, args: ["--background"] }); } catch {} },

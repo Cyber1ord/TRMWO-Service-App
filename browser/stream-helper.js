@@ -22,7 +22,14 @@ const APP_VERSION = (() => { try { return require("fs").readFileSync(require("pa
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
-const { spawn, execFile } = require("child_process");
+const _cp = require("child_process");
+const KIDS = new Set();   // every program the helper starts (ffmpeg, whisper, the speech window...) so none is left behind
+const spawn = (...a) => { const c = _cp.spawn(...a); KIDS.add(c); c.once("exit", () => KIDS.delete(c)); return c; };
+const execFile = _cp.execFile;
+function killKids() { for (const c of KIDS) { try { c.kill("SIGKILL"); } catch {} } KIDS.clear(); }
+process.on("exit", killKids);
+global.TRMWO_KILL = killKids;
+for (const sg of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(sg, () => { killKids(); process.exit(0); });
 
 const PORT = +(process.env.PORT || 8090);
 const HOST = process.env.HOST || "127.0.0.1";   // only this computer can connect
@@ -355,10 +362,9 @@ const server = http.createServer((req, res) => {
       done(200, { ok: true }); log("Closing (the operator pressed Close)"); endRun("closed with the app's Close button");
       const wait = Math.max(0, Math.min(5000, +qs.get("wait") || 0));   // time for the closing screen (credits) before the window goes
       setTimeout(() => { try { if (session && !session.ended) stopSession(session); } catch {} for (const r of activeRecs) { try { stopRecording(r); } catch {} }
-        setTimeout(() => { if (ELECTRON) { if (BACKGROUND || startWithComputer()) { ELECTRON.closeWindow(); thisRun.state = "running"; saveRun(); log("The window is closed; the app keeps running in the background (system tray)"); } else ELECTRON.quit(); return; }
+        setTimeout(() => { if (ELECTRON) { ELECTRON.quit(); return; }
           if (appBrowser && !browserGone) { try { appBrowser.kill(); } catch {} }
-          if (BACKGROUND || startWithComputer()) { log("The window is closed; the helper keeps running in the background (it starts with the computer)"); thisRun.state = "running"; saveRun(); return; }
-          setTimeout(() => process.exit(0), 400); }, activeRecs.size || session ? 4000 : 200); }, 100 + wait);
+          killKids(); setTimeout(() => process.exit(0), 400); }, activeRecs.size || session ? 4000 : 200); }, 100 + wait);
       return;
     }
     if (ELECTRON) return done(200, { ok: ELECTRON.winAction(act) });
@@ -384,6 +390,11 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify({ ok }));
   }
   if (p === "/net") { netTotals().then(t => { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" }); res.end(JSON.stringify({ ...t, at: Date.now() })); }); return; }
+  if (p === "/ndi/status") { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" }); return res.end(JSON.stringify(ndiStatus())); }
+  if (p === "/ndi/sources") { ndiFind().then(r => { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" }); res.end(JSON.stringify(r)); }); return; }
+  if (p === "/diag") { let tail = ""; try { const st = fs.statSync(logFile), fd = fs.openSync(logFile, "r"), n = Math.min(st.size, 60000), b = Buffer.alloc(n); fs.readSync(fd, b, 0, n, st.size - n); fs.closeSync(fd); tail = b.toString("utf8"); } catch {}
+    res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ version: APP_VERSION, platform: process.platform + " " + os.release(), node: process.version, issues: issueReport(), log: tail.split(/\r?\n/).slice(-300) })); }
+  if (p === "/upspeed") { speedTest().then(r => { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" }); res.end(JSON.stringify(r)); }); return; }
   if (p === "/health") { res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ ok: true, app: "trmwo", root: ROOT, version: APP_VERSION, activated: ACTIVATED, machine: MACHINE_ID, ips: lanIps().map(x => x.address || x).slice(0, 3), speech: fs.existsSync(path.join(ROOT, "speech", "model-en.tar.gz")), ffmpeg: FFMPEG, live: !!session, desktop: DESKTOP, aliveAgo: lastAlive ? Date.now() - lastAlive : null, hw: hwEncoder === undefined ? "checking" : hwEncoder ? HW_NAMES[hwEncoder] : "", issues: issueReport(), watch: !!(cdp && cdp.ok), background: BACKGROUND, autostart: startWithComputer(), lgpl: LGPL, licenceEnds: LIC_INFO.expires, whisper: !!WHISPER_BIN })); }
   // lyrics search for the Lyrics panel (LRCLIB, a free online lyrics library); done here so the browser isn't blocked
   // the operator's own lyrics search address: JSON answers become results; a web page is opened for copying instead
@@ -1157,9 +1168,166 @@ function trustedOrigin(req) {
   try { const u = new URL(o); return (u.hostname === "localhost" || u.hostname === "127.0.0.1") && String(u.port || 80) === String(PORT); } catch { return false; }
 }
 
+/* ---------------- NDI (desktop apps; needs NDI Tools installed on this computer) ----------------
+   The NDI runtime that NDI Tools installs is loaded when asked for. If it is not there, everything here simply says so.
+   TRMWO_NDI_FAKE=1 swaps in a pretend NDI network so the app side can be tried without NDI Tools. */
+const NDI = { tried: false, ok: false, why: "", lib: null, koffi: null, fake: !!process.env.TRMWO_NDI_FAKE, fn: {}, T: {}, finder: null };
+function ndiLibPath() {
+  const env = process.env;
+  if (process.platform === "win32") {
+    for (const k of ["NDI_RUNTIME_DIR_V6", "NDI_RUNTIME_DIR_V5", "NDI_RUNTIME_DIR_V4"]) if (env[k]) { const f = path.join(env[k], "Processing.NDI.Lib.x64.dll"); if (fs.existsSync(f)) return f; }
+    return "Processing.NDI.Lib.x64.dll";
+  }
+  const c = [];
+  for (const k of ["NDI_RUNTIME_DIR_V6", "NDI_RUNTIME_DIR_V5", "NDI_RUNTIME_DIR_V4"]) if (env[k]) c.push(path.join(env[k], "libndi.dylib"));
+  c.push("/usr/local/lib/libndi.dylib", "/Library/NDI SDK for Apple/lib/macOS/libndi.dylib", "libndi.dylib");
+  return c.find(f => !f.includes("/") || fs.existsSync(f));
+}
+function ndiLoad() {
+  if (NDI.tried) return NDI.ok; NDI.tried = true;
+  if (NDI.fake) { NDI.ok = true; return true; }
+  try {
+    const koffi = require("koffi"); NDI.koffi = koffi;
+    const lib = koffi.load(ndiLibPath()); NDI.lib = lib;
+    const T = NDI.T;
+    T.Source = koffi.struct("NDIlib_source_t", { p_ndi_name: "const char *", p_url_address: "const char *" });
+    T.FindCreate = koffi.struct("NDIlib_find_create_t", { show_local_sources: "bool", p_groups: "const char *", p_extra_ips: "const char *" });
+    T.RecvCreate = koffi.struct("NDIlib_recv_create_v3_t", { source_to_connect_to: T.Source, color_format: "int", bandwidth: "int", allow_video_fields: "bool", p_ndi_recv_name: "const char *" });
+    T.SendCreate = koffi.struct("NDIlib_send_create_t", { p_ndi_name: "const char *", p_groups: "const char *", clock_video: "bool", clock_audio: "bool" });
+    T.Video = koffi.struct("NDIlib_video_frame_v2_t", { xres: "int", yres: "int", FourCC: "uint32", frame_rate_N: "int", frame_rate_D: "int", picture_aspect_ratio: "float", frame_format_type: "int", timecode: "int64", p_data: "void *", line_stride_in_bytes: "int", p_metadata: "const char *", timestamp: "int64" });
+    T.Audio = koffi.struct("NDIlib_audio_frame_v3_t", { sample_rate: "int", no_channels: "int", no_samples: "int", timecode: "int64", FourCC: "uint32", p_data: "void *", channel_stride_in_bytes: "int", p_metadata: "const char *", timestamp: "int64" });
+    const f = NDI.fn;
+    f.init = lib.func("bool NDIlib_initialize()");
+    f.findCreate = lib.func("void *NDIlib_find_create_v2(const NDIlib_find_create_t *s)");
+    f.findWait = lib.func("bool NDIlib_find_wait_for_sources(void *i, uint32_t ms)");
+    f.findGet = lib.func("void *NDIlib_find_get_current_sources(void *i, _Out_ uint32_t *n)");
+    f.recvCreate = lib.func("void *NDIlib_recv_create_v3(const NDIlib_recv_create_v3_t *s)");
+    f.recvDestroy = lib.func("void NDIlib_recv_destroy(void *i)");
+    f.recvCapture = lib.func("int NDIlib_recv_capture_v3(void *i, _Inout_ NDIlib_video_frame_v2_t *v, _Inout_ NDIlib_audio_frame_v3_t *a, void *m, uint32_t ms)");
+    f.freeVideo = lib.func("void NDIlib_recv_free_video_v2(void *i, const NDIlib_video_frame_v2_t *v)");
+    f.freeAudio = lib.func("void NDIlib_recv_free_audio_v3(void *i, const NDIlib_audio_frame_v3_t *a)");
+    f.sendCreate = lib.func("void *NDIlib_send_create(const NDIlib_send_create_t *s)");
+    f.sendDestroy = lib.func("void NDIlib_send_destroy(void *i)");
+    f.sendVideo = lib.func("void NDIlib_send_send_video_v2(void *i, const NDIlib_video_frame_v2_t *v)");
+    f.sendAudio = lib.func("void NDIlib_send_send_audio_v3(void *i, const NDIlib_audio_frame_v3_t *a)");
+    if (!f.init()) throw new Error("This computer's processor is not supported by NDI");
+    NDI.ok = true;
+  } catch (e) {
+    NDI.ok = false;
+    NDI.why = /koffi/.test(e.message) && /Cannot find module/.test(e.message) ? "The NDI add-on is not part of this copy of the app." : /Processing\.NDI|libndi|dlopen|load/i.test(e.message) ? "NDI Tools is not installed on this computer. Install it (free, from ndi.video/tools), then restart the app." : e.message;
+    log("NDI not available: " + e.message);
+  }
+  return NDI.ok;
+}
+function ndiStatus() { ndiLoad(); return { ok: NDI.ok, why: NDI.why, fake: NDI.fake, desktop: !!DESKTOP }; }
+const FAKE_SOURCES = ["STUDIO-PC (Camera 1)", "STUDIO-PC (Slides)", "IPHONE (Back Camera)"];
+async function ndiFind() {
+  if (!ndiLoad()) return { ok: false, why: NDI.why, sources: [] };
+  if (NDI.fake) return { ok: true, sources: FAKE_SOURCES.map(n => ({ name: n, url: "" })) };
+  try {
+    if (!NDI.finder) NDI.finder = NDI.fn.findCreate({ show_local_sources: true, p_groups: null, p_extra_ips: null });
+    await new Promise(r => NDI.fn.findWait.async(NDI.finder, 1500, () => r()));
+    const n = [0], p = NDI.fn.findGet(NDI.finder, n);
+    const list = n[0] ? NDI.koffi.decode(p, NDI.koffi.array(NDI.T.Source, n[0])) : [];
+    return { ok: true, sources: list.map(s => ({ name: s.p_ndi_name, url: s.p_url_address || "" })) };
+  } catch (e) { return { ok: false, why: e.message, sources: [] }; }
+}
+// sending: the app pushes picture (RGBA) and sound (planar float) over a WebSocket; each message starts with 1 byte: 1 = picture, 2 = sound
+function ndiOutConn(ws, name) {
+  let send = null, cfg = { w: 1280, h: 720, fps: 30, rate: 48000, ch: 2 }, frames = 0, last = 0;
+  ws.onMessage = (data, isText) => {
+    if (isText) {
+      let m; try { m = JSON.parse(data.toString("utf8")); } catch { return; }
+      if (m.type !== "start") return;
+      cfg = { ...cfg, w: Math.min(3840, +m.w || 1280), h: Math.min(2160, +m.h || 720), fps: Math.min(60, +m.fps || 30), rate: +m.rate || 48000, ch: Math.max(1, Math.min(8, +m.ch || 2)) };
+      const nm = String(m.name || "TRMWO Program").replace(/[^\w .\-()]/g, "").slice(0, 60) || "TRMWO Program";
+      if (!ndiLoad()) { ws.json({ type: "error", message: NDI.why }); return; }
+      try {
+        if (!NDI.fake) send = NDI.fn.sendCreate({ p_ndi_name: nm, p_groups: null, clock_video: false, clock_audio: false });
+        else send = { fake: true };
+        ws.json({ type: "ready", name: nm }); log("NDI output \"" + nm + "\" started"); cfg.name = nm;
+      } catch (e) { ws.json({ type: "error", message: e.message }); }
+      return;
+    }
+    if (!send || !data.length) return;
+    const kind = data[0], body = data.subarray(1);
+    try {
+      if (kind === 1 && body.length >= cfg.w * cfg.h * 4) {
+        frames++; last = Date.now();
+        if (send.fake) { if (frames % 60 === 1) ws.json({ type: "stats", frames }); return; }
+        NDI.fn.sendVideo(send, { xres: cfg.w, yres: cfg.h, FourCC: 0x41424752, frame_rate_N: cfg.fps * 1000, frame_rate_D: 1000, picture_aspect_ratio: cfg.w / cfg.h, frame_format_type: 1, timecode: 0x7fffffffffffffffn, p_data: body, line_stride_in_bytes: cfg.w * 4, p_metadata: null, timestamp: 0 });
+        if (frames % 60 === 1) ws.json({ type: "stats", frames });
+      } else if (kind === 2 && !send.fake) {
+        const ns = Math.floor(body.length / 4 / cfg.ch); if (!ns) return;
+        NDI.fn.sendAudio(send, { sample_rate: cfg.rate, no_channels: cfg.ch, no_samples: ns, timecode: 0x7fffffffffffffffn, FourCC: 0x70544c46, p_data: body, channel_stride_in_bytes: ns * 4, p_metadata: null, timestamp: 0 });
+      }
+    } catch (e) { log("NDI output problem: " + e.message); }
+  };
+  ws.onClose = () => { if (send && !send.fake) { try { NDI.fn.sendDestroy(send); } catch {} } if (cfg.name) log("NDI output \"" + cfg.name + "\" stopped"); send = null; };
+}
+// receiving: the helper pushes picture (RGBA) and sound (planar float) to the app. Message: 1 byte kind, then
+//   picture: int32 width, int32 height, pixels;  sound: int32 rate, int32 channels, int32 samples, planar floats
+function ndiInConn(ws) {
+  let recv = null, stop = false, fakeT = null;
+  const cleanup = () => { stop = true; clearInterval(fakeT); if (recv && !recv.fake) { const r = recv; recv = null; try { NDI.fn.recvDestroy(r); } catch {} } recv = null; };
+  ws.onClose = cleanup;
+  ws.onMessage = (data, isText) => {
+    if (!isText) return; let m; try { m = JSON.parse(data.toString("utf8")); } catch { return; }
+    if (m.type !== "start") return;
+    if (!ndiLoad()) { ws.json({ type: "error", message: NDI.why }); return; }
+    const name = String(m.source || "");
+    if (NDI.fake) {   // a moving test picture and a quiet tone
+      recv = { fake: true }; let n = 0; const W = 640, H = 360;
+      ws.json({ type: "ready", source: name });
+      fakeT = setInterval(() => {
+        if (ws.s.writableLength > 8e6) return; n++;
+        const b = Buffer.alloc(9 + W * H * 4); b[0] = 1; b.writeInt32LE(W, 1); b.writeInt32LE(H, 5);
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const o = 9 + (y * W + x) * 4; b[o] = (x + n * 6) & 255; b[o + 1] = y & 255; b[o + 2] = 120; b[o + 3] = 255; }
+        ws.send(b, 0x2);
+        const ns = 1600, a = Buffer.alloc(13 + ns * 8); a[0] = 2; a.writeInt32LE(48000, 1); a.writeInt32LE(2, 5); a.writeInt32LE(ns, 9);
+        for (let c = 0; c < 2; c++) for (let i = 0; i < ns; i++) a.writeFloatLE(.1 * Math.sin((n * ns + i) * 2 * Math.PI * 440 / 48000), 13 + (c * ns + i) * 4);
+        ws.send(a, 0x2);
+      }, 33); return;
+    }
+    try {
+      const T = NDI.T, f = NDI.fn;
+      recv = f.recvCreate({ source_to_connect_to: { p_ndi_name: name, p_url_address: null }, color_format: 2, bandwidth: 100, allow_video_fields: false, p_ndi_recv_name: "TRMWO Service App" });
+      if (!recv) throw new Error("Could not connect to that NDI source");
+      ws.json({ type: "ready", source: name }); log("NDI input \"" + name + "\" connected");
+      const v = {}, a = {}; const koffi = NDI.koffi;
+      const loop = () => {
+        if (stop || !recv) return;
+        f.recvCapture.async(recv, v, a, null, 100, (err, type) => {
+          if (stop || !recv) return;
+          try {
+            if (!err && type === 1 && v.p_data) {
+              const w = v.xres, h = v.yres, stride = v.line_stride_in_bytes, view = Buffer.from(koffi.view(v.p_data, stride * h));
+              if (ws.s.writableLength < 12e6) {
+                const b = Buffer.alloc(9 + w * h * 4); b[0] = 1; b.writeInt32LE(w, 1); b.writeInt32LE(h, 5);
+                if (stride === w * 4) view.copy(b, 9, 0, w * h * 4); else for (let y = 0; y < h; y++) view.copy(b, 9 + y * w * 4, y * stride, y * stride + w * 4);
+                ws.send(b, 0x2);
+              }
+              f.freeVideo(recv, v);
+            } else if (!err && type === 2 && a.p_data) {
+              const ns = a.no_samples, ch = Math.min(a.no_channels, 8), cs = a.channel_stride_in_bytes, view = Buffer.from(koffi.view(a.p_data, cs * ch));
+              const b = Buffer.alloc(13 + ns * ch * 4); b[0] = 2; b.writeInt32LE(a.sample_rate, 1); b.writeInt32LE(ch, 5); b.writeInt32LE(ns, 9);
+              for (let c = 0; c < ch; c++) view.copy(b, 13 + c * ns * 4, c * cs, c * cs + ns * 4);
+              ws.send(b, 0x2); f.freeAudio(recv, a);
+            }
+          } catch (e) { log("NDI input problem: " + e.message); }
+          setImmediate(loop);
+        });
+      };
+      loop();
+    } catch (e) { ws.json({ type: "error", message: e.message }); }
+  };
+}
+
 server.on("upgrade", (req, socket) => {
   if (!trustedOrigin(req)) { log("Refused a connection from " + req.headers.origin); socket.destroy(); return; }
   const u = new URL(req.url, "http://x");
+  if (u.pathname === "/ndi-out") { acceptWs(req, socket, ws => ndiOutConn(ws, u.searchParams.get("name"))); return; }
+  if (u.pathname === "/ndi-in") { acceptWs(req, socket, ws => ndiInConn(ws)); return; }
   if (u.pathname === "/ctl") {
     acceptWs(req, socket, ws => {
       if (hostWs && !hostWs.closed) { try { hostWs.json({ type: "replaced" }); hostWs.s.end(); } catch {} }
@@ -1220,6 +1388,21 @@ let logFile = null;
 if (DESKTOP) {
   try { fs.mkdirSync(DATA_DIR, { recursive: true }); logFile = path.join(DATA_DIR, "helper.log");
     if (fs.existsSync(logFile) && fs.statSync(logFile).size > 1e6) fs.renameSync(logFile, logFile + ".old"); } catch { logFile = null; }
+}
+
+// quick upload + ping test against Cloudflare's public speed endpoint (used by the pre-service check)
+function speedTest() {
+  return new Promise(done => {
+    const t0 = Date.now(), N = 3e6, body = Buffer.alloc(N, 1); let ping = null, fin = false;
+    const end = r => { if (!fin) { fin = true; done(r); } };
+    const pr = https.request({ host: "speed.cloudflare.com", path: "/__down?bytes=0", method: "GET", timeout: 5000 }, rs => { rs.resume(); rs.on("end", () => { ping = Date.now() - t0; }); });
+    pr.on("error", () => {}); pr.on("timeout", () => pr.destroy()); pr.end();
+    setTimeout(() => {
+      const t1 = Date.now();
+      const rq = https.request({ host: "speed.cloudflare.com", path: "/__up", method: "POST", timeout: 9000, headers: { "content-type": "application/octet-stream", "content-length": N } }, rs => { rs.resume(); rs.on("end", () => end({ ok: true, mbps: +(N * 8 / 1e6 / ((Date.now() - t1) / 1000)).toFixed(1), ping })); });
+      rq.on("error", () => end({ ok: false, ping })); rq.on("timeout", () => { rq.destroy(); end({ ok: false, ping }); }); rq.end(body);
+    }, 600);
+  });
 }
 function log(m) {
   const line = new Date().toLocaleString() + "  " + m;
@@ -1574,7 +1757,7 @@ function issueReport() {
 // Quit when the app page has stopped checking in (its window was closed) and nothing is streaming.
 // The page checks in every 5 s from a background worker, so a minimised window still counts as open.
 // On a Mac the browser keeps running after its last window closes, so our private browser is closed too.
-let appBrowser = null;
+let appBrowser = null, goneSince = 0;
 function watchForExit() {
   if (ELECTRON) return;
   setInterval(() => {
@@ -1584,7 +1767,8 @@ function watchForExit() {
     if (cdp && cdp.ok && cdp.pages.size) quit.said = false;
     if (cdp && cdp.ok) {
       // the browser tells us exactly whether the app window is open
-      if (cdp.seen && cdp.pages.size === 0) { if (!busy) quit("the app window was closed"); return; }
+      if (cdp.seen && cdp.pages.size === 0) { if (!busy) { goneSince = goneSince || t; if (t - goneSince > 30000) quit("the app window was closed"); } return; }
+      goneSince = 0;
       if (cdp.pages.size && silent > 90000 && t - lastRecover > 120000) {
         log(`The app page has not answered for ${Math.round(silent / 1000)} s; reloading it`); noteIssue("frozen", "the page stopped responding for " + Math.round(silent / 1000) + " seconds");
         for (const id of cdp.pages.keys()) cdpReload(cdp, id);

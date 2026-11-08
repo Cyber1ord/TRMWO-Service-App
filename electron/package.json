@@ -1,13 +1,14 @@
 {
   "name": "trmwo-service-app",
   "productName": "TRMWO Service App",
-  "version": "1.27.3",
+  "version": "1.27.4",
   "description": "Live production, scripture, lyrics and streaming for church services",
   "author": "Adeyemo Raphael <rooda43@gmail.com>",
   "main": "main.js",
   "private": true,
   "dependencies": {
-    "electron-updater": "^6.3.9"
+    "electron-updater": "^6.3.9",
+    "koffi": "^2.9.2"
   },
   "devDependencies": {
     "electron": "^33.2.0",

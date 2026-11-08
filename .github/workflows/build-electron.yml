@@ -6,15 +6,15 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version number, e.g. 1.27.3"
+        description: "Version number, e.g. 1.27.4"
         required: true
-        default: "1.27.3"
+        default: "1.27.4"
       upload_to:
-        description: "Add the downloads to this release (e.g. v1.27.3); leave empty to keep them as run artifacts"
+        description: "Add the downloads to this release (e.g. v1.27.4); leave empty to keep them as run artifacts"
         required: false
         default: ""
       only:
-        description: "Build only these (comma-separated: windows, mac-intel); empty = both"
+        description: "Build only these (comma-separated: windows, mac-intel, mac-silicon); empty = all"
         required: false
         default: "windows"
   workflow_call:
@@ -42,6 +42,7 @@ jobs:
         include:
           - { os: windows-latest, arch: x64, name: windows }
           - { os: macos-latest, arch: x64, name: mac-intel }
+          - { os: macos-latest, arch: arm64, name: mac-silicon }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     name: desktop (${{ matrix.name }})
