@@ -289,11 +289,11 @@ html[data-theme="light"] .trline .tt{color:var(--fg)}html[data-theme="light"] .t
 .app>.col:last-child>.panel:last-child .line{flex-wrap:wrap;row-gap:4px;column-gap:12px}
 /* v1.27.3: the jump-to-verse box and the old transcript box are gone (their buttons stay) */
 
-.apwrap{position:relative;display:inline-flex;align-items:center;gap:3px}.aptog{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
-.aptog .sw{width:26px;height:14px;border-radius:8px;background:#3a4252;position:relative;display:inline-block;transition:.15s}.aptog .sw:after{content:"";position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;background:#fff;transition:.15s}
-.aptog[aria-checked=true]{border-color:#2fbf71;color:#7ef0ad}.aptog[aria-checked=true] .sw{background:#2fbf71}.aptog[aria-checked=true] .sw:after{left:14px}
+#livePill:not(.live):not(.warn){display:none!important}.top .mvol{display:none!important}
+.apwrap{position:relative;display:inline-flex;align-items:center;gap:3px}.aptog{display:inline-flex;align-items:center;cursor:pointer;padding:3px 8px!important}.aptog svg{width:20px;height:20px;fill:#7d8798;transition:.15s}
+.aptog[aria-checked=true]{border-color:#2fbf71;background:#12351f}.aptog[aria-checked=true] svg{fill:#2fe07f;filter:drop-shadow(0 0 4px #2fbf71aa)}
 .apsec{width:44px!important;height:24px!important;padding:0 2px!important}.apu{display:none}.apwrap .pill{padding:3px 7px}
-.appop{position:absolute;top:100%;left:0;margin-top:6px;z-index:60;min-width:220px;max-height:300px;overflow:auto;background:var(--panel,#14181f);border:1px solid var(--line-2);border-radius:10px;padding:8px;box-shadow:0 10px 30px #0008;display:flex;flex-direction:column;gap:4px}.appop[hidden]{display:none}
+.appop{position:fixed;z-index:9500;min-width:220px;max-height:300px;overflow:auto;background:var(--panel,#14181f);border:1px solid var(--line-2);border-radius:10px;padding:8px;box-shadow:0 10px 30px #0008;display:flex;flex-direction:column;gap:4px}.appop[hidden]{display:none}
 .appop label{display:flex;gap:6px;align-items:center;font-size:12.5px}
 .mixlist:not(.adv) .fxb{display:none!important}
 .sfrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0 10px}.muteall{font:700 15px Inter,system-ui;letter-spacing:.04em;padding:10px 20px;border-radius:10px;border:2px solid #b3261e;background:#3a1210;color:#ffb4ab;cursor:pointer}.muteall.on,.muteall[aria-pressed=true]{background:#b3261e;color:#fff}
@@ -681,7 +681,7 @@ svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 @media (max-width:1640px){.top .olbl{display:none}#streamSrc{max-width:118px!important}#topbar .vu{max-width:118px}#topbar .mvol input{width:56px}.netpill{gap:5px!important}}
 @media (max-width:1560px){#topbar .clock{display:none}}@media (max-width:1400px){#topbar{gap:6px}.top #perfPill{padding:5px 6px}.top .btn{padding-left:9px;padding-right:9px}}
 @media (max-width:1300px){#bibleStatus{display:none}}@media (max-width:1120px){#sysPill,#diskPill{display:none}}@media (max-width:1240px){#topbar .vu{display:none}.top #perfPill{display:none}}
-.netpill{display:inline-flex;gap:8px;font-variant-numeric:tabular-nums;text-transform:none;white-space:nowrap}.netpill b{font-weight:600}.netpill .up{color:#8fd4ff}.netpill .dn{color:#9be7b0}
+.netpill{display:inline-flex!important;flex-direction:column;gap:0!important;line-height:1.15;padding:2px 9px!important;font-size:10.5px!important;min-width:86px;font-variant-numeric:tabular-nums;text-transform:none;white-space:nowrap}.netpill b{font-weight:600}.netpill .up{color:#8fd4ff}.netpill .dn{color:#9be7b0}
 .netpill.busy .up{color:var(--gold)}.netpill.slow{border-color:var(--pgm)}.netpill.slow .up{color:var(--pgm)}
 .batpill{display:inline-flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
 .bat{position:relative;width:20px;height:10px;border:1.5px solid currentColor;border-radius:2px;display:inline-block}.bat:after{content:"";position:absolute;right:-4px;top:2px;width:2px;height:4px;background:currentColor;border-radius:0 1px 1px 0}
@@ -953,7 +953,7 @@ dialog.addsel{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 40px)}
   <button class="btn" id="themeBtn" type="button" title="Theme: dark, light or automatic (follows the computer)"><span aria-hidden="true">🌙</span> <span class="hps">Dark</span></button>
   <button class="btn" id="pureBtn" type="button" aria-pressed="false"><span aria-hidden="true">🎚</span><span class="hps">Pure</span></button>
   <button class="pill rmpill" id="rmPill" type="button" data-open="remote" hidden title="Phones connected to the remote">📱 0</button>
-  <span class="pill" id="perfPill" title="How smoothly the app is running">-- fps</span><button type="button" class="pill syspill" id="sysPill" title="System monitor: processor, memory, encoders, disk">CPU --</button><button type="button" class="pill syspill" id="diskPill" title="Space left where recordings are saved">DISK --</button><span class="apwrap" id="apWrap"><button type="button" class="pill aptog" id="apTog" role="switch" aria-checked="false" title="Auto-pilot: switches the program through the inputs you tick, by itself. It runs until you turn it off."><i class="sw"></i> Auto-pilot</button><input class="inp apsec" id="apSec" type="number" min="5" max="600" value="20" title="Seconds on each input (5 or more)" aria-label="Auto-pilot seconds"><span class="apu">s</span><button type="button" class="pill" id="apPick" title="Choose which inputs auto-pilot steps through" aria-haspopup="true">▾</button><span class="appop" id="apPop" hidden></span></span><button type="button" class="pill netpill" id="netPill" aria-haspopup="dialog" title="Network monitor: this computer's internet upload ↑ and download ↓ right now. Click for details."><b class="up">↑ --</b><b class="dn">↓ --</b></button><span class="pill batpill" id="batPill" hidden title="Battery"><i class="bat"><i></i></i><span></span></span>
+  <span class="pill" id="perfPill" title="How smoothly the app is running">-- fps</span><button type="button" class="pill syspill" id="sysPill" title="System monitor: processor, memory, encoders, disk">CPU --</button><button type="button" class="pill syspill" id="diskPill" title="Space left where recordings are saved">DISK --</button><span class="apwrap" id="apWrap"><button type="button" class="pill aptog" id="apTog" role="switch" aria-checked="false" title="Auto-pilot: switches the program through the inputs you tick, by itself. Grey = off, green = on. It runs until you turn it off."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg></button><input class="inp apsec" id="apSec" type="number" min="5" max="600" value="20" title="Seconds on each input (5 or more)" aria-label="Auto-pilot seconds"><button type="button" class="pill" id="apPick" title="Choose which inputs auto-pilot steps through" aria-haspopup="true">▾</button></span><span class="appop" id="apPop" hidden></span><button type="button" class="pill netpill" id="netPill" aria-haspopup="dialog" title="Network monitor: this computer's internet upload ↑ and download ↓ right now. Click for details."><b class="up">Tx --</b><b class="dn">Rx --</b></button><span class="pill batpill" id="batPill" hidden title="Battery"><i class="bat"><i></i></i><span></span></span>
   <button class="btn" id="btnInstall" type="button" hidden title="Install TRMWO Service App on this computer, with its own icon">⤓ Install app</button>
   <span class="sdbtns" id="sdTop" aria-label="Start or stop each stream"></span><select class="inp" id="streamSrc" title="What the live stream viewers see. The screens in church keep showing the program." aria-label="Stream shows"><option value="program">Stream: program</option></select><button class="btn sm" id="btnStandby" hidden title="Show the standby picture to viewers instead of the program (press again to go back)">Standby</button>
   <button class="btn primary" id="btnLive" title="Start every ticked stream at once">Go live</button>
@@ -1683,7 +1683,7 @@ Finish what God started in you</textarea></div>
   <div class="pb">
     <div class="prehead" id="preHead">Checking…</div>
     <div class="prelist" id="preList"></div>
-    <div class="line" style="justify-content:space-between;flex-wrap:wrap"><span><button class="btn" id="preAgain" type="button">Run again</button> <button class="btn" id="preSave" type="button">Save report</button> <button class="btn" id="btnLogRep" type="button" title="Saves a small file of recent errors, stream drops and helper restarts to send for help">Save log report</button></span><span><button class="btn" id="preClose" type="button">Close</button> <button class="btn primary" id="preLive" type="button">Go live anyway</button></span></div>
+    <div class="line" style="justify-content:space-between;flex-wrap:wrap"><span><button class="btn" id="preAgain" type="button">Run again</button> <button class="btn" id="preSave" type="button">Save report</button> <button class="btn" id="btnLogRep" type="button" title="Saves a small file of recent errors, stream drops and helper restarts to send for help">Save log report</button></span><span><button class="btn" id="preClose" type="button">Close</button> <button class="btn primary" id="preLive" type="button">Go live</button></span></div>
   </div>
 </dialog>
 <style>.prehead{font:700 17px Inter,system-ui;padding:10px 14px;border-radius:10px;margin-bottom:8px;background:#222a36}.prehead.ok{background:#12351f;color:#7ef0ad}.prehead.warn{background:#3a3010;color:#f2c14e}.prehead.bad{background:#3a1210;color:#ff8a80}
@@ -3861,8 +3861,8 @@ try{const v=store.get("apSec",20);$("#apSec").value=v;}catch{}
 function apFill(){const pop=$("#apPop");pop.innerHTML='<b style="font-size:12px">Step through these inputs</b>';
   for(const inp of inputs){const l=document.createElement("label"),c=document.createElement("input");c.type="checkbox";c.checked=AP.sel.has(inp.id)||!AP.sel.size;c.onchange=()=>{if(!AP.sel.size)for(const x of inputs)AP.sel.add(x.id);c.checked?AP.sel.add(inp.id):AP.sel.delete(inp.id);store.set("apSel",[...AP.sel]);};l.append(c," "+inp.name);pop.append(l);}
   if(!inputs.length)pop.append("No inputs yet.");}
-$("#apPick").onclick=()=>{const p=$("#apPop");p.hidden=!p.hidden;if(!p.hidden)apFill();};
-document.addEventListener("pointerdown",e=>{if(!e.target.closest("#apWrap"))$("#apPop").hidden=true;});
+$("#apPick").onclick=()=>{const p=$("#apPop");if(p.parentNode!==document.body)document.body.appendChild(p);p.hidden=!p.hidden;if(!p.hidden){apFill();const r=$("#apPick").getBoundingClientRect();p.style.top=(r.bottom+6)+"px";p.style.left=Math.max(8,Math.min(innerWidth-240,r.left-60))+"px";}};
+document.addEventListener("pointerdown",e=>{if(!e.target.closest("#apWrap,#apPop"))$("#apPop").hidden=true;});
 
 /* the transition column: Quick Play runs the chosen transition; ▾ (hover or click) shows the list, the pick becomes the default */
 function vxUi(){const sel=$("#txType"),o=sel.selectedOptions[0];setTxt($("#vxTxName"),o?o.textContent:"Fade");setTxt($("#vxTxDur"),(+$("#txDur").value||700)+" ms");
@@ -5015,12 +5015,12 @@ async function netTick(){
   if(NET.fail>5&&(NET.skip=(NET.skip+1)%5))return;
   let j=null;for(const base of [recH.base||"",helperHttp()]){try{const r=await fetch(base+"/net",{cache:"no-store"});if(r.ok){j=await r.json();break;}}catch{}}
   const p=$("#netPill");
-  if(!j||j.rx==null){NET.fail++;NET.last=null;if(NET.fail>1){setTxt(p.querySelector(".up"),"↑ --");setTxt(p.querySelector(".dn"),"↓ --");}netMenuUi();return;}NET.fail=0;
+  if(!j||j.rx==null){NET.fail++;NET.last=null;if(NET.fail>1){setTxt(p.querySelector(".up"),"Tx --");setTxt(p.querySelector(".dn"),"Rx --");}netMenuUi();return;}NET.fail=0;
   const L=NET.last;NET.last=j;if(!L||j.at<=L.at)return;const sec=(j.at-L.at)/1000;
   const dTx=Math.max(0,j.tx-L.tx),dRx=Math.max(0,j.rx-L.rx);
   NET.up=dTx/sec;NET.dn=dRx/sec;NET.totUp+=dTx;NET.totDn+=dRx;NET.peakUp=Math.max(NET.peakUp,NET.up);NET.peakDn=Math.max(NET.peakDn,NET.dn);
   NET.hist.push([NET.up,NET.dn]);if(NET.hist.length>90)NET.hist.shift();
-  setTxt(p.querySelector(".up"),"↑ "+fmtRate(NET.up));setTxt(p.querySelector(".dn"),"↓ "+fmtRate(NET.dn));
+  setTxt(p.querySelector(".up"),"Tx "+fmtRate(NET.up));setTxt(p.querySelector(".dn"),"Rx "+fmtRate(NET.dn));
   // while live: warn when the upload is below what the running streams need
   const on=live.state==="live"?Object.keys(live.ds).filter(id=>dState(id)==="live"||dState(id)==="retrying").length:0,need=on*(streamKbps()+(+$("#streamAk").value||160))*1000/8;
   const ratio=need?NET.up/need:1;p.classList.toggle("slow",!!need&&ratio<.6);p.classList.toggle("busy",!!need&&ratio>=.6&&ratio<.9);NET.need=need;NET.ratio=ratio;
@@ -6536,14 +6536,14 @@ function preRender(){
   for(const r of PRE.res){const el=document.createElement("div");el.className="prer "+r.c;
     el.innerHTML='<i class="dot"></i><b></b><span></span>';el.querySelector("b").textContent=r.name;el.querySelector("span").textContent=r.msg;
     if(r.fix&&r.c!=="ok"){const b=document.createElement("button");b.className="btn sm";b.textContent="Fix it: "+r.fix[0];b.onclick=()=>{$("#dlgPre").close();r.fix[1]();};el.append(b);}L.append(el);}
-  const bad=PRE.res.filter(r=>r.c==="bad").length,warn=PRE.res.filter(r=>r.c==="warn").length;
+  const bad=PRE.res.filter(r=>r.c==="bad").length,warn=PRE.res.filter(r=>r.c==="warn").length;$("#preLive").textContent=bad||warn?"Go live anyway":"Go live now";
   const h=$("#preHead");h.className="prehead "+(bad?"bad":warn?"warn":"ok");h.textContent=!PRE.res.length?"Checking…":bad?bad+" problem"+(bad>1?"s":"")+" to fix before going live":warn?"Nearly ready: "+warn+" thing"+(warn>1?"s":"")+" to look at":"All good. Ready to go live.";
   $("#preLive").className="btn "+(bad?"red":"primary");
 }
 function preOpen(){const d=$("#dlgPre");if(!d.open)d.showModal();$("#preHead").textContent="Checking…";$("#preHead").className="prehead";$("#preList").innerHTML="";preRun();}
 $("#btnPre").onclick=preOpen;$("#preAgain").onclick=()=>{$("#preHead").textContent="Checking…";preRun();};
 $("#preClose").onclick=()=>$("#dlgPre").close();
-$("#preLive").onclick=()=>{$("#dlgPre").close();$("#btnLive").click();};
+$("#preLive").onclick=()=>{$("#dlgPre").close();PRE.go=true;try{$("#btnLive").click();}finally{PRE.go=false;}};
 $("#preSave").onclick=()=>{const t=["TRMWO pre-service check · "+new Date().toLocaleString(),"",...PRE.res.map(r=>(r.c==="ok"?"OK    ":r.c==="warn"?"CHECK ":"FIX   ")+r.name+": "+r.msg)].join("\n");saveBlob(new Blob([t],{type:"text/plain"}),"pre-service-check "+stamp()+".txt");};
 /* log report: recent errors, stream drops and helper restarts in one small file */
 async function saveLogReport(){let h=null;for(const base of [recH.base||"",helperHttp()]){try{const r=await fetch(base+"/diag",{cache:"no-store"});if(r.ok){h=await r.json();break;}}catch{}}
@@ -9319,6 +9319,7 @@ function endLive(){
   setTimeout(()=>{try{live.ws&&live.ws.send(JSON.stringify({type:"stop"}));}catch{}},500);
   setTimeout(()=>{if(live.state==="ending")endedLive();},9000);
 }
+for(const id of ["#btnLive","#btnLive2"]){const el=$(id);el&&el.addEventListener("click",e=>{if(live.state==="off"&&!PRE.go){e.stopImmediatePropagation();e.preventDefault();preOpen();}},true);}
 $("#btnLive").onclick=()=>goLive();$("#btnLive2").onclick=()=>goLive();
 $("#btnLiveRest").onclick=()=>{const add=destinations().filter(x=>!dActive(x.id));if(!add.length){toast("Every ticked stream is already running.");return;}add.forEach(x=>toggleDest(x.id));};
 $("#dNwOn").checked=false;   // the network output is started on its own (Outputs), never by Go live
