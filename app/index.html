@@ -6080,7 +6080,7 @@ function drawStatus(ctx,W,H,t){
   const rows=[{n:"MASTER L",db:SND.L,pk:SND.pkL,big:1},{n:"MASTER R",db:SND.R,pk:SND.pkR,big:1}];
   for(const s of SND.strips)if(s.key!=="master")rows.push({n:String(s.name||s.key).toUpperCase().slice(0,14),db:s.db,pk:s.pk});
   const top=(dy+90)*k,bot=H-8*k,avail=bot-top,scaleH=26*k,lab=175*k,end=96*k;
-  let units=0;rows.forEach(r=>units+=r.big?2:1);const un=Math.min(34*k,(avail-scaleH)/Math.max(1,units)),mx0=lab,mx1=W-end;
+  let units=0;rows.forEach(r=>units+=r.big?2:1);const un=Math.min(110*k,(avail-scaleH)/Math.max(1,units)),mx0=lab,mx1=W-end;
   let y=top;
   rows.forEach(r=>{const h=un*(r.big?2:1),bh=Math.max(4*k,h-6*k);
     ctx.font=`700 ${Math.min(20*k,bh*.8)}px ${F}`;ctx.fillStyle="#9fb0c6";ctx.textAlign="left";ctx.textBaseline="middle";ctx.fillText(r.n,16*k,y+bh/2);
