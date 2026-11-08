@@ -9,6 +9,19 @@ const files = [];
 for (const f of fs.readdirSync(dir)) if (/\.(html|js|webmanifest)$/i.test(f) && f !== "stream-helper.js") files.push(f);
 const sp = path.join(dir, "speech");
 if (fs.existsSync(sp)) for (const f of fs.readdirSync(sp)) if (/\.js$/i.test(f)) files.push("speech/" + f);
+// the page code (index.html and remote.html inline scripts) is scrambled first, so what is fingerprinted is what ships
+let O0 = null; try { O0 = require("javascript-obfuscator"); } catch {}
+let pageObf = 0;
+if (O0) for (const f of ["index.html", "remote.html"]) {
+  const fp = path.join(dir, f); if (!fs.existsSync(fp)) continue;
+  let h = fs.readFileSync(fp, "utf8");
+  h = h.replace(/<script(?![^>]*\bsrc=)([^>]*)>([\s\S]*?)<\/script>/g, (m, attrs, code) => {
+    if (code.length < 2000 || /\bid=/i.test(attrs) || /type=["']?(?:application\/json|module|text\/template)/i.test(attrs)) return m;
+    try { const out = O0.obfuscate(code, { target: "browser", compact: true, renameGlobals: false, identifierNamesGenerator: "hexadecimal", stringArray: true, stringArrayEncoding: ["base64"], stringArrayThreshold: 0.5, stringArrayRotate: true, stringArrayShuffle: true, splitStrings: false, controlFlowFlattening: false, deadCodeInjection: false, selfDefending: false, transformObjectKeys: false, unicodeEscapeSequence: false, reservedNames: ["^TRMWO_"] }).getObfuscatedCode(); pageObf++; return "<script" + attrs + ">" + out + "</script>"; }
+    catch (e) { console.warn("seal: could not scramble a page script in " + f + " (" + e.message.split("\n")[0] + "); left as it is"); return m; }
+  });
+  fs.writeFileSync(fp, h);
+}
 const seal = {};
 for (const f of files) seal[f] = crypto.createHash("sha256").update(fs.readFileSync(path.join(dir, f))).digest("hex");
 let src = fs.readFileSync(helper, "utf8");
@@ -17,8 +30,8 @@ src = src.replace("const SEAL = null; /*SEAL*/", "const SEAL = " + JSON.stringif
 let obf = false;
 try {
   const O = require("javascript-obfuscator");
-  src = O.obfuscate(src, { target: "node", compact: true, renameGlobals: false, identifierNamesGenerator: "hexadecimal", stringArray: true, stringArrayEncoding: ["base64"], stringArrayThreshold: 0.6, stringArrayRotate: true, stringArrayShuffle: true, splitStrings: false, controlFlowFlattening: false, deadCodeInjection: false, selfDefending: false, transformObjectKeys: false, unicodeEscapeSequence: false }).getObfuscatedCode();
+  src = O.obfuscate(src, { target: "node", compact: true, renameGlobals: false, identifierNamesGenerator: "hexadecimal", stringArray: true, stringArrayEncoding: ["base64"], stringArrayThreshold: 0.75, stringArrayRotate: true, stringArrayShuffle: true, stringArrayWrappersCount: 2, splitStrings: false, controlFlowFlattening: true, controlFlowFlatteningThreshold: 0.25, deadCodeInjection: false, selfDefending: false, transformObjectKeys: false, unicodeEscapeSequence: false }).getObfuscatedCode();
   obf = true;
 } catch (e) { console.warn("seal: javascript-obfuscator not available (" + e.message.split("\n")[0] + "); sealing without scrambling"); }
 fs.writeFileSync(helper, src);
-console.log(`seal: ${files.length} files sealed (${files.join(", ")})${obf ? ", helper scrambled" : ""}`);
+console.log(`seal: ${files.length} files sealed (${files.join(", ")})${obf ? ", helper scrambled" : ""}${pageObf ? ", " + pageObf + " page scripts scrambled" : ""}`);

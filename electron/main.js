@@ -18,6 +18,7 @@ app.commandLine.appendSwitch("disable-features", "CalculateNativeWinOcclusion,In
 app.setAppUserModelId("org.trmwo.serviceapp");
 if (!process.argv.includes("--desktop") && !BACKGROUND) process.argv.push("--desktop");
 
+const HELPER_SHA = null; /*HSHA*/
 let win = null, tray = null, quitting = false;
 const icon = () => { try { return nativeImage.createFromPath(path.join(APP_DIR, "icon-192.png")); } catch { return undefined; } };
 
@@ -198,6 +199,9 @@ app.whenReady().then(() => {
     if (!src) src = await pickSource(); if (!src) return cb({});
     cb({ video: src, audio: process.platform === "win32" && src.id.startsWith("screen") ? "loopback" : undefined });
   });
+  // release builds know the fingerprint of the sealed helper; a replaced or edited helper is not started
+  if (HELPER_SHA) { let ok = false; try { ok = require("crypto").createHash("sha256").update(require("fs").readFileSync(path.join(APP_DIR, "stream-helper.js"))).digest("hex") === HELPER_SHA; } catch {}
+    if (!ok) { require("electron").dialog.showErrorBox("TRMWO Service App", "This copy of the app has been changed and will not run. Please install it again from the official download."); app.quit(); return; } }
   try { require(path.join(APP_DIR, "stream-helper.js")); }
   catch (e) { require("electron").dialog.showErrorBox("TRMWO Service App", "The app couldn't start: " + e.message); app.quit(); return; }
   if (BACKGROUND && !process.argv.some(linkOpens)) trayUp();

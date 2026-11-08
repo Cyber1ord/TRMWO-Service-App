@@ -139,8 +139,13 @@ apExpLoad();
 let apSeen = 0;   // latest time this computer has seen, so winding the clock back doesn't extend the access
 function apNow() { if (!apSeen) for (const f of APPROVED_FILES) { try { apSeen = Math.max(apSeen, +JSON.parse(fs.readFileSync(f, "utf8")).seen || 0); } catch {} } return Math.max(Date.now(), apSeen); }
 const apExpired = () => { const e = APPR_EXP[revNorm(MACHINE_ID)]; return !!e && apNow() > e; };
-const apHas = () => apLoad().has(revNorm(MACHINE_ID)) && !apExpired();
-function apSave(list, exp) { APPR = new Set(list); if (exp) APPR_EXP = exp; apSeen = apNow(); for (const f of APPROVED_FILES) { try { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify({ at: new Date().toISOString(), seen: apSeen, list, exp: APPR_EXP })); } catch {} } }
+const OFFLINE_DAYS = 7;   // an approved computer must reach the approved list at least this often
+let apOk = 0;             // last time the approved list was read successfully
+function apOkLoad() { if (apOk) return apOk; for (const f of APPROVED_FILES) { try { const j = JSON.parse(fs.readFileSync(f, "utf8")); apOk = Math.max(apOk, +j.ok || Date.parse(j.at) || 0); } catch {} } return apOk; }
+const apFresh = () => apNow() - apOkLoad() <= OFFLINE_DAYS * 864e5;
+const apDaysLeft = () => Math.max(0, Math.ceil((apOkLoad() + OFFLINE_DAYS * 864e5 - apNow()) / 864e5));
+const apHas = () => apLoad().has(revNorm(MACHINE_ID)) && !apExpired() && apFresh();
+function apSave(list, exp) { APPR = new Set(list); apOk = Date.now(); if (exp) APPR_EXP = exp; apSeen = apNow(); for (const f of APPROVED_FILES) { try { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify({ at: new Date().toISOString(), ok: apOk, seen: apSeen, list, exp: APPR_EXP })); } catch {} } }
 function apParse(txt) {
   let j; try { j = JSON.parse(txt); } catch { return null; }
   const arr = Array.isArray(j) ? j : j && Array.isArray(j.devices) ? j.devices : null; if (!arr) return null;
@@ -153,7 +158,7 @@ function apApply() {
   if (TAMPERED) return;
   const ok = apHas() && !isRevoked("");
   if (ok && !ACTIVATED) { ACTIVATED = true; ACT_BY = "approved"; log("This computer is on the approved list (" + MACHINE_ID + "); the app is active"); }
-  else if (!ok && ACTIVATED && ACT_BY === "approved") { ACTIVATED = false; ACT_BY = ""; log("This computer is no longer on the approved list (" + MACHINE_ID + ")"); }
+  else if (!ok && ACTIVATED && ACT_BY === "approved") { ACTIVATED = false; ACT_BY = ""; log(apFresh() ? "This computer is no longer on the approved list (" + MACHINE_ID + ")" : "This computer has not reached the approved list for " + OFFLINE_DAYS + " days; connect to the internet to keep using the app"); }
 }
 function apCheck() {
   const url = process.env.TRMWO_APPROVED_URL && !SEAL ? process.env.TRMWO_APPROVED_URL : APPROVED_URL;
@@ -185,7 +190,7 @@ if (ACTIVATED && LIC_INFO.expires) {
   setInterval(() => { touch(); try { if (!checkCode(JSON.parse(fs.readFileSync(LICENSE_FILE, "utf8")).code)) { ACTIVATED = false; log("This computer's activation code has ended (" + LIC_INFO.expires + ")"); } } catch {} }, 3600000);
 }
 setInterval(() => { try { apSave([...apLoad()]); apApply(); } catch {} }, 10 * 60000);   // an end date is noticed while the app stays open
-const listsCheck = () => { revCheck(); apCheck(); }; setTimeout(listsCheck, 15000); setInterval(listsCheck, 5 * 60000);   // both lists, every 5 minutes while online   // every 5 minutes while the computer is online
+const listsCheck = () => { revCheck(); apCheck(); try { apApply(); } catch {} }; setTimeout(listsCheck, 15000); setInterval(listsCheck, 5 * 60000);   // both lists, every 5 minutes while online   // every 5 minutes while the computer is online
 /* wrong activation codes: after 3, the page locks for 10 minutes, then 30 minutes, 3 hours, then a day; every try is logged */
 const LOCKS = [10 * 60e3, 30 * 60e3, 3 * 3600e3, 24 * 3600e3];
 const ATTEMPT_FILES = [path.join(DATA_DIR, "activation-attempts.json"), path.join(os.homedir(), process.platform === "win32" ? "AppData/Local/.trmwo-ac" : ".trmwo-ac")];
@@ -395,7 +400,7 @@ const server = http.createServer((req, res) => {
   if (p === "/diag") { let tail = ""; try { const st = fs.statSync(logFile), fd = fs.openSync(logFile, "r"), n = Math.min(st.size, 60000), b = Buffer.alloc(n); fs.readSync(fd, b, 0, n, st.size - n); fs.closeSync(fd); tail = b.toString("utf8"); } catch {}
     res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ version: APP_VERSION, platform: process.platform + " " + os.release(), node: process.version, issues: issueReport(), log: tail.split(/\r?\n/).slice(-300) })); }
   if (p === "/upspeed") { speedTest().then(r => { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" }); res.end(JSON.stringify(r)); }); return; }
-  if (p === "/health") { res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ ok: true, app: "trmwo", root: ROOT, version: APP_VERSION, activated: ACTIVATED, machine: MACHINE_ID, ips: lanIps().map(x => x.address || x).slice(0, 3), speech: fs.existsSync(path.join(ROOT, "speech", "model-en.tar.gz")), ffmpeg: FFMPEG, live: !!session, desktop: DESKTOP, aliveAgo: lastAlive ? Date.now() - lastAlive : null, hw: hwEncoder === undefined ? "checking" : hwEncoder ? HW_NAMES[hwEncoder] : "", issues: issueReport(), watch: !!(cdp && cdp.ok), background: BACKGROUND, autostart: startWithComputer(), lgpl: LGPL, licenceEnds: LIC_INFO.expires, whisper: !!WHISPER_BIN })); }
+  if (p === "/health") { res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ ok: true, app: "trmwo", root: ROOT, version: APP_VERSION, activated: ACTIVATED, machine: MACHINE_ID, ips: lanIps().map(x => x.address || x).slice(0, 3), speech: fs.existsSync(path.join(ROOT, "speech", "model-en.tar.gz")), ffmpeg: FFMPEG, live: !!session, desktop: DESKTOP, aliveAgo: lastAlive ? Date.now() - lastAlive : null, hw: hwEncoder === undefined ? "checking" : hwEncoder ? HW_NAMES[hwEncoder] : "", issues: issueReport(), watch: !!(cdp && cdp.ok), background: BACKGROUND, autostart: startWithComputer(), approvedDaysLeft: ACT_BY === "approved" ? apDaysLeft() : null, lgpl: LGPL, licenceEnds: LIC_INFO.expires, whisper: !!WHISPER_BIN })); }
   // lyrics search for the Lyrics panel (LRCLIB, a free online lyrics library); done here so the browser isn't blocked
   // the operator's own lyrics search address: JSON answers become results; a web page is opened for copying instead
   // the screens this computer has: from the desktop app (exact), plus the monitors the system says are plugged in

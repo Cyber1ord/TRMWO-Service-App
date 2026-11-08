@@ -88,6 +88,11 @@ jobs:
           rm -rf electron/app && cp -R "build/app-${{ matrix.arch }}" electron/app
           mkdir -p electron/build && cp mac/icon.icns electron/build/icon.icns
 
+      - name: Seal the desktop program (fingerprint of the helper, scramble main.js)
+        if: steps.want.outputs.go == '1'
+        shell: bash
+        run: node scripts/seal-main.js electron
+
       - name: Build the desktop app
         if: steps.want.outputs.go == '1'
         shell: bash
