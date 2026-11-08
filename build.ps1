@@ -33,7 +33,10 @@ function Step($m) { Write-Host ""; Write-Host "==> $m" -ForegroundColor Cyan }
 function Get-File($url, $dest) {
   if (Test-Path $dest) { Write-Host "    using cached $(Split-Path $dest -Leaf)"; return }
   Write-Host "    downloading $url"
-  Invoke-WebRequest -Uri $url -OutFile "$dest.part" -Headers $UA -UseBasicParsing
+  for ($try = 1; $try -le 6; $try++) {
+    try { Invoke-WebRequest -Uri $url -OutFile "$dest.part" -Headers $UA -UseBasicParsing -TimeoutSec 600; break }
+    catch { if ($try -eq 6) { throw }; Write-Host "    download failed ($($_.Exception.Message)); retrying in $($try*15)s"; Start-Sleep -Seconds ($try*15) }
+  }
   Move-Item "$dest.part" $dest -Force
 }
 function Test-Sha256($file, $expected) {
