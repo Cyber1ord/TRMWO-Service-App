@@ -1641,7 +1641,7 @@ Finish what God started in you</textarea></div>
           <label class="check pill2" title="Heard and quoted verses appear on the Preview screen first; press Show on program when it is the right one"><input type="checkbox" id="optPvwVerse" checked> Preview first</label>
         </div>
         <div class="line vc4">
-          <label class="check pill2"><input type="checkbox" id="optAuto" checked> Auto-show</label>
+          <label class="check pill2"><input type="checkbox" id="optAuto" checked> Auto-show</label><label class="check pill2" title="When the speaker has finished reading the verse (Follow must be on), move to the next verse by itself"><input type="checkbox" id="folAuto" checked> Auto-next</label>
           <label class="check pill2" title="The lower bar fades out by itself after this many seconds. A new verse or slide brings it back."><input type="checkbox" id="optBarHide" checked> Hide after <input class="inp" type="number" id="barHideSec" min="3" max="300" value="10" style="width:50px;height:24px;padding:0 4px"> s</label>
           <button class="btn sm" id="relToggle" type="button" aria-expanded="false" title="Related verses and the whole chapter">Related ▸</button>
         </div>
@@ -8124,7 +8124,7 @@ function folButtons(){for(const id of ["#folVerse","#folLy"]){const b=$(id);if(b
 function folReset(force){
   const sl=S.live&&S.slides&&S.slides[S.slide];
   const key=sl?(sl.label||"")+"|"+S.slide+"|"+(sl.text||"").length+"|"+(sl.loading?1:0):"";
-  if(force||key!==FOL.key){FOL.key=key;FOL.p=0;
+  if(force||key!==FOL.key){if(FOL.adv){clearTimeout(FOL.adv);FOL.adv=0;}FOL.key=key;FOL.p=0;
     FOL.toks=sl&&sl.text&&!sl.loading&&!sl.missing?sl.text.split(/\s+/).filter(Boolean).map(t=>({t,n:wordsOf(t)[0]||""})):[];}
   folRender();
 }
@@ -8154,13 +8154,17 @@ function folFeed(text){
   if(FOL.toks.length){const m=Math.min(heard.length,4),tail=heard.slice(-m),n=FOL.toks.length;let best=-1,bs=0;
     for(let e=Math.max(0,FOL.p-1);e<=Math.min(n-1,FOL.p+25);e++){let k=0;for(let i=0;i<m;i++){const t=FOL.toks[e-i];if(t&&t.n&&t.n===tail[m-1-i])k++;}
       if(k>=Math.max(2,Math.ceil(m*.6))&&k>bs){bs=k;best=e;}}
-    if(best>=0&&best+1>FOL.p){FOL.p=best+1;folRender();}}
+    if(best>=0&&best+1>FOL.p){FOL.p=best+1;folRender();
+      const au=$("#folAuto");
+      if(au&&au.checked&&n>=4&&FOL.p>=n-1&&!FOL.adv){const key=FOL.key;   // finished reading: on to the next verse after a short pause
+        FOL.adv=setTimeout(()=>{FOL.adv=0;if(FOL.on&&FOL.key===key&&FOL.p>=FOL.toks.length-1&&$("#folAuto").checked)stepVerse(1);},1500);}}}
   // the song: which line of the slide on screen has just been sung?
   if(LY.song&&LY.slides[LY.idx]){const c=LY.slides[LY.idx],key=LY.song.id+":"+LY.idx;if(key!==FOL.lyKey){FOL.lyKey=key;FOL.lyDone=0;}
     const hw=heard.slice(-10);let d=FOL.lyDone;
     for(let li=FOL.lyDone;li<c.lines.length;li++){const lw=wordsOf(c.lines[li]).slice(-3);if(!lw.length)continue;let k=0;for(const w of lw)if(hw.includes(w))k++;if(k>=Math.min(2,lw.length))d=li+1;else break;}
     if(d!==FOL.lyDone){FOL.lyDone=d;folLyRender();}}
 }
+try{$("#folAuto").checked=store.get("folAuto",true);$("#folAuto").onchange=e=>store.set("folAuto",e.target.checked);}catch{}
 $("#folVerse").onclick=()=>folSet(!FOL.on);$("#folLy").onclick=()=>folSet(!FOL.on);folButtons();
 /* ---------- v1.28 the top bar always fits the window: what does not fit folds into "More" ---------- */
 (function(){
