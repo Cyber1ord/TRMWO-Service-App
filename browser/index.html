@@ -4787,7 +4787,14 @@ function drawBar(ctx,W,H,k,y,ba){
   ctx.fillStyle=bs.ref;ctx.fillRect(0,top+dy,8*k,bh);
   ctx.textAlign="left";ctx.textBaseline="alphabetic";
   ctx.font=bs.refFont.replace("{s}",22*k|0);ctx.fillStyle=bs.ref;ctx.fillText(sl.label.toUpperCase()+"  ·  "+translation.toUpperCase(),pad+8*k,top+32*k+dy);
-  if(sl.text){ctx.font=bs.font.replace("{s}",f.size);ctx.fillStyle=bs.fg;f.lines.forEach((ln,i)=>ctx.fillText(ln,pad+8*k,top+40*k+f.size*(i+1)*1.12+dy));}
+  if(sl.text){ctx.font=bs.font.replace("{s}",f.size);ctx.fillStyle=bs.fg;
+    if(S.live&&typeof FOL!=="undefined"&&FOL&&FOL.on&&FOL.p>0&&FOL.toks.length){   // follow along on the lower bar too
+      let gi=0;const sp=ctx.measureText(" ").width;
+      f.lines.forEach((ln,i)=>{const yy=top+40*k+f.size*(i+1)*1.12+dy;let x=pad+8*k;
+        for(const wd of ln.split(" ")){const read=gi<FOL.p-2,cur=!read&&gi<FOL.p;
+          ctx.globalAlpha=ba*OPA*(read?.42:1);ctx.fillStyle=cur?bs.ref:bs.fg;ctx.fillText(wd,x,yy);x+=ctx.measureText(wd).width+sp;gi++;}});
+      ctx.globalAlpha=ba*OPA;}
+    else f.lines.forEach((ln,i)=>ctx.fillText(ln,pad+8*k,top+40*k+f.size*(i+1)*1.12+dy));}
   ctx.globalAlpha=1;
   if(!S.live&&ba<=0)OV.bar.last=null;
   return top;
