@@ -107,8 +107,12 @@ jobs:
             [ $t -eq 6 ] && exit 1
             echo "npm install failed (attempt $t); retrying in $((t*20))s"; rm -rf node_modules/electron; sleep $((t*20))
           done
-          if [ "$RUNNER_OS" = "Windows" ]; then npx electron-builder --win --x64 --publish never
-          else npx electron-builder --mac --${{ matrix.arch }} --publish never; fi
+          for t in 1 2 3 4 5 6 7 8; do
+            if [ "$RUNNER_OS" = "Windows" ]; then npx electron-builder --win --x64 --publish never && break
+            else npx electron-builder --mac --${{ matrix.arch }} --publish never && break; fi
+            [ $t -eq 8 ] && exit 1
+            echo "electron-builder failed (attempt $t); downloads are cached, retrying in $((t*30))s"; sleep $((t*30))
+          done
           ls -la dist
 
       - name: Keep the download (from this run's Artifacts)
