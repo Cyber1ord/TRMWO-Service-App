@@ -102,7 +102,11 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           npm version "${{ inputs.version }}" --no-git-tag-version --allow-same-version
-          npm install --no-audit --no-fund
+          for t in 1 2 3 4 5 6; do
+            npm install --no-audit --no-fund && break
+            [ $t -eq 6 ] && exit 1
+            echo "npm install failed (attempt $t); retrying in $((t*20))s"; rm -rf node_modules/electron; sleep $((t*20))
+          done
           if [ "$RUNNER_OS" = "Windows" ]; then npx electron-builder --win --x64 --publish never
           else npx electron-builder --mac --${{ matrix.arch }} --publish never; fi
           ls -la dist
