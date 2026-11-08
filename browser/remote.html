@@ -133,7 +133,7 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;user-
       <div class="row" style="flex:1"><button class="big cut" id="bCut" type="button">Cut</button></div>
     </div>
   </div>
-  <div class="row" style="margin-top:8px"><button class="big autob" id="bAuto" type="button">Auto</button></div>
+  <div class="row" style="margin-top:8px"><button class="big autob" id="bAuto" type="button">Auto</button><button class="big" id="bCong" type="button" title="Cut to the congregation camera for a few seconds, then back">👥 Congregation</button></div>
 
   <div class="sec">
     <div class="sech">Inputs <span class="sp"></span><button class="switch" id="direct" type="button" aria-pressed="false"><i></i>Tap cuts straight to program</button></div>
@@ -156,7 +156,7 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;user-
     <div class="row" style="margin-top:8px"><button class="btn" id="bSay" type="button" style="flex:2;min-height:54px;font-size:17px">&#127908; Speak a verse</button></div>
     <div class="hint" id="sayTxt" style="min-height:1.3em;margin-top:4px"></div>
     <div class="row" style="margin-top:4px"><input id="sayIn" type="text" placeholder="…or type: John 3:16" autocomplete="off" style="flex:1;min-width:0;background:#06080b;color:inherit;border:1px solid #34404f;border-radius:8px;padding:10px;font:inherit"><button class="btn" id="saySend" type="button">Show</button></div>
-    <div class="row" style="margin-top:8px"><button class="btn" id="vPrev" type="button">◀ Prev</button><button class="btn" id="vNext" type="button">Next ▶</button><button class="btn red" id="vClear" type="button">Clear</button></div>
+    <div class="row" style="margin-top:8px"><button class="btn" id="vPrev" type="button">◀ Prev</button><button class="btn" id="vNext" type="button">Next ▶</button><button class="btn red" id="vClear" type="button">Clear</button><button class="btn" id="vFollow" type="button" title="Highlight the words as they are read">Follow</button></div>
     <div class="row" style="margin-top:8px"><button class="tog" id="bListen" type="button"><span>Listening<small id="hear">Off</small></span><span class="st"></span></button><button class="tog" id="bAutoShow" type="button"><span>Auto-show<small>heard verses</small></span><span class="st"></span></button></div>
     <div class="sech" style="margin-top:12px">Detected</div><div class="list" id="detList"></div>
     <div class="sech" style="margin-top:12px">Queue</div><div class="list" id="qList"></div>
@@ -253,9 +253,9 @@ $$("#tabs button").forEach(b=>b.onclick=()=>{$$("#tabs button").forEach(x=>x.set
 let direct=store.get("direct",false);
 const setDirect=v=>{direct=v;$("#direct").setAttribute("aria-pressed",String(v));store.set("direct",v);};setDirect(direct);
 $("#direct").onclick=()=>setDirect(!direct);
-$("#bCut").onclick=()=>send("cut");$("#bAuto").onclick=()=>send("auto");
+$("#bCut").onclick=()=>send("cut");$("#bCong").onclick=()=>send("congregation");$("#bAuto").onclick=()=>send("auto");
 $("#bFade").onclick=()=>send("fadeAll");$("#ptPrev").onclick=()=>send("ptPrev");$("#ptNext").onclick=()=>send("ptNext");
-$("#vPrev").onclick=()=>send("versePrev");$("#vNext").onclick=()=>send("verseNext");$("#vClear").onclick=()=>send("verseClear");
+$("#vPrev").onclick=()=>send("versePrev");$("#vNext").onclick=()=>send("verseNext");$("#vClear").onclick=()=>send("verseClear");$("#vFollow").onclick=()=>send("follow");
 $("#bListen").onclick=()=>send("listen");$("#bAutoShow").onclick=()=>send("autoShow",!S.autoShow);
 $("#lyPrev").onclick=()=>send("lyPrev");$("#lyNext").onclick=()=>send("lyNext");$("#bLy").onclick=()=>send("ov","ly");
 $("#tmPlay").onclick=()=>send("tmPlay");$("#tmReset").onclick=()=>send("tmReset");$("#tmPrev").onclick=()=>send("tmPrev");$("#tmNextB").onclick=()=>send("tmNext");

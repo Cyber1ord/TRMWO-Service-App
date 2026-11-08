@@ -904,6 +904,30 @@ dialog.addsel{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 40px)}
 .lyqres button small{display:block;color:var(--muted);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lyqres button:hover,.lyqres button.sel{background:#2a3442}
 .lyonitem pre{grid-column:1/-1;white-space:pre-wrap;font:12.5px/1.45 var(--ui);color:var(--muted);max-height:180px;overflow:auto;margin:4px 0 0;background:#06080b;border-radius:6px;padding:6px 8px}
+
+/* v1.28: Congregation button, More menu, auto gain, follow highlight */
+.cgwrap{display:inline-flex;align-items:center;gap:3px}
+.cgbtn{display:inline-flex;align-items:center;gap:6px;border-color:var(--pvw)!important;cursor:pointer;color:var(--fg)!important;font-weight:600;text-transform:none!important;letter-spacing:0!important;opacity:1!important}
+.cgbtn svg{width:18px;height:18px;fill:var(--pvw)}
+.cgbtn.on{background:var(--pvw);color:#04180d!important;border-color:var(--pvw)!important}.cgbtn.on svg{fill:#04180d}
+.topmore{position:fixed;z-index:9500;min-width:230px;max-height:70vh;overflow:auto;background:var(--panel);border:1px solid var(--line-2);border-radius:10px;padding:8px;box-shadow:0 10px 30px #0008;display:flex;flex-direction:column;gap:6px;white-space:normal}
+.topmore[hidden]{display:none}.topmore>*{display:inline-flex!important;width:100%;justify-content:flex-start;align-items:center;margin:0!important}
+.mkpop{position:fixed;z-index:9500;width:min(460px,calc(100vw - 20px));background:var(--panel);border:1px solid var(--line-2);border-radius:12px;padding:14px 16px;box-shadow:0 18px 50px #000a;color:var(--fg);font:14px var(--ui);display:flex;flex-direction:column;gap:10px}
+.mkpop[hidden]{display:none}.mkpop h3{margin:0;font:600 13px var(--ui);letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
+.mkpop .mr{display:flex;align-items:center;gap:10px}.mkpop .mr>.g{flex:1}.mkpop small{color:var(--muted);font-size:12px}
+.mkpop .mr label.lb{width:130px;flex:none}.mkpop input[type=range]{flex:1;accent-color:var(--gold)}
+.mkpop .val{min-width:66px;text-align:right;font:600 13px var(--mono)}
+.mkpop .rd{background:var(--bg);border-radius:8px;padding:10px;display:flex;justify-content:space-between;align-items:center}
+.mkpop .rd b{font-size:19px;color:var(--gold)}
+.mkpop select.inp{min-width:140px}
+.top.tight .bname,.top.tight .cgl,.top.tight .olbl{display:none!important}
+.agcbtn.on{background:var(--pvw);color:#04180d;border-color:var(--pvw)}
+.folbox{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 9px;margin:0 0 6px;max-height:8.5em;overflow:auto;font:500 14px/1.45 "Lora",Georgia,serif}
+.folbox[hidden]{display:none}.folbox .fref{display:block;font:600 11px var(--ui);color:var(--muted);letter-spacing:.05em;margin-bottom:2px}
+.fr{color:#6f7a8a}.fn{background:var(--gold);color:#111;border-radius:3px;padding:0 2px}
+.folsw.on{background:var(--gold);color:#111;border-color:var(--gold)}
+.lynow .lyl{display:block}.lynow .lyl.fr:after{content:" ✓"}.lynow .lyl.fn{display:block;background:var(--gold);color:#111;border-radius:3px;padding:0 3px}
+#lySlides .slide.sung{opacity:.5}
 </style>
 <script>
 /* If this browser is too old for the app, say so plainly instead of showing buttons that do nothing. */
@@ -953,13 +977,13 @@ dialog.addsel{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 40px)}
   <button class="btn" id="themeBtn" type="button" title="Theme: dark, light or automatic (follows the computer)"><span aria-hidden="true">🌙</span> <span class="hps">Dark</span></button>
   <button class="btn" id="pureBtn" type="button" aria-pressed="false"><span aria-hidden="true">🎚</span><span class="hps">Pure</span></button>
   <button class="pill rmpill" id="rmPill" type="button" data-open="remote" hidden title="Phones connected to the remote">📱 0</button>
-  <span class="pill" id="perfPill" title="How smoothly the app is running">-- fps</span><button type="button" class="pill syspill" id="sysPill" title="System monitor: processor, memory, encoders, disk">CPU --</button><button type="button" class="pill syspill" id="diskPill" title="Space left where recordings are saved">DISK --</button><span class="apwrap" id="apWrap"><button type="button" class="pill aptog" id="apTog" role="switch" aria-checked="false" title="Auto-pilot: switches the program through the inputs you tick, by itself. Grey = off, green = on. It runs until you turn it off."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg></button><input class="inp apsec" id="apSec" type="number" min="5" max="600" value="20" title="Seconds on each input (5 or more)" aria-label="Auto-pilot seconds"><button type="button" class="pill" id="apPick" title="Choose which inputs auto-pilot steps through" aria-haspopup="true">▾</button></span><span class="appop" id="apPop" hidden></span><button type="button" class="pill netpill" id="netPill" aria-haspopup="dialog" title="Network monitor: this computer's internet upload ↑ and download ↓ right now. Click for details."><b class="up">Tx --</b><b class="dn">Rx --</b></button><span class="pill batpill" id="batPill" hidden title="Battery"><i class="bat"><i></i></i><span></span></span>
+  <span class="pill" id="perfPill" title="How smoothly the app is running">-- fps</span><button type="button" class="pill syspill" id="sysPill" title="System monitor: processor, memory, encoders, disk">CPU --</button><button type="button" class="pill syspill" id="diskPill" title="Space left where recordings are saved">DISK --</button><span class="cgwrap" id="cgWrap"><button type="button" class="pill cgbtn" id="cgBtn" title="Cut to the congregation camera for a few seconds, then back. Press again to go back at once."><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3"/><circle cx="16.5" cy="8.5" r="2.6"/><path d="M2 20c0-3.6 2.7-6 6-6s6 2.4 6 6zM13.5 20c.3-2.6 1.9-4.6 4.4-5 2.5.3 4.1 2.4 4.1 5z"/></svg><span class="cgl">Congregation</span></button><button type="button" class="pill" id="cgMore" title="Auto camera director settings" aria-haspopup="true">▾</button></span><span class="appop" id="apPop" hidden></span><div id="cgApStash" hidden><span class="apwrap" id="apWrap"><button type="button" class="pill aptog" id="apTog" role="switch" aria-checked="false" title="Auto-pilot: switches the program through the inputs you tick, by itself. Grey = off, green = on. It runs until you turn it off."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg></button><input class="inp apsec" id="apSec" type="number" min="5" max="600" value="20" title="Seconds on each input (5 or more)" aria-label="Auto-pilot seconds"><button type="button" class="pill" id="apPick" title="Choose which inputs auto-pilot steps through" aria-haspopup="true">▾</button></span></div><button type="button" class="pill netpill" id="netPill" aria-haspopup="dialog" title="Network monitor: this computer's internet upload ↑ and download ↓ right now. Click for details."><b class="up">Tx --</b><b class="dn">Rx --</b></button><span class="pill batpill" id="batPill" hidden title="Battery"><i class="bat"><i></i></i><span></span></span>
   <button class="btn" id="btnInstall" type="button" hidden title="Install TRMWO Service App on this computer, with its own icon">⤓ Install app</button>
   <span class="sdbtns" id="sdTop" aria-label="Start or stop each stream"></span><select class="inp" id="streamSrc" title="What the live stream viewers see. The screens in church keep showing the program." aria-label="Stream shows"><option value="program">Stream: program</option></select><button class="btn sm" id="btnStandby" hidden title="Show the standby picture to viewers instead of the program (press again to go back)">Standby</button>
   <button class="btn primary" id="btnLive" title="Start every ticked stream at once">Go live</button>
   <span class="recgrp"><button class="btn red" id="btnRec">● Record</button><button class="btn" id="btnRecCfg" type="button" title="Recording settings: quality, format, where to save" aria-label="Recording settings">⚙</button></span>
   <button class="btn" type="button" data-open="outputs" title="Send program, projector and stage timer to your screens"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="4" width="13" height="9" rx="1.5"/><rect x="9.5" y="9" width="13" height="9" rx="1.5"/><path d="M5 17h5M16 21h3"/></svg> <span class="olbl">Outputs</span></button>
-  <button class="btn" id="btnSnap" title="Save a still picture of the program" aria-label="Snapshot">📷</button>
+  <button class="btn" id="btnSnap" title="Save a still picture of the program" aria-label="Snapshot">📷</button><button class="btn" id="topMoreBtn" type="button" hidden aria-haspopup="true" title="More buttons">⋯ More</button>
   <span class="winbtns" id="winBtns" hidden><button type="button" id="winMin" title="Minimise the app window" aria-label="Minimise">&#x2013;</button><button type="button" id="winMax" title="Maximise or full screen" aria-label="Maximise">&#x25A2;</button><button type="button" class="wclose" id="winClose" title="Close TRMWO Service App" aria-label="Close the app">&#x2715;</button></span>
 </header>
 
@@ -1143,7 +1167,7 @@ Finish what God started in you</textarea></div>
   <section data-drawer="audio" hidden>
     <div class="pb">
       <canvas id="vuBig" class="vubig" width="800" height="96" aria-label="Program audio level"></canvas>
-      <div class="sfrow" id="sfRow"><button type="button" class="muteall" aria-pressed="false" title="Mute everything that goes to the stream, the recording and the screens"><span class="mt">MUTE ALL</span></button><span class="sflufs" id="sfLufs" title="Loudness of the program. For streaming aim for -14 to -16 LUFS.">-- LUFS</span><span class="sfgr" id="sfGr">Limiter idle</span><span class="sfhint">Streaming target −14 to −16 LUFS · limiter ceiling −1 dB</span></div>
+      <div class="sfrow" id="sfRow"><button type="button" class="muteall" aria-pressed="false" title="Mute everything that goes to the stream, the recording and the screens"><span class="mt">MUTE ALL</span></button><span class="sflufs" id="sfLufs" title="Loudness of the program. For streaming aim for -14 to -16 LUFS.">-- LUFS</span><span class="sfgr" id="sfGr">Limiter idle</span><button type="button" class="btn sm agcbtn" id="agcBtn" aria-pressed="false" title="Auto gain: keeps the final mix at your target level">Auto gain</button><span class="sfhint">Streaming target −14 to −16 LUFS · limiter ceiling −1 dB</span></div>
       <div class="sub">Mixer</div>
       <label class="check" title="Per-input effects (EQ, gate, compressor, reverb, delay) are hidden so nobody changes them by accident. Every effect is off until you switch it on."><input type="checkbox" id="mxAdv"> Advanced: show per-input effects</label>
       <div class="mixlist" id="mixList"></div>
@@ -1501,7 +1525,7 @@ Finish what God started in you</textarea></div>
         <button class="btn" id="btnTP" type="button" aria-pressed="false">Topic <kbd>O</kbd></button>
       </div>
       <div class="lyrow">
-        <div class="grp"><button class="btn" id="btnLY" type="button" aria-pressed="false">Lyrics <kbd>Y</kbd></button><button class="btn sm" id="lyPrev" aria-label="Previous lyric">▲</button><span class="tm" id="lyPos"></span><button class="btn sm" id="lyNext" aria-label="Next lyric">▼</button></div>
+        <div class="grp"><button class="btn" id="btnLY" type="button" aria-pressed="false">Lyrics <kbd>Y</kbd></button><button class="btn sm" id="lyPrev" aria-label="Previous lyric">▲</button><span class="tm" id="lyPos"></span><button class="btn sm" id="lyNext" aria-label="Next lyric">▼</button><button class="btn sm folsw" id="folLy" type="button" aria-pressed="true" title="Follow along: mark the lines already sung">Follow</button></div>
         <button class="lynow" id="lyNow" type="button" data-open="lyrics"><b>No song loaded</b><span>Open Lyrics to pick a song</span></button>
         <div class="lyq"><input class="inp" id="lyQuick" placeholder="🔍 Search songs…" aria-label="Search saved songs" autocomplete="off"><div class="lyqres" id="lyQuickRes" hidden></div></div>
       </div>
@@ -1600,11 +1624,12 @@ Finish what God started in you</textarea></div>
         <div class="pendbox" id="pendBox" hidden><div class="pl"><span class="pk"></span> waiting on Preview</div><div class="pr"></div><div class="pt"></div>
           <div class="line" style="margin:4px 0 0"><button class="btn primary" id="pendTake" type="button">▶ Show on program</button><button class="btn" id="pendDrop" type="button">✕ Not this one</button></div></div>
         <div id="liveBox" hidden style="display:none!important"><div class="live-empty">No verse on screen. Verses appear here when heard, searched or picked from the queue.</div></div>
+        <div class="folbox" id="folBox" hidden></div>
         <div class="line vc1">
           <button class="btn" id="btnPrev">◀ Prev</button>
           <button class="btn" id="btnNext">Next ▶</button>
           <button class="btn red" id="btnClear">Clear <kbd>Esc</kbd></button>
-          <button class="btn" id="btnQueueLive">+ Queue</button>
+          <button class="btn" id="btnQueueLive">+ Queue</button><button class="btn sm folsw" id="folVerse" type="button" aria-pressed="true" title="Follow along: highlight the words of the verse as the speaker reads them">Follow</button>
         </div>
         <div class="lvsearch vc2">
           <input class="inp" id="lvSearch" type="search" placeholder="Jump to verse 7, John 3:16, or type words from a verse…" aria-label="Find a verse" autocomplete="off">
@@ -2855,6 +2880,7 @@ function sndTick(){if(!audio.ctx)return;
   const l=[];strips.forEach((st,key)=>{if(st.an){const o=audio.ctx&&st.an;const b=new Float32Array(st.an.fftSize);st.an.getFloatTimeDomainData(b);let m=0;for(let i=0;i<b.length;i++){const a=Math.abs(b[i]);if(a>m)m=a;}const d=dbOf(m),prev=(SND.strips.find(x=>x.key===key)||{}).pk??-100;l.push({key,name:st.name||key,db:d,pk:Math.max(d,prev-1.2)});}});
   SND.strips=l;
   const lu=$("#sfLufs");if(lu){lu.textContent=SND.lufs<=-69?"-- LUFS":SND.lufs.toFixed(1)+" LUFS";lu.className="sflufs "+(SND.lufs<=-69?"":SND.lufs>-12?"hot":SND.lufs>=-17?"ok":"low");}
+  try{agcTick();cgTick();}catch(e){}
   const g=$("#sfGr");if(g){g.textContent=SND.gr<-.3?"Limiter "+SND.gr.toFixed(1)+" dB":"Limiter idle";g.classList.toggle("act",SND.gr<-.3);}
 }
 function muteAll(on){ensureAudio();const cf=mixCfg("master");const want=on===undefined?!cf.m:!!on;if(!!cf.m!==want){mixSet("master","m",want);syncMixRow("master");}
@@ -2863,7 +2889,7 @@ function muteAll(on){ensureAudio();const cf=mixCfg("master");const want=on===und
 document.addEventListener("click",e=>{const b=e.target.closest(".muteall");if(b)muteAll();});
 function applyMaster(){
   const cf=mixCfg("master");
-  if(audio.ctx){const t=audio.ctx.currentTime;audio.mFader.gain.setTargetAtTime(cf.m?0:cf.v/100,t,.03);audio.mPan.pan.setTargetAtTime(cf.p/100,t,.03);}
+  if(audio.ctx){const t=audio.ctx.currentTime;audio.mFader.gain.setTargetAtTime(cf.m?0:cf.v/100*(typeof agcLin==="function"&&AGC?agcLin():1),t,.03);audio.mPan.pan.setTargetAtTime(cf.p/100,t,.03);}
   const r=$("#mVolTop");if(r&&+r.value!==cf.v)r.value=cf.v;setTxt($("#mVolTopV"),cf.m?"MUTE":cf.v+"%");
   $(".mvol")?.classList.toggle("muted",!!cf.m);
   document.querySelectorAll(".muteall").forEach(b=>{b.setAttribute("aria-pressed",String(!!cf.m));b.classList.toggle("on",!!cf.m);const t=b.querySelector(".mt");if(t)t.textContent=b.classList.contains("mini")?(cf.m?"MUTED":"MUTE"):(cf.m?"UNMUTE":"MUTE ALL");});
@@ -2876,6 +2902,52 @@ function mixToggleMute(key){mixSet(key,"m",!mixCfg(key).m);renderMixer();renderI
 const balTxt=p=>p===0?"Centre":p<0?`L ${-p}`:`R ${p}`;
 $("#mVolTop").addEventListener("input",e=>{mixSet("master","v",+e.target.value);syncMixRow("master");});
 $("#mVolTop").addEventListener("dblclick",e=>{e.target.value=100;mixSet("master","v",100);syncMixRow("master");});
+/* ---------- v1.28 auto gain: keeps the final mix near a target loudness. It moves the master gain slowly (never faster than the speed chosen),
+   holds when it is quiet (so noise is not boosted) and when peaks are already close to full scale. The stream limiter stays on after it. ---------- */
+var AGC=Object.assign({on:false,target:-16,speed:"normal",max:12,floor:-50},store.get("agc",{}));AGC.db=0;AGC.state="off";
+function agcSave(){store.set("agc",{on:AGC.on,target:AGC.target,speed:AGC.speed,max:AGC.max,floor:AGC.floor});}
+function agcLin(){return AGC.on?Math.pow(10,AGC.db/20):1;}
+function agcApplyGain(){if(!audio.ctx)return;const cf=mixCfg("master");audio.mFader.gain.setTargetAtTime(cf.m?0:cf.v/100*agcLin(),audio.ctx.currentTime,.15);}
+function agcTick(){
+  if(!AGC.on||!audio.ctx){return;}
+  const l=SND.lufs,pk=Math.max(SND.pkL,SND.pkR);let st="on target";
+  if(l<=-69||l<AGC.floor)st="holding (very quiet: noise is not boosted)";
+  else{const err=AGC.target-l;
+    if(Math.abs(err)<=1)st="on target";
+    else if(err>0&&pk>-2)st="holding (peaks are already high)";
+    else{const rate={slow:.03,normal:.08,fast:.2}[AGC.speed]||.08,step=Math.max(-rate,Math.min(rate,err*.1)),nd=Math.max(-12,Math.min(AGC.max,AGC.db+step));
+      if(Math.abs(nd-AGC.db)>1e-4){AGC.db=nd;agcApplyGain();}st=err>0?"raising the level":"lowering the level";}}
+  AGC.state=st;
+}
+function agcSet(on){AGC.on=!!on;if(!AGC.on){AGC.db=0;}agcSave();ensureAudio();agcApplyGain();agcUi();}
+function agcUi(){const b=$("#agcBtn");if(b){b.setAttribute("aria-pressed",String(AGC.on));b.classList.toggle("on",AGC.on);b.textContent=AGC.on?"Auto gain: on":"Auto gain";}
+  const p=$("#agcPop");if(!p||p.hidden)return;
+  const set=(id,v)=>{const e=p.querySelector(id);if(e&&e!==document.activeElement)e.value=v;};
+  p.querySelector("#agcOn").checked=AGC.on;set("#agcT",AGC.target);set("#agcM",AGC.max);set("#agcF",AGC.floor);p.querySelector("#agcS").value=AGC.speed;
+  setTxt(p.querySelector("#agcTv"),AGC.target+" LUFS");setTxt(p.querySelector("#agcMv"),"+"+AGC.max+" dB");setTxt(p.querySelector("#agcFv"),AGC.floor+" LUFS");
+  setTxt(p.querySelector("#agcNow"),SND.lufs<=-69?"-- LUFS":SND.lufs.toFixed(1)+" LUFS");
+  setTxt(p.querySelector("#agcGain"),(AGC.db>=0?"+":"")+AGC.db.toFixed(1)+" dB");setTxt(p.querySelector("#agcSt"),AGC.on?AGC.state:"off");}
+function agcOpen(){let p=$("#agcPop");
+  if(!p){p=document.createElement("div");p.id="agcPop";p.className="mkpop";p.hidden=true;
+    p.innerHTML=`<h3>Sound · Auto gain</h3>
+    <div class="mr"><div class="g"><b>Auto gain</b><br><small>Keeps the final mix at your target, however soft or loud the speaker is</small></div><label class="check"><input type="checkbox" id="agcOn"> On</label></div>
+    <div class="mr"><label class="lb">Target level</label><input type="range" id="agcT" min="-24" max="-10" step="1"><span class="val" id="agcTv"></span></div>
+    <div class="mr"><label class="lb">Reaction speed</label><select class="inp" id="agcS"><option value="slow">Slow</option><option value="normal">Normal</option><option value="fast">Fast</option></select></div>
+    <div class="mr"><label class="lb">Maximum boost</label><input type="range" id="agcM" min="0" max="24" step="1"><span class="val" id="agcMv"></span></div>
+    <div class="mr"><label class="lb">Ignore quiet noise</label><input type="range" id="agcF" min="-70" max="-35" step="1"><span class="val" id="agcFv"></span></div>
+    <div class="rd"><div><small>Level now</small><br><b id="agcNow">--</b></div><div style="text-align:center"><small>Status</small><br><span id="agcSt" style="font-weight:600"></span></div><div style="text-align:right"><small>Gain applied</small><br><b id="agcGain">0 dB</b></div></div>
+    <small>The limiter stays on at −1 dB so loud peaks never distort. Switch it off to go back to your own levels.</small>`;
+    document.body.appendChild(p);
+    p.querySelector("#agcOn").onchange=e=>agcSet(e.target.checked);
+    p.querySelector("#agcT").oninput=e=>{AGC.target=+e.target.value;agcSave();agcUi();};
+    p.querySelector("#agcM").oninput=e=>{AGC.max=+e.target.value;agcSave();agcUi();};
+    p.querySelector("#agcF").oninput=e=>{AGC.floor=+e.target.value;agcSave();agcUi();};
+    p.querySelector("#agcS").onchange=e=>{AGC.speed=e.target.value;agcSave();};}
+  p.hidden=!p.hidden;if(!p.hidden){agcUi();const r=$("#agcBtn").getBoundingClientRect();p.style.left=Math.max(8,Math.min(innerWidth-p.offsetWidth-8,r.left))+"px";p.style.top=Math.min(innerHeight-p.offsetHeight-8,r.bottom+6)+"px";}}
+$("#agcBtn").onclick=agcOpen;
+document.addEventListener("pointerdown",e=>{const p=$("#agcPop");if(p&&!p.hidden&&!e.target.closest("#agcPop,#agcBtn"))p.hidden=true;});
+setInterval(()=>{const p=$("#agcPop");if(p&&!p.hidden)agcUi();},500);
+if(AGC.on){const b=$("#agcBtn");if(b){b.setAttribute("aria-pressed","true");b.classList.add("on");b.textContent="Auto gain: on";}}
 applyMaster();
 
 /* microphones and other sound inputs on this computer */
@@ -3873,6 +3945,67 @@ function apFill(){const pop=$("#apPop");pop.innerHTML='<b style="font-size:12px"
   if(!inputs.length)pop.append("No inputs yet.");}
 $("#apPick").onclick=()=>{const p=$("#apPop");if(p.parentNode!==document.body)document.body.appendChild(p);p.hidden=!p.hidden;if(!p.hidden){apFill();const r=$("#apPick").getBoundingClientRect();p.style.top=(r.bottom+6)+"px";p.style.left=Math.max(8,Math.min(innerWidth-240,r.left-60))+"px";}};
 document.addEventListener("pointerdown",e=>{if(!e.target.closest("#apWrap,#apPop"))$("#apPop").hidden=true;});
+/* ---------- v1.28 Congregation button + auto camera director ---------- */
+var CG=Object.assign({cam:null,pastor:null,secs:5,auto:false,sens:2},store.get("cg",{}));CG.run=null;CG.base=-60;CG.hold=0;CG.cool=0;
+function cgSave(){store.set("cg",{cam:CG.cam,pastor:CG.pastor,secs:CG.secs,auto:CG.auto,sens:CG.sens});}
+function cgNames(){const n={};inputs.forEach((i,ix)=>{n[i.id]=(ix+1)+" · "+i.name;});return n;}
+function cgUi(){const b=$("#cgBtn");if(!b)return;const on=!!CG.run;b.classList.toggle("on",on);
+  const l=b.querySelector(".cgl");if(l)l.textContent=on?"Congregation "+Math.max(0,Math.ceil((CG.run.end-now())/1000))+"s":"Congregation";}
+function cgGo(){
+  const cam=byId(CG.cam);
+  if(!cam){toast("Choose the congregation camera first (the ▾ next to the button).",3500);cgOpen(true);return false;}
+  if(CG.run){cgBack();return true;}
+  if(programId===cam.id){toast("The congregation camera is already on air.",1800);return false;}
+  const back=byId(CG.pastor)?CG.pastor:programId;
+  CG.run={cam:cam.id,back,start:now(),end:now()+Math.max(2,CG.secs)*1000};
+  if(tx.active)cutTo(cam.id);else{previewId=cam.id;renderInputs();auto();}
+  cgUi();return true;
+}
+function cgBack(){const r=CG.run;CG.run=null;cgUi();if(!r)return;
+  if(programId!==r.cam&&!(tx.active&&tx.to===r.cam))return;       // the operator already switched: leave it
+  if(!byId(r.back)||r.back===programId)return;
+  if(tx.active)cutTo(r.back);else{previewId=r.back;renderInputs();auto();}}
+setInterval(()=>{const r=CG.run;if(!r)return;
+  if(now()-r.start>2500&&!tx.active&&programId!==r.cam){CG.run=null;cgUi();return;}   // someone else took over: stand down
+  if(now()>=r.end)cgBack();else cgUi();},250);
+$("#cgBtn").onclick=cgGo;
+/* react by itself (beta): the final mix is watched for applause or laughter: a sudden rise of broad, noise-like sound just after speech */
+function cgTick(){
+  if(!CG||!CG.auto||!audio.ctx||CG.run)return;
+  if(!CG.an){try{CG.an=audio.ctx.createAnalyser();CG.an.fftSize=2048;CG.an.smoothingTimeConstant=.3;audio.mOut.connect(CG.an);CG.fb=new Float32Array(CG.an.frequencyBinCount);}catch{return;}}
+  CG.an.getFloatFrequencyData(CG.fb);const sr=audio.ctx.sampleRate,bw=sr/CG.an.fftSize,a=Math.max(1,Math.floor(300/bw)),z=Math.min(CG.fb.length-1,Math.floor(6000/bw));
+  let sum=0,lsum=0,n=0;for(let i=a;i<=z;i++){const p=Math.pow(10,CG.fb[i]/10);sum+=p;lsum+=Math.log(p+1e-20);n++;}
+  const mean=sum/n,flat=Math.exp(lsum/n)/(mean+1e-20),lvl=10*Math.log10(mean+1e-20)+10*Math.log10(n)*0;   // flat is about 1 for noise (applause), low for speech
+  const rise=lvl-CG.base,thr=[10,7,5][CG.sens-1]||7;
+  if(lvl>-70&&rise>=thr&&flat>=.22&&now()>CG.cool&&programId!==CG.cam)CG.hold++;else{CG.hold=Math.max(0,CG.hold-1);if(rise<thr)CG.base+=(lvl-CG.base)*.01;}
+  if(lvl<CG.base)CG.base+= (lvl-CG.base)*.05;
+  if(CG.hold>=8){CG.hold=0;CG.cool=now()+30000;if(cgGo())toast("Congregation: reacting to applause or laughter",2000);}
+}
+function cgOpen(force){let p=$("#cgPop");
+  if(!p){p=document.createElement("div");p.id="cgPop";p.className="mkpop";p.hidden=true;
+    p.innerHTML=`<h3>Auto camera director</h3>
+    <div class="mr"><label class="lb">Congregation camera</label><select class="inp" id="cgCam"></select></div>
+    <div class="mr"><label class="lb">Back to</label><select class="inp" id="cgPastor"></select></div>
+    <div class="mr"><label class="lb">Shot lasts</label><input type="range" id="cgSecs" min="2" max="20" step="1"><span class="val" id="cgSecsV"></span></div>
+    <div class="mr"><div class="g"><b>React by itself</b> <small>(beta, uses the pastor's microphone)</small><br><small>Cuts to the congregation after applause or laughter. It cannot hear laughter perfectly: test it before relying on it.</small></div><label class="check"><input type="checkbox" id="cgAuto"> On</label></div>
+    <div class="mr"><label class="lb">Sensitivity</label><select class="inp" id="cgSens"><option value="1">Low</option><option value="2">Medium</option><option value="3">High</option></select></div>
+    <div style="height:1px;background:var(--line)"></div>
+    <div class="mr"><div class="g"><b>Auto-pilot loop</b><br><small>Switches through the inputs you pick, by itself</small></div><div id="cgApSlot"></div></div>
+    <small>Pressing a switch yourself stops an automatic cut in progress.</small>`;
+    document.body.appendChild(p);
+    const slot=p.querySelector("#cgApSlot"),ap=$("#apWrap");if(ap)slot.appendChild(ap);
+    p.querySelector("#cgCam").onchange=e=>{CG.cam=e.target.value===""?null:+e.target.value;cgSave();};
+    p.querySelector("#cgPastor").onchange=e=>{CG.pastor=e.target.value===""?null:+e.target.value;cgSave();};
+    p.querySelector("#cgSecs").oninput=e=>{CG.secs=+e.target.value;setTxt(p.querySelector("#cgSecsV"),CG.secs+" s");cgSave();};
+    p.querySelector("#cgAuto").onchange=e=>{CG.auto=e.target.checked;CG.base=-60;CG.hold=0;if(CG.auto)ensureAudio();cgSave();};
+    p.querySelector("#cgSens").onchange=e=>{CG.sens=+e.target.value;cgSave();};}
+  if(force===true)p.hidden=false;else p.hidden=!p.hidden;
+  if(!p.hidden){const nm=cgNames(),fill=(sel,none,cur)=>{sel.innerHTML="";const o=document.createElement("option");o.value="";o.textContent=none;sel.appendChild(o);for(const i of inputs){const x=document.createElement("option");x.value=i.id;x.textContent=nm[i.id];sel.appendChild(x);}sel.value=cur==null?"":String(cur);};
+    fill(p.querySelector("#cgCam"),"Choose…",CG.cam);fill(p.querySelector("#cgPastor"),"Whatever was on air",CG.pastor);
+    p.querySelector("#cgSecs").value=CG.secs;setTxt(p.querySelector("#cgSecsV"),CG.secs+" s");p.querySelector("#cgAuto").checked=CG.auto;p.querySelector("#cgSens").value=String(CG.sens);
+    const r=$("#cgMore").getBoundingClientRect();p.style.left=Math.max(8,Math.min(innerWidth-p.offsetWidth-8,r.left-40))+"px";p.style.top=Math.min(innerHeight-p.offsetHeight-8,r.bottom+6)+"px";}}
+$("#cgMore").onclick=()=>cgOpen();
+document.addEventListener("pointerdown",e=>{const p=$("#cgPop");if(p&&!p.hidden&&!e.target.closest("#cgPop,#cgMore,#cgBtn,#apPop"))p.hidden=true;});
 
 /* the transition column: Quick Play runs the chosen transition; ▾ (hover or click) shows the list, the pick becomes the default */
 function vxUi(){const sel=$("#txType"),o=sel.selectedOptions[0];setTxt($("#vxTxName"),o?o.textContent:"Fade");setTxt($("#vxTxDur"),(+$("#txDur").value||700)+" ms");
@@ -4446,12 +4579,13 @@ function stepVerse(d){
 }
 function renderLive(){renderRelatedSoon();
   const box=$("#liveBox");
-  if(!S.live){box.innerHTML='<div class="live-empty">No verse on screen. Verses appear here when heard, searched or picked from the queue.</div>';$("#slideCount").textContent="";return;}
+  if(!S.live){box.innerHTML='<div class="live-empty">No verse on screen. Verses appear here when heard, searched or picked from the queue.</div>';$("#slideCount").textContent="";try{FOL&&folReset();}catch{}return;}
   const sl=S.slides[S.slide];
   box.innerHTML=`<div class="live-ref"></div><div class="live-text"></div>`;
   box.querySelector(".live-ref").textContent=sl.label+" · "+translation.toUpperCase();
   box.querySelector(".live-text").textContent=sl.loading?`Loading ${translation.toUpperCase()}… The screens keep the reference until the text arrives.`:sl.missing?`Not available in ${translation.toUpperCase()}. Choose another version above.`:sl.text;
   $("#slideCount").textContent=S.slides.length>1?`${S.slide+1} / ${S.slides.length}`:"";
+  try{FOL&&folReset();}catch{}
 }
 $("#btnPrev").onclick=()=>stepVerse(-1);$("#btnNext").onclick=()=>stepVerse(1);$("#btnClear").onclick=clearLive;
 $("#btnQueueLive").onclick=()=>{if(S.live)addQueue(S.live);};
@@ -7236,6 +7370,7 @@ function topicCard(t){
   return el;
 }
 function handleText(text,final){
+  try{folFeed(text);}catch(e){console.warn(e);}
   if(final)try{storyCheck(listen.finals.slice(-2).join(" "));}catch(e){console.warn(e);}
   let tp=null;if(final)try{tp=topicCheck(listen.finals.slice(-2).join(" "));}catch(e){console.warn(e);}
   const prevTail=listen.finals.length?listen.finals[listen.finals.length-1].split(" ").slice(-6).join(" "):"";
@@ -7967,7 +8102,77 @@ function renderLyricsLive(){
     now_.querySelector("span").textContent=c?c.lines.join("\n"):"";
     now_.querySelector(".nx").textContent=nx?"Next: "+nx.lines[0]:"End of song";}
   $$("#lySlides .slide").forEach(b=>{const on=+b.dataset.i===LY.idx;b.classList.toggle("cur",on);if(on&&!$("#drawer").hidden)b.scrollIntoView({block:"nearest"});});
+  try{FOL&&folLyRender();}catch{}
 }
+/* ---------- v1.28 follow along: highlight the words of the verse as they are read, and the lyric lines as they are sung (the operator's view only) ---------- */
+var FOL={on:store.get("folOn",true),toks:[],p:0,key:"",lyKey:"",lyDone:0};
+function folSet(on){FOL.on=!!on;store.set("folOn",FOL.on);folButtons();folReset();folLyRender();}
+function folButtons(){for(const id of ["#folVerse","#folLy"]){const b=$(id);if(b){b.setAttribute("aria-pressed",String(FOL.on));b.classList.toggle("on",FOL.on);}}}
+function folReset(force){
+  const sl=S.live&&S.slides&&S.slides[S.slide];
+  const key=sl?(sl.label||"")+"|"+S.slide+"|"+(sl.text||"").length+"|"+(sl.loading?1:0):"";
+  if(force||key!==FOL.key){FOL.key=key;FOL.p=0;
+    FOL.toks=sl&&sl.text&&!sl.loading&&!sl.missing?sl.text.split(/\s+/).filter(Boolean).map(t=>({t,n:wordsOf(t)[0]||""})):[];}
+  folRender();
+}
+function folRender(){
+  const box=$("#folBox");if(!box)return;const sl=S.live&&S.slides&&S.slides[S.slide];
+  if(!FOL.on||!sl||!FOL.toks.length){box.hidden=true;return;}
+  box.hidden=false;box.textContent="";
+  const ref=document.createElement("span");ref.className="fref";ref.textContent=(sl.label||"")+" · "+translation.toUpperCase();box.appendChild(ref);
+  let cur=null;
+  FOL.toks.forEach((k,i)=>{const sp=document.createElement("span");sp.textContent=k.t;
+    if(FOL.p>0&&i<FOL.p-2)sp.className="fr";else if(FOL.p>0&&i<FOL.p){sp.className="fn";cur=sp;}
+    box.appendChild(sp);box.appendChild(document.createTextNode(" "));});
+  if(cur)try{const b=box.getBoundingClientRect(),c=cur.getBoundingClientRect();if(c.bottom>b.bottom||c.top<b.top)box.scrollTop+=c.top-b.top-20;}catch{}
+}
+function folLyRender(){
+  const el=$("#lyNow"),sp=el&&el.querySelector("span:not(.nx)");
+  $$("#lySlides .slide").forEach(b=>b.classList.toggle("sung",FOL.on&&+b.dataset.i<LY.idx));
+  if(!sp||!LY.song)return;const c=LY.slides[LY.idx];if(!c)return;
+  const key=LY.song.id+":"+LY.idx;if(key!==FOL.lyKey){FOL.lyKey=key;FOL.lyDone=0;}
+  sp.textContent="";
+  c.lines.forEach((ln,i)=>{const d=document.createElement("span");d.className="lyl"+(FOL.on?(i<FOL.lyDone?" fr":i===FOL.lyDone?" fn":""):"");d.textContent=ln;sp.appendChild(d);});
+}
+function folFeed(text){
+  if(!FOL.on)return;
+  const heard=wordsOf(text).slice(-8);if(heard.length<2)return;
+  // the verse: where in it did the last words land? (only moves forward, and only a little at a time)
+  if(FOL.toks.length){const m=Math.min(heard.length,4),tail=heard.slice(-m),n=FOL.toks.length;let best=-1,bs=0;
+    for(let e=Math.max(0,FOL.p-1);e<=Math.min(n-1,FOL.p+25);e++){let k=0;for(let i=0;i<m;i++){const t=FOL.toks[e-i];if(t&&t.n&&t.n===tail[m-1-i])k++;}
+      if(k>=Math.max(2,Math.ceil(m*.6))&&k>bs){bs=k;best=e;}}
+    if(best>=0&&best+1>FOL.p){FOL.p=best+1;folRender();}}
+  // the song: which line of the slide on screen has just been sung?
+  if(LY.song&&LY.slides[LY.idx]){const c=LY.slides[LY.idx],key=LY.song.id+":"+LY.idx;if(key!==FOL.lyKey){FOL.lyKey=key;FOL.lyDone=0;}
+    const hw=heard.slice(-10);let d=FOL.lyDone;
+    for(let li=FOL.lyDone;li<c.lines.length;li++){const lw=wordsOf(c.lines[li]).slice(-3);if(!lw.length)continue;let k=0;for(const w of lw)if(hw.includes(w))k++;if(k>=Math.min(2,lw.length))d=li+1;else break;}
+    if(d!==FOL.lyDone){FOL.lyDone=d;folLyRender();}}
+}
+$("#folVerse").onclick=()=>folSet(!FOL.on);$("#folLy").onclick=()=>folSet(!FOL.on);folButtons();
+/* ---------- v1.28 the top bar always fits the window: what does not fit folds into "More" ---------- */
+(function(){
+  const ids=["btnSnap","themeBtn","pureBtn","btnInstall","diskPill","perfPill","sysPill","hpTop","netPill","rmPill","muteTop","sdTop","btnStandby","streamSrc"];
+  const top=$(".top"),more=$("#topMoreBtn");if(!top||!more)return;
+  const pop=document.createElement("div");pop.className="topmore";pop.id="topMore";pop.hidden=true;document.body.appendChild(pop);
+  const els=ids.map(id=>document.getElementById(id)).filter(Boolean);
+  for(const el of els){el._ph=document.createComment("");el.parentNode.insertBefore(el._ph,el);}
+  const over=()=>top.scrollWidth>top.clientWidth+1;
+  function fit(){
+    for(const el of els){if(el.parentNode===pop)el._ph.parentNode.insertBefore(el,el._ph.nextSibling);}
+    top.classList.remove("tight");more.hidden=true;if(!over()){pop.hidden=true;return;}
+    more.hidden=false;
+    for(const el of els){if(!over())break;if(el.hidden)continue;pop.appendChild(el);}
+    if(over())top.classList.add("tight");
+    if(!pop.children.length){more.hidden=true;pop.hidden=true;}
+  }
+  more.onclick=()=>{pop.hidden=!pop.hidden;if(!pop.hidden){const r=more.getBoundingClientRect();pop.style.top=(r.bottom+6)+"px";pop.style.right=Math.max(8,innerWidth-r.right)+"px";pop.style.left="auto";}};
+  document.addEventListener("pointerdown",e=>{if(!pop.hidden&&!e.target.closest("#topMore,#topMoreBtn"))pop.hidden=true;});
+  let t=0;const later=()=>{clearTimeout(t);t=setTimeout(fit,120);};
+  addEventListener("resize",later);try{new ResizeObserver(later).observe(top);}catch{}
+  setInterval(()=>{if(over())fit();},3000);
+  setTimeout(fit,400);setTimeout(fit,2500);
+  window.TRMWO_TOPFIT=fit;
+})();
 function openEditor(s){window._lyTab&&window._lyTab(0);
   lyEditing=s?s.id:null;$("#lyEditor").hidden=false;
   $("#lyTitle").value=s?s.title:"";$("#lyBy").value=s?(s.by||""):"";$("#lyText").value=s?s.lyrics:"";
@@ -8847,6 +9052,8 @@ function rmCommand(a,arg){
     case "goLive":if(live.state==="off")goLive();break;
     case "endLive":if(live.state==="live")endLive();break;
     case "rec":$("#btnRec").click();break;
+    case "congregation":cgGo();break;
+    case "follow":folSet(!FOL.on);break;
     case "say":rmSay(String(arg||""));break;
     default:return;
   }
@@ -8959,7 +9166,7 @@ $("#keyImport").onclick=()=>$("#keyFile").click();
 $("#keyFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;try{const j=JSON.parse(await f.text()),k=j.keys||j;if(typeof k!=="object")throw new Error("not a keys file");
   const ok={};for(const [id,v] of Object.entries(k))if(KEY_ACTIONS.some(a=>a[0]===id)&&Array.isArray(v))ok[id]=v.filter(x=>typeof x==="string").slice(0,2);KEYMAP=ok;keySave();toast("Keys imported.",2500);}catch(err){toast("Import failed: "+err.message,4000);}};
 keyBuild();
-window.TRMWO_DEBUG={get programId(){return programId;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
+window.TRMWO_DEBUG={get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
 
 
 /* ---------- templates ---------- */
