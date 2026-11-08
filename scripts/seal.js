@@ -12,7 +12,8 @@ if (fs.existsSync(sp)) for (const f of fs.readdirSync(sp)) if (/\.js$/i.test(f))
 // the page code (index.html and remote.html inline scripts) is scrambled first, so what is fingerprinted is what ships
 let O0 = null; try { O0 = require("javascript-obfuscator"); } catch {}
 let pageObf = 0;
-if (O0) for (const f of ["index.html", "remote.html"]) {
+// the page code is only scrambled when TRMWO_SCRAMBLE_PAGE=1: scrambling the big page script left the 1.27.5 desktop app stuck on its start screen
+if (O0 && process.env.TRMWO_SCRAMBLE_PAGE === "1") for (const f of ["index.html", "remote.html"]) {
   const fp = path.join(dir, f); if (!fs.existsSync(fp)) continue;
   let h = fs.readFileSync(fp, "utf8");
   h = h.replace(/<script(?![^>]*\bsrc=)([^>]*)>([\s\S]*?)<\/script>/g, (m, attrs, code) => {
