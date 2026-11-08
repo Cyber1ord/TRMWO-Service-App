@@ -1089,16 +1089,43 @@ function lanIps() {
   return out.sort((a, b) => b.priv - a.priv).map(a => a.ip);
 }
 let hostWs = null, lan = null, lanPort = 0;
+let remoteOn = false, extOn = false;   // phone remote / optional external control (GoStream Duet via Companion); both off until switched on in the app
+const EXT_ACTIONS = new Set(["cut", "auto", "preview", "take", "goLive", "endLive", "rec", "fadeAll", "mic", "ov", "nmNext", "nmPrev", "verseNext", "versePrev", "verseClear", "lyNext", "lyPrev", "ptNext", "ptPrev", "tmPlay", "tmReset", "tmNext", "tmPrev", "snd", "gfx"]);
 const remotes = new Set();
 const fails = new Map();             // ip -> { n, until }
 function remoteInfo(extra) {
-  return { type: "remote-info", on: !!lan, port: lanPort, ips: lan ? lanIps() : [], code: loadCode(), count: remotes.size, ...extra };
+  return { type: "remote-info", on: !!lan && remoteOn, ext: !!lan && extOn, port: lanPort, ips: lan ? lanIps() : [], code: loadCode(), count: remotes.size, ...extra };
 }
 function tellHost(o) { if (hostWs && !hostWs.closed) hostWs.json(o); }
 const REMOTE_FILES = { "/": "remote.html", "/remote.html": "remote.html", "/remote.webmanifest": "remote.webmanifest",
   "/icon-192.png": "icon-192.png", "/icon-512.png": "icon-512.png", "/apple-touch-icon.png": "apple-touch-icon.png" };
+// optional external control: GET/POST http://<this computer>:<port>/ext/<action>[/<number>]?key=<pairing code>
+// (used by Bitfocus Companion, so a GoStream Duet's buttons can drive TRMWO). Off unless switched on in the app.
+function extHandler(req, res, u) {
+  const send = (code, o) => { res.writeHead(code, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }); res.end(JSON.stringify(o)); };
+  if (!extOn) return send(403, { ok: false, error: "Duet / external control is switched off in TRMWO." });
+  const ip = (req.socket.remoteAddress || "").replace(/^::ffff:/, "");
+  let f = fails.get(ip);
+  if (f && f.until && f.until <= Date.now()) { fails.delete(ip); f = null; }
+  if (f && f.until > Date.now()) return send(429, { ok: false, error: "Too many wrong codes; wait a few minutes." });
+  const key = u.searchParams.get("key") || req.headers["x-trmwo-key"];
+  if (!sameCode(key, loadCode())) {
+    const now = Date.now(), rec = f && now - f.t < 600000 ? f : { n: 0, t: now, until: 0 };
+    const n = ++rec.n; rec.t = now; if (n >= 8) rec.until = now + 300000; fails.set(ip, rec);
+    log(`External control: wrong code from ${ip} (${n})`);
+    return send(401, { ok: false, error: "Wrong pairing code." });
+  }
+  fails.delete(ip);
+  const parts = u.pathname.split("/").filter(Boolean).slice(1).map(decodeURIComponent);
+  const action = parts[0] || "", arg = parts[1] !== undefined ? parts[1] : u.searchParams.get("arg");
+  if (!EXT_ACTIONS.has(action)) return send(400, { ok: false, error: "Unknown action '" + action.slice(0, 20) + "'." });
+  if (!(hostWs && !hostWs.closed)) return send(503, { ok: false, error: "The TRMWO window isn't open." });
+  hostWs.json({ type: "cmd", action, arg: arg === null ? undefined : String(arg).slice(0, 40), ext: true, from: "ext:" + ip });
+  send(200, { ok: true, action, arg });
+}
 function lanHandler(req, res) {
-  const p = new URL(req.url, "http://x").pathname, f = REMOTE_FILES[p];
+  const u0 = new URL(req.url, "http://x"), p = u0.pathname, f = REMOTE_FILES[p];
+  if (p === "/ext" || p.startsWith("/ext/")) { if (!ACTIVATED) { res.writeHead(403, { "content-type": "text/plain" }); return res.end("Not activated."); } return extHandler(req, res, u0); }
   if (!ACTIVATED) { res.writeHead(403, { "content-type": "text/plain; charset=utf-8" }); return res.end("TRMWO Service App isn't activated on this computer yet."); }
   if (!f) { res.writeHead(404, { "content-type": "text/plain" }); return res.end("Not found"); }
   fs.readFile(path.join(ROOT, f), (err, data) => {
@@ -1113,7 +1140,7 @@ function startLan(cb) {
   const srv = http.createServer(lanHandler);
   srv.on("upgrade", (req, socket) => {
     const u = new URL(req.url, "http://x"), ip = (socket.remoteAddress || "").replace(/^::ffff:/, "");
-    if (u.pathname !== "/ctl") { socket.destroy(); return; }
+    if (u.pathname !== "/ctl" || !remoteOn) { socket.destroy(); return; }
     let f = fails.get(ip);
     if (f && f.until && f.until <= Date.now()) { fails.delete(ip); f = null; }   // lockout over: start counting again
     if (f && f.until > Date.now()) { acceptWs(req, socket, ws => { ws.json({ type: "denied", reason: "locked", wait: Math.ceil((f.until - Date.now()) / 1000) }); setTimeout(() => socket.end(), 300); }); return; }
@@ -1150,10 +1177,11 @@ function startLan(cb) {
   };
   tryListen();
 }
-function stopLan() {
+function stopLan(force) {
+  if (!force && (remoteOn || extOn)) return;
   for (const r of remotes) { try { r.ws.json({ type: "bye", reason: "off" }); r.ws.s.end(); } catch {} }
   remotes.clear();
-  if (lan) { try { lan.close(); } catch {} lan = null; lanPort = 0; log("Phone remote off"); }
+  if (lan) { try { lan.close(); } catch {} lan = null; lanPort = 0; log("Phone remote / external control off"); }
 }
 function broadcast(text) { const buf = Buffer.from(text); for (const r of remotes) if (!r.ws.closed && r.ws.s.writableLength < 2e6) r.ws.send(buf, 0x1); }
 
@@ -1344,9 +1372,13 @@ server.on("upgrade", (req, socket) => {
         const text = data.toString("utf8");
         let msg; try { msg = JSON.parse(text); } catch { return; }
         if (msg.type === "state" || msg.type === "thumb" || msg.type === "note") broadcast(text);
-        else if (msg.type === "remote") {
+        else if (msg.type === "remote" || msg.type === "ext") {
+          if (msg.type === "remote") remoteOn = !!msg.on; else { extOn = !!msg.on; log("External control (Duet / Companion) " + (extOn ? "on" : "off")); }
           if (msg.on) startLan(err => ws.json(remoteInfo(err ? { error: err.code === "EADDRINUSE" ? "The remote's network ports (8091–8099) are all in use." : err.message } : {})));
-          else { stopLan(); ws.json(remoteInfo()); }
+          else {
+            if (msg.type === "remote") { for (const r of remotes) { try { r.ws.json({ type: "bye", reason: "off" }); r.ws.s.end(); } catch {} } remotes.clear(); }
+            stopLan(); ws.json(remoteInfo());
+          }
         } else if (msg.type === "newcode") {
           saveCode(newCode());
           for (const r of remotes) { try { r.ws.json({ type: "bye", reason: "code" }); r.ws.s.end(); } catch {} }

@@ -1247,6 +1247,16 @@ Finish what God started in you</textarea></div>
         <div class="line"><button class="btn sm" id="rmCopy" type="button">Copy link</button><button class="btn sm" id="rmNew" type="button">New code (disconnects all phones)</button></div>
         <div class="hint">The phone must be on the same Wi-Fi as this computer. The first time, Windows or macOS may ask whether TRMWO can use the network: choose <b>Allow</b> (private networks). On the phone, use “Add to Home screen” to keep the remote as an app.</div>
       </div>
+      <div style="height:1px;background:var(--line);margin:14px 0"></div>
+      <div class="hint"><b>GoStream Duet / Bitfocus Companion (optional).</b> Switch this on only when you want the Duet to drive TRMWO. When it is off, TRMWO works on its own and nothing from the Duet is accepted.</div>
+      <label class="check rmtoggle"><input type="checkbox" id="dtOn"> Let the Duet (via Companion) control TRMWO</label>
+      <div id="dtBody" hidden>
+        <div class="hint" id="dtInfo"></div>
+        <div class="rmurl" id="dtUrl"></div>
+        <div class="line"><button class="btn sm" id="dtCopy" type="button">Copy example link</button></div>
+        <div class="hint" id="dtLast">Nothing received from the Duet yet.</div>
+        <div class="hint">In Companion, make a button on the Duet's row and add the action <b>Generic HTTP → GET</b> with an address like the one above, for example <b>/ext/take/2</b> (cut to TRMWO input 2), <b>/ext/cut</b>, <b>/ext/auto</b>, <b>/ext/goLive</b>. The number is the input's position in TRMWO's list (1 = first). Same pairing code as the phone remote; “New code” above also changes this.</div>
+      </div>
     </div>
   </section>
 
@@ -8684,7 +8694,7 @@ function qrMatrix(text){
   apply(best);format(best);
   return M;
 }
-const RM={ws:null,info:null,count:0,want:store.get("rmOn",false),retry:null,lastState:"",lastStateAt:0,replaced:false};
+const RM={ws:null,info:null,count:0,want:store.get("rmOn",false),ext:store.get("dtOn",false),extLast:"",extLastAt:0,retry:null,lastState:"",lastStateAt:0,replaced:false};
 // opened through the built-in server: talk to that same server; otherwise use the stream helper address
 function rmBase(){if(location.protocol==="http:"&&/^(localhost|127\.0\.0\.1)$/.test(location.hostname))return "ws://"+location.host;return ($("#relayUrl").value.trim()||"ws://localhost:8090").replace(/\/+$/,"");}
 function rmConnect(){
@@ -8692,10 +8702,10 @@ function rmConnect(){
   if(RM.ws&&RM.ws.readyState<2)return;
   let ws;try{ws=new WebSocket(rmBase()+"/ctl");}catch{RM.retry=setTimeout(rmConnect,8000);return;}
   RM.ws=ws;
-  ws.onopen=()=>{if(RM.want)ws.send(JSON.stringify({type:"remote",on:true}));rmRender();};
+  ws.onopen=()=>{if(RM.want)ws.send(JSON.stringify({type:"remote",on:true}));if(RM.ext)ws.send(JSON.stringify({type:"ext",on:true}));rmRender();};
   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch{return;}
     if(m.type==="remote-info"){RM.info=m;RM.count=m.count||0;if(m.joined)toast(`Phone remote connected (${m.joined}).`,2200);rmRender();}
-    else if(m.type==="cmd")rmCommand(m.action,m.arg);
+    else if(m.type==="cmd"){if(m.ext){if(!RM.ext)return;dtCommand(m.action,m.arg);}else rmCommand(m.action,m.arg);}
     else if(m.type==="replaced"){RM.replaced=true;RM.info=null;rmRender();}};
   ws.onclose=()=>{RM.ws=null;RM.count=0;rmRender();RM.retry=setTimeout(rmConnect,6000);};
   ws.onerror=()=>{};
@@ -8712,6 +8722,7 @@ function rmRender(){
   const pill=$("#rmPill");pill.hidden=!RM.count;setTxt(pill,"📱 "+RM.count);
   const rb=$('.rail [data-open="remote"]');rb.querySelector(".dot")?.remove();if(RM.info&&RM.info.on)rb.insertAdjacentHTML("beforeend",'<span class="dot" style="background:var(--info)" aria-label="remote on"></span>');
   if($("#drawer").hidden||drawerKey!=="remote")return;
+  dtRender();
   const on=$("#rmOn"),msg=$("#rmMsg"),body=$("#rmBody");on.checked=RM.want;
   const connected=RM.ws&&RM.ws.readyState===1;
   let note="";
@@ -8729,6 +8740,26 @@ function rmRender(){
   setTxt($("#rmCode"),RM.info.code);
   setTxt($("#rmCount"),RM.count?`${RM.count} phone${RM.count>1?"s":""} connected.`:"No phones connected.");
 }
+/* optional Duet / Companion control: off until switched on; commands arrive from the helper's /ext address */
+function dtCommand(a,arg){
+  let label=a+(arg!==undefined&&arg!==""?" "+arg:"");
+  if(a==="take"||a==="preview"){const n=parseInt(arg,10),inp=inputs[n-1];if(!inp){RM.extLast=`Ignored: no input number ${arg}`;RM.extLastAt=Date.now();dtRender();return;}
+    rmCommand(a,String(inp.id));label+=` (${inp.name})`;}
+  else rmCommand(a,arg);
+  RM.extLast="Received: "+label;RM.extLastAt=Date.now();toast("Duet: "+label,1500);dtRender();
+}
+function dtLink(ex){const i=RM.info;if(!i||!i.ext||!i.ips.length)return "";return `http://${i.ips[0]}:${i.port}/ext/${ex}?key=${i.code}`;}
+function dtRender(){
+  const on=$("#dtOn");if(!on)return;on.checked=RM.ext;
+  const connected=RM.ws&&RM.ws.readyState===1,body=$("#dtBody");
+  body.hidden=!(RM.ext&&connected);if(body.hidden)return;
+  const ok=RM.info&&RM.info.ext,l=dtLink("take/2");
+  setTxt($("#dtInfo"),!ok?"Starting…":!RM.info.ips.length?"This computer isn't on a network. Join the church network, then switch this off and on.":"Example address Companion can call:");
+  setTxt($("#dtUrl"),l);
+  setTxt($("#dtLast"),RM.extLast?`${RM.extLast} (${Math.max(0,Math.round((Date.now()-RM.extLastAt)/1000))} s ago)`:"Nothing received from the Duet yet.");
+}
+$("#dtOn").onchange=e=>{RM.ext=e.target.checked;store.set("dtOn",RM.ext);rmSend({type:"ext",on:RM.ext});if(!RM.ext&&RM.info)RM.info.ext=false;RM.extLast="";dtRender();if(RM.ext&&!(RM.ws&&RM.ws.readyState===1))rmConnect();};
+$("#dtCopy").onclick=async()=>{const l=dtLink("take/2");if(!l)return;try{await navigator.clipboard.writeText(l);toast("Example link copied.",1500);}catch{toast(l,6000);}};
 $("#rmOn").onchange=e=>{RM.want=e.target.checked;store.set("rmOn",RM.want);rmSend({type:"remote",on:RM.want});if(!RM.want){RM.info&&(RM.info.on=false);}rmRender();
   if(RM.want&&!(RM.ws&&RM.ws.readyState===1))rmConnect();};
 $("#rmIp").onchange=()=>{$("#rmUrl").textContent="";rmRender();};
