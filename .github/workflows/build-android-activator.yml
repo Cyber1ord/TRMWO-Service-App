@@ -9,7 +9,7 @@ on:
         required: true
         default: "1.0.0"
       upload_to:
-        description: "Add the APK to this release (e.g. v1.27.4); empty = keep as a run artifact"
+        description: "Add the APK to this release (e.g. v1.27.5); empty = keep as a run artifact"
         required: false
         default: ""
 

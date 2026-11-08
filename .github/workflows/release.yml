@@ -7,14 +7,18 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version number, e.g. 1.27.4"
+        description: "Version number, e.g. 1.27.5"
         required: true
-        default: "1.27.4"
+        default: "1.27.5"
       desktop_only:
         description: "Only the desktop apps (Windows and Mac Intel)"
         type: boolean
         required: false
         default: true
+      only:
+        description: "Desktop apps to build (comma-separated: windows, mac-intel, mac-silicon); empty = all three"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -62,6 +66,7 @@ jobs:
     with:
       version: ${{ inputs.version }}
       upload_to: v${{ inputs.version }}
+      only: ${{ inputs.only }}
 
   publish:
     needs: [windows, mac, browser, desktop]

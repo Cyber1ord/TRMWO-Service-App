@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version number, e.g. 1.27.4"
+        description: "Version number, e.g. 1.27.5"
         required: true
-        default: "1.27.4"
+        default: "1.27.5"
   workflow_call:
     inputs:
       version:
