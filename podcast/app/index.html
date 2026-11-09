@@ -3198,7 +3198,7 @@ $("#addCam").onclick=async()=>{
       box.appendChild(lab);
     });
     listMics();
-  }catch(e){box.innerHTML="";$("#camMsg").textContent="Camera access was blocked. Allow it from the camera icon in the address bar, then try again. Cameras need the app opened at http://localhost:8090 or from a file on this computer.";}
+  }catch(e){box.innerHTML="";$("#camMsg").textContent="Camera access was blocked. Allow it from the camera icon in the address bar, then try again. Cameras need the app opened at http://localhost:8190 or from a file on this computer.";}
 };
 $("#camAddOk").onclick=async()=>{
   const ids=[...$$("#camList input:checked")].map(c=>c.value);
@@ -6745,7 +6745,7 @@ async function offHas(kind){try{const r=await fetch(new URL(OFF_FILES[kind],loca
 function offLoad(kind,quiet){
   if(OFF.models[kind])return Promise.resolve(OFF.models[kind]);
   if(!OFF.loading[kind])OFF.loading[kind]=(async()=>{
-    if(location.protocol==="file:")throw new Error("open the app at http://localhost:8090");
+    if(location.protocol==="file:")throw new Error("open the app at http://localhost:8190");
     if(!(await offHas(kind))){
       // say exactly why: usually an older copy of TRMWO (or the browser version's helper) is still running and serving its own folder
       let h=null;try{h=await (await fetch("/health",{cache:"no-store"})).json();}catch{}
@@ -7308,7 +7308,7 @@ async function smAna(body,kind){
     for(;;){await new Promise(z=>setTimeout(z,1000));st=await smGet("/ana-state?id="+r.id);if(st.error){setTxt(prog,"The helper lost this job.");return;}
       setTxt(prog,st.stage+(st.state==="working"&&st.pct?" "+st.pct+"%":""));if(st.state==="ready")break;if(st.state==="failed"||st.state==="cancelled"){setTxt(prog,st.state==="failed"?st.err:"Cancelled.");if(st.state==="failed")toast(st.err,6000);return;}}
     const full=await smGet("/ana-state?id="+r.id+"&levels=1");
-    SM.file={path:full.path,name:full.name,dur:full.dur,lvl:full.levels||[],pos:[]};SM.useFile=true;SM.cands=[];smAnalyse();smUi();
+    SM.file={path:full.path,name:full.name,dur:full.dur,lvl:full.levels||[],pos:[],sents:full.sents||[]};SM.useFile=true;SM.cands=[];if(full.note)toast(full.note,6000);await window.TRMWO_VIRALITY.run(true);smUi();
     setTxt(prog,SM.cands.length+" moments found in "+full.name+". Finding the speaker…");
     if(SM.cfg.follow==="1"&&SM.cands.length){smFaceInit();for(let i=0;i<60&&!SM.fa&&!SM.faFail;i++)await new Promise(z=>setTimeout(z,500));
       if(SM.fa){let k=0;for(const c of SM.cands){k++;setTxt(prog,"Finding the speaker in clip "+k+" of "+SM.cands.length+"…");await smFileTrack(c);}}}
@@ -7997,7 +7997,7 @@ function rmRender(){
   const connected=RM.ws&&RM.ws.readyState===1;
   let note="";
   if(RM.replaced)note="The remote is being run by another TRMWO window on this computer.";
-  else if(!connected)note=location.protocol==="file:"?"The phone remote works when the app is opened through the stream helper (http://localhost:8090) or the desktop app.":"Connecting to the built-in server…";
+  else if(!connected)note=location.protocol==="file:"?"The phone remote works when the app is opened through the stream helper (http://localhost:8190) or the desktop app.":"Connecting to the built-in server…";
   else if(RM.info&&RM.info.error)note=RM.info.error;
   else if(RM.want&&RM.info&&RM.info.on&&!RM.info.ips.length)note="This computer isn't connected to a network. Join the church Wi-Fi (or plug in a network cable), then turn the remote off and on.";
   msg.hidden=!note;msg.textContent=note;

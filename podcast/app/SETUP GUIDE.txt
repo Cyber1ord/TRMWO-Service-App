@@ -1,0 +1,81 @@
+TRMWO PODCAST RECORDER – SETUP GUIDE
+====================================
+
+A podcast recorder made from the TRMWO Service App: cameras, sound sources, guest lower thirds,
+live Bible listening, recording, an editor, and a virality check for short clips. No live streaming.
+Built for Windows and Intel Macs.
+
+There are two ways to run it:
+  • The desktop app (recommended): "TRMWO Podcast Recorder" installer for Windows, or the .dmg for an Intel Mac.
+    Everything is built in. Install it and open it from its icon.
+  • This browser version: the folder you are reading now. It needs Node.js and ffmpeg (below).
+
+It runs next to TRMWO Service App on the same computer without clashing (it uses port 8190, the Service App 8090),
+and it uses the same activation: a computer approved for the Service App is approved for this too.
+
+
+ONE-TIME SETUP (browser version, about 10 minutes)
+--------------------------------------------------
+1. Install Node.js (the LTS version) from https://nodejs.org
+2. Install ffmpeg (it writes the recording, exports and clips).
+   Windows: download a "release essentials" build from https://www.gyan.dev/ffmpeg/builds/ , open the zip, go into
+            its "bin" folder and copy ffmpeg.exe into THIS folder (next to stream-helper.js).
+   Mac:     install Homebrew from https://brew.sh , then run:  brew install ffmpeg
+3. Use Google Chrome or Microsoft Edge.
+
+
+EVERY EPISODE
+-------------
+1. Double-click "Start Podcast Recorder (Windows).bat" (or the Mac .command file). A small helper window opens;
+   keep it open. The app opens in its own window at http://localhost:8190
+2. Allow the camera and microphone when asked.
+3. + Add camera or source (above the cameras) or + Add track (above the tracks): cameras, phone cameras,
+   microphones or an audio interface, a remote guest from Zoom or OBS, intro music, a video, a picture or a screen.
+4. Lower thirds tab (right): add the host and each guest (name, title, role), choose a style, and add books.
+   A book's lower third shows by itself when its title is said while listening.
+5. Bible listen tab: press Start listening. Verses that are said are found and can go on screen.
+6. Cameras: click Preview on a camera (green), then Cut (instant) or Transition (Enter; pick the effect beside it).
+   Cut on a camera sends it straight to the program. Only the program (red) is recorded.
+7. Tracks and knobs: each sound source is a track with mute (M), solo in the headphones (S) and volume.
+   Click a track to set its gate, compressor, EQ, low cut, reverb and echo with the knobs at the bottom.
+8. Press Record. Press it again to stop.
+
+
+AFTER RECORDING
+---------------
+The recording opens in the editor by itself:
+  • Play / Space, click the timeline to jump. Split (S), click a part and Delete part (Delete), Undo (Ctrl+Z).
+    Playing skips the deleted parts.
+  • Export: Full episode · MP4, Audio only · MP3 (for podcast apps), Shorts · 9:16 (from the Virality tab).
+    Exports go to an "Exports" folder next to the recording; recordings are in "TRMWO Recordings".
+  • Back to cameras: record the next take.
+
+
+VIRALITY CHECK
+--------------
+It runs by itself when you stop recording (Virality tab). Each moment gets a score 0–100, a score for
+TikTok, Reels, Shorts and Facebook, the reasons (hook, quotable line, scripture, testimony, declaration,
+altar call, emotion, laughter, energy, pace, makes sense alone), tips, and a title, caption and hashtags to copy.
+  • Engine: "Offline only" (free, no internet) or "AI + offline" (most accurate). For AI, choose Claude or
+    OpenAI and paste your API key once; it is kept on this computer by the helper. About 10 moments are sent
+    per check (a few cents).
+  • Upload a video: choose a file or paste a link (YouTube, Facebook) to check a video you already have.
+    Its words are written by the offline Whisper engine (desktop app) so it is scored in full.
+  • Tick the moments you want and press Cut selected: vertical 9:16 clips with captions, cut in the background.
+  • After posting a clip, press "+ Results after posting" and type its views and likes. After 3 results the
+    scores start to follow what your own audience responds to.
+
+
+PHONE REMOTE AND PHONE CAMERAS
+------------------------------
+Left menu → Remote. Tick "Allow phone remote" and scan the QR code with the phone (same Wi-Fi), or install the
+"Podcast Remote" Android app and type the address (port 8191) and pairing code. The remote switches cameras,
+starts and stops the recording, shows guest names, points and graphics, and can show a verse you speak or type.
+Phones can also be cameras: tick "Allow phones to be cameras" there.
+
+
+BIBLE VERSIONS
+--------------
+Offline (download once): King James Version, Bible in Basic English. Online (each chapter fetched once, then kept):
+World English Bible, American Standard Version, Young's Literal, Darby, Douay-Rheims. A licensed JSON copy of
+another version can be added with "Import Bible file" in the Bible panel.

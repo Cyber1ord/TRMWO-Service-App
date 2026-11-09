@@ -61,6 +61,7 @@ jobs:
           Remove-Item electron/app/TRMWO.exe -Force -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Force electron/build | Out-Null
           Copy-Item installer/icon.ico electron/build/icon.ico
+          Copy-Item "podcast/app/SETUP GUIDE.txt" "electron/app/SETUP GUIDE.txt" -Force
 
       - name: Prepare the app files (Mac Intel)
         if: runner.os == 'macOS'
@@ -72,6 +73,7 @@ jobs:
           bash build-mac.sh "$VERSION"
           rm -rf electron/app && cp -R "build/app-x64" electron/app
           mkdir -p electron/build && cp mac/icon.icns electron/build/icon.icns
+          cp "podcast/app/SETUP GUIDE.txt" "electron/app/SETUP GUIDE.txt"
 
       - name: Seal the desktop program
         shell: bash

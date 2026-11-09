@@ -1018,13 +1018,48 @@ async function anaDownload(job, url) {
       rej(new Error((err.split(/\n/).filter(Boolean).pop() || "The download failed.").replace(/^ERROR:\s*/, "").slice(0, 200))); });
   });
 }
+/* the words of an uploaded video, for the virality check: Whisper on this computer, 15 seconds at a time
+ * (silent stretches skipped). Uses the model already downloaded for listening, or fetches the small one (57 MB) once. */
+function anaWav(file, s, d) {
+  return new Promise(res => { const bufs = []; let p;
+    try { p = spawn(FFMPEG, ["-hide_banner", "-loglevel", "error", "-ss", String(s), "-t", String(d), "-i", file, "-vn", "-ac", "1", "-ar", "16000", "-f", "wav", "pipe:1"], { stdio: ["ignore", "pipe", "ignore"], ...NOWIN }); } catch { return res(null); }
+    try { os.setPriority(p.pid, os.constants.priority.PRIORITY_LOW); } catch {}
+    p.stdout.on("data", c => bufs.push(c)); p.on("error", () => res(null)); p.on("close", () => res(bufs.length ? Buffer.concat(bufs) : null)); });
+}
+async function anaTranscribe(job) {
+  if (!WHISPER_BIN) { job.note = "The Whisper engine isn't installed here, so the video was scored on its sound only."; return; }
+  const pref = ["small.en-q5_1", "base.en-q5_1", "small-q5_1", "base-q5_1", "medium.en-q5_0", "medium-q5_0"].filter(m => WHISPER_MODELS[m]);
+  const running = !!(WH.proc && WH.proc.exitCode == null);
+  let m = running ? WH.model : pref.find(m => whisperState().models[m] && whisperState().models[m].have);
+  if (!m) { m = "base.en-q5_1"; job.stage = "Downloading the speech model (57 MB, once)…"; whisperDownload(m);
+    for (let i = 0; i < 600 && !job.cancel; i++) { await new Promise(r => setTimeout(r, 1000)); const d = WH.dl; if (d && d.m === m) { job.pct = d.pct; if (d.error) throw new Error("the speech model couldn't be downloaded: " + d.error); if (d.done) break; } }
+    if (!whisperState().models[m].have) throw new Error("the speech model isn't ready"); }
+  if (!running) { job.stage = "Starting the speech engine…"; const r = await whisperStart(m, "en"); if (!r.ok) throw new Error(r.error === "need-model" ? "no speech model" : r.error); }
+  const CH = 15, n = Math.ceil(job.dur / CH), sents = []; let tail = "";
+  try {
+    for (let i = 0; i < n && !job.cancel; i++) {
+      const s = i * CH, lv = (job.levels || []).slice(s, s + CH).filter(v => v > -89), loud = lv.length ? lv.reduce((a, b) => a + b, 0) / lv.length : -90;
+      job.stage = "Writing the transcript…"; job.pct = Math.round(i / n * 100);
+      if (loud < -52) continue;   // silence or music under the speech threshold
+      const wav = await anaWav(job.path, s, Math.min(CH, job.dur - s)); if (!wav) continue;
+      const r = await whisperTranscribe(wav, tail.slice(-200)); if (!r.ok || !r.text) continue;
+      tail = r.text; const parts = r.text.split(/(?<=[.!?])\s+/).filter(x => x.trim().length > 1), total = parts.reduce((a, x) => a + x.length, 0) || 1; let pos = 0;
+      for (const x of parts) { const a = s + pos / total * Math.min(CH, job.dur - s); pos += x.length; sents.push({ s: +a.toFixed(2), e: +(s + pos / total * Math.min(CH, job.dur - s)).toFixed(2), x: x.trim() }); }
+    }
+  } finally { if (!running) whisperStop(); }
+  job.sents = sents; if (!sents.length) job.note = "No speech was found in this video: scored on its sound only.";
+  log(`Transcribed ${path.basename(job.path)}: ${sents.length} sentences`);
+}
 async function anaRun(job, url) {
   try {
     if (url) { job.path = await anaDownload(job, url); job.pct = 0; }
     job.stage = "Listening to the sound…"; job.state = "working"; job.dur = await anaDuration(job.path);
     if (!job.dur) throw new Error("This file couldn't be read as a video.");
     if (!await anaLevels(job)) throw new Error("This file has no sound track to analyse.");
-    job.dur = Math.max(job.dur, job.levels.length); job.state = "ready"; job.pct = 100; job.stage = "Ready";
+    job.dur = Math.max(job.dur, job.levels.length);
+    try { await anaTranscribe(job); } catch (e) { job.note = "No transcript (" + e.message + "): scored on the sound only."; }
+    if (job.cancel) throw new Error("Cancelled.");
+    job.state = "ready"; job.pct = 100; job.stage = "Ready";
   } catch (e) { job.state = job.cancel ? "cancelled" : "failed"; job.err = String(e.message || e); }
 }
 function anaFrames(src, s, e) {   // stills for the face finder: one every 1.5 s of the chosen stretch, small
@@ -1050,7 +1085,7 @@ function anaRoute(p, req, res) {
   if (!okOrigin || req.headers["x-trmwo"] !== "analyse") return send(403, { error: "no" });
   if (!ACTIVATED) return send(403, { error: "This computer isn't approved yet." });
   const q = new URL(req.url, "http://x").searchParams;
-  if (p === "/ana-state") { const j = ANA.jobs.get(q.get("id")); if (!j) return send(404, { error: "Not found" }); return send(200, { state: j.state, pct: j.pct || 0, stage: j.stage || "", err: j.err || "", dur: j.dur || 0, path: j.path || "", name: j.path ? path.basename(j.path) : "", levels: j.state === "ready" && q.get("levels") === "1" ? j.levels : undefined }); }
+  if (p === "/ana-state") { const j = ANA.jobs.get(q.get("id")); if (!j) return send(404, { error: "Not found" }); return send(200, { state: j.state, pct: j.pct || 0, stage: j.stage || "", err: j.err || "", dur: j.dur || 0, path: j.path || "", name: j.path ? path.basename(j.path) : "", levels: j.state === "ready" && q.get("levels") === "1" ? j.levels : undefined, sents: j.state === "ready" && q.get("levels") === "1" ? (j.sents || []) : undefined, note: j.note || "" }); }
   if (p === "/ana-frame") { const f = ANA_FR.get(q.get("id")); const i = Math.max(1, +q.get("i") || 1); if (!f) { res.writeHead(404, cors); return res.end(); }
     const file = path.join(f.dir, "f" + String(i).padStart(4, "0") + ".jpg"); fs.readFile(file, (e, b) => { if (e) { res.writeHead(404, cors); return res.end(); } res.writeHead(200, { "content-type": "image/jpeg", "cache-control": "no-store", ...cors }); res.end(b); }); return; }
   if (req.method !== "POST") return send(403, { error: "no" });
