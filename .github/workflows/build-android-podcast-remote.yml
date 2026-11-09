@@ -1,0 +1,42 @@
+name: Build podcast remote (Android APK)
+
+# The TRMWO Podcast Recorder phone remote as an installable Android app (APK).
+# It builds by itself whenever the podcast-recorder branch changes the app; the APK appears under the run's Artifacts
+# (Actions tab -> the latest "Build podcast remote" run -> Artifacts -> TRMWO-Podcast-Remote-apk).
+on:
+  push:
+    branches: [podcast-recorder]
+    paths: ["android-podcast-remote/**", ".github/workflows/build-android-podcast-remote.yml"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version number, e.g. 1.0.0"
+        required: true
+        default: "1.0.0"
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+      - name: Build
+        working-directory: android-podcast-remote
+        run: gradle --no-daemon :app:assembleRelease -PappVersion="${{ inputs.version || '1.0.0' }}" -PappCode="$(date +%s | cut -c1-9)"
+      - name: Name the file
+        run: cp android-podcast-remote/app/build/outputs/apk/release/app-release.apk "TRMWO-Podcast-Remote-${{ inputs.version || '1.0.0' }}.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TRMWO-Podcast-Remote-apk
+          path: TRMWO-Podcast-Remote-*.apk
+          if-no-files-found: error

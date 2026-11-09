@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>TRMWO Podcast Remote</title>
+<style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 20%,#3a1418,#120a0c 60%,#05080f);color:#e7ebf1;font:16px/1.5 system-ui,sans-serif}
+.c{width:100%;max-width:420px;padding:26px}h1{font-size:24px;margin:0 0 4px}p{color:#b9c2cf;margin:0 0 16px}label{display:block;font-size:13px;color:#8c96a6;margin:12px 0 4px}
+input{width:100%;background:#06080b;color:#e7ebf1;border:1px solid #34404f;border-radius:10px;padding:13px;font:600 18px ui-monospace,Menlo,monospace;letter-spacing:.04em}
+button{width:100%;margin-top:18px;min-height:52px;border-radius:12px;border:0;background:#ff4d4f;color:#fff;font:700 17px system-ui}.err{color:#ff6b70;min-height:1.4em;margin-top:10px}
+small{display:block;color:#8c96a6;margin-top:14px;line-height:1.5}</style></head><body><div class="c">
+<h1>TRMWO Podcast Remote</h1><p>Control the podcast recorder from your phone.</p>
+<label for="a">Computer address (shown in the app under Remote)</label><input id="a" placeholder="192.168.1.20:8191" inputmode="decimal" autocomplete="off" autocapitalize="off">
+<label for="k">Pairing code</label><input id="k" placeholder="ABCD-EFGH" autocomplete="off" autocapitalize="characters">
+<div class="err" id="e"></div><button id="go" type="button">Connect</button>
+<small>In TRMWO Podcast Recorder open <b>Phone remote</b>, tick <b>Allow phone remote</b>, and type the address and code shown there. The phone must be on the same Wi-Fi. You only do this once.</small></div>
+<script>
+const $=s=>document.querySelector(s);const q=new URLSearchParams(location.search);if(q.get("err"))$("#e").textContent=q.get("err");
+try{const s=TRMWO_NATIVE.saved();const m=s&&s.match(/^http:\/\/([^/#]+)\/?#?(.*)$/);if(m){$("#a").value=m[1];$("#k").value=m[2]||"";}}catch{}
+$("#go").onclick=()=>{let a=$("#a").value.trim().replace(/^https?:\/\//,"").replace(/\/.*$/,""),k=$("#k").value.trim().toUpperCase();
+  if(!/^[\w.-]+(:\d+)?$/.test(a)){$("#e").textContent="Type the address like 192.168.1.20:8191";return;}
+  if(!/^[A-Z2-9]{4}-?[A-Z2-9]{4}$/.test(k)){$("#e").textContent="The code looks like ABCD-EFGH";return;}
+  if(!k.includes("-"))k=k.slice(0,4)+"-"+k.slice(4);if(!a.includes(":"))a+=":8191";
+  $("#e").textContent="";TRMWO_NATIVE.connect("http://"+a+"/#"+k);};
+</script></body></html>
