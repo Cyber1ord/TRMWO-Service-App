@@ -462,3 +462,15 @@ fps box is yellow or red  → see RUNNING SMOOTHLY above.
 Phone can't connect       → same Wi-Fi as the computer? Remote ticked?
                              Allow the network question on the computer.
 Camera won't show          → close Zoom, Teams or other apps using the camera.
+
+
+NEW IN 1.29 (all optional; nothing here runs unless you switch it on)
+- Clip button (next to Record): saves the last 30-90 s as a vertical clip with captions. Needs Recording settings > Recorder: Built-in.
+  Clips are cut in the background at the lowest priority and wait while the stream is busy. They are saved in a "Clips" folder next to the recording.
+- Recording settings > Video encoder, and Clip encoder in Highlights: choose graphics card or processor for each output.
+- System monitor (CPU pill): shows where the app's own time goes, and has Eco mode (Automatic / Always on / Off).
+- Timer: tick "Run the service by itself", then give each section a camera change or action.
+- Stream setup > Quality & standby > Stream guard: standby picture when upload is too slow, and a backup destination.
+- Outputs: "Open multiview monitor" for a second screen.
+- Remote panel: "Allow phones to be cameras" (phones open an https:// address and accept the one-time warning),
+  and "Remote relay" (needs relay/relay-server.js on a small server; see the comments at the top of that file).
