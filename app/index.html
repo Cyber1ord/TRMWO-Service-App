@@ -920,6 +920,9 @@ dialog.addsel{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 40px)}
 .mkpop .rd{background:var(--bg);border-radius:8px;padding:10px;display:flex;justify-content:space-between;align-items:center}
 .mkpop .rd b{font-size:19px;color:var(--gold)}
 .mkpop select.inp{min-width:140px}
+.tmcue{display:flex;gap:6px;align-items:center;margin:-2px 0 8px 22px;font-size:12px;color:var(--muted);flex-wrap:wrap}.tmcue .inp{height:28px;font-size:12px;flex:1;min-width:120px}
+.hlb{padding:0 8px}#hlBtn.hlwork{animation:hlp 1.6s ease-in-out infinite}@keyframes hlp{50%{opacity:.55}}#hlBtn{color:var(--gold);border-color:#f2b03066}#hlMore{padding:0 5px}
+.hlrow{display:grid;grid-template-columns:auto 1fr auto;gap:2px 10px;align-items:center;padding:7px 10px;background:var(--panel-2);border:1px solid var(--line-2);border-radius:6px;margin-bottom:6px}.hlrow .n{font-size:12px;color:var(--muted)}.hlrow b{font-size:14px}.hlsc{background:#f2b03022;color:var(--gold);border-radius:99px;padding:2px 9px;font-size:12px;font-weight:700}.hlbar{grid-column:1/-1;height:5px;background:#1a212b;border-radius:3px;overflow:hidden}.hlbar i{display:block;height:100%;background:#2fbf71}
 .top.tight .bname,.top.tight .cgl,.top.tight .olbl{display:none!important}
 .agcbtn.on{background:var(--pvw);color:#04180d;border-color:var(--pvw)}
 .folbox{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 9px;margin:0 0 6px;max-height:8.5em;overflow:auto;font:500 14px/1.45 "Lora",Georgia,serif}
@@ -981,7 +984,7 @@ dialog.addsel{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 40px)}
   <button class="btn" id="btnInstall" type="button" hidden title="Install TRMWO Service App on this computer, with its own icon">⤓ Install app</button>
   <span class="sdbtns" id="sdTop" aria-label="Start or stop each stream"></span><select class="inp" id="streamSrc" title="What the live stream viewers see. The screens in church keep showing the program." aria-label="Stream shows"><option value="program">Stream: program</option></select><button class="btn sm" id="btnStandby" hidden title="Show the standby picture to viewers instead of the program (press again to go back)">Standby</button>
   <button class="btn primary" id="btnLive" title="Start every ticked stream at once">Go live</button>
-  <span class="recgrp"><button class="btn red" id="btnRec">● Record</button><button class="btn" id="btnRecCfg" type="button" title="Recording settings: quality, format, where to save" aria-label="Recording settings">⚙</button></span>
+  <span class="recgrp"><button class="btn red" id="btnRec">● Record</button><button class="btn hlb" id="hlBtn" type="button" title="Save the last seconds of the service as a short vertical clip with captions. It is cut in the background at low priority, so the stream is never slowed.">✂ Clip</button><button class="btn hlb" id="hlMore" type="button" aria-label="Highlights" title="Highlights: moments from this service and your clips">▾</button><button class="btn" id="btnRecCfg" type="button" title="Recording settings: quality, format, where to save" aria-label="Recording settings">⚙</button></span>
   <button class="btn" type="button" data-open="outputs" title="Send program, projector and stage timer to your screens"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="4" width="13" height="9" rx="1.5"/><rect x="9.5" y="9" width="13" height="9" rx="1.5"/><path d="M5 17h5M16 21h3"/></svg> <span class="olbl">Outputs</span></button>
   <button class="btn" id="btnSnap" title="Save a still picture of the program" aria-label="Snapshot">📷</button><button class="btn" id="topMoreBtn" type="button" hidden aria-haspopup="true" title="More buttons">⋯ More</button>
   <span class="winbtns" id="winBtns" hidden><button type="button" id="winMin" title="Minimise the app window" aria-label="Minimise">&#x2013;</button><button type="button" id="winMax" title="Maximise or full screen" aria-label="Maximise">&#x25A2;</button><button type="button" class="wclose" id="winClose" title="Close TRMWO Service App" aria-label="Close the app">&#x2715;</button></span>
@@ -1223,6 +1226,7 @@ Finish what God started in you</textarea></div>
       <div class="sub">Settings</div>
       <div class="line"><label class="field" style="width:120px"><span>Warn at (min left)</span><input id="tmWarn" type="number" min="0" max="60" value="2"></label>
         <label class="check"><input type="checkbox" id="tmAuto"> Start the next section automatically when time is up</label></div>
+      <label class="check"><input type="checkbox" id="tmRun"> Run the service by itself: do each section's camera change or action when the section starts</label>
       <div class="line wrap">
         <label class="field" style="flex:1;min-width:180px"><span>Stage screen shows</span><select class="inp" id="tmStageMode">
           <option value="countdown">Countdown</option><option value="clock">Current time only</option><option value="both">Current time and countdown</option></select></label>
@@ -1272,6 +1276,32 @@ Finish what God started in you</textarea></div>
         <div class="hint">The phone must be on the same Wi-Fi as this computer. The first time, Windows or macOS may ask whether TRMWO can use the network: choose <b>Allow</b> (private networks). On the phone, use “Add to Home screen” to keep the remote as an app.</div>
       </div>
       <div style="height:1px;background:var(--line);margin:14px 0"></div>
+      <div class="hint"><b>Remote relay (optional).</b> Lets the phone remote work from another network (home, another building). It needs a small relay server the church runs (the file <b>relay/relay-server.js</b> from the project). It is off until you switch it on, and it only carries the remote's small control messages, never video or sound.</div>
+      <label class="check rmtoggle"><input type="checkbox" id="rlOn"> Reach the phone remote from other networks</label>
+      <div id="rlBody" hidden>
+        <div class="field"><span>Relay address</span><input class="inp" id="rlUrl" placeholder="wss://your-relay.example.com" autocomplete="off" spellcheck="false"></div>
+        <div class="field"><span>Relay token (the secret word set on the relay)</span><input class="inp" id="rlTok" type="password" autocomplete="off"></div>
+        <div class="hint" id="rlSt"></div>
+        <div class="rmurl" id="rlLink"></div>
+        <div class="line"><button class="btn sm" id="rlCopy" type="button">Copy phone link</button></div>
+      </div>
+      <div style="height:1px;background:var(--line);margin:14px 0"></div>
+      <div class="hint"><b>Phones as cameras (optional).</b> Switch this on to let Android or iPhone phones on the same Wi-Fi send their camera into TRMWO as an input. It is off until you switch it on.</div>
+      <label class="check rmtoggle"><input type="checkbox" id="pcOn"> Allow phones to be cameras</label>
+      <div class="banner" id="pcMsg" hidden></div>
+      <div id="pcBody" hidden>
+        <div class="rmqr">
+          <canvas id="pcQr" width="232" height="232" aria-label="QR code for the phone camera"></canvas>
+          <div class="rmdetails">
+            <div class="hint">On the phone, scan this or type the address. The first time, accept the browser's “not private” warning (Advanced → continue), then allow the camera.</div>
+            <div class="rmurl" id="pcUrl"></div>
+            <div class="rmcode">Pairing code <b id="pcCode"></b></div>
+            <div class="hint" id="pcCount">No phone cameras connected.</div>
+          </div>
+        </div>
+        <div class="hint">A phone appears as a new input (“Phone camera”) that you can cut to like any camera. If its Wi-Fi drops it reconnects by itself and takes the same input again. The picture travels straight from the phone to this computer.</div>
+      </div>
+      <div style="height:1px;background:var(--line);margin:14px 0"></div>
       <div class="hint"><b>GoStream Duet / Bitfocus Companion (optional).</b> Switch this on only when you want the Duet to drive TRMWO. When it is off, TRMWO works on its own and nothing from the Duet is accepted.</div>
       <label class="check rmtoggle"><input type="checkbox" id="dtOn"> Let the Duet (via Companion) control TRMWO</label>
       <div id="dtBody" hidden>
@@ -1285,6 +1315,7 @@ Finish what God started in you</textarea></div>
   </section>
 
   <section data-drawer="outputs" hidden>
+    <div class="line" style="margin:2px 0 8px;align-items:center;gap:8px"><button class="btn sm" type="button" id="mvmOpen" title="A window for a second monitor showing every input, the preview and the program, with red and green tally borders. It reuses what the app already draws, so it costs very little.">▦ Open multiview monitor</button><span class="hint" style="margin:0">Every input on one screen, for the operator's second monitor.</span></div>
     <div class="subtabs" role="tablist" aria-label="Outputs">
       <button role="tab" aria-selected="true" data-ov="oscr">Screens</button>
       <button role="tab" aria-selected="false" data-ov="oout">Outputs</button>
@@ -1411,6 +1442,10 @@ Finish what God started in you</textarea></div>
     <div class="hint" id="qualityHint"></div>
     <div class="fxsec" style="margin-top:6px">Standby picture</div>
     <label class="check"><input type="checkbox" id="sbAuto"> Show it automatically if the app's picture stops (window freezes, closes or crashes)</label>
+    <div class="fxsec" style="margin-top:6px">Stream guard (heals by itself)</div>
+    <label class="check"><input type="checkbox" id="sgBrb"> If the upload gets too slow, show the standby picture to viewers, and go back to the program when it recovers</label>
+    <label class="check"><input type="checkbox" id="sgBk"> Backup: if YouTube or Facebook can't connect for 30 seconds, also start “your RTMP server” (fill it in above as the backup)</label>
+    <div class="hint" id="sgNote"></div>
     <div class="field"><span>Message on the standby picture</span><input id="sbText" value="Please stay with us. We'll be right back."></div>
     <div class="line">
       <div class="field grow"><span>Stream shows</span><select id="streamSrc2" aria-label="Stream shows"></select></div>
@@ -1726,8 +1761,34 @@ Finish what God started in you</textarea></div>
 <dialog id="dlgSys" style="width:min(620px,calc(100vw - 32px))">
   <div class="ph">System monitor <span class="spacer"></span><span class="tm" id="sysAt"></span></div>
   <div class="pb">
+    <div class="line" style="align-items:center;gap:8px;margin-bottom:6px"><label for="ecoSel" style="font-weight:700">Eco mode</label>
+      <select class="inp" id="ecoSel" title="Eco mode makes the small previews, thumbnails and meters update less often to save processor power. The program, stream and recording are never slowed."><option value="auto">Automatic (on when the processor is very busy)</option><option value="on">Always on</option><option value="off">Off</option></select></div>
     <div class="syslist" id="sysList"></div>
     <div class="hint">Green is fine, amber is getting close, red needs attention. Encoder speed should stay at about 1.00x; below that the stream or recording stutters. The graphics card shows on computers that report it.</div>
+    <div class="line" style="justify-content:flex-end"><button class="btn primary" data-close>Close</button></div>
+  </div>
+</dialog>
+
+<dialog id="dlgHl" style="width:min(560px,calc(100vw - 32px))">
+  <div class="ph">Highlights <span class="spacer"></span><span class="pill" id="hlRec">Not recording</span></div>
+  <div class="pb">
+    <div class="line wrap" style="align-items:center;gap:8px"><button class="btn primary" id="hlNow">✂ Clip now</button><button class="btn" id="hlMark">+ Mark</button>
+      <span style="margin-left:auto" class="hint">Clip now saves the last</span><select class="inp" id="hlDur" style="width:90px"><option value="30">30 s</option><option value="45" selected>45 s</option><option value="60">60 s</option><option value="90">90 s</option></select></div>
+    <div class="sysr ok" style="margin:8px 0"><div class="k"><b>Cutting runs in the background</b></div><div class="v">Low priority</div><div class="n" style="grid-column:1/-1">Clips are cut from the recording file at the lowest priority and wait while the stream is busy, so the live program is never slowed. A clip may take a few minutes. Needs <b>Recorder: Built-in</b> (Recording settings) while you record.</div></div>
+    <div class="sub">Moments this service</div>
+    <div id="hlMoments"></div>
+    <div class="line wrap"><button class="btn primary" id="hlCut">Cut selected clips</button><button class="btn sm" id="hlClearM">Clear list</button></div>
+    <div class="sub">Clips</div>
+    <div id="hlJobs"><div class="hint">No clips yet.</div></div>
+    <div class="sub">Style</div>
+    <div class="ccgrid">
+      <label>Shape</label><select class="inp" id="hlShape"><option value="v" selected>Vertical 9:16 (phones, Reels, Shorts)</option><option value="w">Wide 16:9</option></select>
+      <label>Captions</label><select class="inp" id="hlCap"><option value="1" selected>Burned in</option><option value="0">Off</option></select>
+      <label>Top line</label><input class="inp" id="hlTitle" value="The Revivalists Media" placeholder="Ministry name (leave empty for none)">
+      <label>Verse on clip</label><select class="inp" id="hlRef"><option value="1" selected>Show the verse for verse moments</option><option value="0">Off</option></select>
+      <label>Clip encoder</label><select class="inp" id="clEnc" title="Clips are short and cut afterwards, so the processor is fine and keeps the graphics card free for the stream."><option value="software" selected>Processor (keeps the graphics card for the stream)</option><option value="hardware">Graphics card</option></select>
+    </div>
+    <div class="hint" id="hlHint"></div>
     <div class="line" style="justify-content:flex-end"><button class="btn primary" data-close>Close</button></div>
   </div>
 </dialog>
@@ -1818,6 +1879,7 @@ Finish what God started in you</textarea></div>
     <div class="ccgrid">
       <label>Recorder</label><select class="inp" id="rcEng"><option value="helper" selected>Built-in recorder: every format, one file until you press Stop (recommended)</option><option value="browser">Browser only (MP4/WebM, for the browser version without the helper)</option></select>
       <label>Format</label><select class="inp" id="rcFmt"></select>
+      <label>Video encoder</label><select class="inp" id="rcEnc" title="Which part of the computer makes the recording's video. Each output has its own choice: the stream's is in Stream setup, clips are in Highlights."><option value="auto" selected>Automatic: graphics card when there is one</option><option value="hardware">Graphics card (light on the processor)</option><option value="software">Processor (best picture per size, heaviest)</option></select>
       <label>Video quality</label><select class="inp" id="rcVq"><option value="4000">Low · 4 Mbps (small files)</option><option value="8000" selected>Standard · 8 Mbps</option><option value="12000">High · 12 Mbps</option><option value="20000">Very high · 20 Mbps</option><option value="40000">Master · 40 Mbps (very large files)</option></select>
       <label>Audio quality</label><select class="inp" id="rcAq"><option value="128000">128 kbps</option><option value="192000" selected>192 kbps</option><option value="256000">256 kbps</option><option value="320000">320 kbps</option></select>
       <label>Frame rate</label><select class="inp" id="rcFps"><option value="25">25 fps</option><option value="30" selected>30 fps</option><option value="50">50 fps</option><option value="60">60 fps</option></select>
@@ -2870,7 +2932,8 @@ function sndInit(){const c=audio.ctx;if(SND.kL)return;
 const dbOf=v=>v>1e-5?20*Math.log10(v):-100;
 function anPeak(an){if(!an)return -100;const b=SND.fb;an.getFloatTimeDomainData(b);let m=0;for(let i=0;i<b.length;i++){const a=Math.abs(b[i]);if(a>m)m=a;}return dbOf(m);}
 function anMs(an){const b=SND.fb;an.getFloatTimeDomainData(b);let q=0;for(let i=0;i<b.length;i++)q+=b[i]*b[i];return q/b.length;}
-function sndTick(){if(!audio.ctx)return;
+function sndTick(){const a0=performance.now();try{sndTick0();}finally{pfAdd("Sound meters & auto gain",performance.now()-a0);}}
+function sndTick0(){if(!audio.ctx)return;
   SND.L=anPeak(audio.anL);SND.R=anPeak(audio.anR);
   SND.pkL=Math.max(SND.L,SND.pkL-1.2);SND.pkR=Math.max(SND.R,SND.pkR-1.2);
   SND.gr=audio.sLim?audio.sLim.reduction:0;
@@ -3978,7 +4041,7 @@ function cgTick(){
   const rise=lvl-CG.base,thr=[10,7,5][CG.sens-1]||7;
   if(lvl>-70&&rise>=thr&&flat>=.22&&now()>CG.cool&&programId!==CG.cam)CG.hold++;else{CG.hold=Math.max(0,CG.hold-1);if(rise<thr)CG.base+=(lvl-CG.base)*.01;}
   if(lvl<CG.base)CG.base+= (lvl-CG.base)*.05;
-  if(CG.hold>=8){CG.hold=0;CG.cool=now()+30000;if(cgGo())toast("Congregation: reacting to applause or laughter",2000);}
+  if(CG.hold>=8){CG.hold=0;CG.cool=now()+30000;try{hlAdd("crowd","Applause / reaction",86);}catch{}if(cgGo())toast("Congregation: reacting to applause or laughter",2000);}
 }
 function cgOpen(force){let p=$("#cgPop");
   if(!p){p=document.createElement("div");p.id="cgPop";p.className="mkpop";p.hidden=true;
@@ -5977,7 +6040,7 @@ $("#stFont").addEventListener("change",()=>fitCache.clear());
 const PERSIST=["ltName","ltTitle","tpLabel","tpText","tpProj","ptText","ptMode","ptProj","tkText",
   "stBg","stFg","stAccent","stAccFg","stOpacity","stFont","sbCustom","sbBg","sbFg","sbRef","sbOpacity",
   "theme","projIdle","ndiSize","ndiFps","ndiNamePgm","ndiNamePvw","idleText","optProj","optBar","verseMode","lyMode","optAuto","optPvwVerse","optBarHide","barHideSec","bbBlur","bbDim","txType","txDur","lang","afv",
-  "streamRes","streamFps","streamQ","streamKbps","streamEnc","streamEng","relayUrl","dYtOn","dYtUrl","dFbOn","dFbUrl","dCuOn","dCuUrl","dYtQ","dYtA","dFbQ","dFbA","dCuQ","dCuA","dNwOn","dNwMode","dNwPort","dNwHost","dNwQ","dNwA","streamAk","streamAch","sbAuto","sbText","lyLines","lyProj","rcEng","rcHFmt","rcHDir","rcFmt","rcVq","rcAq","rcFps","rcName","tmWarn","tmAuto","tmStageClock","tmStageMode","tmClockFmt","tmMsg","idleLogo"];
+  "streamRes","streamFps","streamQ","streamKbps","streamEnc","streamEng","relayUrl","dYtOn","dYtUrl","dFbOn","dFbUrl","dCuOn","dCuUrl","dYtQ","dYtA","dFbQ","dFbA","dCuQ","dCuA","dNwOn","dNwMode","dNwPort","dNwHost","dNwQ","dNwA","streamAk","streamAch","sbAuto","sbText","sgBrb","sgBk","lyLines","lyProj","rcEng","rcEnc","rcHFmt","rcHDir","rcFmt","rcVq","rcAq","rcFps","rcName","tmWarn","tmAuto","tmRun","tmStageClock","tmStageMode","tmClockFmt","tmMsg","idleLogo"];
 const SECRETS=["dYtKey","dFbKey","dCuKey"];   // stream keys: this computer only, never in templates
 function readField(el){return el.type==="checkbox"?el.checked:el.value;}
 function writeField(el,v){if(!el)return;if(el.type==="checkbox")el.checked=!!v;else el.value=v;el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));}
@@ -5993,28 +6056,47 @@ function initPersist(){
 /* ---------- render loop (worker timer keeps outputs running when this tab is in the background) ---------- */
 let frame=0;
 const PERF={n:0,ms:0,last:performance.now(),fps:0};
+/* Where the app's own time goes (shown in the system monitor) and Eco mode */
+const PF={acc:{},avg:{},cnt:0};
+function pfAdd(k,ms){PF.acc[k]=(PF.acc[k]||0)+ms;}
+function pfTime(k,fn){const a=performance.now();try{return fn();}finally{pfAdd(k,performance.now()-a);}}
+const ECO={mode:store.get("ecoMode","auto"),on:false,hi:0,lo:0};   // mode: off | auto | on
+function ecoSet(m){ECO.mode=m;store.set("ecoMode",m);ECO.hi=ECO.lo=0;ecoApply(m==="on");}
+function ecoApply(on){if(ECO.on===on)return;ECO.on=on;document.body.classList.toggle("eco",on);ecoUi();if(on)toast("Eco mode on: previews and meters update less often. The program, stream and recording are untouched.",5000);else toast("Eco mode off.",2500);}
+function ecoUi(){const p=$("#sysPill");if(p)sysUi();const s=$("#ecoSel");if(s&&s.value!==ECO.mode)s.value=ECO.mode;}
+const ECO_N=()=>ECO.on?4:1;   // thumbnails, meters and small previews draw 1 in N frames
 function render(){
-  const t0=performance.now(),t=now();frame++;
+  const t0=performance.now(),t=now();frame++;let a=t0;const lap=k=>{const b=performance.now();pfAdd(k,b-a);a=b;};
   drawProgramBase(t);liveLooks(()=>drawOverlays(pgx,pgm.width,pgm.height,t));
   if(layEdit)drawGuides();
-  drawInput(pvx,byId(previewId),640,360,t);drawPreviewOverlays(pvx,640,360,t);if(S.pend)drawPendPreview(pvx,640,360);
+  lap("Program picture");
+  if(!ECO.on||frame%2===0){drawInput(pvx,byId(previewId),640,360,t);drawPreviewOverlays(pvx,640,360,t);if(S.pend)drawPendPreview(pvx,640,360);}
+  lap("Preview");
   if(projNeedsDraw(t))liveLooks(()=>{drawProjector(t);if(NMS.proj&&NM.drawId&&(OV.lt.on||now()-OV.lt.t<NM_DUR))nmDraw(pjx,1920,1080);});
-  if(frame%2===0&&(listen.on||LM.state!=="Not listening"))drawListenMeter();
+  lap("Projector / screens");
+  if(frame%(2*ECO_N())===0&&(listen.on||LM.state!=="Not listening"))drawListenMeter();
   tmTick();if(frame%5===0)tmRender();
   const stgShown=!$("#drawer").hidden&&drawerKey==="timer";
   if(frame%2===0&&(outShows("stage")||stgShown)){drawStage();if(stgShown)drawStagePreview();}
   renderOpenSources(t);drawOutScales();drawDirectOutputs();      // a countdown needs no more than 15 fps
   // input thumbnails: moving pictures about 15 times a second, still ones 5 times; folded or hidden tiles are skipped
-  {const live=frame%2===0,still=frame%6===0;if(live||still)inputs.forEach(i=>{const th=i.thumb;if(!th||!th.isConnected||!th.offsetParent)return;
+  lap("Timer / stage / sources");
+  {const live=frame%(2*ECO_N())===0,still=frame%(6*ECO_N())===0;if(live||still)inputs.forEach(i=>{const th=i.thumb;if(!th||!th.isConnected||!th.offsetParent)return;
     const moving=!!i.el||i.type==="multi"||i.type==="scripture"||i.type==="pattern"||i.type==="status";if(!(moving?live:still))return;
     if((i.type==="color"||i.type==="black")&&i._drawn)return;drawInput(th._c||(th._c=th.getContext("2d",{alpha:false})),i,320,180,t);i._drawn=1;});}
-  if(frame%2===0)updateMeters();
+  lap("Input thumbnails");
+  if(frame%(2*ECO_N())===0)updateMeters();
+  lap("Meters");
   drawStreamFeed(t);
+  lap("Stream picture");
   PERF.n++;PERF.ms+=performance.now()-t0;
 }
 // how smoothly things run, shown next to the meter
 setInterval(()=>{
   const n=performance.now(),secs=(n-PERF.last)/1000,fps=Math.round(PERF.n/secs),avg=PERF.n?PERF.ms/PERF.n:0,target=targetFps;
+  {for(const k in PF.acc){PF.avg[k]=PF.acc[k]/Math.max(.5,secs)/10;PF.acc[k]=0;}   // % of one processor core used by the page
+   const cpu=SYS.ok&&SYS.j&&SYS.j.cpu;if(ECO.mode==="auto"&&cpu!=null){if(cpu>=85){ECO.hi++;ECO.lo=0;}else if(cpu<60){ECO.lo++;ECO.hi=0;}else{ECO.hi=ECO.lo=0;}
+     if(!ECO.on&&ECO.hi>=8)ecoApply(true);else if(ECO.on&&ECO.lo>=30)ecoApply(false);}}
   PERF.last=n;PERF.n=0;PERF.ms=0;PERF.fps=fps;PERF.avg=avg;(PERF.drops||(PERF.drops=[])).push(Math.max(0,target-fps));if(PERF.drops.length>60)PERF.drops.shift();
   const p=$("#perfPill"),cls=fps<target*.6?"slow":fps<target*.88?"busy":"ok";
   setTxt(p,`${fps} fps`);if(p._c!==cls){p.className="pill "+cls;p._c=cls;}
@@ -6050,6 +6132,9 @@ function sysRows(){
   }
   {const g=gpuInfo();rows.push({k:"Graphics card drawing the app",v:g.soft?"OFF (software)":"On",bar:null,c:g.soft?"bad":"ok",note:g.soft?"Turn on graphics acceleration in Edge or Chrome settings (System), then restart the app.":g.name});}
   rows.push({k:"Picture: frames per second",v:`${PERF.fps||0} of ${tgt}`,bar:100*(PERF.fps||0)/tgt,c:(PERF.fps||0)<tgt*.6?"bad":(PERF.fps||0)<tgt*.88?"warn":"ok",note:drops?`${Math.round(drops)} frames dropped in the last minute`:"No dropped frames in the last minute"});
+  {const ks=Object.keys(PF.avg).sort((a,b)=>PF.avg[b]-PF.avg[a]),tot=ks.reduce((a,k)=>a+PF.avg[k],0);
+   rows.push({k:"This app's own work (one core)",v:tot.toFixed(1)+"%",bar:tot,c:lvl(tot,60,90),note:ECO.on?"Eco mode is on":"Biggest first; Eco mode lowers the small ones"});
+   for(const k of ks.slice(0,5))rows.push({k:"   · "+k,v:PF.avg[k].toFixed(1)+"%",bar:Math.min(100,PF.avg[k]),c:"",note:""});}
   rows.push({k:"Render time per frame",v:(PERF.avg||0).toFixed(1)+" ms",bar:100*(PERF.avg||0)/(1000/tgt),c:lvl(100*(PERF.avg||0)/(1000/tgt),60,90),note:`A frame has ${(1000/tgt).toFixed(0)} ms at ${tgt} fps`});
   if(performance.memory)rows.push({k:"App memory (browser)",v:gb(performance.memory.usedJSHeapSize),bar:100*performance.memory.usedJSHeapSize/performance.memory.jsHeapSizeLimit,c:"",note:""});
   if(!SYS.ok)rows.push({k:"Processor, memory and encoders",v:"—",bar:null,c:"",note:"Shown when the app runs with its built-in server (the installed app)."});
@@ -6059,7 +6144,7 @@ function sysUi(){
   const p=$("#sysPill"),j=SYS.j;
   const rows=sysRows(),bad=rows.filter(r=>r.c==="bad"),warn=rows.filter(r=>r.c==="warn");
   const cls=bad.length?"slow":warn.length?"busy":"";
-  setTxt(p,SYS.ok&&j&&j.cpu!=null?"CPU "+Math.round(j.cpu)+"%":"CPU --");
+  setTxt(p,(SYS.ok&&j&&j.cpu!=null?"CPU "+Math.round(j.cpu)+"%":"CPU --")+(ECO.on?" ·ECO":""));
   // disk: free space where recordings go, and roughly how long you can still record
   {const dp=$("#diskPill");if(dp){const d=SYS.ok&&j&&j.disk;if(!d){setTxt(dp,"DISK --");dp.className="pill syspill";dp.title="Space left where recordings are saved (shown when the app runs with its built-in server)";}
     else{const kb=(streamKbps?streamKbps():6000)+(+$("#streamAk")?.value||160),left=d.free*8/1000/kb,dc=left<1200?"slow":left<3600?"busy":"";
@@ -6077,6 +6162,7 @@ function sysUi(){
     setTxt($("#sysAt"),SYS.ok?"Updated "+new Date().toLocaleTimeString([], {hour12:false}):"");}
 }
 $("#diskPill").onclick=()=>$("#sysPill").click();
+$("#ecoSel").value=ECO.mode;$("#ecoSel").onchange=e=>ecoSet(e.target.value);if(ECO.mode==="on")ecoApply(true);
 $("#sysPill").onclick=()=>{$("#dlgSys").showModal();sysUi();sysPoll();};
 $("#perfPill").style.cursor="pointer";$("#perfPill").onclick=()=>$("#sysPill").click();
 /* ---------- audio meters ---------- */
@@ -6808,7 +6894,7 @@ function recHelper(btn){
   rec.hws=ws;rec.bytes=0;rec.hpath="";rec.hbytes=0;btn.textContent="Starting…";
   const fail=msg=>{toast(msg,7000);try{rec.mr&&rec.mr.state!=="inactive"&&rec.mr.stop();}catch{}try{ws.close();}catch{}recFinish(btn);};
   const t=setTimeout(()=>{if(!rec.mr)fail("The built-in recorder didn't answer. Try again, or switch Recorder to Browser in Recording settings.");},8000);
-  ws.onopen=()=>ws.send(JSON.stringify({type:"rec-start",preset:id,folder:$("#rcHDir").value.trim(),name,inputH264:pass,videoKbps:vq,audioBps:+$("#rcAq").value||192000,fps:+$("#rcFps").value||30,height:pgm.height}));
+  ws.onopen=()=>ws.send(JSON.stringify({type:"rec-start",encoder:$("#rcEnc").value,preset:id,folder:$("#rcHDir").value.trim(),name,inputH264:pass,videoKbps:vq,audioBps:+$("#rcAq").value||192000,fps:+$("#rcFps").value||30,height:pgm.height}));
   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch{return;}
     if(m.type==="rec-ready"){clearTimeout(t);rec.hpath=m.path;
       let mr;try{mr=new MediaRecorder(new MediaStream(tracks),{mimeType:type,...(audioOnly?{}:{videoBitsPerSecond:vbps,videoKeyFrameIntervalDuration:2000}),audioBitsPerSecond:audioOnly?256000:Math.max(192000,+$("#rcAq").value||192000)});}
@@ -7812,6 +7898,7 @@ let trKeepT=0;function trKeep(){clearTimeout(trKeepT);trKeepT=setTimeout(()=>{tr
 function trAdd(k,x){
   x=String(x||"").trim();if(!x||store.get("trOn",true)===false)return;
   if(!TR.lines||!TR.t0||Date.now()-((TR.lines.at(-1)||{}).t||TR.t0)>6*3600e3||new Date(TR.t0).toDateString()!==new Date().toDateString())trNew();
+  try{if(k==="verse")hlAdd("verse",x,72);else if(k==="speech")hlKey(x);}catch{}
   const ln={t:Date.now(),k,x};
   if(rec.mr&&rec.start)ln.r=Math.max(0,(now()-rec.start)/1000);
   if(live.state==="live"&&live.start)ln.s=Math.max(0,(now()-live.start)/1000);
@@ -8148,7 +8235,8 @@ function folLyRender(){
   c.lines.forEach((ln,i)=>{const d=document.createElement("span");d.className="lyl"+(FOL.on?(i<FOL.lyDone?" fr":i===FOL.lyDone?" fn":""):"");d.textContent=ln;sp.appendChild(d);});
 }
 function folFeed(text){
-  if(!FOL.on)return;
+  if(!FOL.on)return;const a0=performance.now();try{folFeed0(text);}finally{pfAdd("Follow along",performance.now()-a0);}}
+function folFeed0(text){
   const heard=wordsOf(text).slice(-8);if(heard.length<2)return;
   // the verse: where in it did the last words land? (only moves forward, and only a little at a time)
   if(FOL.toks.length){const m=Math.min(heard.length,4),tail=heard.slice(-m),n=FOL.toks.length;let best=-1,bs=0;
@@ -8166,9 +8254,190 @@ function folFeed(text){
 }
 try{$("#folAuto").checked=store.get("folAuto",true);$("#folAuto").onchange=e=>store.set("folAuto",e.target.checked);}catch{}
 $("#folVerse").onclick=()=>folSet(!FOL.on);$("#folLy").onclick=()=>folSet(!FOL.on);folButtons();
+
+/* ---------- v1.29 sermon highlights: moments to clip, and clips cut in the background at low priority ---------- */
+const HL={moments:store.get("hlMoments",[]),jobs:[],seq:0,src:store.get("hlSrc",""),last:{}};
+const hlT=()=>rec.mr&&rec.start?Math.max(0,(now()-rec.start)/1000):null;   // seconds into the recording being written
+const hlSave=()=>{try{store.set("hlMoments",HL.moments.slice(-80));store.set("hlSrc",HL.src||"");}catch{}};
+function hlAdd(kind,text,score,extra){
+  const t=hlT();if(t==null)return null;
+  if(kind!=="mark"&&HL.last[kind]&&t-HL.last[kind]<(kind==="crowd"?20:kind==="key"?25:8))return null;HL.last[kind]=t;
+  const m={id:++HL.seq+"-"+Date.now(),kind,t,text:String(text||"").slice(0,160),score:Math.round(score||60),sel:kind!=="mark",src:rec.hpath||"",...(extra||{})};
+  HL.moments.push(m);if(HL.moments.length>80)HL.moments.shift();hlSave();if($("#dlgHl").open)hlUi();return m;
+}
+const HL_CUES=/\b(the bible says|it is written|god is|jesus is|i declare|i decree|remember|listen|never|always|every|nobody|you are|you can|we are|faith|grace|hallelujah|amen|break|healing|miracle|breakthrough|forgive|love|power|victory)\b/gi;
+function hlKey(text){
+  const w=String(text||"").trim().split(/\s+/);if(w.length<7||w.length>26)return;
+  const cues=(String(text).match(HL_CUES)||[]).length;if(cues<2&&!(cues&&w.length<=16))return;
+  const score=Math.min(97,52+cues*9+(w.length>=9&&w.length<=20?10:0));if(score<66)return;
+  hlAdd("key","“"+String(text).trim()+"”",score);
+}
+function hlMomentWin(m,dur){const st=m.kind==="mark"||m.kind==="now"?m.t-dur:Math.max(0,m.t-dur*.55);return Math.max(0,st);}
+function hlCaps(a,b){const L=(TR.lines||[]).filter(l=>l.k==="speech"&&l.r!=null),out=[];
+  for(let i=0;i<L.length;i++){const s=L[i].r,e=Math.min(L[i+1]?L[i+1].r:s+5,s+7);if(e<a-1||s>b+1)continue;out.push({s:Math.max(0,s-.3),e:e,t:L[i].x});}return out;}
+const hlHelper=()=>helperHttp();
+async function hlPost(path,body){const r=await fetch(hlHelper()+path,{method:"POST",headers:{"content-type":"application/json","x-trmwo":"clip"},body:JSON.stringify(body||{})});return r.json();}
+async function hlCutOne(m,dur){
+  const src=m.src||rec.hpath||HL.src;if(!src){toast("Clips are cut from a recording made with the built-in recorder. Start it in Recording settings → Recorder.",5000);return false;}
+  const start=hlMomentWin(m,dur),verse=m.kind==="verse"&&$("#hlRef").value==="1";
+  const nm=(m.kind==="verse"?m.text:m.kind==="key"?m.text.replace(/[“”"]/g,"").split(/\s+/).slice(0,5).join(" "):m.kind==="crowd"?"Reaction":m.kind==="now"?"Clip":"Moment")+" "+hms(m.t).replace(/:/g,"-");
+  try{const j=await hlPost("/clip",{src,start,dur,name:nm,vertical:$("#hlShape").value==="v",captions:$("#hlCap").value==="1",title:$("#hlTitle").value.trim(),ref:verse?m.text:"",enc:$("#clEnc").value,caps:hlCaps(start,start+dur)});
+    if(j.error){toast(j.error,6000);return false;}return true;}
+  catch{toast("The clip maker needs the app's helper (desktop app or the helper running).",5000);return false;}
+}
+async function hlNow(){
+  const t=hlT();if(t==null){toast("Start recording first (built-in recorder), then press Clip to save the last moments.",4500);return;}
+  const dur=+$("#hlDur").value||45,m={id:"now-"+Date.now(),kind:"now",t,text:"Clip now",score:0,src:rec.hpath||""};
+  if(await hlCutOne(m,dur)){toast("Clip queued: it is cut in the background at low priority.",3500);hlPoll(true);}
+}
+$("#hlBtn").onclick=hlNow;$("#hlMore").onclick=()=>{$("#dlgHl").showModal();hlUi();hlPoll(true);};
+$("#hlNow").onclick=hlNow;
+$("#hlMark").onclick=()=>{if(hlT()==null){toast("Start recording first.",3000);return;}hlAdd("mark","Marked by operator",70);toast("Moment marked.",1500);};
+$("#hlClearM").onclick=()=>{HL.moments=[];hlSave();hlUi();};
+$("#hlCut").onclick=async()=>{const dur=+$("#hlDur").value||45,sel=HL.moments.filter(m=>m.sel);if(!sel.length){toast("Tick the moments you want first.",2500);return;}
+  let n=0;for(const m of sel){if(await hlCutOne(m,dur))n++;}if(n){toast(n+" clip"+(n>1?"s":"")+" queued, cut in the background.",3500);hlPoll(true);}};
+for(const id of ["hlDur","hlShape","hlCap","hlTitle","hlRef","clEnc"]){const e=$("#"+id),v=store.get("hl_"+id,null);if(v!=null)e.value=v;e.addEventListener("change",()=>store.set("hl_"+id,e.value));}
+const HLK={verse:"verse",key:"key point",crowd:"crowd",mark:"mark"};
+function hlUi(){
+  setTxt($("#hlRec"),hlT()==null?"Not recording":"Recording "+hms(hlT()));
+  const box=$("#hlMoments");box.innerHTML="";
+  if(!HL.moments.length)box.innerHTML='<div class="hint">Moments appear while you record: verses read, applause, key sentences, and anything you mark.</div>';
+  for(const m of HL.moments.slice().reverse()){const el=document.createElement("label");el.className="hlrow";
+    el.innerHTML='<input type="checkbox"><span><b></b><div class="n"></div></span><span class="hlsc"></span>';
+    const cb=el.querySelector("input");cb.checked=!!m.sel;cb.onchange=()=>{m.sel=cb.checked;hlSave();};
+    el.querySelector("b").textContent=m.text;el.querySelector(".n").textContent=hms(m.t)+" · "+(HLK[m.kind]||m.kind);el.querySelector(".hlsc").textContent=m.score?"score "+m.score:"mark";box.appendChild(el);}
+  hlJobsUi();
+  $("#hlHint").textContent=hlInfo.note||"";
+}
+const hlInfo={note:"",busy:false};
+function hlJobsUi(){
+  const box=$("#hlJobs");if(!HL.jobs.length){box.innerHTML='<div class="hint">No clips yet.</div>';return;}box.innerHTML="";
+  for(const j of HL.jobs.slice().reverse()){const el=document.createElement("div");el.className="hlrow";
+    el.innerHTML='<span></span><span><b></b><div class="n"></div></span><span class="b"></span><div class="hlbar"><i></i></div>';
+    el.querySelector("b").textContent=j.name+".mp4";
+    const st=j.state==="cutting"?"cutting… low priority":j.state==="waiting"?"waiting: "+(j.why||"busy"):j.state==="queued"?"queued":j.state==="ready"?"ready"+(j.vertical?" · vertical 9:16":""):j.state==="failed"?"failed: "+j.err:j.state;
+    el.querySelector(".n").textContent=st+(j.note?" · "+j.note:"");
+    el.querySelector(".hlbar i").style.width=(j.pct||0)+"%";if(j.state!=="cutting")el.querySelector(".hlbar").style.visibility=j.state==="ready"?"visible":"hidden";
+    const b=el.querySelector(".b");
+    if(j.state==="ready"){const o=document.createElement("button");o.className="btn sm";o.textContent="Show";o.onclick=()=>hlPost("/clip-open",{id:j.id});b.appendChild(o);}
+    else if(j.state==="queued"||j.state==="waiting"||j.state==="cutting"){const o=document.createElement("button");o.className="btn sm";o.textContent="Cancel";o.onclick=()=>hlPost("/clip-cancel",{id:j.id});b.appendChild(o);}
+    box.appendChild(el);}
+}
+let hlPollT=0;
+async function hlPoll(force){
+  if(hlInfo.busy)return;hlInfo.busy=true;
+  try{const r=await fetch(hlHelper()+"/clips",{cache:"no-store"});if(r.ok){const j=await r.json();HL.jobs=j.jobs||[];hlInfo.note=j.ffass===false?"This ffmpeg can't burn captions in, so clips will have none.":"";if($("#dlgHl").open)hlJobsUi();
+      const act=HL.jobs.some(x=>["queued","waiting","cutting"].includes(x.state));$("#hlBtn").classList.toggle("hlwork",act);$("#hlBtn").title=act?"Clips are being cut in the background (low priority)":$("#hlBtn").title;}}catch{}
+  hlInfo.busy=false;
+}
+setInterval(()=>{const act=HL.jobs.some(x=>["queued","waiting","cutting"].includes(x.state));if($("#dlgHl").open||act)hlPoll();if($("#dlgHl").open)setTxt($("#hlRec"),hlT()==null?"Not recording":"Recording "+hms(hlT()));},ECO.on?4000:1500);
+setInterval(()=>{if(rec.hpath&&rec.hpath!==HL.src){HL.src=rec.hpath;HL.moments=HL.moments.filter(m=>m.src===HL.src);hlSave();}},3000);
+
+/* ---------- v1.29 stream guard: heals the stream by itself ---------- */
+const SG={bad:0,good:0,auto:false,since:{},warnAt:0};
+setInterval(()=>{
+  if(live.state!=="live"){SG.bad=SG.good=0;SG.auto=false;SG.since={};setTxt($("#sgNote"),"");return;}
+  const r=NET.ratio,known=NET.need>0&&NET.last;
+  if(known&&r<.5){SG.bad++;SG.good=0;}else if(known&&r>=.9){SG.good++;SG.bad=0;}else{SG.bad=Math.max(0,SG.bad-1);}
+  if(known&&r<.6&&Date.now()-SG.warnAt>120000&&SG.bad>=3){SG.warnAt=Date.now();toast("⚠ Your upload is too slow for this stream. Lower the resolution or bitrate in Stream setup.",7000);}
+  if($("#sgBrb").checked){
+    if(!live.standby&&SG.bad>=5){SG.auto=true;liveSend({type:"standby-set",on:true});toast("Upload too slow: viewers now see the standby picture until it recovers.",6000);}
+    else if(live.standby&&SG.auto&&SG.good>=6){SG.auto=false;liveSend({type:"standby-set",on:false});toast("Upload recovered: the program is back on the stream.",4000);}
+  }
+  if($("#sgBk").checked&&!dActive("cu")){
+    for(const id of ["yt","fb"]){const st=dState(id),bad=st==="error"||st==="retrying"||(st==="live"&&live.ds[id]?.health==="bad");
+      if(bad){SG.since[id]=SG.since[id]||Date.now();if(Date.now()-SG.since[id]>30000){SG.since[id]=0;const d=destOf("Cu","your RTMP server");if(destReady(d)){toggleDest("cu");toast("Backup stream started on “your RTMP server” because "+id.toUpperCase()+" lost its connection.",7000);}break;}}else SG.since[id]=0;}
+  }
+  setTxt($("#sgNote"),SG.auto&&live.standby?"Stream guard: standby picture shown because the upload is too slow.":"");
+},2000);
+
+/* ---------- v1.29 multiview monitor: every input, preview and program in one window (re-uses the pictures the app already draws) ---------- */
+const MVM={win:null,t:0,cv:null};
+function mvmOpen(){
+  let w=MVM.win;if(w&&!w.closed){w.focus();return;}
+  w=window.open("","trmwo-multiview","width=1280,height=720,menubar=no,toolbar=no");
+  if(!w){toast("Your browser blocked the window. Allow pop-ups for this app, then try again.",5000);return;}
+  w.document.title="TRMWO multiview";w.document.body.style.cssText="margin:0;background:#05070b;overflow:hidden";
+  w.document.body.innerHTML='<canvas id="c" style="display:block;width:100vw;height:100vh"></canvas>';
+  MVM.win=w;MVM.cv=w.document.getElementById("c");clearInterval(MVM.t);MVM.t=setInterval(mvmDraw,1000/12);w.addEventListener("pagehide",()=>{clearInterval(MVM.t);MVM.win=null;});
+  mvmDraw();
+}
+function mvmDraw(){
+  const w=MVM.win;if(!w||w.closed){clearInterval(MVM.t);MVM.win=null;return;}
+  if(ECO.on&&(frame&1))return;
+  const c=MVM.cv,W=Math.max(320,w.innerWidth),H=Math.max(180,w.innerHeight);if(c.width!==W||c.height!==H){c.width=W;c.height=H;}
+  const x=c.getContext("2d");x.fillStyle="#05070b";x.fillRect(0,0,W,H);
+  const g=8,topH=Math.round(H*.46),pw=Math.min((W-g*3)/2,topH*16/9),ph=pw*9/16;
+  const cell=(src,X,Y,cw,ch,name,col)=>{try{x.drawImage(src,X,Y,cw,ch);}catch{}
+    x.lineWidth=4;x.strokeStyle=col||"#2a3340";x.strokeRect(X+2,Y+2,cw-4,ch-4);
+    x.font=`700 ${Math.max(12,Math.round(ch/11))}px sans-serif`;x.textBaseline="top";const tw=x.measureText(name).width+14;x.fillStyle="#000b";x.fillRect(X+6,Y+6,tw,Math.round(ch/9)+6);x.fillStyle=col&&col!=="#2a3340"?col:"#fff";x.fillText(name,X+13,Y+8);};
+  const px=(W-pw*2-g)/2;
+  cell(pvw,px,g,pw,ph,"PREVIEW · "+(byId(previewId)?.name||""),"#2fbf71");cell(pgm,px+pw+g,g,pw,ph,"PROGRAM · "+(byId(programId)?.name||""),"#e5484d");
+  const list=inputs,n=list.length;if(!n)return;
+  const top=g*2+ph,availH=H-top-g,cols=Math.max(1,Math.min(n,Math.ceil(Math.sqrt(n*(W/availH)/(16/9))))),rows=Math.ceil(n/cols);
+  let cw=(W-g*(cols+1))/cols,ch=cw*9/16;if(ch*rows+g*(rows-1)>availH){ch=(availH-g*(rows-1))/rows;cw=ch*16/9;}
+  const ox=(W-(cw*cols+g*(cols-1)))/2;
+  list.forEach((i,k)=>{const X=ox+(k%cols)*(cw+g),Y=top+Math.floor(k/cols)*(ch+g);
+    const col=i.id===programId?"#e5484d":i.id===previewId?"#2fbf71":"#2a3340";
+    const src=i.thumb&&i.thumb.isConnected&&i._drawn?i.thumb:null;
+    if(src)cell(src,X,Y,cw,ch,i.name,col);else{x.fillStyle="#11161d";x.fillRect(X,Y,cw,ch);cell(x.canvas,X,Y,0,0,"",col);x.lineWidth=4;x.strokeStyle=col;x.strokeRect(X+2,Y+2,cw-4,ch-4);x.fillStyle="#fff";x.font="700 14px sans-serif";x.fillText(i.name,X+12,Y+10);}});
+}
+$("#mvmOpen").onclick=mvmOpen;
+
+/* ---------- v1.29 phones as cameras: each phone is an input; the picture comes straight from the phone over WebRTC ---------- */
+const PC={on:store.get("pcOn",false),info:null,peers:new Map()};
+function pcLink(){const i=PC.info;if(!i||!i.on||!i.ips.length)return "";return `https://${i.ips[0]}:${i.port}/#${i.code}`;}
+function pcRender(){
+  const on=$("#pcOn");if(!on)return;on.checked=PC.on;
+  const connected=RM.ws&&RM.ws.readyState===1,msg=$("#pcMsg"),body=$("#pcBody");
+  let note="";if(PC.on&&!connected)note="Connecting to the built-in server…";else if(PC.info&&PC.info.error)note=PC.info.error;
+  else if(PC.on&&PC.info&&PC.info.on&&!PC.info.ips.length)note="This computer isn't on a network. Join the church Wi-Fi, then switch this off and on.";
+  msg.hidden=!note;msg.textContent=note;const show=!!(connected&&PC.on&&PC.info&&PC.info.on&&PC.info.ips.length);body.hidden=!show;if(!show)return;
+  const l=pcLink();setTxt($("#pcUrl"),l.replace(/#.*$/,""));setTxt($("#pcCode"),PC.info.code);
+  if($("#pcQr")._l!==l){$("#pcQr")._l=l;drawQr(l,"#pcQr");}
+  const n=(PC.info.phones||[]).length;setTxt($("#pcCount"),n?`${n} phone camera${n>1?"s":""} connected: ${PC.info.phones.map(p=>p.name).join(", ")}.`:"No phone cameras connected.");
+}
+$("#pcOn").onchange=e=>{PC.on=e.target.checked;store.set("pcOn",PC.on);rmSend({type:"cam",on:PC.on});if(!PC.on){for(const id of [...PC.peers.keys()])pcLeave({id});PC.info&&(PC.info.on=false);}pcRender();if(PC.on&&!(RM.ws&&RM.ws.readyState===1))rmConnect();};
+function pcJoin(m){toast(`Phone camera connected: ${m.name}`,3000);}
+async function pcSig(m){
+  const d=m.data||{};let P=PC.peers.get(m.id);
+  try{
+    if(d.sdp&&d.sdp.type==="offer"){
+      if(P&&P.pc)try{P.pc.close();}catch{}
+      const pc=new RTCPeerConnection({iceServers:[]});P=Object.assign(P||{id:m.id,name:(PC.info&&PC.info.phones||[]).find(p=>p.id===m.id)?.name||"Phone",inp:null},{pc,pend:[]});PC.peers.set(m.id,P);
+      pc.onicecandidate=e=>{if(e.candidate)rmSend({type:"cam-to",id:m.id,data:{ice:e.candidate}});};
+      pc.ontrack=e=>{clearTimeout(P.t);P.t=setTimeout(()=>pcAttach(P,e.streams[0]||new MediaStream([e.track])),350);};
+      pc.onconnectionstatechange=()=>{if(pc.connectionState==="failed")toast(`${P.name}: the video link failed. Check that the phone is on the same Wi-Fi.`,5000);};
+      await pc.setRemoteDescription(d.sdp);for(const c of P.pend.splice(0))try{await pc.addIceCandidate(c);}catch{}
+      const a=await pc.createAnswer();await pc.setLocalDescription(a);rmSend({type:"cam-to",id:m.id,data:{sdp:pc.localDescription}});
+    }else if(d.ice&&P){if(P.pc&&P.pc.remoteDescription)await P.pc.addIceCandidate(d.ice);else P.pend.push(d.ice);}
+  }catch(e){console.warn("phone camera",e);}
+}
+function pcAttach(P,st){
+  const name=P.name||"Phone",ex=inputs.find(i=>i.phoneName===name);
+  if(ex){ex.stream=st;ex.el.srcObject=st;ex.el.play().catch(()=>{});ex.ended=false;toast(`${name} is back.`,2500);P.inp=ex;return;}
+  const v=mkVideo();v.srcObject=st;v.play().catch(()=>{});
+  const inp=addInput({type:"camera",name:name,el:v,stream:st,deviceId:"phone-"+P.id});inp.phoneName=name;P.inp=inp;toast(`${name} is now an input: cut to it like any camera.`,4000);
+}
+function pcLeave(m){const P=PC.peers.get(m.id);if(!P)return;try{P.pc&&P.pc.close();}catch{}PC.peers.delete(m.id);
+  if(P.inp){P.inp.ended=true;toast(`${P.name} disconnected. Its input stays, and it takes it again if the phone reconnects.`,4000);}}
+
+/* ---------- v1.29 remote relay settings ---------- */
+const RL={on:store.get("rlOn",false),url:store.get("rlUrl",""),tok:store.get("rlTok","")};
+function rlSend(){rmSend({type:"relay",on:RL.on,url:RL.url,token:RL.tok});}
+function rlRender(){
+  const on=$("#rlOn");if(!on)return;on.checked=RL.on;$("#rlBody").hidden=!RL.on;if(document.activeElement!==$("#rlUrl"))$("#rlUrl").value=RL.url;if(document.activeElement!==$("#rlTok"))$("#rlTok").value=RL.tok;
+  const i=RM.info&&RM.info.relay,code=RM.info&&RM.info.code;
+  const st=!RL.on?"":!i?"Waiting for the built-in server…":i.state==="connected"?"Connected to the relay"+(i.remotes?` · ${i.remotes} phone${i.remotes>1?"s":""} using it`:" · waiting for a phone"):i.state;
+  setTxt($("#rlSt"),st);
+  const link=RL.on&&i&&i.state==="connected"&&code?RL.url.replace(/^ws/i,"http").replace(/\/+$/,"")+"/#"+code:"";setTxt($("#rlLink"),link);$("#rlCopy").disabled=!link;
+}
+$("#rlOn").onchange=e=>{RL.on=e.target.checked;store.set("rlOn",RL.on);rlSend();rlRender();if(RL.on&&!(RM.ws&&RM.ws.readyState===1))rmConnect();};
+for(const [id,k,sk] of [["#rlUrl","url","rlUrl"],["#rlTok","tok","rlTok"]])$(id).onchange=e=>{RL[k]=e.target.value.trim();store.set(sk,RL[k]);if(RL.on)rlSend();rlRender();};
+$("#rlCopy").onclick=async()=>{const l=$("#rlLink").textContent;if(!l)return;try{await navigator.clipboard.writeText(l);toast("Link copied.",1500);}catch{toast(l,6000);}};
 /* ---------- v1.28 the top bar always fits the window: what does not fit folds into "More" ---------- */
 (function(){
-  const ids=["btnSnap","themeBtn","pureBtn","btnInstall","diskPill","perfPill","sysPill","hpTop","netPill","rmPill","muteTop","sdTop","btnStandby","streamSrc"];
+  const ids=["btnSnap","themeBtn","pureBtn","btnInstall","diskPill","perfPill","sysPill","hpTop","netPill","rmPill","muteTop","sdTop","btnStandby","streamSrc","hlMore","hlBtn"];
   const top=$(".top"),more=$("#topMoreBtn");if(!top||!more)return;
   const pop=document.createElement("div");pop.className="topmore";pop.id="topMore";pop.hidden=true;document.body.appendChild(pop);
   const els=ids.map(id=>document.getElementById(id)).filter(Boolean);
@@ -8308,8 +8577,20 @@ function tmTick(){
 function tmGo(i,run){
   if(!tmSections.length)return;TM.idx=Math.max(0,Math.min(tmSections.length-1,i));
   TM.remain=tmCur().mins*60000;TM.running=!!run;TM.last=now();TM.autoFired=false;tmPersist();tmRender();renderTmList();
+  if(run)tmCue(tmCur());
 }
-function tmPlay(){if(!tmCur()){openDrawer("timer");return;}TM.running=!TM.running;TM.last=now();tmPersist();tmRender();}
+function tmPlay(){if(!tmCur()){openDrawer("timer");return;}TM.running=!TM.running;TM.last=now();tmPersist();tmRender();if(TM.running&&TM.remain>=tmCur().mins*60000-1500)tmCue(tmCur());}
+/* a section's cue: cut to an input, start or stop recording, go live or end the stream, when the section starts (only with "Run the service by itself" ticked) */
+function tmCue(sec){
+  if(!sec||!sec.cue||!$("#tmRun").checked)return;const c=sec.cue,did=[];
+  try{if(c.input){const i=inputs.find(x=>x.name===c.input);if(i){if(tx.active)finishTx();previewId=i.id;renderInputs();auto();did.push("cut to "+i.name);}}
+  if(c.act==='rec'&&!rec.mr){$("#btnRec").click();did.push("recording started");}
+  else if(c.act==='recstop'&&rec.mr){$("#btnRec").click();did.push("recording stopped");}
+  else if(c.act==='live'&&live.state==="off"){goLive();did.push("going live");}
+  else if(c.act==='endlive'&&live.state==="live"){endLive();did.push("stream ended");}
+  else if(c.act==='clearscreen'){try{clearLive&&clearLive();}catch{}}}catch(e){console.warn(e);}
+  if(did.length)toast("Service order · "+sec.name+": "+did.join(", "),3500);
+}
 function tmAdjust(ms){if(!tmCur())return;TM.remain+=ms;TM.autoFired=TM.remain<=0;tmPersist();tmRender();}
 function tmSetFrom(str){
   const m=String(str).trim().match(/^(?:(\d+):)?(\d{1,3})(?::(\d{1,2}))?$/);
@@ -8344,6 +8625,11 @@ function renderTmList(){
     el.querySelector('[data-a="dn"]').onclick=()=>{if(i<tmSections.length-1){[tmSections[i+1],tmSections[i]]=[tmSections[i],tmSections[i+1]];if(TM.idx===i)TM.idx++;else if(TM.idx===i+1)TM.idx--;tmSave();tmPersist();renderTmList();tmRender();}};
     el.querySelector('[data-a="rm"]').onclick=()=>{tmSections.splice(i,1);if(TM.idx>i||TM.idx>=tmSections.length)TM.idx=Math.max(0,TM.idx-1);if(i===TM.idx||!tmSections.length){TM.running=false;TM.remain=(tmCur()?.mins||0)*60000;}tmSave();tmPersist();renderTmList();tmRender();};
     box.appendChild(el);
+    {const cu=document.createElement("div");cu.className="tmcue";const c=s.cue||(s.cue={input:"",act:""});
+     cu.innerHTML='<span>When it starts:</span><select class="inp" data-k="input" aria-label="Cut to"><option value="">no camera change</option></select><select class="inp" data-k="act" aria-label="Action"><option value="">no other action</option><option value="rec">start recording</option><option value="recstop">stop recording</option><option value="live">go live</option><option value="endlive">end the stream</option></select>';
+     const si=cu.querySelector('[data-k="input"]');for(const i of inputs){const o=document.createElement("option");o.value=i.name;o.textContent="cut to "+i.name;si.appendChild(o);}
+     si.value=c.input||"";cu.querySelector('[data-k="act"]').value=c.act||"";
+     cu.querySelectorAll("select").forEach(x=>x.onchange=()=>{c[x.dataset.k]=x.value;tmSave();});box.appendChild(cu);}
   });
   const sum=document.createElement("div");sum.className="hint";sum.textContent=`${tmSections.length} sections · ${Math.floor(total/60)?Math.floor(total/60)+" h ":""}${total%60} min in total`;box.appendChild(sum);
 }
@@ -8924,18 +9210,21 @@ function rmConnect(){
   if(RM.ws&&RM.ws.readyState<2)return;
   let ws;try{ws=new WebSocket(rmBase()+"/ctl");}catch{RM.retry=setTimeout(rmConnect,8000);return;}
   RM.ws=ws;
-  ws.onopen=()=>{if(RM.want)ws.send(JSON.stringify({type:"remote",on:true}));if(RM.ext)ws.send(JSON.stringify({type:"ext",on:true}));rmRender();};
+  ws.onopen=()=>{if(RM.want)ws.send(JSON.stringify({type:"remote",on:true}));if(RM.ext)ws.send(JSON.stringify({type:"ext",on:true}));if(PC.on)ws.send(JSON.stringify({type:"cam",on:true}));if(RL.on)rlSend();rmRender();};
   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch{return;}
     if(m.type==="remote-info"){RM.info=m;RM.count=m.count||0;if(m.joined)toast(`Phone remote connected (${m.joined}).`,2200);rmRender();}
     else if(m.type==="cmd"){if(m.ext){if(!RM.ext)return;dtCommand(m.action,m.arg);}else rmCommand(m.action,m.arg);}
+    else if(m.type==="cam-info"){PC.info=m;pcRender();}
+    else if(m.type==="relay-info"){if(RM.info)RM.info.relay=m;rlRender();}
+    else if(m.type==="cam-join")pcJoin(m);else if(m.type==="cam-sig")pcSig(m);else if(m.type==="cam-leave")pcLeave(m);
     else if(m.type==="replaced"){RM.replaced=true;RM.info=null;rmRender();}};
   ws.onclose=()=>{RM.ws=null;RM.count=0;rmRender();RM.retry=setTimeout(rmConnect,6000);};
   ws.onerror=()=>{};
 }
 function rmSend(o){if(RM.ws&&RM.ws.readyState===1&&RM.ws.bufferedAmount<1e6)RM.ws.send(JSON.stringify(o));}
 function rmLink(){const i=RM.info;if(!i||!i.on)return "";const ip=$("#rmIp").value||i.ips[0];return ip?`http://${ip}:${i.port}/#${i.code}`:"";}
-function drawQr(text){
-  const c=$("#rmQr"),x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);if(!text)return;
+function drawQr(text,sel){
+  const c=$(sel||"#rmQr"),x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);if(!text)return;
   let M;try{M=qrMatrix(text);}catch{return;}
   const n=M.length,q=4,s=Math.floor(c.width/(n+q*2)),off=Math.floor((c.width-s*n)/2);x.fillStyle="#000";
   for(let y=0;y<n;y++)for(let i=0;i<n;i++)if(M[y][i])x.fillRect(off+i*s,off+y*s,s,s);
@@ -8944,7 +9233,7 @@ function rmRender(){
   const pill=$("#rmPill");pill.hidden=!RM.count;setTxt(pill,"📱 "+RM.count);
   const rb=$('.rail [data-open="remote"]');rb.querySelector(".dot")?.remove();if(RM.info&&RM.info.on)rb.insertAdjacentHTML("beforeend",'<span class="dot" style="background:var(--info)" aria-label="remote on"></span>');
   if($("#drawer").hidden||drawerKey!=="remote")return;
-  dtRender();
+  dtRender();pcRender();rlRender();
   const on=$("#rmOn"),msg=$("#rmMsg"),body=$("#rmBody");on.checked=RM.want;
   const connected=RM.ws&&RM.ws.readyState===1;
   let note="";
@@ -9070,6 +9359,7 @@ function rmCommand(a,arg){
     case "endLive":if(live.state==="live")endLive();break;
     case "rec":$("#btnRec").click();break;
     case "congregation":cgGo();break;
+    case "clip":hlNow();break;
     case "follow":folSet(!FOL.on);break;
     case "say":rmSay(String(arg||""));break;
     default:return;
@@ -9183,7 +9473,7 @@ $("#keyImport").onclick=()=>$("#keyFile").click();
 $("#keyFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;try{const j=JSON.parse(await f.text()),k=j.keys||j;if(typeof k!=="object")throw new Error("not a keys file");
   const ok={};for(const [id,v] of Object.entries(k))if(KEY_ACTIONS.some(a=>a[0]===id)&&Array.isArray(v))ok[id]=v.filter(x=>typeof x==="string").slice(0,2);KEYMAP=ok;keySave();toast("Keys imported.",2500);}catch(err){toast("Import failed: "+err.message,4000);}};
 keyBuild();
-window.TRMWO_DEBUG={get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
+window.TRMWO_DEBUG={get rec(){return rec;},get HL(){return HL;},hlAdd,hlKey,hlNow,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
 
 
 /* ---------- templates ---------- */

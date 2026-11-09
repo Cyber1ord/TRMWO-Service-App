@@ -133,7 +133,7 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;user-
       <div class="row" style="flex:1"><button class="big cut" id="bCut" type="button">Cut</button></div>
     </div>
   </div>
-  <div class="row" style="margin-top:8px"><button class="big autob" id="bAuto" type="button">Auto</button><button class="big" id="bCong" type="button" title="Cut to the congregation camera for a few seconds, then back">👥 Congregation</button></div>
+  <div class="row" style="margin-top:8px"><button class="big autob" id="bAuto" type="button">Auto</button><button class="big" id="bCong" type="button" title="Cut to the congregation camera for a few seconds, then back">👥 Congregation</button><button class="big" id="bClip" type="button" title="Save the last seconds as a vertical clip (cut in the background)">✂ Clip</button></div>
 
   <div class="sec">
     <div class="sech">Inputs <span class="sp"></span><button class="switch" id="direct" type="button" aria-pressed="false"><i></i>Tap cuts straight to program</button></div>
@@ -221,7 +221,7 @@ $("#codeIn").addEventListener("keydown",e=>{if(e.key==="Enter")$("#pairGo").clic
 let ws=null,retry=0,timer=null,hostOnline=false,lastMsg=0;
 function connect(){
   clearTimeout(timer);if(!code){showPair();return;}
-  try{ws=new WebSocket(`ws://${location.host}/ctl?key=${encodeURIComponent(code)}&name=${encodeURIComponent(device)}`);}catch{schedule();return;}
+  try{ws=new WebSocket(`${location.protocol==="https:"?"wss":"ws"}://${location.host}/ctl?key=${encodeURIComponent(code)}&name=${encodeURIComponent(device)}`);}catch{schedule();return;}
   ws.onopen=()=>{retry=0;};
   ws.onmessage=e=>{lastMsg=Date.now();let m;try{m=JSON.parse(e.data);}catch{return;}
     if(m.type==="denied"){ws.onclose=null;ws.close();
@@ -253,7 +253,7 @@ $$("#tabs button").forEach(b=>b.onclick=()=>{$$("#tabs button").forEach(x=>x.set
 let direct=store.get("direct",false);
 const setDirect=v=>{direct=v;$("#direct").setAttribute("aria-pressed",String(v));store.set("direct",v);};setDirect(direct);
 $("#direct").onclick=()=>setDirect(!direct);
-$("#bCut").onclick=()=>send("cut");$("#bCong").onclick=()=>send("congregation");$("#bAuto").onclick=()=>send("auto");
+$("#bCut").onclick=()=>send("cut");$("#bCong").onclick=()=>send("congregation");$("#bClip").onclick=()=>send("clip");$("#bAuto").onclick=()=>send("auto");
 $("#bFade").onclick=()=>send("fadeAll");$("#ptPrev").onclick=()=>send("ptPrev");$("#ptNext").onclick=()=>send("ptNext");
 $("#vPrev").onclick=()=>send("versePrev");$("#vNext").onclick=()=>send("verseNext");$("#vClear").onclick=()=>send("verseClear");$("#vFollow").onclick=()=>send("follow");
 $("#bListen").onclick=()=>send("listen");$("#bAutoShow").onclick=()=>send("autoShow",!S.autoShow);

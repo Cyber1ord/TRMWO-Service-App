@@ -560,6 +560,24 @@ const server = http.createServer((req, res) => {
     ING.clients.add(res); req.on("close", () => ING.clients.delete(res));
     return;
   }
+  if (p === "/clip" || p === "/clips" || p === "/clip-open" || p === "/clip-cancel") {
+    const o = req.headers.origin || "", okOrigin = !o || o === "null" || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(o);
+    const cors = okOrigin && o ? { "access-control-allow-origin": o, "access-control-allow-headers": "content-type, x-trmwo", "access-control-allow-methods": "POST, GET, OPTIONS" } : {};
+    const send = (code, j) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", ...cors }); res.end(JSON.stringify(j)); };
+    if (req.method === "OPTIONS") { res.writeHead(okOrigin ? 204 : 403, cors); return res.end(); }
+    if (!okOrigin) return send(403, { error: "no" });
+    if (p === "/clips") return send(200, { jobs: clipView(), ffass: hasFilter(FFMPEG, "subtitles") || hasFilter(FFMPEG, "ass"), hw: hwEncoder || "" });
+    if (req.method !== "POST" || req.headers["x-trmwo"] !== "clip") return send(403, { error: "no" });
+    if (!ACTIVATED) return send(403, { error: "This computer isn't approved yet." });
+    let body = ""; req.on("data", c => { body += c; if (body.length > 3e6) req.destroy(); });
+    req.on("end", () => { let j = {}; try { j = JSON.parse(body || "{}"); } catch {}
+      if (p === "/clip") return send(200, clipAdd(j));
+      const job = CLIPS.jobs.find(x => x.id === +j.id); if (!job) return send(404, { error: "Not found" });
+      if (p === "/clip-cancel") { job.cancel = true; if (job.ff) try { job.ff.kill(); } catch {} if (job.state === "queued" || job.state === "waiting") job.state = "cancelled"; return send(200, { ok: true }); }
+      if (job.out && fs.existsSync(job.out)) { const ex = require("child_process"); try { if (process.platform === "win32") ex.spawn("explorer", ["/select," + job.out], NOWIN).unref(); else if (process.platform === "darwin") ex.spawn("open", ["-R", job.out]).unref(); else ex.spawn("xdg-open", [path.dirname(job.out)]).unref(); } catch {} return send(200, { ok: true }); }
+      send(404, { error: "The clip isn't ready." }); });
+    return;
+  }
   if (p === "/rec-info") { const ok = recAvailable(); res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ defaultDir: defaultRecDir(), presets: Object.entries(REC_PRESETS).map(([k, v]) => ({ id: k, label: v.label, ok: ok[k], audioOnly: !v.v })), hw: hwEncoder || "", free: (() => { try { const st = fs.statfsSync(defaultRecDir().replace(/TRMWO Recordings$/, "")); return st.bavail * st.bsize; } catch { return null; } })() })); }
   // system monitor: processor, memory, encoders, disk and (when the computer reports it) the graphics card
   if (p === "/sys") {
@@ -949,8 +967,8 @@ function ffEncoders() {
   return encList;
 }
 const hasEnc = n => new RegExp("\\s" + n + "\\s").test(ffEncoders());
-function hevcEncoder() { const hw = { h264_nvenc: "hevc_nvenc", h264_qsv: "hevc_qsv", h264_amf: "hevc_amf", h264_videotoolbox: "hevc_videotoolbox" }[hwEncoder]; return hw && hasEnc(hw) ? hw : hasEnc("libx265") ? "libx265" : null; }
-function av1Encoder() { const hw = { h264_nvenc: "av1_nvenc", h264_qsv: "av1_qsv", h264_amf: "av1_amf" }[hwEncoder]; return hw && hasEnc(hw) ? hw : hasEnc("libsvtav1") ? "libsvtav1" : hasEnc("libaom-av1") ? "libaom-av1" : null; }
+function hevcEncoder(sw) { if (sw) return hasEnc("libx265") ? "libx265" : null; const hw = { h264_nvenc: "hevc_nvenc", h264_qsv: "hevc_qsv", h264_amf: "hevc_amf", h264_videotoolbox: "hevc_videotoolbox" }[hwEncoder]; return hw && hasEnc(hw) ? hw : hasEnc("libx265") ? "libx265" : null; }
+function av1Encoder(sw) { if (sw) return hasEnc("libsvtav1") ? "libsvtav1" : hasEnc("libaom-av1") ? "libaom-av1" : null; const hw = { h264_nvenc: "av1_nvenc", h264_qsv: "av1_qsv", h264_amf: "av1_amf" }[hwEncoder]; return hw && hasEnc(hw) ? hw : hasEnc("libsvtav1") ? "libsvtav1" : hasEnc("libaom-av1") ? "libaom-av1" : null; }
 function recAvailable() {
   const ok = {};
   for (const [k, p] of Object.entries(REC_PRESETS)) {
@@ -967,9 +985,9 @@ function recArgs(o, out) {
   if (pr.v) {
     args.push("-map", "0:v:0", "-map", "0:a:0?");
     const rate = ["-b:v", kb + "k", "-maxrate", Math.round(kb * 1.3) + "k", "-bufsize", kb * 2 + "k", "-r", String(fps), "-g", String(fps * 2)];
-    if (pr.v === "h264") args.push(...(o.inputH264 ? ["-c:v", "copy", ...(pr.ext === "avi" || pr.ext === "ts" ? ["-bsf:v", "h264_mp4toannexb"] : [])] : encArgs(hwEncoder || "libx264", kb, fps, +o.height || 1080, { preset: "veryfast" })));
-    else if (pr.v === "hevc") { const e = hevcEncoder(); args.push("-c:v", e, ...(e === "libx265" ? ["-preset", "fast", "-x265-params", "log-level=error"] : []), ...rate, "-pix_fmt", e === "hevc_qsv" || e === "hevc_amf" ? "nv12" : "yuv420p", ...(pr.ext === "mp4" || pr.ext === "mov" ? ["-tag:v", "hvc1"] : [])); }
-    else if (pr.v === "av1") { const e = av1Encoder(); args.push("-c:v", e, ...(e === "libsvtav1" ? ["-preset", "10"] : e === "libaom-av1" ? ["-cpu-used", "8", "-row-mt", "1"] : []), ...rate, "-pix_fmt", "yuv420p"); }
+    if (pr.v === "h264") args.push(...(o.inputH264 ? ["-c:v", "copy", ...(pr.ext === "avi" || pr.ext === "ts" ? ["-bsf:v", "h264_mp4toannexb"] : [])] : encArgs(o.encoder === "software" ? "libx264" : (hwEncoder || "libx264"), kb, fps, +o.height || 1080, { preset: "veryfast" })));
+    else if (pr.v === "hevc") { const e = hevcEncoder(o.encoder === "software") || hevcEncoder(); args.push("-c:v", e, ...(e === "libx265" ? ["-preset", "fast", "-x265-params", "log-level=error"] : []), ...rate, "-pix_fmt", e === "hevc_qsv" || e === "hevc_amf" ? "nv12" : "yuv420p", ...(pr.ext === "mp4" || pr.ext === "mov" ? ["-tag:v", "hvc1"] : [])); }
+    else if (pr.v === "av1") { const e = av1Encoder(o.encoder === "software") || av1Encoder(); args.push("-c:v", e, ...(e === "libsvtav1" ? ["-preset", "10"] : e === "libaom-av1" ? ["-cpu-used", "8", "-row-mt", "1"] : []), ...rate, "-pix_fmt", "yuv420p"); }
     else if (pr.v === "prores") args.push("-c:v", "prores_ks", "-profile:v", "2", "-vendor", "apl0", "-pix_fmt", "yuv422p10le", "-r", String(fps));
     else if (pr.v === "dnxhr") args.push("-c:v", "dnxhd", "-profile:v", "dnxhr_hq", "-pix_fmt", "yuv422p", "-r", String(fps));
     else if (pr.v === "vp9") args.push("-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "8", "-row-mt", "1", ...rate);
@@ -1052,6 +1070,73 @@ function startRecording(ws, o) {
 }
 function recData(r, data) { if (r && !r.ended && !r.stopping) r.ff.stdin.write(data); }
 function stopRecording(r) { if (!r || r.ended || r.stopping) return; r.stopping = true; try { r.ff.stdin.end(); } catch {} setTimeout(() => { if (!r.ended) try { r.ff.kill("SIGKILL"); } catch {} }, 20000); }
+/* ---------------- sermon clips ----------------
+ * A clip is cut from the recording file that is already being written (no extra encoding while live).
+ * Clips are made one at a time at the lowest priority, and wait while the computer is busy, so the stream and the
+ * recording are never slowed. Vertical clips (9:16) can have the captions and the verse burned in. */
+const CLIPS = { jobs: [], busy: false, seq: 0 };
+function clipsDir(src) { return path.join(path.dirname(src), "Clips"); }
+function assTime(s) { s = Math.max(0, s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, c = Math.round((s % 60) * 100); return `${h}:${String(m).padStart(2, "0")}:${String(Math.floor(c / 100)).padStart(2, "0")}.${String(c % 100).padStart(2, "0")}`; }
+function assWrap(t, n) { const w = String(t).replace(/[{}\\\r\n]+/g, " ").trim().split(/\s+/), out = []; let l = ""; for (const x of w) { if ((l + " " + x).trim().length > n && l) { out.push(l); l = x; } else l = (l + " " + x).trim(); } if (l) out.push(l); return out.join("\\N"); }
+function clipAss(job) {
+  const W = job.vertical ? 1080 : 1920, H = job.vertical ? 1920 : 1080, fs_ = job.vertical ? 74 : 56, wrap = job.vertical ? 22 : 42;
+  let s = `[Script Info]\nScriptType: v4.00+\nPlayResX: ${W}\nPlayResY: ${H}\nWrapStyle: 2\n\n[V4+ Styles]\nFormat: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding\n`;
+  s += `Style: Cap,Arial,${fs_},&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,6,2,2,60,60,${job.vertical ? 330 : 90},1\n`;
+  s += `Style: Top,Arial,${Math.round(fs_ * .5)},&H0030B0F2,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,2,0,1,3,1,8,40,40,${job.vertical ? 140 : 50},1\n`;
+  s += `Style: Ref,Arial,${Math.round(fs_ * .62)},&H0030B0F2,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,4,1,2,40,40,${job.vertical ? 170 : 40},1\n\n[Events]\nFormat: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text\n`;
+  const end = assTime(job.dur);
+  if (job.title) s += `Dialogue: 0,${assTime(0)},${end},Top,,0,0,0,,${assWrap(job.title, 40)}\n`;
+  if (job.ref) s += `Dialogue: 0,${assTime(0)},${end},Ref,,0,0,0,,${assWrap(job.ref, 40)}\n`;
+  if (job.captions) for (const c of job.caps) { const a = c.s - job.start, b = Math.min(job.dur, c.e - job.start); if (b <= 0 || a >= job.dur || !String(c.t || "").trim()) continue; s += `Dialogue: 0,${assTime(a)},${assTime(Math.max(a + .6, b))},Cap,,0,0,0,,${assWrap(c.t, wrap)}\n`; }
+  return s;
+}
+function clipRun(job) {
+  return new Promise(async res => {
+    const note = (st, extra) => Object.assign(job, { state: st }, extra || {});
+    const lim = os.cpus().length;
+    while (!job.cancel) {   // wait while the computer is busy, longest while a stream or recording is running
+      const live = (session && !session.ended) || activeRecs.size > 0, c = cpuTotal() || 0;
+      if (c < (live ? 65 : 92)) break;
+      note("waiting", { why: live ? "the stream is busy" : "the computer is busy" }); await new Promise(r => setTimeout(r, 4000));
+    }
+    if (job.cancel) { note("cancelled"); return res(); }
+    const dir = clipsDir(job.src); try { fs.mkdirSync(dir, { recursive: true }); } catch (e) { note("failed", { err: "Can't make the Clips folder: " + e.message }); return res(); }
+    let out = path.join(dir, job.name + ".mp4"); for (let i = 2; fs.existsSync(out) && i < 500; i++) out = path.join(dir, `${job.name} (${i}).mp4`);
+    const wantAss = job.captions || job.title || job.ref, assOk = hasFilter(FFMPEG, "subtitles") || hasFilter(FFMPEG, "ass");
+    let ass = null; if (wantAss && assOk) { ass = path.join(dir, ".clip-" + job.id + ".ass"); try { fs.writeFileSync(ass, clipAss(job), "utf8"); } catch { ass = null; } }
+    else if (wantAss) job.note = "This ffmpeg can't burn captions in, so the clip has none.";
+    const vf = [];
+    if (job.vertical) vf.push("crop='min(iw,ih*9/16)':ih", "scale=1080:1920:flags=bilinear,setsar=1"); else vf.push("scale=1920:1080:force_original_aspect_ratio=decrease:flags=bilinear,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1");
+    if (ass) vf.push("subtitles=" + path.basename(ass));
+    const hwOk = job.enc === "hardware" && hwEncoder, v = hwOk ? encArgs(hwEncoder, 6000, 30, 1920, {}) : ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-threads", String(Math.max(1, Math.min(2, lim >> 2)))];
+    const args = ["-hide_banner", "-loglevel", "error", "-progress", "pipe:1", "-nostats", "-ss", String(Math.max(0, job.start)), "-t", String(job.dur), "-i", job.src, "-vf", vf.join(","), ...v, "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-movflags", "+faststart", "-y", out];
+    let ff; try { ff = spawn(FFMPEG, args, { stdio: ["ignore", "pipe", "pipe"], cwd: dir, ...NOWIN }); } catch (e) { note("failed", { err: e.message }); return res(); }
+    try { os.setPriority(ff.pid, os.constants.priority.PRIORITY_LOW); } catch {}   // lowest priority: everything else goes first
+    job.ff = ff; note("cutting", { pct: 0, out });
+    let err = ""; ff.stderr.on("data", c => { err += c; if (err.length > 4000) err = err.slice(-2000); });
+    ff.stdout.on("data", c => { const m = String(c).match(/out_time_(?:us|ms)=(\d+)/g); if (m) { const us = +m[m.length - 1].split("=")[1]; job.pct = Math.max(0, Math.min(99, Math.round(100 * us / 1e6 / job.dur))); } });
+    ff.on("error", e => { note("failed", { err: e.message }); });
+    ff.on("close", code => { try { ass && fs.unlinkSync(ass); } catch {} job.ff = null;
+      if (job.cancel) { try { fs.unlinkSync(out); } catch {} note("cancelled"); }
+      else if (code === 0 && fs.existsSync(out)) note("ready", { pct: 100, out, size: fs.statSync(out).size });
+      else note("failed", { err: err.split(/\n/).filter(Boolean).slice(-2).join(" ") || "ffmpeg stopped (code " + code + ")" });
+      res(); });
+  });
+}
+async function clipPump() {
+  if (CLIPS.busy) return; CLIPS.busy = true;
+  try { for (let j; (j = CLIPS.jobs.find(x => x.state === "queued" || x.state === "waiting")); ) await clipRun(j); } finally { CLIPS.busy = false; }
+}
+function clipAdd(o) {
+  const src = String(o.src || ""); if (!src || !fs.existsSync(src)) return { error: "The recording file wasn't found. Clips are cut from the recording made with the built-in recorder." };
+  const dur = Math.max(5, Math.min(300, +o.dur || 45)), start = Math.max(0, +o.start || 0);
+  const name = String(o.name || "Clip").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 60) || "Clip";
+  const caps = (Array.isArray(o.caps) ? o.caps : []).slice(0, 2000).map(c => ({ s: +c.s || 0, e: +c.e || 0, t: String(c.t || "").slice(0, 300) }));
+  const job = { id: ++CLIPS.seq, src, start, dur, name, state: "queued", pct: 0, vertical: o.vertical !== false, captions: o.captions !== false, title: String(o.title || "").slice(0, 80), ref: String(o.ref || "").slice(0, 80), enc: o.enc === "hardware" ? "hardware" : "software", caps, at: Date.now() };
+  CLIPS.jobs.push(job); if (CLIPS.jobs.length > 60) CLIPS.jobs = CLIPS.jobs.filter(j => j.state === "queued" || j.state === "waiting" || j.state === "cutting" || j === job).slice(-60);
+  clipPump(); return { id: job.id };
+}
+const clipView = () => CLIPS.jobs.map(j => ({ id: j.id, name: j.name, state: j.state, pct: j.pct, why: j.why || "", err: j.err || "", note: j.note || "", out: j.out || "", dur: j.dur, vertical: j.vertical, size: j.size || 0 }));
 // a folder picker from the system, for "Save recordings in"
 function pickFolder() {
   return new Promise(res => {
@@ -1090,11 +1175,11 @@ function lanIps() {
 }
 let hostWs = null, lan = null, lanPort = 0;
 let remoteOn = false, extOn = false;   // phone remote / optional external control (GoStream Duet via Companion); both off until switched on in the app
-const EXT_ACTIONS = new Set(["cut", "auto", "preview", "take", "goLive", "endLive", "rec", "fadeAll", "mic", "ov", "nmNext", "nmPrev", "verseNext", "versePrev", "verseClear", "lyNext", "lyPrev", "ptNext", "ptPrev", "tmPlay", "tmReset", "tmNext", "tmPrev", "snd", "gfx", "congregation", "follow"]);
+const EXT_ACTIONS = new Set(["cut", "auto", "preview", "take", "goLive", "endLive", "rec", "fadeAll", "mic", "ov", "nmNext", "nmPrev", "verseNext", "versePrev", "verseClear", "lyNext", "lyPrev", "ptNext", "ptPrev", "tmPlay", "tmReset", "tmNext", "tmPrev", "snd", "gfx", "congregation", "follow", "clip"]);
 const remotes = new Set();
 const fails = new Map();             // ip -> { n, until }
 function remoteInfo(extra) {
-  return { type: "remote-info", on: !!lan && remoteOn, ext: !!lan && extOn, port: lanPort, ips: lan ? lanIps() : [], code: loadCode(), count: remotes.size, ...extra };
+  return { type: "remote-info", relay: relayInfo(), on: !!lan && remoteOn, ext: !!lan && extOn, port: lanPort, ips: lan ? lanIps() : [], code: loadCode(), count: remotes.size, ...extra };
 }
 function tellHost(o) { if (hostWs && !hostWs.closed) hostWs.json(o); }
 const REMOTE_FILES = { "/": "remote.html", "/remote.html": "remote.html", "/remote.webmanifest": "remote.webmanifest",
@@ -1183,7 +1268,98 @@ function stopLan(force) {
   remotes.clear();
   if (lan) { try { lan.close(); } catch {} lan = null; lanPort = 0; log("Phone remote / external control off"); }
 }
-function broadcast(text) { const buf = Buffer.from(text); for (const r of remotes) if (!r.ws.closed && r.ws.s.writableLength < 2e6) r.ws.send(buf, 0x1); }
+/* ---------------- phone as camera ----------------
+ * A phone opens a page over secure HTTPS (phones only allow the camera on secure pages, so the helper makes its own certificate;
+ * the phone shows a one-time warning to accept) and sends its camera to the app over WebRTC. The helper only passes the
+ * small connection messages between the phone and the app; the video goes straight from the phone to the app on the same network. */
+const CAM = { on: false, srv: null, port: 0, phones: new Map() };
+const camHostMsg = o => tellHost(o);
+function der(tag, ...parts) { const b = Buffer.concat(parts.map(p => Buffer.isBuffer(p) ? p : Buffer.from(p))); const n = b.length; const len = n < 128 ? Buffer.from([n]) : n < 256 ? Buffer.from([0x81, n]) : Buffer.from([0x82, n >> 8, n & 255]); return Buffer.concat([Buffer.from([tag]), len, b]); }
+const derOid = s => { const a = s.split(".").map(Number), o = [a[0] * 40 + a[1]]; for (const v of a.slice(2)) { const st = []; let x = v; st.unshift(x & 127); x >>= 7; while (x) { st.unshift((x & 127) | 128); x >>= 7; } o.push(...st); } return der(6, Buffer.from(o)); };
+function makeCertDer() {
+  const { publicKey, privateKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const alg = der(0x30, derOid("1.2.840.113549.1.1.11"), Buffer.from([5, 0]));
+  const name = der(0x30, der(0x31, der(0x30, derOid("2.5.4.3"), der(0x0c, "TRMWO Service App"))));
+  const ut = d => der(0x17, d.toISOString().replace(/[-:T]/g, "").replace(/\.\d+Z$/, "Z").slice(2));
+  const nb = new Date(Date.now() - 864e5), na = new Date(Date.now() + 3650 * 864e5);
+  const serial = crypto.randomBytes(8); serial[0] = (serial[0] & 0x7f) | 0x01;
+  const san = der(0xa3, der(0x30, der(0x30, derOid("2.5.29.17"), der(4, der(0x30, der(0x82, "trmwo.local"))))));
+  const tbs = der(0x30, der(0xa0, der(2, Buffer.from([2]))), der(2, serial), alg, name, der(0x30, ut(nb), ut(na)), name, publicKey.export({ type: "spki", format: "der" }), san);
+  const sig = crypto.sign("sha256", tbs, privateKey);
+  const cert = der(0x30, tbs, alg, der(3, Buffer.concat([Buffer.from([0]), sig])));
+  return { cert: "-----BEGIN CERTIFICATE-----\n" + cert.toString("base64").replace(/(.{64})/g, "$1\n") + "\n-----END CERTIFICATE-----\n", key: privateKey.export({ type: "pkcs8", format: "pem" }) };
+}
+function camCert() {
+  const cf = path.join(DATA_DIR, "cam-cert.pem"), kf = path.join(DATA_DIR, "cam-key.pem");
+  try { const c = fs.readFileSync(cf), k = fs.readFileSync(kf); new crypto.X509Certificate(c); return { cert: c, key: k }; } catch {}
+  const g = makeCertDer(); try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(cf, g.cert); fs.writeFileSync(kf, g.key, { mode: 0o600 }); } catch {}
+  return g;
+}
+function camHandler(req, res) {
+  const p = new URL(req.url, "http://x").pathname;
+  if (!ACTIVATED) { res.writeHead(403, { "content-type": "text/plain; charset=utf-8" }); return res.end("TRMWO Service App isn't activated on this computer yet."); }
+  if (p !== "/" && p !== "/camera.html") { res.writeHead(404, { "content-type": "text/plain" }); return res.end("Not found"); }
+  fs.readFile(path.join(ROOT, "camera.html"), (err, data) => {
+    if (err) { res.writeHead(404); return res.end("Not found"); }
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer" }); res.end(data);
+  });
+}
+function camInfo(extra) { return { type: "cam-info", on: CAM.on, port: CAM.port, ips: CAM.on ? lanIps() : [], code: loadCode(), phones: [...CAM.phones.values()].map(p => ({ id: p.id, name: p.name })), ...extra }; }
+function startCam(cb) {
+  if (CAM.srv) return cb(null);
+  loadCode(); let opts; try { opts = camCert(); } catch (e) { return cb(e); }
+  const srv = https.createServer(opts, camHandler);
+  srv.on("upgrade", (req, socket) => {
+    const u = new URL(req.url, "https://x"), ip = (socket.remoteAddress || "").replace(/^::ffff:/, "");
+    if (u.pathname !== "/camws" || !CAM.on) { socket.destroy(); return; }
+    let f = fails.get(ip); if (f && f.until && f.until <= Date.now()) { fails.delete(ip); f = null; }
+    const deny = (reason, wait) => acceptWs(req, socket, ws => { ws.json({ type: "denied", reason, wait: wait || 0 }); setTimeout(() => socket.end(), 300); });
+    if (f && f.until > Date.now()) return deny("locked", Math.ceil((f.until - Date.now()) / 1000));
+    if (!sameCode(u.searchParams.get("key"), loadCode())) { const now = Date.now(), rec = f && now - f.t < 600000 ? f : { n: 0, t: now, until: 0 }; const n = ++rec.n; rec.t = now; if (n >= 8) rec.until = now + 300000; fails.set(ip, rec); log(`Phone camera: wrong code from ${ip} (${n})`); return deny(n >= 8 ? "locked" : "code", n >= 8 ? 300 : 0); }
+    fails.delete(ip);
+    if (!hostWs || hostWs.closed) return deny("nohost");
+    acceptWs(req, socket, ws => {
+      const ph = { ws, ip, id: crypto.randomBytes(4).toString("hex"), name: (u.searchParams.get("name") || "Phone").replace(/[^\w .\-]+/g, "").slice(0, 30) || "Phone" };
+      CAM.phones.set(ph.id, ph); log(`Phone camera connected: ${ph.name} (${ip})`);
+      ws.json({ type: "hello", id: ph.id });
+      camHostMsg({ type: "cam-join", id: ph.id, name: ph.name }); camHostMsg(camInfo());
+      ws.onMessage = (data, isText) => { if (!isText || data.length > 2e5) return; let m; try { m = JSON.parse(data.toString("utf8")); } catch { return; } if (m.type === "sig") camHostMsg({ type: "cam-sig", id: ph.id, data: m.data }); };
+      ws.onClose = () => { CAM.phones.delete(ph.id); camHostMsg({ type: "cam-leave", id: ph.id }); camHostMsg(camInfo()); };
+    });
+  });
+  let port = 8443;
+  const go = () => { srv.once("error", e => { if (e.code === "EADDRINUSE" && port < 8452) { port++; go(); } else { log("Phone camera couldn't start: " + e.message); cb(e); } }); srv.listen(port, "0.0.0.0", () => { CAM.srv = srv; CAM.port = port; log(`Phone camera on, port ${port}: ${lanIps().join(", ") || "no network found"}`); cb(null); }); };
+  go();
+}
+function stopCam() { for (const p of CAM.phones.values()) { try { p.ws.json({ type: "bye" }); p.ws.s.end(); } catch {} } CAM.phones.clear(); if (CAM.srv) { try { CAM.srv.close(); } catch {} CAM.srv = null; CAM.port = 0; log("Phone camera off"); } }
+function broadcast(text) {
+  const buf = Buffer.from(text); for (const r of remotes) if (!r.ws.closed && r.ws.s.writableLength < 2e6) r.ws.send(buf, 0x1);
+  if (RELAY.ws && RELAY.ws.readyState === 1) { const th = text.slice(0, 24).includes('"thumb"'); if (!th || Date.now() - RELAY.lastThumb > 1000) { if (th) RELAY.lastThumb = Date.now(); try { RELAY.ws.send(text); } catch {} } }
+}
+/* ---------------- remote relay (optional, off until switched on) ----------------
+ * Reaches the phone remote from another network through a small relay server the church runs (see relay/relay-server.js).
+ * The helper connects OUT to the relay, so no router settings are needed. */
+const RELAY = { on: false, url: "", token: "", ws: null, t: 0, tries: 0, remotes: 0, state: "off", lastThumb: 0 };
+function relayInfo() { return { on: RELAY.on, state: RELAY.state, remotes: RELAY.remotes }; }
+function relayTell() { tellHost({ type: "relay-info", ...relayInfo() }); }
+function relayStop() { clearTimeout(RELAY.t); const w = RELAY.ws; RELAY.ws = null; RELAY.remotes = 0; if (w) { try { w.onclose = null; w.close(); } catch {} } }
+function relayConnect() {
+  clearTimeout(RELAY.t); if (!RELAY.on || RELAY.ws) return;
+  if (!ACTIVATED) { RELAY.state = "This computer isn't approved yet."; relayTell(); return; }
+  if (typeof WebSocket === "undefined") { RELAY.state = "This version can't use the relay."; relayTell(); return; }
+  if (!/^(wss?|https?):\/\//i.test(RELAY.url)) { RELAY.state = "Type the relay address first (wss://…)."; relayTell(); return; }
+  let ws; try { ws = new WebSocket(RELAY.url.replace(/^http/i, "ws").replace(/\/+$/, "") + "/host?key=" + encodeURIComponent(loadCode()) + "&token=" + encodeURIComponent(RELAY.token)); } catch (e) { RELAY.state = "Bad relay address."; relayTell(); return; }
+  RELAY.ws = ws; RELAY.state = "connecting"; relayTell();
+  ws.onopen = () => { RELAY.state = "connected"; RELAY.tries = 0; log("Remote relay connected"); relayTell(); };
+  ws.onmessage = e => { let m; try { m = JSON.parse(String(e.data)); } catch { return; }
+    if (m.type === "cmd" && typeof m.action === "string") { if (hostWs && !hostWs.closed) hostWs.json({ type: "cmd", action: m.action.slice(0, 40), arg: m.arg, from: "relay" }); }
+    else if (m.type === "relay-remote") { RELAY.remotes = m.count || 0; relayTell(); if (m.joined) tellHost({ type: "remote-info", ...remoteInfo(), joined: m.joined + " (relay)" }); }
+    else if (m.type === "ready") { RELAY.remotes = m.remotes || 0; relayTell(); }
+    else if (m.type === "denied") { RELAY.state = m.reason === "token" ? "The relay refused the token." : "The relay refused this connection."; RELAY.on = false; relayStop(); relayTell(); }
+    else if (m.type === "replaced") { RELAY.state = "Another app took this relay room."; RELAY.on = false; relayStop(); relayTell(); } };
+  ws.onclose = () => { RELAY.ws = null; RELAY.remotes = 0; if (!RELAY.on) return; RELAY.state = "reconnecting"; relayTell(); RELAY.t = setTimeout(relayConnect, Math.min(30000, 1500 * ++RELAY.tries)); };
+  ws.onerror = () => {};
+}
 
 // accept a WebSocket upgrade and hand back the connection
 function acceptWs(req, socket, ready) {
@@ -1191,7 +1367,7 @@ function acceptWs(req, socket, ready) {
   if (!key || (req.headers.upgrade || "").toLowerCase() !== "websocket") { socket.destroy(); return; }
   socket.setNoDelay(true);
   socket.write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + wsAccept(key) + "\r\n\r\n");
-  const ws = new WsConn(socket, (d, t) => ws.onMessage && ws.onMessage(d, t), () => ws.onClose && ws.onClose());
+  const ws = new WsConn(socket, () => {}, () => {});   // the caller replaces these with its own handlers
   ready(ws);
 }
 // Only the app itself may use the local control and stream links, not other websites open in the browser.
@@ -1379,12 +1555,21 @@ server.on("upgrade", (req, socket) => {
             if (msg.type === "remote") { for (const r of remotes) { try { r.ws.json({ type: "bye", reason: "off" }); r.ws.s.end(); } catch {} } remotes.clear(); }
             stopLan(); ws.json(remoteInfo());
           }
-        } else if (msg.type === "newcode") {
+        } else if (msg.type === "relay") {
+          RELAY.on = !!msg.on; if (typeof msg.url === "string") RELAY.url = msg.url.trim().slice(0, 200); if (typeof msg.token === "string") RELAY.token = msg.token.slice(0, 100);
+          relayStop(); if (RELAY.on) { RELAY.tries = 0; relayConnect(); } else RELAY.state = "off"; relayTell();
+        } else if (msg.type === "cam") {
+          CAM.on = !!msg.on;
+          if (msg.on) startCam(err => ws.json(camInfo(err ? { error: err.code === "EADDRINUSE" ? "The camera's network ports (8443–8452) are all in use." : err.message } : {})));
+          else { stopCam(); ws.json(camInfo()); }
+        } else if (msg.type === "cam-to") { const ph = CAM.phones.get(String(msg.id)); if (ph) ph.ws.json({ type: "sig", data: msg.data }); }
+        else if (msg.type === "cam-kick") { const ph = CAM.phones.get(String(msg.id)); if (ph) { try { ph.ws.json({ type: "bye" }); ph.ws.s.end(); } catch {} } }
+        else if (msg.type === "newcode") {
           saveCode(newCode());
           for (const r of remotes) { try { r.ws.json({ type: "bye", reason: "code" }); r.ws.s.end(); } catch {} }
-          remotes.clear(); log("Phone remote: new code, all phones disconnected");
+          remotes.clear(); log("Phone remote: new code, all phones disconnected"); if (RELAY.on) { relayStop(); setTimeout(relayConnect, 400); }
           ws.json(remoteInfo());
-        } else if (msg.type === "info") ws.json(remoteInfo());
+        } else if (msg.type === "info") { ws.json(remoteInfo()); if (CAM.on) ws.json(camInfo()); }
       };
       ws.onClose = () => { if (hostWs === ws) { hostWs = null; for (const r of remotes) r.ws.json({ type: "hello", app: "TRMWO Service App", hostOnline: false }); } };
     });
