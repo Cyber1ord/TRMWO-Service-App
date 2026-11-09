@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>TRMWO Podcast Remote</title>
+<link rel="manifest" href="remote.webmanifest">
+<meta name="theme-color" content="#0c1015">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Podcast Remote">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+/* Phone remote for TRMWO Podcast Recorder. Dark control surface; thumb-sized targets; system fonts so it works without internet. */
+:root{
+  --bg:#0c1015;--panel:#141a22;--panel2:#1a212b;--line:#27303c;--line2:#34404f;
+  --fg:#e7ebf1;--muted:#8c96a6;--faint:#5d6878;--pvw:#2fbf71;--pgm:#e5484d;--gold:#f2b134;--info:#5aa9ff;
+  --ui:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.35 var(--ui);overscroll-behavior:none}
+body{padding:env(safe-area-inset-top,0) max(12px,env(safe-area-inset-right,0px)) calc(70px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--info);outline-offset:2px}
+
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;padding:10px 0 8px;background:var(--bg)}
+.top img{width:30px;height:30px}
+.top b{font-weight:800;letter-spacing:.06em;text-transform:uppercase;font-size:14px}
+.top .sp{flex:1}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--faint);flex:none}
+.dot.on{background:var(--pvw);box-shadow:0 0 0 3px #2fbf7133}
+.pill{font:700 11px var(--ui);letter-spacing:.08em;text-transform:uppercase;padding:4px 7px;border-radius:5px;border:1px solid var(--line2);color:var(--muted);white-space:nowrap}
+.pill.live{background:var(--pgm);border-color:var(--pgm);color:#fff}
+.pill.rec{background:#7a1d20;border-color:var(--pgm);color:#fff}
+
+.mons{display:grid;grid-template-columns:2fr 1fr;gap:8px}
+.mon{position:relative;border-radius:8px;overflow:hidden;background:#000;aspect-ratio:16/9;border:2px solid var(--line)}
+.mon.pgm{border-color:#e5484daa}.mon.pvw{border-color:#2fbf71aa}
+.mon img{width:100%;height:100%;object-fit:contain;display:block}
+.mon span{position:absolute;left:6px;top:5px;font:800 10px var(--ui);letter-spacing:.1em;padding:2px 5px;border-radius:3px;background:#000b}
+.mon.pgm span{color:#ff8a8e}.mon.pvw span{color:#6fe3a3}
+.side{display:flex;flex-direction:column;gap:8px}
+.big{border:0;border-radius:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;padding:0 10px;min-height:52px;flex:1}
+.cut{background:var(--panel2);border:1px solid var(--line2)}
+.autob{background:var(--gold);color:#1a1200}
+.big:active,.btn:active,.inp-btn:active,.tog:active{transform:scale(.97)}
+
+.sec{margin-top:12px}
+.sech{display:flex;align-items:center;gap:8px;margin:0 0 6px;font:800 11px var(--ui);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.sech .sp{flex:1}
+.inps{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.inp-btn{position:relative;min-height:56px;border-radius:9px;border:2px solid var(--line2);background:var(--panel2);text-align:left;padding:6px 8px;font-weight:650;font-size:13.5px;overflow:hidden}
+.inp-btn small{display:block;font:700 11px var(--mono);color:var(--faint)}
+.inp-btn.pvw{border-color:var(--pvw)}.inp-btn.pgm{border-color:var(--pgm);background:#e5484d1f}
+.switch{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);background:none;border:0;padding:4px}
+.switch i{width:34px;height:20px;border-radius:10px;background:var(--line2);position:relative;transition:background .15s}
+.switch i::after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}
+.switch[aria-pressed="true"] i{background:var(--pgm)}.switch[aria-pressed="true"] i::after{left:16px}
+
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(3,1fr);background:var(--panel);border-top:1px solid var(--line);padding:4px max(6px,env(safe-area-inset-left,0px)) calc(4px + env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-right,0px))}
+.tabs button{background:none;border:0;padding:8px 2px 6px;color:var(--muted);font:700 11px var(--ui);letter-spacing:.04em;display:flex;flex-direction:column;align-items:center;gap:3px;position:relative}
+.tabs button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tabs button[aria-selected="true"]{color:var(--gold)}
+.tabs .bdg{position:absolute;top:5px;right:calc(50% - 18px);width:8px;height:8px;border-radius:50%;background:var(--pgm)}
+
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.tog{min-width:0;overflow:hidden;min-height:54px;border-radius:10px;border:1px solid var(--line2);background:var(--panel2);font-weight:700;padding:6px 10px;text-align:left;display:flex;align-items:center;justify-content:space-between;gap:6px}
+.tog small{display:block;font-weight:500;font-size:11.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.tog>span{min-width:0}
+.tog.on{background:var(--pgm);border-color:var(--pgm);color:#fff}.tog.on small{color:#ffe1e2}
+.tog .st{font:800 10px var(--ui);letter-spacing:.1em;opacity:.85;flex:none}
+.btn{min-height:48px;border-radius:10px;border:1px solid var(--line2);background:var(--panel2);font-weight:700;padding:0 12px}
+.btn.gold{background:var(--gold);border-color:var(--gold);color:#1a1200}
+.btn.red{background:var(--pgm);border-color:var(--pgm);color:#fff}
+.btn.green{background:var(--pvw);border-color:var(--pvw);color:#04150b}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.ref{font-weight:800;color:var(--gold);font-size:17px}
+.vtext{font-size:15.5px;line-height:1.45;margin-top:4px;max-height:8.8em;overflow:auto}
+.empty{color:var(--faint);font-style:italic}
+.list{display:flex;flex-direction:column;gap:6px}
+.li{min-height:46px;border-radius:9px;border:1px solid var(--line);background:var(--panel2);text-align:left;padding:8px 10px;font-weight:650;display:flex;justify-content:space-between;align-items:center}
+.li em{font-style:normal;color:var(--muted);font-weight:500;font-size:12.5px}
+.lyr{font-size:19px;line-height:1.4;font-weight:600;white-space:pre-line;margin-top:6px}
+.nxt{color:var(--faint);font-size:13px;margin-top:6px}
+.clock{font:700 64px/1 var(--mono);text-align:center;letter-spacing:-.02em;margin:8px 0 2px;font-variant-numeric:tabular-nums}
+.clock.warn{color:var(--gold)}.clock.over{color:#ff6b70}.clock.run{color:#6fe3a3}
+.center{text-align:center}
+.muted{color:var(--muted);font-size:13px}
+.meter{display:grid;grid-template-columns:16px 1fr;gap:6px 8px;align-items:center;font:700 11px var(--mono);color:var(--muted)}
+.meter div{height:12px;border-radius:3px;background:#1a212b;overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2fbf71 0 70%,#f2b134 70% 88%,#e5484d 88%);transition:width .2s linear}
+.toast{position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line2);padding:9px 14px;border-radius:9px;z-index:9;max-width:calc(100vw - 32px);text-align:center;font-size:14px;box-shadow:0 8px 30px #000a}
+
+/* pairing screen */
+.pair{min-height:80vh;display:flex;flex-direction:column;justify-content:center;gap:14px;max-width:420px;margin:0 auto}
+.pair img{width:84px;height:84px;align-self:center}
+.pair h1{margin:0;font-size:22px;text-align:center}
+.pair p{margin:0;color:var(--muted);text-align:center}
+.pair input{font:700 26px var(--mono);letter-spacing:.12em;text-align:center;text-transform:uppercase;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--fg);width:100%}
+.err{color:#ff8a8e;text-align:center;min-height:1.3em}
+.banner{background:#f2b13418;border:1px solid #f2b13466;border-radius:9px;padding:9px 11px;font-size:13.5px;margin-top:10px}
+@media (min-width:700px){.mons{grid-template-columns:1.6fr 1fr}.inps{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<section class="pair" id="pairView" hidden>
+  <img src="icon-192.png" alt="">
+  <h1>TRMWO Podcast Remote</h1>
+  <p>Type the pairing code shown in the app under <b>Remote</b>, or scan its QR code with this phone's camera.</p>
+  <input id="codeIn" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="9" placeholder="XXXX-XXXX" aria-label="Pairing code">
+  <div class="err" id="pairErr" role="alert"></div>
+  <button class="btn gold" id="pairGo" type="button">Connect</button>
+</section>
+
+<main id="mainView" hidden>
+  <header class="top">
+    <img src="icon-192.png" alt=""><b>Remote</b><span class="dot" id="conn" title="Connection"></span>
+    <span class="sp"></span>
+    <span class="pill rec" id="pRec" hidden>REC</span><span class="pill" id="pFps">-- fps</span>
+  </header>
+  <div class="banner" id="offBanner" hidden></div>
+
+  <div class="mons">
+    <div class="mon pgm"><img id="imgPgm" alt="Program"><span>PROGRAM</span></div>
+    <div class="side">
+      <div class="mon pvw"><img id="imgPvw" alt="Preview"><span>PREVIEW</span></div>
+      <div class="row" style="flex:1"><button class="big cut" id="bCut" type="button">Cut</button></div>
+    </div>
+  </div>
+  <div class="row" style="margin-top:8px"><button class="big autob" id="bAuto" type="button">Auto</button><button class="big" id="bClip" type="button" title="Save the last seconds as a vertical clip (cut in the background)">✂ Clip</button></div>
+
+  <div class="sec">
+    <div class="sech">Inputs <span class="sp"></span><button class="switch" id="direct" type="button" aria-pressed="false"><i></i>Tap cuts straight to program</button></div>
+    <div class="inps" id="inps"></div>
+  </div>
+
+  <div class="sec" data-tab="ov">
+    <div class="sech">On air <span class="sp"></span><button class="btn" id="bFade" type="button" style="min-height:34px;font-size:12.5px">Fade all out</button></div>
+    <div class="grid2" id="ovGrid"></div>
+    <div class="row" style="margin-top:8px"><button class="btn" id="ptPrev" type="button">◀ Point</button><button class="btn" id="ptNext" type="button">Point ▶</button></div>
+    <div class="muted" id="ptInfo" style="margin-top:6px"></div>
+    <div class="sech" style="margin-top:12px">Graphics</div>
+    <div class="grid2" id="gfxGrid"></div>
+    <div class="sech" style="margin-top:12px">Sounds</div>
+    <div class="grid2" id="sndGrid"></div>
+  </div>
+
+  <div class="sec" data-tab="bible" hidden>
+    <div class="card"><div id="verse"></div></div>
+    <div class="row" style="margin-top:8px"><button class="btn" id="bSay" type="button" style="flex:2;min-height:54px;font-size:17px">&#127908; Speak a verse</button></div>
+    <div class="hint" id="sayTxt" style="min-height:1.3em;margin-top:4px"></div>
+    <div class="row" style="margin-top:4px"><input id="sayIn" type="text" placeholder="…or type: John 3:16" autocomplete="off" style="flex:1;min-width:0;background:#06080b;color:inherit;border:1px solid #34404f;border-radius:8px;padding:10px;font:inherit"><button class="btn" id="saySend" type="button">Show</button></div>
+    <div class="row" style="margin-top:8px"><button class="btn" id="vPrev" type="button">◀ Prev</button><button class="btn" id="vNext" type="button">Next ▶</button><button class="btn red" id="vClear" type="button">Clear</button><button class="btn" id="vFollow" type="button" title="Highlight the words as they are read">Follow</button></div>
+    <div class="row" style="margin-top:8px"><button class="tog" id="bListen" type="button"><span>Listening<small id="hear">Off</small></span><span class="st"></span></button><button class="tog" id="bAutoShow" type="button"><span>Auto-show<small>heard verses</small></span><span class="st"></span></button></div>
+    <div class="sech" style="margin-top:12px">Detected</div><div class="list" id="detList"></div>
+    <div class="sech" style="margin-top:12px">Queue</div><div class="list" id="qList"></div>
+  </div>
+
+  <div class="sec" data-tab="stream" hidden>
+    <div class="card">
+      <div class="sech">Recording</div>
+      <button class="btn red" id="bRec" type="button" style="width:100%">● Record</button>
+    </div>
+    <div class="card" style="margin-top:8px">
+      <div class="sech">Master audio</div>
+      <div class="meter"><span>L</span><div><i id="vuL"></i></div><span>R</span><div><i id="vuR"></i></div></div>
+      <button class="tog" id="bMic" type="button" style="margin-top:10px;width:100%"><span>Microphone<small id="micInfo">—</small></span><span class="st"></span></button>
+    </div>
+  </div>
+</main>
+
+<nav class="tabs" id="tabs" hidden aria-label="Sections">
+  <button type="button" data-t="ov" aria-selected="true"><svg viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5z"/><path d="m2 13 10 5 10-5"/></svg>On air<i class="bdg" id="bdgOv" hidden></i></button>
+  <button type="button" data-t="bible" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14z"/><path d="M12 6v7M9.5 8.5h5"/></svg>Bible<i class="bdg" id="bdgBible" hidden></i></button>
+  <button type="button" data-t="stream" aria-selected="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><circle cx="12" cy="12" r="6"/></svg>Record<i class="bdg" id="bdgSt" hidden></i></button>
+</nav>
+
+<script>
+(()=>{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const store={get(k,d){try{const v=localStorage.getItem("trmwo-remote:"+k);return v==null?d:JSON.parse(v);}catch{return d;}},set(k,v){try{localStorage.setItem("trmwo-remote:"+k,JSON.stringify(v));}catch{}}};
+let toastT;function toast(m,ms=2200){let t=$(".toast");if(!t){t=document.createElement("div");t.className="toast";t.setAttribute("role","status");document.body.appendChild(t);}t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,ms);}
+const buzz=()=>{try{navigator.vibrate&&navigator.vibrate(12);}catch{}};
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+/* ---------- pairing ---------- */
+const fromHash=decodeURIComponent(location.hash.slice(1)).toUpperCase();
+if(/^[A-Z2-9]{4}-?[A-Z2-9]{4}$/.test(fromHash)){store.set("code",fromHash.replace(/^(.{4})-?(.{4})$/,"$1-$2"));history.replaceState(null,"",location.pathname);}  // keep the code out of the address bar
+let code=store.get("code","");
+const device=/iPad/.test(navigator.userAgent)?"iPad":/iPhone/.test(navigator.userAgent)?"iPhone":/Android/.test(navigator.userAgent)?"Android phone":"Phone";
+function showPair(msg){$("#pairView").hidden=false;$("#mainView").hidden=true;$("#tabs").hidden=true;$("#pairErr").textContent=msg||"";$("#codeIn").value=code||"";}
+function showMain(){$("#pairView").hidden=true;$("#mainView").hidden=false;$("#tabs").hidden=false;}
+$("#codeIn").addEventListener("input",e=>{let v=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,8);if(v.length>4)v=v.slice(0,4)+"-"+v.slice(4);e.target.value=v;});
+$("#pairGo").onclick=()=>{const v=$("#codeIn").value.trim();if(!/^[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(v)){$("#pairErr").textContent="The code has 8 letters and numbers, like K7PM-3QXD.";return;}code=v;store.set("code",v);connect();};
+$("#codeIn").addEventListener("keydown",e=>{if(e.key==="Enter")$("#pairGo").click();});
+
+/* ---------- connection ---------- */
+let ws=null,retry=0,timer=null,hostOnline=false,lastMsg=0;
+function connect(){
+  clearTimeout(timer);if(!code){showPair();return;}
+  try{ws=new WebSocket(`${location.protocol==="https:"?"wss":"ws"}://${location.host}/ctl?key=${encodeURIComponent(code)}&name=${encodeURIComponent(device)}`);}catch{schedule();return;}
+  ws.onopen=()=>{retry=0;};
+  ws.onmessage=e=>{lastMsg=Date.now();let m;try{m=JSON.parse(e.data);}catch{return;}
+    if(m.type==="denied"){ws.onclose=null;ws.close();
+      if(m.reason==="locked")showPair(`Too many wrong codes. Try again in ${Math.ceil((m.wait||300)/60)} minutes.`);
+      else{store.set("code","");code="";showPair("That code isn't right. Check the code in the app under Remote.");}return;}
+    if(m.type==="bye"){ws.onclose=null;ws.close();if(m.reason==="code"){store.set("code","");code="";showPair("The app made a new pairing code. Scan the new QR code or type the new code.");}else{offline("The phone remote was turned off in the app.");schedule(10000);}return;}
+    if(m.type==="hello"){showMain();hostOnline=!!m.hostOnline;setConn();return;}
+    if(m.type==="nohost"){hostOnline=false;setConn();return;}
+    if(m.type==="state"){hostOnline=true;setConn();render(m);return;}
+    if(m.type==="thumb"){if(m.pgm)$("#imgPgm").src=m.pgm;if(m.pvw)$("#imgPvw").src=m.pvw;return;}
+    if(m.type==="note"){toast(m.text,3500);}
+  };
+  ws.onclose=()=>{offline("Connection lost. Reconnecting…");schedule();};
+  ws.onerror=()=>{};
+}
+function schedule(ms){clearTimeout(timer);retry=Math.min(retry+1,6);timer=setTimeout(connect,ms||Math.min(1000*2**retry,15000));}
+function offline(msg){setConn(false);const b=$("#offBanner");b.textContent=msg;b.hidden=false;}
+function setConn(force){const ok=force!==false&&ws&&ws.readyState===1&&hostOnline;$("#conn").classList.toggle("on",!!ok);
+  const b=$("#offBanner");if(ok){b.hidden=true;}else if(ws&&ws.readyState===1&&!hostOnline){b.textContent="Connected, but the TRMWO Podcast Recorder window isn't open on the computer.";b.hidden=false;}}
+setInterval(()=>{if(ws&&ws.readyState===1){ws.send('{"type":"ping"}');if(Date.now()-lastMsg>12000)ws.close();}},5000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&(!ws||ws.readyState>1))connect();});
+const send=(action,arg)=>{if(!ws||ws.readyState!==1){toast("Not connected.");return;}buzz();ws.send(JSON.stringify({type:"cmd",action,arg}));};
+
+/* ---------- tabs ---------- */
+$$("#tabs button").forEach(b=>b.onclick=()=>{$$("#tabs button").forEach(x=>x.setAttribute("aria-selected",String(x===b)));$$("[data-tab]").forEach(s=>s.hidden=s.dataset.tab!==b.dataset.t);store.set("tab",b.dataset.t);window.scrollTo({top:0});});
+{const t=store.get("tab","ov");const b=$(`#tabs [data-t="${t}"]`);b&&b.click();}
+
+/* ---------- controls ---------- */
+let direct=store.get("direct",false);
+const setDirect=v=>{direct=v;$("#direct").setAttribute("aria-pressed",String(v));store.set("direct",v);};setDirect(direct);
+$("#direct").onclick=()=>setDirect(!direct);
+$("#bCut").onclick=()=>send("cut");$("#bClip").onclick=()=>send("clip");$("#bAuto").onclick=()=>send("auto");
+$("#bFade").onclick=()=>send("fadeAll");$("#ptPrev").onclick=()=>send("ptPrev");$("#ptNext").onclick=()=>send("ptNext");
+$("#vPrev").onclick=()=>send("versePrev");$("#vNext").onclick=()=>send("verseNext");$("#vClear").onclick=()=>send("verseClear");$("#vFollow").onclick=()=>send("follow");
+$("#bListen").onclick=()=>send("listen");$("#bAutoShow").onclick=()=>send("autoShow",!S.autoShow);
+$("#bMic").onclick=()=>send("mic");
+/* spoken verse: the phone listens, the words go to the computer, which shows the verse on the program */
+{const say=t=>{t=String(t||"").trim();if(t){$("#sayTxt").textContent="Heard: \u201c"+t+"\u201d";send("say",t);}};
+ let rec=null,busy=false;const done=()=>{busy=false;$("#bSay").textContent="\u{1F3A4} Speak a verse";$("#bSay").classList.remove("red");};
+ window.__nativeSpeech=(t,final,err)=>{if(err){done();$("#sayTxt").textContent=err;return;}if(!final){$("#sayTxt").textContent="\u201c"+t+"\u201d…";return;}done();say(t);};
+ $("#bSay").onclick=()=>{
+  if(busy){try{rec&&rec.stop();}catch{}if(window.TRMWO_NATIVE)try{TRMWO_NATIVE.stop();}catch{}done();return;}
+  if(window.TRMWO_NATIVE){busy=true;$("#bSay").textContent="Listening… tap to stop";$("#bSay").classList.add("red");$("#sayTxt").textContent="Say the verse, for example “John chapter 3 verse 16”.";TRMWO_NATIVE.listen();return;}
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR||!window.isSecureContext){$("#sayTxt").textContent="This browser can't use the microphone on this address. Use the TRMWO Controller app, or type the verse below.";return;}
+  rec=new SR();rec.lang="en-US";rec.interimResults=true;rec.maxAlternatives=1;busy=true;$("#bSay").textContent="Listening… tap to stop";$("#bSay").classList.add("red");
+  rec.onresult=e=>{let t="",f=false;for(const r of e.results){t+=r[0].transcript;if(r.isFinal)f=true;}if(f){done();say(t);}else $("#sayTxt").textContent="\u201c"+t+"\u201d…";};
+  rec.onerror=e=>{done();$("#sayTxt").textContent=e.error==="not-allowed"?"The microphone is blocked for this page.":"Didn't hear anything. Try again.";};
+  rec.onend=done;try{rec.start();}catch{done();}};
+ $("#saySend").onclick=()=>{say($("#sayIn").value);$("#sayIn").value="";};
+ $("#sayIn").addEventListener("keydown",e=>{if(e.key==="Enter")$("#saySend").click();});}
+// stopping the recording asks for a second tap
+function twoTap(btn,label,fire){if(btn.dataset.armed){delete btn.dataset.armed;fire();return;}btn.dataset.armed=1;const old=btn.textContent;btn.textContent=label;setTimeout(()=>{if(btn.dataset.armed){delete btn.dataset.armed;btn.textContent=old;}},3000);}
+$("#bRec").onclick=e=>{if(S.rec?.on)twoTap(e.currentTarget,"Tap again to stop recording",()=>send("rec"));else send("rec");};
+
+/* ---------- show the app's state ---------- */
+let S={};
+const OVN={lt:"Guest name",tp:"Topic",pt:"Points",tk:"Ticker"};
+function tog(el,on,label,sub){el.classList.toggle("on",!!on);el.innerHTML=`<span>${esc(label)}${sub!=null?`<small>${esc(sub)}</small>`:""}</span><span class="st">${on?"ON AIR":"OFF"}</span>`;}
+function render(s){
+  S=s;
+  // inputs
+  const box=$("#inps"),sig=s.inputs.map(i=>i.id+i.name).join("|");
+  if(box.dataset.sig!==sig){box.dataset.sig=sig;box.innerHTML="";
+    s.inputs.forEach(i=>{const b=document.createElement("button");b.type="button";b.className="inp-btn";b.dataset.id=i.id;b.innerHTML=`<small>${i.n}</small>${esc(i.name)}`;
+      b.onclick=()=>send(direct?"take":"preview",i.id);box.appendChild(b);});}
+  $$("#inps .inp-btn").forEach(b=>{const id=+b.dataset.id;b.classList.toggle("pgm",id===s.pgm);b.classList.toggle("pvw",id===s.pvw&&id!==s.pgm);});
+  // overlays
+  const og=$("#ovGrid");if(!og.children.length){for(const k of ["lt","tp","pt","tk"]){const b=document.createElement("button");b.type="button";b.className="tog";b.id="ov_"+k;b.onclick=()=>send("ov",k);og.appendChild(b);}}
+  const sub={lt:s.names.lt,tp:s.names.tp,pt:s.points.n?`${s.points.pos} of ${s.points.n}`:"No points",tk:s.names.tk};
+  for(const k in OVN)tog($("#ov_"+k),s.ov[k],OVN[k],sub[k]);
+  $("#ptInfo").textContent=s.points.n?`Point ${s.points.pos}: ${s.points.text}`:"";
+  const gg=$("#gfxGrid"),gsig=s.gfx.map(g=>g.i+g.name).join("|");
+  if(gg.dataset.sig!==gsig){gg.dataset.sig=gsig;gg.innerHTML="";s.gfx.forEach(g=>{const b=document.createElement("button");b.type="button";b.className="tog";b.dataset.i=g.i;b.onclick=()=>send("gfx",g.i);gg.appendChild(b);});
+    if(!s.gfx.length)gg.innerHTML='<div class="empty">No graphics set up in the app.</div>';}
+  s.gfx.forEach(g=>{const b=gg.querySelector(`[data-i="${g.i}"]`);b&&tog(b,g.on,g.name,null);});
+  const sn=s.snd||[],sgr=$("#sndGrid"),ssig=sn.map(g=>g.i+g.name).join("|");
+  if(sgr.dataset.sig!==ssig){sgr.dataset.sig=ssig;sgr.innerHTML="";sn.forEach(g=>{const b=document.createElement("button");b.type="button";b.className="tog";b.dataset.i=g.i;b.onclick=()=>send("snd",g.i);sgr.appendChild(b);});
+    if(!sn.length)sgr.innerHTML='<div class="empty">No sounds set up in the app.</div>';}
+  sn.forEach(g=>{const b=sgr.querySelector(`[data-i="${g.i}"]`);b&&tog(b,g.on,"♪ "+g.name,g.on?"Playing":null);});
+  // bible
+  $("#verse").innerHTML=s.verse?`<div class="ref">${esc(s.verse.label)} · ${esc(s.verse.ver)}${s.verse.slides>1?` <span class="muted">(${s.verse.slide}/${s.verse.slides})</span>`:""}</div><div class="vtext">${esc(s.verse.text)}</div>`:'<div class="empty">No verse on screen.</div>';
+  tog($("#bListen"),s.listening,"Listening",s.listening?(s.hearing||"Listening"):"Off");tog($("#bAutoShow"),s.autoShow,"Auto-show","heard verses");
+  $("#bListen .st").textContent=s.listening?"ON":"OFF";$("#bAutoShow .st").textContent=s.autoShow?"ON":"OFF";
+  const list=(el,items,act)=>{const sg=items.map(x=>x.label).join("|");if(el.dataset.sig===sg)return;el.dataset.sig=sg;el.innerHTML="";
+    if(!items.length){el.innerHTML='<div class="empty">Nothing yet.</div>';return;}
+    items.forEach(x=>{const b=document.createElement("button");b.type="button";b.className="li";b.innerHTML=`${esc(x.label)}<em>Show</em>`;b.onclick=()=>send(act,x.k);el.appendChild(b);});};
+  list($("#detList"),s.detected,"showDetected");list($("#qList"),s.queue,"showQueue");
+  const rb=$("#bRec");if(!rb.dataset.armed){rb.textContent=s.rec.on?`■ Stop recording (${s.rec.time})`:"● Record";}
+  $("#pRec").hidden=!s.rec.on;$("#pRec").textContent=s.rec.on?"REC "+s.rec.time:"REC";
+  $("#pFps").textContent=(s.fps||"--")+" fps";
+  const pct=db=>Math.max(0,Math.min(100,(db+60)/60*100))+"%";$("#vuL").style.width=pct(s.vu[0]);$("#vuR").style.width=pct(s.vu[1]);
+  tog($("#bMic"),s.mic.on&&!s.mic.muted,"Microphone",s.mic.on?(s.mic.muted?"Muted: tap to unmute":"On: tap to mute"):"No microphone chosen in the app");
+  $("#bMic .st").textContent=s.mic.on?(s.mic.muted?"MUTED":"ON"):"—";
+  // badges on tabs show what's on air
+  $("#bdgOv").hidden=!(s.ov.lt||s.ov.tp||s.ov.pt||s.ov.tk||s.gfx.some(g=>g.on));$("#bdgBible").hidden=!s.verse;$("#bdgSt").hidden=!s.rec.on;
+}
+
+if(code)connect();else showPair();
+})();
+</script>
+</body>
+</html>

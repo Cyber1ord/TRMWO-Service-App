@@ -1,0 +1,107 @@
+name: Build podcast recorder (Windows + Mac Intel)
+
+# TRMWO Podcast Recorder as its own desktop program, built from the podcast/ folder:
+#   podcast/app       the recorder (cameras, sound, lower thirds, Bible listening, recording, virality check)
+#   podcast/electron  its desktop wrapper (port 8190, own name and app id, no automatic updates)
+# It reuses the Service App's build scripts (Node, ffmpeg, Whisper, offline speech, Bible data) by putting
+# the podcast files where those scripts look. Runs by itself when the podcast-recorder branch changes podcast/.
+# Downloads: Actions -> the latest "Build podcast recorder" run -> Artifacts.
+on:
+  push:
+    branches: [podcast-recorder]
+    paths: ["podcast/**", ".github/workflows/build-podcast-desktop.yml"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version number, e.g. 1.0.0"
+        required: true
+        default: "1.0.0"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, arch: x64, name: windows }
+          - { os: macos-latest, arch: x64, name: mac-intel }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    name: podcast recorder (${{ matrix.name }})
+    env:
+      VERSION: ${{ inputs.version || '1.0.0' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Put the podcast recorder in place of the Service App files
+        shell: bash
+        run: |
+          rm -rf app && mkdir app && cp -R podcast/app/. app/
+          cp podcast/electron/main.js podcast/electron/package.json electron/
+          rm -f electron/build/installer.nsh
+
+      - name: Tamper-protection tools
+        run: npm install --no-save --no-package-lock javascript-obfuscator@4
+
+      - name: Prepare the app files (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ./build.ps1 -Version "$env:VERSION" -AppOnly
+          Remove-Item electron/app -Recurse -Force -ErrorAction SilentlyContinue
+          Copy-Item build/app electron/app -Recurse
+          Remove-Item electron/app/TRMWO.exe -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force electron/build | Out-Null
+          Copy-Item installer/icon.ico electron/build/icon.ico
+
+      - name: Prepare the app files (Mac Intel)
+        if: runner.os == 'macOS'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TRMWO_ARCH: x64
+          APP_ONLY: "1"
+        run: |
+          bash build-mac.sh "$VERSION"
+          rm -rf electron/app && cp -R "build/app-x64" electron/app
+          mkdir -p electron/build && cp mac/icon.icns electron/build/icon.icns
+
+      - name: Seal the desktop program
+        shell: bash
+        run: node scripts/seal-main.js electron
+
+      - name: Build the desktop app
+        shell: bash
+        working-directory: electron
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          npm version "$VERSION" --no-git-tag-version --allow-same-version
+          for t in 1 2 3 4 5 6; do
+            npm install --no-audit --no-fund && break
+            [ $t -eq 6 ] && exit 1
+            echo "npm install failed (attempt $t); retrying in $((t*20))s"; rm -rf node_modules/electron; sleep $((t*20))
+          done
+          for t in 1 2 3 4 5 6; do
+            if [ "$RUNNER_OS" = "Windows" ]; then npx electron-builder --win --x64 --publish never && break
+            else npx electron-builder --mac --x64 --publish never && break; fi
+            [ $t -eq 6 ] && exit 1
+            echo "electron-builder failed (attempt $t); retrying in $((t*30))s"; sleep $((t*30))
+          done
+          ls -la dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TRMWO-Podcast-Recorder-${{ matrix.name }}
+          path: |
+            electron/dist/*.exe
+            electron/dist/*.dmg
+          if-no-files-found: error

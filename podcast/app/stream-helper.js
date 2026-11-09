@@ -1,0 +1,1625 @@
+#!/usr/bin/env node
+/*
+ * TRMWO Podcast Recorder – helper
+ * -------------------------------
+ * This small program runs on the same computer as the app. It:
+ *   1. serves the app at http://localhost:8190 (so camera and microphone are allowed),
+ *   2. records the program (cameras, lower thirds, verses and sound) to a file with ffmpeg,
+ *   3. runs Whisper for offline listening, cuts clips for the virality check,
+ *   4. serves the phone remote and phone cameras on the local network.
+ * There is no live streaming in the podcast recorder.
+ *
+ * Needs: Node.js 18 or newer, and ffmpeg installed (or ffmpeg.exe next to this file).
+ * No other packages. Start it with:  node stream-helper.js
+ * Built for Windows and Intel Macs.
+ */
+"use strict";
+const http = require("http"), https = require("https");
+const APP_VERSION = (() => { try { return require("fs").readFileSync(require("path").join(__dirname, "version.txt"), "utf8").trim(); } catch { return ""; } })();
+const fs = require("fs");
+const path = require("path");
+const crypto = require("crypto");
+const _cp = require("child_process");
+const KIDS = new Set();   // every program the helper starts (ffmpeg, whisper, the speech window...) so none is left behind
+const spawn = (...a) => { const c = _cp.spawn(...a); KIDS.add(c); c.once("exit", () => KIDS.delete(c)); return c; };
+const execFile = _cp.execFile;
+function killKids() { for (const c of KIDS) { try { c.kill("SIGKILL"); } catch {} } KIDS.clear(); }
+process.on("exit", killKids);
+global.TRMWO_KILL = killKids;
+for (const sg of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(sg, () => { killKids(); process.exit(0); });
+
+const PORT = +(process.env.PORT || 8190);   // 8190, so it can run next to the full TRMWO Service App (8090)
+const HOST = process.env.HOST || "127.0.0.1";   // only this computer can connect
+const ROOT = __dirname;
+// --background: started with the computer (or by a trmwo:// link): the helper runs without opening a window and stays running
+const BACKGROUND = process.argv.includes("--background");
+// inside the Electron desktop app, the window, screens and permissions belong to Electron (see electron/main.js)
+const ELECTRON = !!process.versions.electron && global.TRMWO_ELECTRON ? global.TRMWO_ELECTRON : null;
+const DESKTOP = process.argv.includes("--desktop") || BACKGROUND;
+const URL_ARG = (() => { const i = process.argv.indexOf("--url"); return i > 0 ? String(process.argv[i + 1] || "") : ""; })();
+const os = require("os");
+const DATA_DIR = path.join(
+  process.env.LOCALAPPDATA || (process.platform === "darwin" ? path.join(os.homedir(), "Library", "Application Support") : path.join(os.homedir(), ".local", "share")),
+  "TRMWO Service App");
+const NOWIN = { windowsHide: true };
+/* ---------------- machine approval ----------------
+ * The app runs only on computers the ministry has approved. Each computer has an ID made from its own hardware
+ * identity (Windows MachineGuid, Mac IOPlatformUUID). The administrator turns that ID into an activation code with
+ * the private activation tool; the app checks the code with the public key below. Codes can't be made without
+ * the private key, and a code only fits the computer it was made for. */
+const LICENSE_PUBLIC_KEY = "MCowBQYDK2VwAyEAmnUDHt4iXlaqc+gPTJ2lMs5knQIuD3O6b7t71icVftk=";
+const LICENSE_FILE = path.join(DATA_DIR, "license.json");
+const B32 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+function b32enc(buf) { let bits = 0, val = 0, out = ""; for (const b of buf) { val = (val << 8) | b; bits += 8; while (bits >= 5) { out += B32[(val >>> (bits - 5)) & 31]; bits -= 5; } } if (bits) out += B32[(val << (5 - bits)) & 31]; return out; }
+function b32dec(str) { const s = str.toUpperCase().replace(/O/g, "0").replace(/[IL]/g, "1").replace(/[^0-9A-Z]/g, ""); let bits = 0, val = 0; const out = []; for (const ch of s) { const v = B32.indexOf(ch); if (v < 0) continue; val = (val << 5) | v; bits += 5; if (bits >= 8) { out.push((val >>> (bits - 8)) & 255); bits -= 8; } } return Buffer.from(out); }
+function machineRaw() {
+  try {
+    const { execFileSync } = require("child_process");
+    if (process.platform === "win32") { const o = execFileSync("reg", ["query", "HKLM\\SOFTWARE\\Microsoft\\Cryptography", "/v", "MachineGuid", "/reg:64"], { encoding: "utf8", windowsHide: true }); const m = /MachineGuid\s+REG_SZ\s+(\S+)/i.exec(o); if (m) return m[1]; }
+    else if (process.platform === "darwin") { const o = execFileSync("/usr/sbin/ioreg", ["-rd1", "-c", "IOPlatformExpertDevice"], { encoding: "utf8" }); const m = /"IOPlatformUUID" = "([^"]+)"/.exec(o); if (m) return m[1]; }
+    else { const id = fs.readFileSync("/etc/machine-id", "utf8").trim(); if (id) return id; }
+  } catch {}
+  return os.hostname() + "|" + ((os.cpus()[0] || {}).model || "") + "|" + os.platform();
+}
+const MACHINE_ID = (() => { const h = b32enc(crypto.createHash("sha256").update("trmwo-machine:" + machineRaw()).digest()).slice(0, 16); return "TRMWO-" + h.match(/.{4}/g).join("-"); })();
+/* Two kinds of code: version 1 never ends; version 2 carries an end date (days after 2024-01-01), signed with it.
+   A computer whose code has ended goes back to the activation screen until it gets a new code. */
+const LIC_BASE = Date.UTC(2024, 0, 1), DAY = 86400000;
+let LIC_INFO = { expires: null, expired: false };
+function codeInfo(code) {
+  try { const raw = b32dec(String(code || "")), key = crypto.createPublicKey({ key: Buffer.from(LICENSE_PUBLIC_KEY, "base64"), format: "der", type: "spki" });
+    if (raw.length === 64) return crypto.verify(null, Buffer.from("TRMWO1:" + MACHINE_ID), key, raw) ? { ok: true, expires: null } : { ok: false };
+    if (raw.length === 67 && raw[0] === 2) { const days = raw.readUInt16BE(1), sig = raw.subarray(3);
+      if (!crypto.verify(null, Buffer.from("TRMWO2:" + MACHINE_ID + ":" + days), key, sig)) return { ok: false };
+      const end = LIC_BASE + (days + 1) * DAY;                     // valid to the end of that day
+      const seen = Math.max(Date.now(), licSeen());                 // a clock turned back doesn't bring it back
+      return { ok: seen < end, expires: new Date(end - 1).toISOString(), expired: seen >= end }; }
+    return { ok: false };
+  } catch { return { ok: false }; }
+}
+function licSeen() { try { return +JSON.parse(fs.readFileSync(LICENSE_FILE, "utf8")).seen || 0; } catch { return 0; } }
+function checkCode(code) { if (isRevoked(code)) return false; const i = codeInfo(code); if (i.ok || i.expired) LIC_INFO = { expires: i.expires || null, expired: !!i.expired }; return !!i.ok; }
+/* Switching a computer off from a distance. The ministry keeps a small public list (revoked.json in the repository) holding
+ * a one-way fingerprint (SHA-256) of every computer ID or activation code that is withdrawn. Whenever this computer is online
+ * it reads the list; if its own ID or code is on it, the activation is removed and the activation page comes back. The last
+ * list is kept on the computer, so a withdrawn code can't be typed in again, even offline. Nothing about the computer is sent. */
+const REVOKE_URL = "https://raw.githubusercontent.com/abhamedzone-dot/Service-App/main/revoked.json";
+const REVOKE_FILES = [path.join(DATA_DIR, "revoked-cache.json"), path.join(os.homedir(), process.platform === "win32" ? "AppData/Local/.trmwo-rv" : ".trmwo-rv")];
+const revNorm = x => String(x || "").toUpperCase().replace(/O/g, "0").replace(/[IL]/g, "1").replace(/[^0-9A-Z]/g, "");
+const revHash = x => crypto.createHash("sha256").update("trmwo-revoke:" + revNorm(x)).digest("hex");
+let REV = null;   // Set of fingerprints, loaded from the saved copy
+function revLoad() {
+  if (REV) return REV; REV = new Set();
+  for (const f of REVOKE_FILES) { try { const j = JSON.parse(fs.readFileSync(f, "utf8")); if (Array.isArray(j.list)) for (const h of j.list) REV.add(String(h)); } catch {} }
+  return REV;
+}
+function isRevoked(code) { const r = revLoad(); if (!r.size) return false; return r.has(revHash(MACHINE_ID)) || (!!code && r.has(revHash(code))); }
+function revSave(list) { REV = new Set(list); for (const f of REVOKE_FILES) { try { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify({ at: new Date().toISOString(), list })); } catch {} } }
+function revParse(txt) {
+  let j; try { j = JSON.parse(txt); } catch { return null; }
+  const arr = Array.isArray(j) ? j : j && Array.isArray(j.revoked) ? j.revoked : null; if (!arr) return null;
+  const out = []; for (const e of arr) { const v = typeof e === "string" ? e : e && typeof e.id === "string" ? e.id : ""; if (!v) continue; out.push(/^[0-9a-f]{64}$/i.test(v.trim()) ? v.trim().toLowerCase() : revHash(v)); }
+  return out;
+}
+let revLast = { ok: false, at: 0 };
+function revCheck() {
+  const url = process.env.TRMWO_REVOKE_URL && !SEAL ? process.env.TRMWO_REVOKE_URL : REVOKE_URL;
+  if (!url) return;
+  const get = (u, hops) => {
+    let g; try { g = (!SEAL && /^http:/.test(u) ? require("http") : https).get(u, { headers: { "user-agent": "TRMWO Service App", "cache-control": "no-cache" }, timeout: 8000 }, rs => {
+      if (rs.statusCode >= 300 && rs.statusCode < 400 && rs.headers.location && hops < 4) { rs.resume(); return get(new URL(rs.headers.location, u).href, hops + 1); }
+      if (rs.statusCode !== 200) { rs.resume(); return; }
+      let d = ""; rs.setEncoding("utf8"); rs.on("data", c => { d += c; if (d.length > 2e6) rs.destroy(); });
+      rs.on("end", () => { const list = revParse(d); if (!list) return; revLast = { ok: true, at: Date.now() }; revSave(list);
+        if (ACTIVATED && isRevoked(readCode())) { ACTIVATED = false; ACT_BY = ""; try { fs.unlinkSync(LICENSE_FILE); } catch {} log("This computer's activation was withdrawn by the ministry (" + MACHINE_ID + ")"); }
+        try { apApply(); } catch {} });
+    }); } catch { return; }
+    g.on("timeout", () => g.destroy()); g.on("error", () => {});
+  };
+  get(url, 0);
+}
+function readCode() { try { return JSON.parse(fs.readFileSync(LICENSE_FILE, "utf8")).code; } catch { return ""; } }
+/* Approved devices. The ministry keeps a public list (approved.json in the repository) of computer IDs allowed to run the app.
+ * A computer whose ID is on the list is activated by itself the next time it is online (no code needed); one that is taken off the list
+ * (and put on revoked.json) is switched off. The last list is kept on the computer, so an approved computer keeps working offline. */
+const APPROVED_URL = "https://raw.githubusercontent.com/abhamedzone-dot/Service-App/main/approved.json";
+const APPROVED_FILES = [path.join(DATA_DIR, "approved-cache.json"), path.join(os.homedir(), process.platform === "win32" ? "AppData/Local/.trmwo-ap" : ".trmwo-ap")];
+let APPR = null;
+function apLoad() {
+  if (APPR) return APPR; APPR = new Set();
+  for (const f of APPROVED_FILES) { try { const j = JSON.parse(fs.readFileSync(f, "utf8")); if (Array.isArray(j.list)) for (const h of j.list) APPR.add(String(h)); } catch {} }
+  return APPR;
+}
+let APPR_EXP = {};   // approved computer -> last day it may run (ms), when the administrator set one
+function apExpLoad() { for (const f of APPROVED_FILES) { try { const j = JSON.parse(fs.readFileSync(f, "utf8")); if (j && j.exp && typeof j.exp === "object") { APPR_EXP = j.exp; return; } } catch {} } }
+apExpLoad();
+let apSeen = 0;   // latest time this computer has seen, so winding the clock back doesn't extend the access
+function apNow() { if (!apSeen) for (const f of APPROVED_FILES) { try { apSeen = Math.max(apSeen, +JSON.parse(fs.readFileSync(f, "utf8")).seen || 0); } catch {} } return Math.max(Date.now(), apSeen); }
+const apExpired = () => { const e = APPR_EXP[revNorm(MACHINE_ID)]; return !!e && apNow() > e; };
+const OFFLINE_DAYS = 7;   // an approved computer must reach the approved list at least this often
+let apOk = 0;             // last time the approved list was read successfully
+function apOkLoad() { if (apOk) return apOk; for (const f of APPROVED_FILES) { try { const j = JSON.parse(fs.readFileSync(f, "utf8")); apOk = Math.max(apOk, +j.ok || Date.parse(j.at) || 0); } catch {} } return apOk; }
+const apFresh = () => apNow() - apOkLoad() <= OFFLINE_DAYS * 864e5;
+const apDaysLeft = () => Math.max(0, Math.ceil((apOkLoad() + OFFLINE_DAYS * 864e5 - apNow()) / 864e5));
+const apHas = () => apLoad().has(revNorm(MACHINE_ID)) && !apExpired() && apFresh();
+function apSave(list, exp) { APPR = new Set(list); apOk = Date.now(); if (exp) APPR_EXP = exp; apSeen = apNow(); for (const f of APPROVED_FILES) { try { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify({ at: new Date().toISOString(), ok: apOk, seen: apSeen, list, exp: APPR_EXP })); } catch {} } }
+function apParse(txt) {
+  let j; try { j = JSON.parse(txt); } catch { return null; }
+  const arr = Array.isArray(j) ? j : j && Array.isArray(j.devices) ? j.devices : null; if (!arr) return null;
+  const out = [], exp = {}; for (const e of arr) { const v = typeof e === "string" ? e : e && typeof e.id === "string" ? e.id : ""; if (!v) continue; out.push(revNorm(v));
+    const d = e && typeof e === "object" && /^\d{4}-\d{2}-\d{2}$/.test(String(e.expires || "")) ? Date.parse(e.expires + "T23:59:59") : 0; if (d) exp[revNorm(v)] = d; }
+  out.exp = exp; return out;
+}
+let ACT_BY = "";   // how this computer was activated: "code", "approved" or "dev"
+function apApply() {
+  if (TAMPERED) return;
+  const ok = apHas() && !isRevoked("");
+  if (ok && !ACTIVATED) { ACTIVATED = true; ACT_BY = "approved"; log("This computer is on the approved list (" + MACHINE_ID + "); the app is active"); }
+  else if (!ok && ACTIVATED && ACT_BY === "approved") { ACTIVATED = false; ACT_BY = ""; log(apFresh() ? "This computer is no longer on the approved list (" + MACHINE_ID + ")" : "This computer has not reached the approved list for " + OFFLINE_DAYS + " days; connect to the internet to keep using the app"); }
+}
+function apCheck() {
+  const url = process.env.TRMWO_APPROVED_URL && !SEAL ? process.env.TRMWO_APPROVED_URL : APPROVED_URL;
+  if (!url) return;
+  const get = (u, hops) => {
+    let g; try { g = (!SEAL && /^http:/.test(u) ? require("http") : https).get(u, { headers: { "user-agent": "TRMWO Service App", "cache-control": "no-cache" }, timeout: 8000 }, rs => {
+      if (rs.statusCode >= 300 && rs.statusCode < 400 && rs.headers.location && hops < 4) { rs.resume(); return get(new URL(rs.headers.location, u).href, hops + 1); }
+      if (rs.statusCode !== 200) { rs.resume(); return; }
+      let d = ""; rs.setEncoding("utf8"); rs.on("data", c => { d += c; if (d.length > 2e6) rs.destroy(); });
+      rs.on("end", () => { const list = apParse(d); if (!list) return; apSave(list, list.exp); apApply(); });
+    }); } catch { return; }
+    g.on("timeout", () => g.destroy()); g.on("error", () => {});
+  };
+  get(url, 0);
+}
+/* Tamper protection: release builds carry the fingerprints of the app's own files (filled in by scripts/seal.js).
+   A changed file means the copy was altered, and the app refuses to run. Test switches are ignored in sealed builds. */
+const SEAL = null; /*SEAL*/
+const sealHash = buf => crypto.createHash("sha256").update(buf).digest("hex");
+function sealOk(rel, buf) { if (!SEAL || !(rel in SEAL)) return true; try { return sealHash(buf || fs.readFileSync(path.join(ROOT, rel))) === SEAL[rel]; } catch { return false; } }
+const TAMPERED = !!SEAL && Object.keys(SEAL).some(rel => !sealOk(rel));
+const TAMPER_PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>TRMWO Service App</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0a1428;color:#e7ebf1;font:17px/1.5 system-ui,sans-serif;text-align:center}div{max-width:560px;padding:30px}h1{color:#ff6b70;font-size:24px}</style></head><body><div><h1>This copy of TRMWO Service App has been changed</h1><p>Some of the app's files are not the ones that were installed, so it will not run. Install it again from the official installer you were given.</p></div></body></html>`;
+let ACTIVATED = !TAMPERED && ((!SEAL && !!process.env.TRMWO_NO_LICENSE) || (() => { try { return checkCode(JSON.parse(fs.readFileSync(LICENSE_FILE, "utf8")).code); } catch { return false; } })());
+if (ACTIVATED) ACT_BY = SEAL || !process.env.TRMWO_NO_LICENSE ? "code" : "dev";
+if (!ACTIVATED && !TAMPERED && apHas() && !isRevoked("")) { ACTIVATED = true; ACT_BY = "approved"; }
+if (ACTIVATED && LIC_INFO.expires) {
+  const touch = () => { try { const j = JSON.parse(fs.readFileSync(LICENSE_FILE, "utf8")); if (Date.now() > (j.seen || 0)) { j.seen = Date.now(); fs.writeFileSync(LICENSE_FILE, JSON.stringify(j)); } } catch {} };
+  touch();
+  setInterval(() => { touch(); try { if (!checkCode(JSON.parse(fs.readFileSync(LICENSE_FILE, "utf8")).code)) { ACTIVATED = false; log("This computer's activation code has ended (" + LIC_INFO.expires + ")"); } } catch {} }, 3600000);
+}
+setInterval(() => { try { apSave([...apLoad()]); apApply(); } catch {} }, 10 * 60000);   // an end date is noticed while the app stays open
+const listsCheck = () => { revCheck(); apCheck(); try { apApply(); } catch {} }; setTimeout(listsCheck, 15000); setInterval(listsCheck, 5 * 60000);   // both lists, every 5 minutes while online   // every 5 minutes while the computer is online
+/* wrong activation codes: after 3, the page locks for 10 minutes, then 30 minutes, 3 hours, then a day; every try is logged */
+const LOCKS = [10 * 60e3, 30 * 60e3, 3 * 3600e3, 24 * 3600e3];
+const ATTEMPT_FILES = [path.join(DATA_DIR, "activation-attempts.json"), path.join(os.homedir(), process.platform === "win32" ? "AppData/Local/.trmwo-ac" : ".trmwo-ac")];
+function loadAttempts() {
+  let a = { fails: 0, round: 0, lockUntil: 0, log: [] };
+  for (const f of ATTEMPT_FILES) { try { const j = JSON.parse(fs.readFileSync(f, "utf8")); if ((j.round || 0) * 3 + (j.fails || 0) > a.round * 3 + a.fails) a = { ...a, fails: j.fails || 0, round: j.round || 0, log: Array.isArray(j.log) ? j.log : a.log }; a.lockUntil = Math.max(a.lockUntil, +j.lockUntil || 0); if (Array.isArray(j.log) && j.log.length > a.log.length) a.log = j.log; } catch {} }
+  return a;
+}
+function saveAttempts(a) { a.log = a.log.slice(-50); for (const f of ATTEMPT_FILES) { try { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(a)); } catch {} } }
+function attemptState(a) { const now = Date.now(), wrong = a.log.filter(x => !x.ok).length; return { locked: a.lockUntil > now ? Math.ceil((a.lockUntil - now) / 1000) : 0, left: 3 - a.fails, wrong, last: (a.log.filter(x => !x.ok).slice(-1)[0] || {}).at || null, next: LOCKS[Math.min(a.round, LOCKS.length - 1)] / 60e3 }; }
+const ACTIVATE_PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Activate TRMWO Service App</title>
+<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 30%,#16305e,#0a1428 60%,#05080f);color:#e7ebf1;font:16px/1.5 system-ui,sans-serif}
+.c{max-width:600px;padding:32px;text-align:center}img{width:110px;height:110px;border-radius:50%}h1{font-size:24px;margin:14px 0 4px}p{color:#b9c2cf}
+.id{font:600 26px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;background:#06080b;border:1px solid #2b3644;border-radius:10px;padding:14px;margin:14px 0;user-select:all;color:#f2c45a}
+textarea{width:100%;box-sizing:border-box;min-height:96px;background:#06080b;color:#e7ebf1;border:1px solid #2b3644;border-radius:10px;padding:10px;font:14px ui-monospace,Menlo,Consolas,monospace}
+button{font:600 15px system-ui;border-radius:8px;border:1px solid #3a4554;background:#1a212b;color:#e7ebf1;padding:9px 16px;cursor:pointer;margin:6px}button.p{background:#f2b134;border-color:#f2b134;color:#1a1200}
+.m{min-height:1.4em;margin-top:8px}.ok{color:#2fbf71}.bad{color:#ff6b70}</style></head><body><div class="c">
+<img src="icon-512.png" alt=""><h1>This computer isn't approved yet</h1>
+<p>TRMWO Service App runs only on computers approved by the ministry. Send this computer's ID to your administrator. They either add it to the approved list (this page then opens the app by itself within a few minutes) or send back an activation code.</p>
+<div class="id" id="id">__ID__</div><button id="cp">Copy the ID</button> <button id="ck">Check if it is approved now</button>
+<p style="margin-top:22px">Paste the activation code here:</p><textarea id="code" placeholder="XXXXX-XXXXX-…" spellcheck="false"></textarea>
+<div><button class="p" id="go">Activate</button></div><div class="m" id="m"></div><p class="m" id="log" style="font-size:13px;color:#8b97a8"></p></div>
+<script>const fmt=s=>s>=3600?Math.ceil(s/3600)+" hour"+(s>=7200?"s":""):s>=60?Math.ceil(s/60)+" minute"+(s>=120?"s":""):s+" seconds";let lockT=0;
+function showState(st){const m=document.getElementById("m"),g=document.getElementById("go");clearInterval(lockT);
+  if(st.expired){m.className="m bad";m.textContent="This computer's access ended on "+new Date(st.expired).toLocaleDateString()+". Send the ID above to the administrator for a new code.";}
+  if(st.wrong)document.getElementById("log").textContent=st.wrong+" wrong code"+(st.wrong>1?"s have":" has")+" been tried on this computer"+(st.last?" (last: "+new Date(st.last).toLocaleString()+")":"")+".";
+  if(st.locked>0){let s=st.locked;g.disabled=true;const tick=()=>{m.className="m bad";m.textContent="Too many wrong codes. Activation is locked for "+fmt(s)+".";if(--s<=0){clearInterval(lockT);g.disabled=false;m.textContent="";}};tick();lockT=setInterval(tick,1000);}
+  else g.disabled=false;}
+fetch("/activate-state",{headers:{"x-trmwo":"activate"}}).then(r=>r.json()).then(showState).catch(()=>{});
+const chk=async(manual)=>{try{if(manual){document.getElementById("m").className="m";document.getElementById("m").textContent="Checking the approved list…";await fetch("/approval/check",{method:"POST",headers:{"x-trmwo":"activate"}});await new Promise(r=>setTimeout(r,3500));}
+  const j=await (await fetch("/health",{cache:"no-store"})).json();if(j.activated){document.getElementById("m").className="m ok";document.getElementById("m").textContent="Approved. Starting the app…";setTimeout(()=>location.replace("/"),700);}else if(manual){document.getElementById("m").textContent="Not on the approved list yet. Ask the administrator, then try again.";}}catch{}};
+document.getElementById("ck").onclick=()=>chk(true);setInterval(()=>chk(false),20000);
+document.getElementById("cp").onclick=async()=>{try{await navigator.clipboard.writeText("__ID__");document.getElementById("m").textContent="ID copied.";}catch{document.getElementById("m").textContent="Select the ID above and copy it.";}};
+document.getElementById("go").onclick=async()=>{const m=document.getElementById("m");m.className="m";m.textContent="Checking…";
+try{const r=await fetch("/activate",{method:"POST",headers:{"content-type":"application/json","x-trmwo":"activate"},body:JSON.stringify({code:document.getElementById("code").value})});
+if(r.ok){m.className="m ok";m.textContent="Approved. Starting the app…";setTimeout(()=>location.replace("/"),900);}else{let st={};try{st=await r.json();}catch{}
+if(st.locked>0)showState(st);else{m.className="m bad";m.textContent="That code doesn't fit this computer. Check you copied all of it, and that it was made for the ID above."+(st.left>0?" "+st.left+" "+(st.left>1?"tries":"try")+" left before activation locks for "+st.next+" minutes.":"");if(st.wrong)showState({...st,locked:0});}}}catch(e){m.className="m bad";m.textContent="The app's helper isn't answering. Close the app and open it again.";}};</script></body></html>`;
+            // never flash console windows for ffmpeg on Windows
+
+function findFfmpeg() {
+  if (process.env.FFMPEG) return process.env.FFMPEG;
+  const exe = process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg";
+  for (const p of [path.join(ROOT, "ffmpeg", exe), path.join(ROOT, exe)]) if (fs.existsSync(p)) return p;   // bundled copy first
+  return "ffmpeg";
+}
+const FFMPEG = findFfmpeg();
+// the LGPL ffmpeg (no GPL parts): OpenH264 on the processor on Windows, Apple's own encoder on a Mac, or the graphics card
+const FFMPEG_LGPL = (() => { const exe = process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg", p = path.join(ROOT, "ffmpeg-lgpl", exe); return fs.existsSync(p) ? p : null; })();
+// which audio/video filters this ffmpeg has (read once at start), so a filter is only used when it exists
+const FF_FILTERS = new Map();
+function probeFilters(bin) { if (!bin || FF_FILTERS.has(bin)) return; FF_FILTERS.set(bin, ""); try { require("child_process").execFile(bin, ["-hide_banner", "-filters"], { timeout: 8000, windowsHide: true }, (e, out) => { if (!e && out) FF_FILTERS.set(bin, out); }); } catch {} }
+const hasFilter = (bin, name) => new RegExp("\\s" + name + "\\s").test(FF_FILTERS.get(bin) || "");
+probeFilters(FFMPEG); probeFilters(FFMPEG_LGPL);
+const LGPL = { available: !!FFMPEG_LGPL, openh264: false, videotoolbox: process.platform === "darwin" };
+if (FFMPEG_LGPL) { try { const out = require("child_process").execFileSync(FFMPEG_LGPL, ["-hide_banner", "-encoders"], { encoding: "utf8", timeout: 8000, windowsHide: true }); LGPL.openh264 = /libopenh264/.test(out); LGPL.videotoolbox = /h264_videotoolbox/.test(out); } catch { LGPL.available = false; } }
+
+
+/* ---------------- network input: RTMP in, fragmented MP4 out (the app plays it like a video) ---------------- */
+const ING = { on: false, port: 1935, key: "trmwo", ff: null, init: null, clients: new Set(), gen: 0, receiving: false, since: 0, restartT: null, buf: Buffer.alloc(0) };
+function ingestState() { return { on: ING.on, port: ING.port, key: ING.key, receiving: ING.receiving, since: ING.since, gen: ING.gen, ips: lanIps().map(x => x.address || x).slice(0, 3) }; }
+function ingestStop() { ING.on = false; clearTimeout(ING.restartT); if (ING.ff) { try { ING.ff.kill("SIGKILL"); } catch {} } ING.ff = null; ING.receiving = false; for (const c of ING.clients) { try { c.end(); } catch {} } ING.clients.clear(); log("Network input stopped"); }
+function ingestStart(port, key) {
+  if (ING.on && ING.port === port && ING.key === key) return;
+  ingestStop(); Object.assign(ING, { on: true, port, key }); ingestRun(); log(`Network input waiting on rtmp://<this computer>:${port}/live/${key}`);
+}
+function ingestRun() {
+  if (!ING.on) return;
+  ING.init = null; ING.buf = Buffer.alloc(0); ING.receiving = false;
+  const args = ["-hide_banner", "-loglevel", "warning", "-listen", "1", "-rtmp_live", "live", "-i", `rtmp://0.0.0.0:${ING.port}/live/${ING.key}`,
+    "-map", "0:v:0?", "-map", "0:a:0?", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-ar", "48000",
+    "-f", "mp4", "-movflags", "frag_keyframe+empty_moov+default_base_moof", "-frag_duration", "300000", "pipe:1"];
+  let ff; try { ff = spawn(FFMPEG, args, { stdio: ["ignore", "pipe", "pipe"], ...NOWIN }); } catch (e) { log("Network input couldn't start: " + e.message); return; }
+  ING.ff = ff;
+  ff.stderr.on("data", c => { const t = String(c).trim(); if (t) log("network input: " + t.slice(0, 200)); });
+  ff.stdout.on("data", chunk => {
+    if (!ING.receiving) { ING.receiving = true; ING.since = Date.now(); ING.gen++; log("Network input is receiving a stream"); for (const c of ING.clients) { try { c.end(); } catch {} } ING.clients.clear(); }
+    // keep the start of the file (ftyp + moov) so a player joining later can begin
+    if (!ING.init) { ING.buf = Buffer.concat([ING.buf, chunk]); const i = findBox(ING.buf, "moof"); if (i >= 0) { ING.init = ING.buf.subarray(0, i); chunk = ING.buf.subarray(i); ING.buf = Buffer.alloc(0); } else return; }
+    for (const c of ING.clients) { try { c.write(chunk); } catch {} }
+  });
+  ff.on("exit", () => { if (ING.ff === ff) { ING.ff = null; if (ING.receiving) log("Network input: the stream ended"); ING.receiving = false; for (const c of ING.clients) { try { c.end(); } catch {} } ING.clients.clear(); if (ING.on) ING.restartT = setTimeout(ingestRun, 800); } });
+}
+function findBox(buf, type) { let o = 0; while (o + 8 <= buf.length) { const size = buf.readUInt32BE(o), t = buf.toString("latin1", o + 4, o + 8); if (t === type) return o; if (size < 8) return -1; o += size; } return -1; }
+/* ---------------- system monitor ---------------- */
+const PROCS = new Map();   // ffmpeg processes the helper runs: pid → { label, speed }
+function trackProc(p, label) {
+  if (!p || !p.pid) return;
+  const e = { label, speed: null, at: 0 }; PROCS.set(p.pid, e);
+  if (p.stderr) p.stderr.on("data", c => { const m = String(c).match(/speed=\s*([\d.]+)x/g); if (m) { e.speed = parseFloat(m[m.length - 1].replace(/speed=\s*/, "")); e.at = Date.now(); } });
+  p.on("exit", () => PROCS.delete(p.pid));
+}
+let cpuLast = null, selfLast = { t: process.hrtime.bigint(), u: process.cpuUsage() }, procLast = new Map(), sysPs = null, sysPsT = 0, gpuSmi = undefined, gpuCache = null, gpuAt = 0;
+function cpuTotal() {
+  const cs = os.cpus(); let idle = 0, tot = 0; for (const c of cs) { for (const v of Object.values(c.times)) tot += v; idle += c.times.idle; }
+  const r = cpuLast ? Math.max(0, Math.min(100, 100 * (1 - (idle - cpuLast.idle) / Math.max(1, tot - cpuLast.tot)))) : null; cpuLast = { idle, tot }; return r;
+}
+function selfCpu() { const t = process.hrtime.bigint(), u = process.cpuUsage(), ms = Number(t - selfLast.t) / 1e6, used = (u.user - selfLast.u.user + u.system - selfLast.u.system) / 1000; selfLast = { t, u }; return ms > 0 ? 100 * used / ms / os.cpus().length : 0; }
+// CPU seconds used so far by each pid (Windows: a small PowerShell kept open while the monitor is on screen)
+function procSeconds(pids, wantGpu) {
+  return new Promise(resolve => {
+    if (!pids.length && !(wantGpu && process.platform === "win32")) return resolve({ cpu: {}, gpu: null });
+    if (process.platform === "linux") { const out = {}; for (const pid of pids) { try { const f = fs.readFileSync("/proc/" + pid + "/stat", "utf8").split(") ")[1].split(" "); out[pid] = (+f[11] + +f[12]) / 100; } catch {} } return resolve({ cpu: out, gpu: null }); }
+    if (process.platform === "darwin") { execFile("ps", ["-o", "pid=,time=", "-p", pids.join(",")], { timeout: 3000 }, (e, so) => { const out = {}; String(so || "").trim().split("\n").forEach(l => { const m = l.trim().match(/^(\d+)\s+(?:(\d+)-)?(?:(\d+):)?(\d+):([\d.]+)$/); if (m) out[m[1]] = (+(m[2] || 0)) * 86400 + (+(m[3] || 0)) * 3600 + (+m[4]) * 60 + parseFloat(m[5]); }); resolve({ cpu: out, gpu: null }); }); return; }
+    if (!sysPs || sysPs.exitCode !== null) {
+      const script = "$ErrorActionPreference='SilentlyContinue';while(($l=[Console]::In.ReadLine()) -ne $null){$p=$l.Split('|');$ids=@($p[0].Split(',')|?{$_}|%{[int]$_});$c=@{};if($ids.Count){Get-Process -Id $ids|%{$c[[string]$_.Id]=$_.TotalProcessorTime.TotalSeconds}};$g=$null;if($p[1] -eq '1'){$s=(Get-Counter '\\GPU Engine(*engtype_3D)\\Utilization Percentage').CounterSamples;if($s){$g=($s|Measure-Object CookedValue -Sum).Sum}};[Console]::Out.WriteLine((@{cpu=$c;gpu=$g}|ConvertTo-Json -Compress));[Console]::Out.Flush()}";
+      try { sysPs = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")], { stdio: ["pipe", "pipe", "ignore"], ...NOWIN }); sysPs.buf = ""; sysPs.waiters = []; sysPs.on("error", () => {}); sysPs.stdout.on("data", c => { sysPs.buf += c; let i; while ((i = sysPs.buf.indexOf("\n")) >= 0) { const line = sysPs.buf.slice(0, i).trim(); sysPs.buf = sysPs.buf.slice(i + 1); const w = sysPs.waiters.shift(); if (w) { try { w(JSON.parse(line)); } catch { w(null); } } } }); } catch { sysPs = null; }
+    }
+    if (!sysPs) return resolve({ cpu: {}, gpu: null });
+    let done = false; const fin = j => { if (done) return; done = true; resolve({ cpu: (j && j.cpu) || {}, gpu: j && j.gpu != null ? Math.min(100, +j.gpu) : null }); };
+    sysPs.waiters.push(fin); setTimeout(() => fin(null), 4000); sysPsT = Date.now();
+    try { sysPs.stdin.write(pids.join(",") + "|" + (wantGpu ? 1 : 0) + "\n"); } catch { fin(null); }
+  });
+}
+setInterval(() => { if (sysPs && Date.now() - sysPsT > 30000) { try { sysPs.kill(); } catch {} sysPs = null; } }, 10000);
+// NVIDIA cards report load and temperature through nvidia-smi
+function nvidia() {
+  return new Promise(resolve => {
+    if (gpuSmi === null) return resolve(null);
+    if (Date.now() - gpuAt < 4000) return resolve(gpuCache);
+    execFile("nvidia-smi", ["--query-gpu=name,utilization.gpu,temperature.gpu", "--format=csv,noheader,nounits"], { timeout: 3000, ...NOWIN }, (e, so) => {
+      if (e) { gpuSmi = null; return resolve(null); }
+      gpuSmi = true; const f = String(so).split("\n")[0].split(",").map(x => x.trim()); gpuAt = Date.now(); gpuCache = { name: f[0], util: +f[1], temp: +f[2] }; resolve(gpuCache);
+    });
+  });
+}
+async function sysSample(detail, folder) {
+  const cpu = cpuTotal(), self = selfCpu(), procs = [...PROCS.entries()];
+  const r = { at: Date.now(), cpu, cores: os.cpus().length, model: ((os.cpus()[0] || {}).model || "").replace(/\s+/g, " ").trim(), mem: { total: os.totalmem(), free: os.freemem() }, helper: self, procs: [], disk: null, gpu: null, platform: process.platform };
+  try { const dir = folder && folder.trim() ? folder.trim() : defaultRecDir(); let d = dir; while (d && !fs.existsSync(d)) { const up = path.dirname(d); if (up === d) break; d = up; } const st = fs.statfsSync(d); r.disk = { free: st.bavail * st.bsize, total: st.blocks * st.bsize, path: dir }; } catch {}
+  const pids = procs.map(([pid]) => pid);
+  const ps = detail || pids.length ? await procSeconds(pids, detail && process.platform === "win32") : { cpu: {}, gpu: null };
+  const now = Date.now(), n = os.cpus().length;
+  for (const [pid, e] of procs) {
+    const sec = ps.cpu[pid], last = procLast.get(pid); let pc = null;
+    if (sec != null && last) pc = Math.max(0, Math.min(100, 100 * (sec - last.sec) / ((now - last.t) / 1000) / n));
+    if (sec != null) procLast.set(pid, { sec, t: now });
+    r.procs.push({ label: e.label, speed: e.speed != null && now - e.at < 8000 ? e.speed : null, cpu: pc });
+  }
+  for (const pid of procLast.keys()) if (!PROCS.has(pid)) procLast.delete(pid);
+  if (detail) { const nv = await nvidia(); if (nv) r.gpu = nv; else if (ps.gpu != null) r.gpu = { util: Math.round(ps.gpu) }; }
+  return r;
+}
+
+if (ELECTRON) global.TRMWO_HELPER = { busy: () => activeRecs.size > 0, noteIssue: (k, w) => noteIssue(k, w), endRun: w => endRun(w), log: m => log(m), get background() { return BACKGROUND || startWithComputer(); }, alive: () => { lastAlive = Date.now(); } };
+/* ---------------- static files ---------------- */
+const TYPES = { ".html": "text/html; charset=utf-8", ".webmanifest": "application/manifest+json", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".gz": "application/gzip", ".wasm": "application/wasm", ".txt": "text/plain; charset=utf-8" };
+const server = http.createServer((req, res) => {
+  let p = decodeURIComponent(new URL(req.url, "http://x").pathname);
+  if (p === "/") p = "/index.html";
+  // machine approval: until this computer is approved, the app page is the activation page
+  if (p === "/activate" && req.method === "POST" && req.headers["x-trmwo"] === "activate") {
+    let body = ""; req.on("data", c => { body += c; if (body.length > 4000) req.destroy(); });
+    req.on("end", () => { let code = ""; try { code = JSON.parse(body).code; } catch {}
+      const a = loadAttempts(), json = (st, o) => { res.writeHead(st, { "content-type": "application/json", "cache-control": "no-store" }); res.end(JSON.stringify(o)); };
+      if (a.lockUntil > Date.now()) return json(429, attemptState(a));
+      const good = checkCode(code); a.log.push({ at: new Date().toISOString(), ok: good, code: String(code || "").replace(/[^0-9A-Z]/gi, "").slice(0, 8) });
+      if (!good) { a.fails++; if (a.fails >= 3) { a.lockUntil = Date.now() + LOCKS[Math.min(a.round, LOCKS.length - 1)]; a.round++; a.fails = 0; log(`Activation locked after 3 wrong codes (${MACHINE_ID})`); } saveAttempts(a); return json(403, attemptState(a)); }
+      a.fails = 0; a.round = 0; a.lockUntil = 0; saveAttempts(a);
+      if (good) { ACTIVATED = !TAMPERED; try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(LICENSE_FILE, JSON.stringify({ id: MACHINE_ID, code: String(code).trim(), at: new Date().toISOString() })); } catch {} log("This computer was approved (" + MACHINE_ID + ")"); res.writeHead(204); res.end(); }
+      else { res.writeHead(403); res.end(); } });
+    return;
+  }
+  if (p === "/activate-state" && req.headers["x-trmwo"] === "activate") { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }); return res.end(JSON.stringify({ ...attemptState(loadAttempts()), expired: LIC_INFO.expired ? LIC_INFO.expires : null })); }
+  if ((p === "/index.html" || p === "/remote.html") && (TAMPERED || !sealOk(p.slice(1)))) { res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }); return res.end(TAMPER_PAGE); }
+  if (!ACTIVATED && (p === "/index.html" || p === "/remote.html")) { res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }); return res.end(ACTIVATE_PAGE.replace(/__ID__/g, MACHINE_ID)); }
+  if (p === "/alive") { lastAlive = Date.now(); res.writeHead(204, { "cache-control": "no-store" }); return res.end(); }
+  // the app's own minimise / maximise / close buttons (desktop app only; the header keeps web pages out)
+  if (p === "/win" && req.method === "POST" && req.headers["x-trmwo"] === "win") {
+    const qs = new URL(req.url, "http://x").searchParams, act = qs.get("a") || "";
+    const done = (code, body) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(body || {})); };
+    if (act === "quit") {
+      const force = qs.get("force") === "1";
+      if (!force && activeRecs.size) return done(409, { busy: true, live: false, rec: activeRecs.size });
+      done(200, { ok: true }); log("Closing (the operator pressed Close)"); endRun("closed with the app's Close button");
+      const wait = Math.max(0, Math.min(5000, +qs.get("wait") || 0));   // time for the closing screen (credits) before the window goes
+      setTimeout(() => { for (const r of activeRecs) { try { stopRecording(r); } catch {} }
+        setTimeout(() => { if (ELECTRON) { ELECTRON.quit(); return; }
+          if (appBrowser && !browserGone) { try { appBrowser.kill(); } catch {} }
+          killKids(); setTimeout(() => process.exit(0), 400); }, activeRecs.size ? 4000 : 200); }, 100 + wait);
+      return;
+    }
+    if (ELECTRON) return done(200, { ok: ELECTRON.winAction(act) });
+    if (!DESKTOP || !appBrowser) return done(200, { ok: false, reason: "not-desktop" });
+    winAction(act, appBrowser.pid).then(ok => done(200, { ok }));
+    return;
+  }
+  // a second start (the app's icon) asks the running helper to open the window, so it is watched for crashes too
+  if (p === "/open-window" && req.method === "POST" && req.headers["x-trmwo"] === "open") {
+    const open = cdp && cdp.ok && cdp.pages.size > 0;
+    if (!open && DESKTOP) { browserGone = false; openAppWindow(`http://localhost:${PORT}/`); }
+    res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify({ ok: true, already: !!open }));
+  }
+  if (p === "/autostart") {
+    const send = j => { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }); res.end(JSON.stringify(j)); };
+    if (req.method === "POST" && req.headers["x-trmwo"] === "autostart") { const on = new URL(req.url, "http://x").searchParams.get("on") === "1"; setStartWithComputer(on).then(ok => send({ ok, on: startWithComputer(), supported: autostartSupported() })); return; }
+    return send({ on: startWithComputer(), supported: autostartSupported(), background: BACKGROUND });
+  }
+  if (p === "/approval/check" && req.method === "POST" && req.headers["x-trmwo"] === "activate") { try { listsCheck(); } catch {} res.writeHead(200, { "content-type": "application/json" }); return res.end("{\"ok\":true}"); }
+  if (p === "/net") { netTotals().then(t => { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" }); res.end(JSON.stringify({ ...t, at: Date.now() })); }); return; }
+  if (p === "/diag") { let tail = ""; try { const st = fs.statSync(logFile), fd = fs.openSync(logFile, "r"), n = Math.min(st.size, 60000), b = Buffer.alloc(n); fs.readSync(fd, b, 0, n, st.size - n); fs.closeSync(fd); tail = b.toString("utf8"); } catch {}
+    res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ version: APP_VERSION, platform: process.platform + " " + os.release(), node: process.version, issues: issueReport(), log: tail.split(/\r?\n/).slice(-300) })); }
+  if (p === "/health") { res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ ok: true, app: "trmwo", root: ROOT, version: APP_VERSION, activated: ACTIVATED, machine: MACHINE_ID, ips: lanIps().map(x => x.address || x).slice(0, 3), speech: fs.existsSync(path.join(ROOT, "speech", "model-en.tar.gz")), ffmpeg: FFMPEG, live: false, desktop: DESKTOP, aliveAgo: lastAlive ? Date.now() - lastAlive : null, hw: hwEncoder === undefined ? "checking" : hwEncoder ? HW_NAMES[hwEncoder] : "", issues: issueReport(), watch: !!(cdp && cdp.ok), background: BACKGROUND, autostart: startWithComputer(), approvedDaysLeft: ACT_BY === "approved" ? apDaysLeft() : null, lgpl: LGPL, licenceEnds: LIC_INFO.expires, whisper: !!WHISPER_BIN })); }
+  // Whisper, the offline speech engine: model download, start / stop, and transcribing pieces of speech the app sends
+  if (p.startsWith("/whisper/")) {
+    const send = (code, j) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*", "access-control-allow-headers": "x-trmwo, content-type" }); res.end(JSON.stringify(j)); };
+    if (req.method === "OPTIONS") return send(204, {});
+    if (p === "/whisper/state") return send(200, whisperState());
+    if (req.headers["x-trmwo"] !== "whisper") return send(403, { error: "forbidden" });
+    const qs = new URL(req.url, "http://x").searchParams, m = String(qs.get("m") || "base.en");
+    if (p === "/whisper/download") { if (!WHISPER_MODELS[m]) return send(400, { error: "model" }); whisperDownload(m); return send(200, whisperState()); }
+    if (p === "/whisper/start") { if (!WHISPER_MODELS[m]) return send(400, { error: "model" }); whisperStart(m, String(qs.get("lang") || "en").slice(0, 5)).then(r => send(r.ok ? 200 : 500, r)); return; }
+    if (p === "/whisper/stop") { whisperStop(); return send(200, { ok: true }); }
+    if (p === "/whisper/transcribe") {
+      const chunks = []; let n = 0; req.on("data", c => { n += c.length; if (n > 8e6) req.destroy(); else chunks.push(c); });
+      req.on("end", () => whisperTranscribe(Buffer.concat(chunks), String(qs.get("prompt") || "").slice(0, 600)).then(r => send(r.ok ? 200 : 500, r)));
+      return;
+    }
+    return send(404, { error: "unknown" });
+  }
+  // online speech for the desktop app: a small Chrome / Edge window does the listening (Google's or Microsoft's speech service
+  // only works inside those browsers) and sends the words here; the app hears them through /speech/events
+  if (p === "/speech-bridge") { res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }); return res.end(SPEECH_PAGE); }
+  if (p === "/speech/events") {
+    res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive", "access-control-allow-origin": "*" });
+    res.write("retry: 2000\n\n"); SPEECH.clients.add(res); clearTimeout(SPEECH.idle);
+    if (SPEECH.state) res.write("data: " + JSON.stringify({ state: SPEECH.state }) + "\n\n");
+    const ka = setInterval(() => { try { res.write(": k\n\n"); } catch {} }, 15000);
+    req.on("close", () => { clearInterval(ka); SPEECH.clients.delete(res); if (!SPEECH.clients.size) SPEECH.idle = setTimeout(speechStop, 20000); });
+    return;
+  }
+  if (p.startsWith("/speech/")) {
+    const send = (code, j) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*", "access-control-allow-headers": "x-trmwo, content-type" }); res.end(JSON.stringify(j)); };
+    if (req.method === "OPTIONS") return send(204, {});
+    if (p === "/speech/push") {
+      let b = ""; req.on("data", c => { b += c; if (b.length > 2e5) req.destroy(); });
+      req.on("end", () => { let m = null; try { m = JSON.parse(b); } catch {} if (m) { if (m.state) SPEECH.state = m.state; speechSend(m); } send(200, { ok: true }); });
+      return;
+    }
+    if (req.headers["x-trmwo"] !== "speech") return send(403, { error: "forbidden" });
+    if (p === "/speech/start") { const lang = String(new URL(req.url, "http://x").searchParams.get("lang") || "en-US").replace(/[^A-Za-z\-]/g, "").slice(0, 12); const r = speechStart(lang); return send(r.ok ? 200 : 500, r); }
+    if (p === "/speech/stop") { speechStop(); return send(200, { ok: true }); }
+    return send(404, { error: "unknown" });
+  }
+  // free Bible versions from the Free Use Bible API (bible.helloao.org), fetched for the app when the browser can't reach it directly
+  if (p === "/bible-online") {
+    const send = (code, body, type) => { res.writeHead(code, { "content-type": type || "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" }); res.end(body); };
+    const path = String(new URL(req.url, "http://x").searchParams.get("p") || "");
+    if (!/^[A-Za-z0-9_\-]+(?:\/[A-Za-z0-9_\-]+)*\.json$/.test(path)) return send(400, '{"error":"path"}');
+    const g = https.get("https://bible.helloao.org/api/" + path, { headers: { "user-agent": "TRMWO Service App (church presentation software)" }, timeout: 20000 }, rs => {
+      const chunks = []; let n = 0; rs.on("data", c => { n += c.length; if (n > 20e6) rs.destroy(); else chunks.push(c); });
+      rs.on("end", () => send(rs.statusCode || 502, Buffer.concat(chunks)));
+    });
+    g.on("timeout", () => g.destroy(new Error("timeout"))); g.on("error", () => { try { send(502, '{"error":"unreachable"}'); } catch {} });
+    return;
+  }
+
+  // network input (Zoom "custom live streaming", OBS, vMix, a phone app…): the helper waits for an RTMP stream and hands it to the app
+  if (p === "/ingest/start" && req.method === "POST" && req.headers["x-trmwo"] === "ingest") {
+    const q = new URL(req.url, "http://x").searchParams; ingestStart(+q.get("port") || 1935, String(q.get("key") || "trmwo").replace(/[^\w-]/g, "").slice(0, 40) || "trmwo");
+    res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify(ingestState()));
+  }
+  if (p === "/ingest/stop" && req.method === "POST" && req.headers["x-trmwo"] === "ingest") { ingestStop(); res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify(ingestState())); }
+  if (p === "/ingest/state") { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }); return res.end(JSON.stringify(ingestState())); }
+  if (p === "/ingest/stream") {
+    if (!ING.on) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { "content-type": "video/mp4", "cache-control": "no-store", "x-ingest-gen": String(ING.gen) });
+    if (ING.init) res.write(ING.init);
+    ING.clients.add(res); req.on("close", () => ING.clients.delete(res));
+    return;
+  }
+  if (/^\/ana-(state|frame|pick|file|url|cancel|frames)$/.test(p)) return anaRoute(p, req, res);
+  if (p === "/clip" || p === "/clips" || p === "/clip-open" || p === "/clip-cancel") {
+    const o = req.headers.origin || "", okOrigin = !o || o === "null" || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(o);
+    const cors = okOrigin && o ? { "access-control-allow-origin": o, "access-control-allow-headers": "content-type, x-trmwo", "access-control-allow-methods": "POST, GET, OPTIONS" } : {};
+    const send = (code, j) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", ...cors }); res.end(JSON.stringify(j)); };
+    if (req.method === "OPTIONS") { res.writeHead(okOrigin ? 204 : 403, cors); return res.end(); }
+    if (!okOrigin) return send(403, { error: "no" });
+    if (p === "/clips") return send(200, { jobs: clipView(), ffass: hasFilter(FFMPEG, "subtitles") || hasFilter(FFMPEG, "ass"), hw: hwEncoder || "" });
+    if (req.method !== "POST" || req.headers["x-trmwo"] !== "clip") return send(403, { error: "no" });
+    if (!ACTIVATED) return send(403, { error: "This computer isn't approved yet." });
+    let body = ""; req.on("data", c => { body += c; if (body.length > 3e6) req.destroy(); });
+    req.on("end", () => { let j = {}; try { j = JSON.parse(body || "{}"); } catch {}
+      if (p === "/clip") return send(200, clipAdd(j));
+      const job = CLIPS.jobs.find(x => x.id === +j.id); if (!job) return send(404, { error: "Not found" });
+      if (p === "/clip-cancel") { job.cancel = true; if (job.ff) try { job.ff.kill(); } catch {} if (job.state === "queued" || job.state === "waiting") job.state = "cancelled"; return send(200, { ok: true }); }
+      if (job.out && fs.existsSync(job.out)) { const ex = require("child_process"); try { if (process.platform === "win32") ex.spawn("explorer", ["/select," + job.out], NOWIN).unref(); else if (process.platform === "darwin") ex.spawn("open", ["-R", job.out]).unref(); else ex.spawn("xdg-open", [path.dirname(job.out)]).unref(); } catch {} return send(200, { ok: true }); }
+      send(404, { error: "The clip isn't ready." }); });
+    return;
+  }
+  if (p === "/rec-info") { const ok = recAvailable(); res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ defaultDir: defaultRecDir(), presets: Object.entries(REC_PRESETS).map(([k, v]) => ({ id: k, label: v.label, ok: ok[k], audioOnly: !v.v })), hw: hwEncoder || "", free: (() => { try { const st = fs.statfsSync(defaultRecDir().replace(/TRMWO Recordings$/, "")); return st.bavail * st.bsize; } catch { return null; } })() })); }
+  // system monitor: processor, memory, encoders, disk and (when the computer reports it) the graphics card
+  if (p === "/sys") {
+    const q = new URL(req.url, "http://x").searchParams;
+    sysSample(q.get("detail") === "1", q.get("folder") || "").then(j => { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" }); res.end(JSON.stringify(j)); });
+    return;
+  }
+  // sermon transcript: the app saves it (txt, srt, vtt, docx) into the recordings folder while it listens
+  if (p === "/transcript" || p === "/open-folder") {
+    const o = req.headers.origin || "", okOrigin = !o || o === "null" || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(o);
+    const cors = okOrigin && o ? { "access-control-allow-origin": o, "access-control-allow-headers": "content-type, x-trmwo", "access-control-allow-methods": "POST, OPTIONS" } : {};
+    if (req.method === "OPTIONS") { res.writeHead(okOrigin ? 204 : 403, cors); return res.end(); }
+    if (req.method !== "POST" || !okOrigin || req.headers["x-trmwo"] !== "transcript") { res.writeHead(403, cors); return res.end(); }
+    let body = "", big = false;
+    req.on("data", c => { body += c; if (body.length > 25e6) { big = true; req.destroy(); } });
+    req.on("end", () => {
+      if (big) return;
+      const send = (code, j) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", ...cors }); res.end(JSON.stringify(j)); };
+      try {
+        const j = JSON.parse(body || "{}"), dir = j.folder && String(j.folder).trim() ? String(j.folder).trim() : defaultRecDir();
+        if (p === "/open-folder") { fs.mkdirSync(dir, { recursive: true }); const cmd = process.platform === "win32" ? "explorer" : process.platform === "darwin" ? "open" : "xdg-open"; require("child_process").spawn(cmd, [dir], { detached: true, stdio: "ignore" }).unref(); return send(200, { ok: true, folder: dir }); }
+        const name = String(j.name || "Transcript").replace(/[^\w\- ().]+/g, "").replace(/^\.+/, "").slice(0, 120) || "Transcript";
+        fs.mkdirSync(dir, { recursive: true });
+        const saved = [];
+        for (const [ext, content] of Object.entries(j.files || {})) {
+          if (!["txt", "srt", "vtt", "docx"].includes(ext)) continue;
+          const file = path.join(dir, name + "." + ext), tmp = file + ".part";
+          fs.writeFileSync(tmp, ext === "docx" ? Buffer.from(String(content), "base64") : String(content), ext === "docx" ? undefined : "utf8");
+          fs.renameSync(tmp, file); saved.push(file);
+        }
+        send(200, { ok: true, folder: dir, saved });
+      } catch (e) { send(500, { ok: false, error: String(e.message || e) }); }
+    });
+    return;
+  }
+  if (p === "/pick-folder" && req.headers["x-trmwo"] === "pick") { pickFolder().then(f => { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify({ folder: f })); }); return; }
+  // another copy of the app (for example a newer install) asks this one to step aside; the custom header keeps web pages from doing it
+  if (p === "/quit" && req.method === "POST" && req.headers["x-trmwo"] === "quit") {
+    res.writeHead(activeRecs.size ? 409 : 204); res.end();
+    if (!activeRecs.size) { log("Closing: another copy of TRMWO Podcast Recorder is starting from " + (req.headers["x-trmwo-root"] || "another folder")); setTimeout(() => process.exit(0), 300); }
+    return;
+  }
+  const file = path.normalize(path.join(ROOT, p));
+  { const rel = path.relative(ROOT, file).split(path.sep).join("/");
+    if (SEAL && rel in SEAL && !sealOk(rel)) { if (rel.endsWith(".html")) { res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }); return res.end(TAMPER_PAGE); } res.writeHead(403); return res.end(); } }
+  if (!file.startsWith(ROOT) || path.basename(file).startsWith(".") || /stream-helper/.test(file)) { res.writeHead(404); return res.end("Not found"); }
+  const type = TYPES[path.extname(file).toLowerCase()] || "application/octet-stream";
+  if (req.method === "HEAD") { fs.stat(file, (err, st) => { if (err || !st.isFile()) { res.writeHead(404); return res.end(); } res.writeHead(200, { "content-type": type, "content-length": st.size, "cache-control": "no-cache" }); res.end(); }); return; }
+  fs.stat(file, (err, st) => {
+    if (err || !st.isFile()) { res.writeHead(404); return res.end("Not found"); }
+    res.writeHead(200, { "content-type": type, "content-length": st.size, "cache-control": "no-cache" });
+    fs.createReadStream(file).pipe(res);                       // streamed, so the large speech models don't fill the memory
+  });
+});
+
+/* ---------------- minimal WebSocket (RFC 6455) ---------------- */
+function wsAccept(key) { return crypto.createHash("sha1").update(key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").digest("base64"); }
+function wsFrame(payload, opcode) {
+  const len = payload.length; let head;
+  if (len < 126) { head = Buffer.alloc(2); head[1] = len; }
+  else if (len < 65536) { head = Buffer.alloc(4); head[1] = 126; head.writeUInt16BE(len, 2); }
+  else { head = Buffer.alloc(10); head[1] = 127; head.writeBigUInt64BE(BigInt(len), 2); }
+  head[0] = 0x80 | opcode;
+  return Buffer.concat([head, payload]);
+}
+class WsConn {
+  constructor(socket, onMessage, onClose) {
+    this.s = socket; this.buf = Buffer.alloc(0); this.frag = null; this.fragOp = 0; this.closed = false;
+    this.onMessage = onMessage; this.onClose = onClose;
+    socket.on("data", d => { this.buf = this.buf.length ? Buffer.concat([this.buf, d]) : d; this.parse(); });
+    socket.on("close", () => this.finish());
+    socket.on("error", () => this.finish());
+  }
+  finish() { if (this.closed) return; this.closed = true; this.onClose && this.onClose(); }
+  parse() {
+    for (;;) {
+      const b = this.buf; if (b.length < 2) return;
+      const fin = (b[0] & 0x80) !== 0, op = b[0] & 0x0f, masked = (b[1] & 0x80) !== 0;
+      let len = b[1] & 0x7f, off = 2;
+      if (len === 126) { if (b.length < 4) return; len = b.readUInt16BE(2); off = 4; }
+      else if (len === 127) { if (b.length < 10) return; len = Number(b.readBigUInt64BE(2)); off = 10; }
+      const need = off + (masked ? 4 : 0) + len; if (b.length < need) return;
+      let data = b.subarray(off + (masked ? 4 : 0), need);
+      if (masked) { const m = b.subarray(off, off + 4); data = Buffer.from(data); for (let i = 0; i < data.length; i++) data[i] ^= m[i & 3]; }
+      this.buf = b.subarray(need);
+      if (op === 0x8) { this.send(Buffer.alloc(0), 0x8); this.s.end(); this.finish(); return; }
+      if (op === 0x9) { this.send(data, 0xA); continue; }
+      if (op === 0xA) continue;
+      if (op === 0x0) { this.frag.push(data); if (fin) { const all = Buffer.concat(this.frag); this.frag = null; this.onMessage(all, this.fragOp === 0x1); } continue; }
+      if (!fin) { this.frag = [data]; this.fragOp = op; continue; }
+      this.onMessage(data, op === 0x1);
+    }
+  }
+  send(data, op) { if (!this.closed && !this.s.destroyed) this.s.write(wsFrame(Buffer.isBuffer(data) ? data : Buffer.from(data), op)); }
+  json(o) { this.send(Buffer.from(JSON.stringify(o)), 0x1); }
+}
+
+/* ---------------- video encoders (used by the recorder and the clip cutter) ---------------- */
+/* Video encoding is the heaviest job on the computer, so the helper picks the lightest way that works:
+ *   copy     - the browser already made H.264 (often on the graphics card): just pass it on, almost no work
+ *   hardware - the graphics card's video encoder (NVIDIA NVENC, Intel Quick Sync, AMD AMF, Apple VideoToolbox)
+ *   software - x264 on the processor (works everywhere, uses the most power)
+ * Outputs arrive as { url, maxH }. Destinations that can't take the full picture (Facebook: 1080p)
+ * get their own scaled copy from the same input. */
+const HW_CANDIDATES = process.platform === "darwin" ? ["h264_videotoolbox"] : ["h264_nvenc", "h264_qsv", "h264_amf"];
+const HW_NAMES = { h264_nvenc: "NVIDIA graphics card", h264_qsv: "Intel Quick Sync", h264_amf: "AMD graphics card", h264_videotoolbox: "Mac hardware encoder" };
+let hwEncoder;                                     // undefined = not checked yet, null = none
+function probeEncoder(name) {
+  return new Promise(res => {
+    let p; try { p = spawn(FFMPEG, ["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "color=black:s=640x360:r=30:d=0.5", "-pix_fmt", "nv12", "-c:v", name, "-f", "null", "-"], { stdio: "ignore", ...NOWIN }); }
+    catch { return res(false); }
+    const tm = setTimeout(() => { try { p.kill(); } catch {} res(false); }, 10000);
+    p.on("error", () => { clearTimeout(tm); res(false); });
+    p.on("close", c => { clearTimeout(tm); res(c === 0); });
+  });
+}
+let hwChecking = null;
+function detectHw() {
+  if (hwEncoder !== undefined) return Promise.resolve(hwEncoder);
+  return hwChecking ??= (async () => { for (const n of HW_CANDIDATES) if (await probeEncoder(n)) return (hwEncoder = n); return (hwEncoder = null); })();
+}
+function encArgs(name, kb, fps, hh, o) {
+  const rate = ["-b:v", kb + "k", "-maxrate", kb + "k", "-bufsize", kb * 2 + "k", "-r", String(fps), "-g", String(fps * 2)];
+  switch (name) {
+    case "h264_nvenc": return ["-c:v", "h264_nvenc", "-preset", "p4", "-tune", "ll", "-rc", "cbr", "-profile:v", "high", "-pix_fmt", "yuv420p", "-bf", "2", ...rate];
+    case "h264_qsv": return ["-c:v", "h264_qsv", "-preset", "veryfast", "-look_ahead", "0", "-profile:v", "high", "-pix_fmt", "nv12", ...rate];
+    case "h264_amf": return ["-c:v", "h264_amf", "-usage", "lowlatency", "-quality", "speed", "-rc", "cbr", "-profile:v", "high", "-pix_fmt", "nv12", ...rate];
+    case "h264_videotoolbox": return ["-c:v", "h264_videotoolbox", "-realtime", "1", "-profile:v", "high", "-pix_fmt", "yuv420p", ...rate];
+    case "libopenh264": return ["-c:v", "libopenh264", "-profile:v", "high", "-rc_mode", "bitrate", "-allow_skip_frames", "1", "-pix_fmt", "yuv420p", ...rate];
+    default: {
+      const preset = o.preset || (hh >= 2160 ? "ultrafast" : hh >= 1440 ? "superfast" : fps > 30 ? "faster" : "veryfast");
+      return ["-c:v", "libx264", "-preset", preset, "-tune", "zerolatency", "-profile:v", "high", "-pix_fmt", "yuv420p", "-keyint_min", String(fps * 2), "-sc_threshold", "0", ...rate];
+    }
+  }
+}
+/* ---------------- recording (through the helper, so it can save many formats) ----------------
+ * The app sends the program (video + sound) as it records; ffmpeg writes it straight to disk, in the chosen
+ * format, as one file until Stop, so even a 6-hour service never fills the memory. */
+const REC_PRESETS = {
+  "mp4-h264": { label: "MP4 · H.264 + AAC", ext: "mp4", v: "h264", a: "aac" },
+  "mp4-hevc": { label: "MP4 · H.265/HEVC + AAC (half the size)", ext: "mp4", v: "hevc", a: "aac" },
+  "mkv-h264": { label: "MKV · H.264 + AAC (safe if the power fails)", ext: "mkv", v: "h264", a: "aac" },
+  "mkv-hevc": { label: "MKV · H.265/HEVC + AAC (small, safe)", ext: "mkv", v: "hevc", a: "aac" },
+  "ts-h264": { label: "TS · H.264 + AAC (broadcast, safe if the power fails)", ext: "ts", v: "h264", a: "aac" },
+  "mov-h264": { label: "MOV · H.264 + AAC (Mac, Final Cut)", ext: "mov", v: "h264", a: "aac" },
+  "mov-prores": { label: "MOV · ProRes 422 + PCM (editing, very large)", ext: "mov", v: "prores", a: "pcm" },
+  "mxf-dnxhr": { label: "MXF · DNxHR HQ + PCM (Avid, Premiere, DaVinci; very large)", ext: "mxf", v: "dnxhr", a: "pcm" },
+  "avi-h264": { label: "AVI · H.264 + MP3 (older software)", ext: "avi", v: "h264", a: "mp3" },
+  "mp4-av1": { label: "MP4 · AV1 + AAC (smallest files, needs a strong computer)", ext: "mp4", v: "av1", a: "aac" },
+  "webm-vp9": { label: "WebM · VP9 + Opus (for the web)", ext: "webm", v: "vp9", a: "opus" },
+  "mp3": { label: "Sermon audio · MP3", ext: "mp3", v: null, a: "mp3" },
+  "m4a": { label: "Sermon audio · M4A (AAC)", ext: "m4a", v: null, a: "aac" },
+  "wav": { label: "Sermon audio · WAV (uncompressed)", ext: "wav", v: null, a: "pcm" },
+};
+let encList = null;
+function ffEncoders() {
+  if (encList) return encList;
+  try { encList = require("child_process").execFileSync(FFMPEG, ["-hide_banner", "-encoders"], { encoding: "utf8", windowsHide: true, timeout: 10000 }); } catch { encList = ""; }
+  return encList;
+}
+const hasEnc = n => new RegExp("\\s" + n + "\\s").test(ffEncoders());
+function hevcEncoder(sw) { if (sw) return hasEnc("libx265") ? "libx265" : null; const hw = { h264_nvenc: "hevc_nvenc", h264_qsv: "hevc_qsv", h264_amf: "hevc_amf", h264_videotoolbox: "hevc_videotoolbox" }[hwEncoder]; return hw && hasEnc(hw) ? hw : hasEnc("libx265") ? "libx265" : null; }
+function av1Encoder(sw) { if (sw) return hasEnc("libsvtav1") ? "libsvtav1" : hasEnc("libaom-av1") ? "libaom-av1" : null; const hw = { h264_nvenc: "av1_nvenc", h264_qsv: "av1_qsv", h264_amf: "av1_amf" }[hwEncoder]; return hw && hasEnc(hw) ? hw : hasEnc("libsvtav1") ? "libsvtav1" : hasEnc("libaom-av1") ? "libaom-av1" : null; }
+function recAvailable() {
+  const ok = {};
+  for (const [k, p] of Object.entries(REC_PRESETS)) {
+    ok[k] = !p.v || p.v === "h264" ? true : p.v === "hevc" ? !!hevcEncoder() : p.v === "av1" ? !!av1Encoder() : p.v === "prores" ? hasEnc("prores_ks") : p.v === "dnxhr" ? hasEnc("dnxhd") : p.v === "vp9" ? hasEnc("libvpx-vp9") : false;
+    if (p.a === "mp3" && !hasEnc("libmp3lame")) ok[k] = false;
+  }
+  return ok;
+}
+function defaultRecDir() { const base = path.join(os.homedir(), process.platform === "darwin" ? "Movies" : "Videos"); return path.join(fs.existsSync(base) ? base : os.homedir(), "TRMWO Recordings"); }
+function recArgs(o, out) {
+  const pr = REC_PRESETS[o.preset] || REC_PRESETS["mkv-h264"], fps = [24, 25, 30, 50, 60].includes(+o.fps) ? +o.fps : 30;
+  const kb = Math.max(1000, Math.min(80000, +o.videoKbps || 8000)), ak = Math.max(64, Math.min(320, Math.round((+o.audioBps || 192000) / 1000)));
+  const args = ["-hide_banner", "-loglevel", "info", "-stats_period", "2", "-fflags", "+genpts", "-thread_queue_size", "1024", "-i", "pipe:0"];
+  if (pr.v) {
+    args.push("-map", "0:v:0", "-map", "0:a:0?");
+    const rate = ["-b:v", kb + "k", "-maxrate", Math.round(kb * 1.3) + "k", "-bufsize", kb * 2 + "k", "-r", String(fps), "-g", String(fps * 2)];
+    if (pr.v === "h264") args.push(...(o.inputH264 ? ["-c:v", "copy", ...(pr.ext === "avi" || pr.ext === "ts" ? ["-bsf:v", "h264_mp4toannexb"] : [])] : encArgs(o.encoder === "software" ? "libx264" : (hwEncoder || "libx264"), kb, fps, +o.height || 1080, { preset: "veryfast" })));
+    else if (pr.v === "hevc") { const e = hevcEncoder(o.encoder === "software") || hevcEncoder(); args.push("-c:v", e, ...(e === "libx265" ? ["-preset", "fast", "-x265-params", "log-level=error"] : []), ...rate, "-pix_fmt", e === "hevc_qsv" || e === "hevc_amf" ? "nv12" : "yuv420p", ...(pr.ext === "mp4" || pr.ext === "mov" ? ["-tag:v", "hvc1"] : [])); }
+    else if (pr.v === "av1") { const e = av1Encoder(o.encoder === "software") || av1Encoder(); args.push("-c:v", e, ...(e === "libsvtav1" ? ["-preset", "10"] : e === "libaom-av1" ? ["-cpu-used", "8", "-row-mt", "1"] : []), ...rate, "-pix_fmt", "yuv420p"); }
+    else if (pr.v === "prores") args.push("-c:v", "prores_ks", "-profile:v", "2", "-vendor", "apl0", "-pix_fmt", "yuv422p10le", "-r", String(fps));
+    else if (pr.v === "dnxhr") args.push("-c:v", "dnxhd", "-profile:v", "dnxhr_hq", "-pix_fmt", "yuv422p", "-r", String(fps));
+    else if (pr.v === "vp9") args.push("-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "8", "-row-mt", "1", ...rate);
+  } else args.push("-map", "0:a:0", "-vn");
+  if (pr.a === "aac") args.push("-c:a", "aac", "-b:a", ak + "k", "-ar", "48000");
+  else if (pr.a === "mp3") args.push("-c:a", "libmp3lame", "-b:a", Math.min(320, ak) + "k", "-ar", "48000");
+  else if (pr.a === "opus") args.push("-c:a", "libopus", "-b:a", ak + "k");
+  else if (pr.a === "pcm") args.push("-c:a", pr.ext === "mxf" ? "pcm_s16le" : "pcm_s16le", "-ar", "48000");
+  if (pr.ext === "mp4" || pr.ext === "mov" || pr.ext === "m4a") args.push("-movflags", "+frag_keyframe+empty_moov+default_base_moof");   // still playable if the recording is cut off
+  args.push("-y", out);
+  return { args, pr };
+}
+// minimise or maximise (toggle) the app's own window
+function winAction(act, pid) {
+  return new Promise(resolve => {
+    const run = (cmd, args) => require("child_process").execFile(cmd, args, { timeout: 8000, windowsHide: true }, err => resolve(!err));
+    if (process.platform === "win32") {
+      const n = act === "min" ? "6" : "max";
+      const ps = `Add-Type @'
+using System;using System.Runtime.InteropServices;
+public class TrmwoW{[DllImport("user32.dll")]public static extern bool ShowWindowAsync(IntPtr h,int n);[DllImport("user32.dll")]public static extern bool IsZoomed(IntPtr h);}
+'@
+$h=[IntPtr]::Zero;$p=Get-Process -Id ${+pid} -ErrorAction SilentlyContinue;if($p){$h=$p.MainWindowHandle}
+if($h -eq [IntPtr]::Zero){$q=Get-Process msedge,chrome -ErrorAction SilentlyContinue|Where-Object{$_.MainWindowTitle -eq 'TRMWO Service App'}|Select-Object -First 1;if($q){$h=$q.MainWindowHandle}}
+if($h -ne [IntPtr]::Zero){if('${n}' -eq 'max'){if([TrmwoW]::IsZoomed($h)){[void][TrmwoW]::ShowWindowAsync($h,9)}else{[void][TrmwoW]::ShowWindowAsync($h,3)}}else{[void][TrmwoW]::ShowWindowAsync($h,6)}}else{exit 1}`;
+      return run("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", ps]);
+    }
+    if (process.platform === "darwin") {
+      const w = `window 1 of (first process whose unix id is ${+pid})`;
+      const sc = act === "min" ? `tell application "System Events" to set value of attribute "AXMinimized" of ${w} to true`
+        : `tell application "System Events" to set value of attribute "AXFullScreen" of ${w} to (not (value of attribute "AXFullScreen" of ${w}))`;
+      return run("/usr/bin/osascript", ["-e", sc]);
+    }
+    resolve(false);
+  });
+}
+// bytes received and sent by this computer on all its network connections (for the speed meter)
+function netTotals() {
+  return new Promise(resolve => {
+    const done = (rx, tx) => resolve(rx || tx ? { rx, tx } : { rx: null, tx: null });
+    try {
+      if (process.platform === "linux") {
+        let rx = 0, tx = 0;
+        for (const l of fs.readFileSync("/proc/net/dev", "utf8").split("\n").slice(2)) { const m = l.trim().split(/[:\s]+/); if (m.length > 10 && m[0] !== "lo") { rx += +m[1] || 0; tx += +m[9] || 0; } }
+        return done(rx, tx);
+      }
+      const cmd = process.platform === "win32" ? ["netstat", ["-e"]] : ["netstat", ["-ib"]];
+      require("child_process").execFile(cmd[0], cmd[1], { timeout: 4000, windowsHide: true }, (err, out) => {
+        if (err || !out) return done(0, 0);
+        if (process.platform === "win32") { const l = out.split(/\r?\n/).find(x => /^\S.*?\s(\d{4,})\s+(\d{4,})\s*$/.test(x)); const m = l && l.match(/(\d+)\s+(\d+)\s*$/);
+          if (m) return done(+m[1], +m[2]);
+          // netstat gave nothing readable (another language, or blocked): ask the network adapters directly
+          return require("child_process").execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "$a=Get-NetAdapterStatistics -ErrorAction SilentlyContinue;\"$((($a|Measure-Object ReceivedBytes -Sum).Sum)) $((($a|Measure-Object SentBytes -Sum).Sum))\""], { timeout: 6000, windowsHide: true }, (e2, o2) => { const q = !e2 && /(\d+)\s+(\d+)/.exec(o2 || ""); done(q ? +q[1] : 0, q ? +q[2] : 0); }); }
+        const seen = new Set(); let rx = 0, tx = 0; const lines = out.split("\n"), head = (lines[0] || "").trim().split(/\s+/), iI = head.indexOf("Ibytes"), oI = head.indexOf("Obytes");
+        for (const l of lines.slice(1)) { const c = l.trim().split(/\s+/); if (!c[0] || c[0].startsWith("lo") || seen.has(c[0]) || !/<Link/.test(l)) continue; seen.add(c[0]); const off = c.length - head.length; rx += +c[iI + off] || 0; tx += +c[oI + off] || 0; }
+        done(rx, tx);
+      });
+    } catch { done(0, 0); }
+  });
+}
+const activeRecs = new Set();
+function startRecording(ws, o) {
+  const pr = REC_PRESETS[o.preset]; if (!pr) { ws.json({ type: "rec-error", message: "Unknown recording format." }); return null; }
+  const dir = o.folder && String(o.folder).trim() ? String(o.folder).trim() : defaultRecDir();
+  try { fs.mkdirSync(dir, { recursive: true }); fs.accessSync(dir, fs.constants.W_OK); } catch (e) { ws.json({ type: "rec-error", message: "Can't save in “" + dir + "”: " + e.message }); return null; }
+  const name = String(o.name || "TRMWO Service").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 80) || "TRMWO Service";
+  let out = path.join(dir, name + "." + pr.ext);
+  for (let i = 2; fs.existsSync(out) && i < 1000; i++) out = path.join(dir, `${name} (${i}).${pr.ext}`);   // never overwrite an earlier recording
+  const { args } = recArgs(o, out);
+  let ff; try { ff = spawn(FFMPEG, args, { stdio: ["pipe", "ignore", "pipe"], ...NOWIN }); } catch (e) { ws.json({ type: "rec-error", message: "Couldn't start the recorder: " + e.message }); return null; }
+  const r = { ws, ff, out, dir, tail: [], start: Date.now(), ended: false, bytes: 0 }; trackProc(ff, "Recorder");
+  activeRecs.add(r);
+  ff.stdin.on("error", () => {}); ff.on("error", () => {});
+  ff.stderr.setEncoding("utf8");
+  ff.stderr.on("data", c => { for (const l of c.split(/\r|\n/)) { if (!l.trim()) continue; const m = l.match(/size=\s*(\d+)\s*[kK]i?B.*?time=\s*([\d:.]+)/); if (m) { r.bytes = +m[1] * 1024; if (!ws.closed) ws.json({ type: "rec-stats", bytes: r.bytes, time: m[2] }); continue; } r.tail.push(l); if (r.tail.length > 20) r.tail.shift(); } });
+  ff.on("close", code => { r.ended = true; activeRecs.delete(r); const ok = code === 0 || r.stopping; if (!ws.closed) ws.json({ type: "rec-ended", ok, path: r.out, message: ok ? "" : r.tail.filter(l => /error|invalid|failed/i.test(l)).slice(-2).join(" · ") }); log(`Recording ${ok ? "saved" : "stopped with a problem"}: ${r.out}`); });
+  log(`Recording to ${out} (${pr.label})`);
+  ws.json({ type: "rec-ready", path: out });
+  return r;
+}
+function recData(r, data) { if (r && !r.ended && !r.stopping) r.ff.stdin.write(data); }
+function stopRecording(r) { if (!r || r.ended || r.stopping) return; r.stopping = true; try { r.ff.stdin.end(); } catch {} setTimeout(() => { if (!r.ended) try { r.ff.kill("SIGKILL"); } catch {} }, 20000); }
+/* ---------------- sermon clips ----------------
+ * A clip is cut from the recording file that is already being written (no extra encoding while live).
+ * Clips are made one at a time at the lowest priority, and wait while the computer is busy, so the stream and the
+ * recording are never slowed. Vertical clips (9:16) can have the captions and the verse burned in. */
+const CLIPS = { jobs: [], busy: false, seq: 0 };
+function clipsDir(src) { return path.join(path.dirname(src), "Clips"); }
+function assTime(s) { s = Math.max(0, s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, c = Math.round((s % 60) * 100); return `${h}:${String(m).padStart(2, "0")}:${String(Math.floor(c / 100)).padStart(2, "0")}.${String(c % 100).padStart(2, "0")}`; }
+function assWrap(t, n) { const w = String(t).replace(/[{}\\\r\n]+/g, " ").trim().split(/\s+/), out = []; let l = ""; for (const x of w) { if ((l + " " + x).trim().length > n && l) { out.push(l); l = x; } else l = (l + " " + x).trim(); } if (l) out.push(l); return out.join("\\N"); }
+function clipAss(job) {
+  const W = job.vertical ? 1080 : 1920, H = job.vertical ? 1920 : 1080, fs_ = job.vertical ? 74 : 56, wrap = job.vertical ? 22 : 42;
+  let s = `[Script Info]\nScriptType: v4.00+\nPlayResX: ${W}\nPlayResY: ${H}\nWrapStyle: 2\n\n[V4+ Styles]\nFormat: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding\n`;
+  s += `Style: Cap,Arial,${fs_},&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,6,2,2,60,60,${job.vertical ? 330 : 90},1\n`;
+  s += `Style: Top,Arial,${Math.round(fs_ * .5)},&H0030B0F2,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,2,0,1,3,1,8,40,40,${job.vertical ? 140 : 50},1\n`;
+  s += `Style: Ref,Arial,${Math.round(fs_ * .62)},&H0030B0F2,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,4,1,2,40,40,${job.vertical ? 170 : 40},1\n\n[Events]\nFormat: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text\n`;
+  const end = assTime(job.dur);
+  if (job.title) s += `Dialogue: 0,${assTime(0)},${end},Top,,0,0,0,,${assWrap(job.title, 40)}\n`;
+  if (job.ref) s += `Dialogue: 0,${assTime(0)},${end},Ref,,0,0,0,,${assWrap(job.ref, 40)}\n`;
+  if (job.captions) for (const c of job.caps) { const a = c.s - job.start, b = Math.min(job.dur, c.e - job.start); if (b <= 0 || a >= job.dur || !String(c.t || "").trim()) continue; s += `Dialogue: 0,${assTime(a)},${assTime(Math.max(a + .6, b))},Cap,,0,0,0,,${assWrap(c.t, wrap)}\n`; }
+  return s;
+}
+// the speaker's position (0 to 1 across the picture) noted while recording becomes a smooth crop for vertical clips
+function clipTrackExpr(track, start, dur) {
+  let pts = (track || []).map(q => [q[0] - start, Math.min(1, Math.max(0, q[1]))]).filter(q => q[0] >= -3 && q[0] <= dur + 3).sort((a, b) => a[0] - b[0]);
+  if (pts.length < 3) return null;
+  const sm = pts.map((p, i) => { let a = 0, n = 0; for (let k = Math.max(0, i - 2); k <= Math.min(pts.length - 1, i + 2); k++) { a += pts[k][1]; n++; } return [p[0], a / n]; });
+  const key = [[0, sm[0][1]]];
+  for (const p of sm) { const l = key[key.length - 1]; if (p[0] <= 0) { key[0][1] = p[1]; continue; } if (Math.abs(p[1] - l[1]) > .035 || p[0] - l[0] >= 6) { if (p[0] - l[0] > 1.2) key.push([p[0], p[1]]); } }
+  const L = key[key.length - 1]; if (L[0] < dur) key.push([dur + 1, L[1]]);
+  const f = (v, n) => v.toFixed(n);
+  let ex = f(key[key.length - 1][1], 4);
+  for (let i = key.length - 2; i >= 0; i--) { const [t0, x0] = key[i], [t1, x1] = key[i + 1]; ex = `if(lt(t,${f(t1, 2)}),(${f(x0, 4)}+(${f(x1 - x0, 5)})*(t-${f(t0, 2)})/${f(Math.max(.05, t1 - t0), 2)}),${ex})`; }
+  return ex;
+}
+function clipRun(job) {
+  return new Promise(async res => {
+    const note = (st, extra) => Object.assign(job, { state: st }, extra || {});
+    const lim = os.cpus().length;
+    while (!job.cancel) {   // wait while the computer is busy, longest while a stream or recording is running
+      const live = activeRecs.size > 0, c = cpuTotal() || 0;
+      if (c < (live ? 65 : 92)) break;
+      note("waiting", { why: live ? "the stream is busy" : "the computer is busy" }); await new Promise(r => setTimeout(r, 4000));
+    }
+    if (job.cancel) { note("cancelled"); return res(); }
+    const dir = clipsDir(job.src); try { fs.mkdirSync(dir, { recursive: true }); } catch (e) { note("failed", { err: "Can't make the Clips folder: " + e.message }); return res(); }
+    let out = path.join(dir, job.name + ".mp4"); for (let i = 2; fs.existsSync(out) && i < 500; i++) out = path.join(dir, `${job.name} (${i}).mp4`);
+    const wantAss = job.captions || job.title || job.ref, assOk = hasFilter(FFMPEG, "subtitles") || hasFilter(FFMPEG, "ass");
+    let ass = null; if (wantAss && assOk) { ass = path.join(dir, ".clip-" + job.id + ".ass"); try { fs.writeFileSync(ass, clipAss(job), "utf8"); } catch { ass = null; } }
+    else if (wantAss) job.note = "This ffmpeg can't burn captions in, so the clip has none.";
+    const vf = [];
+    const trackEx = job.vertical ? clipTrackExpr(job.track, job.start, job.dur) : null;
+    if (trackEx) job.note = (job.note ? job.note + " · " : "") + "following the speaker";
+    if (job.vertical) vf.push(trackEx ? `crop=w='min(iw,ih*9/16)':h=ih:x='clip((${trackEx})*iw-ow/2,0,iw-ow)':y=0` : "crop='min(iw,ih*9/16)':ih", "scale=1080:1920:flags=bilinear,setsar=1"); else vf.push("scale=1920:1080:force_original_aspect_ratio=decrease:flags=bilinear,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1");
+    if (ass) vf.push("subtitles=" + path.basename(ass));
+    const hwOk = job.enc === "hardware" && hwEncoder, v = hwOk ? encArgs(hwEncoder, 6000, 30, 1920, {}) : ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-threads", String(Math.max(1, Math.min(2, lim >> 2)))];
+    const args = ["-hide_banner", "-loglevel", "error", "-progress", "pipe:1", "-nostats", "-ss", String(Math.max(0, job.start)), "-t", String(job.dur), "-i", job.src, "-vf", vf.join(","), ...v, "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-movflags", "+faststart", "-y", out];
+    let ff; try { ff = spawn(FFMPEG, args, { stdio: ["ignore", "pipe", "pipe"], cwd: dir, ...NOWIN }); } catch (e) { note("failed", { err: e.message }); return res(); }
+    try { os.setPriority(ff.pid, os.constants.priority.PRIORITY_LOW); } catch {}   // lowest priority: everything else goes first
+    job.ff = ff; note("cutting", { pct: 0, out });
+    let err = ""; ff.stderr.on("data", c => { err += c; if (err.length > 4000) err = err.slice(-2000); });
+    ff.stdout.on("data", c => { const m = String(c).match(/out_time_(?:us|ms)=(\d+)/g); if (m) { const us = +m[m.length - 1].split("=")[1]; job.pct = Math.max(0, Math.min(99, Math.round(100 * us / 1e6 / job.dur))); } });
+    ff.on("error", e => { note("failed", { err: e.message }); });
+    ff.on("close", code => { try { ass && fs.unlinkSync(ass); } catch {} job.ff = null;
+      if (job.cancel) { try { fs.unlinkSync(out); } catch {} note("cancelled"); }
+      else if (code === 0 && fs.existsSync(out)) note("ready", { pct: 100, out, size: fs.statSync(out).size });
+      else note("failed", { err: err.split(/\n/).filter(Boolean).slice(-2).join(" ") || "ffmpeg stopped (code " + code + ")" });
+      res(); });
+  });
+}
+async function clipPump() {
+  if (CLIPS.busy) return; CLIPS.busy = true;
+  try { for (let j; (j = CLIPS.jobs.find(x => x.state === "queued" || x.state === "waiting")); ) await clipRun(j); } finally { CLIPS.busy = false; }
+}
+function clipAdd(o) {
+  const src = String(o.src || ""); if (!src || !fs.existsSync(src)) return { error: "The recording file wasn't found. Clips are cut from the recording made with the built-in recorder." };
+  const dur = Math.max(5, Math.min(300, +o.dur || 45)), start = Math.max(0, +o.start || 0);
+  const name = String(o.name || "Clip").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 60) || "Clip";
+  const caps = (Array.isArray(o.caps) ? o.caps : []).slice(0, 2000).map(c => ({ s: +c.s || 0, e: +c.e || 0, t: String(c.t || "").slice(0, 300) }));
+  const track = (Array.isArray(o.track) ? o.track : []).slice(0, 4000).map(q => [+q[0], +q[1]]).filter(q => isFinite(q[0]) && isFinite(q[1]));
+  const job = { track, id: ++CLIPS.seq, src, start, dur, name, state: "queued", pct: 0, vertical: o.vertical !== false, captions: o.captions !== false, title: String(o.title || "").slice(0, 80), ref: String(o.ref || "").slice(0, 80), enc: o.enc === "hardware" ? "hardware" : "software", caps, at: Date.now() };
+  CLIPS.jobs.push(job); if (CLIPS.jobs.length > 60) CLIPS.jobs = CLIPS.jobs.filter(j => j.state === "queued" || j.state === "waiting" || j.state === "cutting" || j === job).slice(-60);
+  clipPump(); return { id: job.id };
+}
+const clipView = () => CLIPS.jobs.map(j => ({ id: j.id, name: j.name, state: j.state, pct: j.pct, why: j.why || "", err: j.err || "", note: j.note || "", out: j.out || "", dur: j.dur, vertical: j.vertical, size: j.size || 0 }));
+
+/* ---------- smart clips: analyse a video file or a downloaded link ---------- */
+const ANA = { jobs: new Map(), seq: 0 };
+function anaBin(name) { return path.join(DATA_DIR, "bin", name + (process.platform === "win32" ? ".exe" : "")); }
+function anaDuration(file) {
+  return new Promise(res => { let err = ""; let ff; try { ff = spawn(FFMPEG, ["-hide_banner", "-i", file], { stdio: ["ignore", "ignore", "pipe"], ...NOWIN }); } catch { return res(0); }
+    ff.stderr.on("data", c => err += c); ff.on("error", () => res(0));
+    ff.on("close", () => { const m = err.match(/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/); res(m ? +m[1] * 3600 + +m[2] * 60 + +m[3] : 0); }); });
+}
+function anaLevels(job) {   // loudness for every second of the file (decoded quietly at the lowest priority)
+  return new Promise(res => {
+    let ff; try { ff = spawn(FFMPEG, ["-hide_banner", "-loglevel", "error", "-i", job.path, "-vn", "-ac", "1", "-ar", "8000", "-f", "s16le", "pipe:1"], { stdio: ["ignore", "pipe", "ignore"], ...NOWIN }); } catch { return res(false); }
+    try { os.setPriority(ff.pid, os.constants.priority.PRIORITY_LOW); } catch {}
+    job.ff = ff; const lv = []; let acc = 0, n = 0, left = Buffer.alloc(0);
+    ff.stdout.on("data", c => { let b = left.length ? Buffer.concat([left, c]) : c; const cnt = b.length >> 1;
+      for (let i = 0; i < cnt; i++) { const v = b.readInt16LE(i * 2) / 32768; acc += v * v; if (++n >= 8000) { const r = Math.sqrt(acc / n); lv.push(r > 1e-5 ? Math.round(20 * Math.log10(r) * 10) / 10 : -90); acc = 0; n = 0; } }
+      left = b.subarray(cnt * 2); if (job.dur) job.pct = Math.min(99, Math.round(100 * lv.length / job.dur)); });
+    ff.on("error", () => res(false)); ff.on("close", code => { job.ff = null; if (n > 2000) lv.push(Math.round(20 * Math.log10(Math.sqrt(acc / n) + 1e-9) * 10) / 10); job.levels = lv; res(code === 0 || lv.length > 0); });
+  });
+}
+async function anaDownload(job, url) {
+  let bin = anaBin("yt-dlp");
+  if (!fs.existsSync(bin)) {
+    job.stage = "Getting the download tool (once)…";
+    const name = process.platform === "win32" ? "yt-dlp.exe" : process.platform === "darwin" ? "yt-dlp_macos" : "yt-dlp_linux";
+    const ok = await new Promise(res => { const get = (u, hops) => { https.get(u, { headers: { "user-agent": "TRMWO Service App" }, timeout: 20000 }, r => {
+      if ([301, 302, 303, 307, 308].includes(r.statusCode) && r.headers.location && hops < 6) { r.resume(); return get(r.headers.location, hops + 1); }
+      if (r.statusCode !== 200) { r.resume(); return res(false); }
+      try { fs.mkdirSync(path.dirname(bin), { recursive: true }); } catch {}
+      const tmp = bin + ".part", w = fs.createWriteStream(tmp); r.pipe(w); w.on("finish", () => { try { fs.renameSync(tmp, bin); fs.chmodSync(bin, 0o755); res(true); } catch { res(false); } }); w.on("error", () => res(false));
+    }).on("error", () => res(false)).on("timeout", function () { this.destroy(); res(false); }); }; get("https://github.com/yt-dlp/yt-dlp/releases/latest/download/" + name, 0); });
+    if (!ok) throw new Error("Couldn't get the download tool (needs internet). You can also download the video yourself and choose the file.");
+  }
+  const dir = path.join(DATA_DIR, "downloads"); fs.mkdirSync(dir, { recursive: true });
+  job.stage = "Downloading the video…";
+  return new Promise((res, rej) => {
+    const args = ["--no-playlist", "--no-warnings", "--newline", "-f", "bv*[height<=720]+ba/b[height<=720]/b", "--merge-output-format", "mp4", ...(path.dirname(FFMPEG) === "." ? [] : ["--ffmpeg-location", FFMPEG]), "-o", path.join(dir, "%(title).80B [%(id)s].%(ext)s"), "--print", "after_move:filepath", "--", url];
+    let ff; try { ff = spawn(bin, args, { stdio: ["ignore", "pipe", "pipe"], ...NOWIN }); } catch (e) { return rej(e); }
+    job.ff = ff; let out = "", err = "";
+    ff.stdout.on("data", c => { const t = String(c); for (const l of t.split(/\r?\n/)) { const m = l.match(/\[download\]\s+([\d.]+)%/); if (m) job.pct = Math.min(99, Math.round(+m[1])); else if (l.trim() && !l.startsWith("[")) out = l.trim(); } });
+    ff.stderr.on("data", c => { err += c; if (err.length > 3000) err = err.slice(-1500); });
+    ff.on("error", rej);
+    ff.on("close", code => { job.ff = null; if (job.cancel) return rej(new Error("Cancelled")); if (code === 0 && out && fs.existsSync(out)) return res(out);
+      rej(new Error((err.split(/\n/).filter(Boolean).pop() || "The download failed.").replace(/^ERROR:\s*/, "").slice(0, 200))); });
+  });
+}
+async function anaRun(job, url) {
+  try {
+    if (url) { job.path = await anaDownload(job, url); job.pct = 0; }
+    job.stage = "Listening to the sound…"; job.state = "working"; job.dur = await anaDuration(job.path);
+    if (!job.dur) throw new Error("This file couldn't be read as a video.");
+    if (!await anaLevels(job)) throw new Error("This file has no sound track to analyse.");
+    job.dur = Math.max(job.dur, job.levels.length); job.state = "ready"; job.pct = 100; job.stage = "Ready";
+  } catch (e) { job.state = job.cancel ? "cancelled" : "failed"; job.err = String(e.message || e); }
+}
+function anaFrames(src, s, e) {   // stills for the face finder: one every 1.5 s of the chosen stretch, small
+  return new Promise(res => {
+    const id = "f" + (++ANA.seq) + "-" + Date.now().toString(36), dir = path.join(DATA_DIR, "frames", id); try { fs.mkdirSync(dir, { recursive: true }); } catch { return res(null); }
+    let ff; try { ff = spawn(FFMPEG, ["-hide_banner", "-loglevel", "error", "-ss", String(Math.max(0, s)), "-t", String(Math.max(2, e - s)), "-i", src, "-an", "-vf", "fps=1/1.5,scale=384:216:force_original_aspect_ratio=decrease,pad=384:216:(ow-iw)/2:(oh-ih)/2", "-q:v", "6", path.join(dir, "f%04d.jpg")], { stdio: "ignore", ...NOWIN }); } catch { return res(null); }
+    try { os.setPriority(ff.pid, os.constants.priority.PRIORITY_LOW); } catch {}
+    ff.on("error", () => res(null)); ff.on("close", () => { let n = 0; try { n = fs.readdirSync(dir).filter(f => /\.jpg$/.test(f)).length; } catch {} res({ id, n, dir }); });
+  });
+}
+const ANA_FR = new Map();
+function pickVideoFile() {
+  return new Promise(res => { const { execFile } = require("child_process");
+    if (process.platform === "win32") execFile("powershell.exe", ["-NoProfile", "-STA", "-Command", "Add-Type -AssemblyName System.Windows.Forms; $f=New-Object System.Windows.Forms.OpenFileDialog; $f.Filter='Video files|*.mp4;*.mov;*.mkv;*.webm;*.avi;*.m4v;*.ts|All files|*.*'; if($f.ShowDialog() -eq 'OK'){ $f.FileName }"], { timeout: 600000, ...NOWIN }, (e, out) => res(e ? null : String(out).trim() || null));
+    else if (process.platform === "darwin") execFile("/usr/bin/osascript", ["-e", 'POSIX path of (choose file with prompt "Choose a video to analyse")'], { timeout: 600000 }, (e, out) => res(e ? null : String(out).trim() || null));
+    else execFile("zenity", ["--file-selection"], { timeout: 600000 }, (e, out) => res(e ? null : String(out).trim() || null)); });
+}
+function anaRoute(p, req, res) {
+  const o = req.headers.origin || "", okOrigin = !o || o === "null" || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(o);
+  const cors = okOrigin && o ? { "access-control-allow-origin": o, "access-control-allow-headers": "content-type, x-trmwo", "access-control-allow-methods": "POST, GET, OPTIONS" } : {};
+  const send = (code, j) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", ...cors }); res.end(JSON.stringify(j)); };
+  if (req.method === "OPTIONS") { res.writeHead(okOrigin ? 204 : 403, cors); return res.end(); }
+  if (!okOrigin || req.headers["x-trmwo"] !== "analyse") return send(403, { error: "no" });
+  if (!ACTIVATED) return send(403, { error: "This computer isn't approved yet." });
+  const q = new URL(req.url, "http://x").searchParams;
+  if (p === "/ana-state") { const j = ANA.jobs.get(q.get("id")); if (!j) return send(404, { error: "Not found" }); return send(200, { state: j.state, pct: j.pct || 0, stage: j.stage || "", err: j.err || "", dur: j.dur || 0, path: j.path || "", name: j.path ? path.basename(j.path) : "", levels: j.state === "ready" && q.get("levels") === "1" ? j.levels : undefined }); }
+  if (p === "/ana-frame") { const f = ANA_FR.get(q.get("id")); const i = Math.max(1, +q.get("i") || 1); if (!f) { res.writeHead(404, cors); return res.end(); }
+    const file = path.join(f.dir, "f" + String(i).padStart(4, "0") + ".jpg"); fs.readFile(file, (e, b) => { if (e) { res.writeHead(404, cors); return res.end(); } res.writeHead(200, { "content-type": "image/jpeg", "cache-control": "no-store", ...cors }); res.end(b); }); return; }
+  if (req.method !== "POST") return send(403, { error: "no" });
+  let body = ""; req.on("data", c => { body += c; if (body.length > 1e5) req.destroy(); });
+  req.on("end", async () => { let j = {}; try { j = JSON.parse(body || "{}"); } catch {}
+    if (p === "/ana-pick") return send(200, { path: await pickVideoFile() });
+    if (p === "/ana-file") { const f = String(j.path || "").trim().replace(/^["']|["']$/g, ""); if (!f || !fs.existsSync(f) || !fs.statSync(f).isFile()) return send(200, { error: "That file wasn't found." });
+      const job = { id: "a" + (++ANA.seq), state: "working", pct: 0, stage: "Starting…", path: f }; ANA.jobs.set(job.id, job); anaRun(job, null); return send(200, { id: job.id }); }
+    if (p === "/ana-url") { const u = String(j.url || "").trim(); if (!/^https?:\/\/[^\s]+$/i.test(u)) return send(200, { error: "Paste a full link that starts with http." });
+      const job = { id: "a" + (++ANA.seq), state: "working", pct: 0, stage: "Starting…", path: "" }; ANA.jobs.set(job.id, job); anaRun(job, u); return send(200, { id: job.id }); }
+    if (p === "/ana-cancel") { const job = ANA.jobs.get(String(j.id)); if (job) { job.cancel = true; if (job.ff) try { job.ff.kill(); } catch {} } return send(200, { ok: true }); }
+    if (p === "/ana-frames") { const src = String(j.src || ""); if (!src || !fs.existsSync(src)) return send(200, { error: "no file" });
+      const r = await anaFrames(src, +j.s || 0, +j.e || 0); if (!r) return send(200, { error: "frames failed" }); ANA_FR.set(r.id, r); if (ANA_FR.size > 24) { const k = ANA_FR.keys().next().value; const old = ANA_FR.get(k); try { fs.rmSync(old.dir, { recursive: true, force: true }); } catch {} ANA_FR.delete(k); }
+      return send(200, { id: r.id, n: r.n }); }
+    send(404, { error: "Not found" }); });
+}
+
+// a folder picker from the system, for "Save recordings in"
+function pickFolder() {
+  return new Promise(res => {
+    const { execFile } = require("child_process");
+    if (process.platform === "win32") execFile("powershell.exe", ["-NoProfile", "-STA", "-Command", "Add-Type -AssemblyName System.Windows.Forms; $f=New-Object System.Windows.Forms.FolderBrowserDialog; $f.Description='Where should TRMWO save recordings?'; $f.ShowNewFolderButton=$true; $w=New-Object System.Windows.Forms.Form; $w.TopMost=$true; if($f.ShowDialog($w) -eq 'OK'){ [Console]::Out.Write($f.SelectedPath) }"], { windowsHide: true, timeout: 600000 }, (e, out) => res(e ? null : String(out).trim() || null));
+    else if (process.platform === "darwin") execFile("/usr/bin/osascript", ["-e", 'POSIX path of (choose folder with prompt "Where should TRMWO save recordings?")'], { timeout: 600000 }, (e, out) => res(e ? null : String(out).trim().replace(/\/$/, "") || null));
+    else execFile("zenity", ["--file-selection", "--directory"], { timeout: 600000 }, (e, out) => res(e ? null : String(out).trim() || null));
+  });
+}
+
+/* ---------------- phone remote ----------------
+ * The main server only listens on this computer (127.0.0.1). When the operator turns on "Phone remote",
+ * a second, separate server listens on the church Wi-Fi. It serves ONLY the remote page and a control
+ * link that needs the pairing code; the app, the stream and everything else stay private to this computer.
+ * Wrong codes are counted per phone and lock that phone out for a while. "New code" disconnects all phones. */
+const REMOTE_FILE = path.join(DATA_DIR, "remote.json");
+const CODE_ABC = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+function newCode() { const b = crypto.randomBytes(8); let s = ""; for (let i = 0; i < 8; i++) s += CODE_ABC[b[i] % CODE_ABC.length]; return s.slice(0, 4) + "-" + s.slice(4); }
+let remoteCode = null;
+function loadCode() {
+  if (remoteCode) return remoteCode;
+  try { const j = JSON.parse(fs.readFileSync(REMOTE_FILE, "utf8")); if (/^[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(j.code)) remoteCode = j.code; } catch {}
+  if (!remoteCode) saveCode(newCode());
+  return remoteCode;
+}
+function saveCode(c) { remoteCode = c; try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(REMOTE_FILE, JSON.stringify({ code: c })); } catch {} }
+const sameCode = (a, b) => { const x = Buffer.from(String(a || "").toUpperCase()), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+function lanIps() {
+  const out = [];
+  for (const [name, list] of Object.entries(os.networkInterfaces())) for (const a of list || []) {
+    if (a.family !== "IPv4" && a.family !== 4) continue; if (a.internal || a.address.startsWith("169.254.")) continue;
+    const priv = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a.address);
+    out.push({ ip: a.address, name, priv });
+  }
+  return out.sort((a, b) => b.priv - a.priv).map(a => a.ip);
+}
+let hostWs = null, lan = null, lanPort = 0;
+let remoteOn = false, extOn = false;   // phone remote / optional external control (GoStream Duet via Companion); both off until switched on in the app
+const EXT_ACTIONS = new Set(["cut", "auto", "preview", "take", "rec", "fadeAll", "mic", "ov", "nmNext", "nmPrev", "verseNext", "versePrev", "verseClear", "ptNext", "ptPrev", "snd", "gfx", "follow", "clip"]);
+const remotes = new Set();
+const fails = new Map();             // ip -> { n, until }
+function remoteInfo(extra) {
+  return { type: "remote-info", on: !!lan && remoteOn, ext: !!lan && extOn, port: lanPort, ips: lan ? lanIps() : [], code: loadCode(), count: remotes.size, ...extra };
+}
+function tellHost(o) { if (hostWs && !hostWs.closed) hostWs.json(o); }
+const REMOTE_FILES = { "/": "remote.html", "/remote.html": "remote.html", "/remote.webmanifest": "remote.webmanifest",
+  "/icon-192.png": "icon-192.png", "/icon-512.png": "icon-512.png", "/apple-touch-icon.png": "apple-touch-icon.png" };
+// optional external control: GET/POST http://<this computer>:<port>/ext/<action>[/<number>]?key=<pairing code>
+// (used by Bitfocus Companion, so a GoStream Duet's buttons can drive TRMWO). Off unless switched on in the app.
+function extHandler(req, res, u) {
+  const send = (code, o) => { res.writeHead(code, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }); res.end(JSON.stringify(o)); };
+  if (!extOn) return send(403, { ok: false, error: "Duet / external control is switched off in TRMWO." });
+  const ip = (req.socket.remoteAddress || "").replace(/^::ffff:/, "");
+  let f = fails.get(ip);
+  if (f && f.until && f.until <= Date.now()) { fails.delete(ip); f = null; }
+  if (f && f.until > Date.now()) return send(429, { ok: false, error: "Too many wrong codes; wait a few minutes." });
+  const key = u.searchParams.get("key") || req.headers["x-trmwo-key"];
+  if (!sameCode(key, loadCode())) {
+    const now = Date.now(), rec = f && now - f.t < 600000 ? f : { n: 0, t: now, until: 0 };
+    const n = ++rec.n; rec.t = now; if (n >= 8) rec.until = now + 300000; fails.set(ip, rec);
+    log(`External control: wrong code from ${ip} (${n})`);
+    return send(401, { ok: false, error: "Wrong pairing code." });
+  }
+  fails.delete(ip);
+  const parts = u.pathname.split("/").filter(Boolean).slice(1).map(decodeURIComponent);
+  const action = parts[0] || "", arg = parts[1] !== undefined ? parts[1] : u.searchParams.get("arg");
+  if (!EXT_ACTIONS.has(action)) return send(400, { ok: false, error: "Unknown action '" + action.slice(0, 20) + "'." });
+  if (!(hostWs && !hostWs.closed)) return send(503, { ok: false, error: "The TRMWO window isn't open." });
+  hostWs.json({ type: "cmd", action, arg: arg === null ? undefined : String(arg).slice(0, 40), ext: true, from: "ext:" + ip });
+  send(200, { ok: true, action, arg });
+}
+function lanHandler(req, res) {
+  const u0 = new URL(req.url, "http://x"), p = u0.pathname, f = REMOTE_FILES[p];
+  if (p === "/ext" || p.startsWith("/ext/")) { if (!ACTIVATED) { res.writeHead(403, { "content-type": "text/plain" }); return res.end("Not activated."); } return extHandler(req, res, u0); }
+  if (!ACTIVATED) { res.writeHead(403, { "content-type": "text/plain; charset=utf-8" }); return res.end("TRMWO Service App isn't activated on this computer yet."); }
+  if (!f) { res.writeHead(404, { "content-type": "text/plain" }); return res.end("Not found"); }
+  fs.readFile(path.join(ROOT, f), (err, data) => {
+    if (err) { res.writeHead(404); return res.end("Not found"); }
+    res.writeHead(200, { "content-type": TYPES[path.extname(f)] || "application/octet-stream", "cache-control": "no-cache", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer" });
+    res.end(data);
+  });
+}
+function startLan(cb) {
+  if (lan) return cb(null);
+  loadCode();
+  const srv = http.createServer(lanHandler);
+  srv.on("upgrade", (req, socket) => {
+    const u = new URL(req.url, "http://x"), ip = (socket.remoteAddress || "").replace(/^::ffff:/, "");
+    if (u.pathname !== "/ctl" || !remoteOn) { socket.destroy(); return; }
+    let f = fails.get(ip);
+    if (f && f.until && f.until <= Date.now()) { fails.delete(ip); f = null; }   // lockout over: start counting again
+    if (f && f.until > Date.now()) { acceptWs(req, socket, ws => { ws.json({ type: "denied", reason: "locked", wait: Math.ceil((f.until - Date.now()) / 1000) }); setTimeout(() => socket.end(), 300); }); return; }
+    if (!sameCode(u.searchParams.get("key"), loadCode())) {
+      // 8 wrong codes within 10 minutes lock that phone out for 5 minutes
+      const now = Date.now(), rec = f && now - f.t < 600000 ? f : { n: 0, t: now, until: 0 };
+      const n = ++rec.n; rec.t = now; if (n >= 8) rec.until = now + 300000; fails.set(ip, rec);
+      log(`Phone remote: wrong code from ${ip} (${n})`);
+      acceptWs(req, socket, ws => { ws.json({ type: "denied", reason: n >= 8 ? "locked" : "code", wait: n >= 8 ? 300 : 0 }); setTimeout(() => socket.end(), 300); });
+      return;
+    }
+    fails.delete(ip);
+    acceptWs(req, socket, ws => {
+      const r = { ws, ip, id: crypto.randomBytes(4).toString("hex"), name: (u.searchParams.get("name") || "").slice(0, 40) };
+      remotes.add(r);
+      log(`Phone remote connected from ${ip}`);
+      ws.json({ type: "hello", app: "TRMWO Podcast Recorder", hostOnline: !!(hostWs && !hostWs.closed) });
+      tellHost({ type: "remote-info", ...remoteInfo(), joined: r.name || ip });
+      ws.onMessage = (data, isText) => {
+        if (!isText) return;
+        let msg; try { msg = JSON.parse(data.toString("utf8")); } catch { return; }
+        if (msg.type === "cmd" && typeof msg.action === "string") {
+          if (hostWs && !hostWs.closed) hostWs.json({ type: "cmd", action: msg.action.slice(0, 40), arg: msg.arg, from: r.id });
+          else ws.json({ type: "nohost" });
+        } else if (msg.type === "ping") ws.json({ type: "pong" });
+      };
+      ws.onClose = () => { remotes.delete(r); tellHost(remoteInfo()); };
+    });
+  });
+  let port = 8191;
+  const tryListen = () => {
+    srv.once("error", e => { if (e.code === "EADDRINUSE" && port < 8199) { port++; tryListen(); } else { log("Phone remote couldn't start: " + e.message); cb(e); } });
+    srv.listen(port, "0.0.0.0", () => { lan = srv; lanPort = port; log(`Phone remote on, port ${port}: ${lanIps().join(", ") || "no network found"}`); cb(null); });
+  };
+  tryListen();
+}
+function stopLan(force) {
+  if (!force && (remoteOn || extOn)) return;
+  for (const r of remotes) { try { r.ws.json({ type: "bye", reason: "off" }); r.ws.s.end(); } catch {} }
+  remotes.clear();
+  if (lan) { try { lan.close(); } catch {} lan = null; lanPort = 0; log("Phone remote / external control off"); }
+}
+/* ---------------- phone as camera ----------------
+ * A phone opens a page over secure HTTPS (phones only allow the camera on secure pages, so the helper makes its own certificate;
+ * the phone shows a one-time warning to accept) and sends its camera to the app over WebRTC. The helper only passes the
+ * small connection messages between the phone and the app; the video goes straight from the phone to the app on the same network. */
+const CAM = { on: false, srv: null, port: 0, phones: new Map() };
+const camHostMsg = o => tellHost(o);
+function der(tag, ...parts) { const b = Buffer.concat(parts.map(p => Buffer.isBuffer(p) ? p : Buffer.from(p))); const n = b.length; const len = n < 128 ? Buffer.from([n]) : n < 256 ? Buffer.from([0x81, n]) : Buffer.from([0x82, n >> 8, n & 255]); return Buffer.concat([Buffer.from([tag]), len, b]); }
+const derOid = s => { const a = s.split(".").map(Number), o = [a[0] * 40 + a[1]]; for (const v of a.slice(2)) { const st = []; let x = v; st.unshift(x & 127); x >>= 7; while (x) { st.unshift((x & 127) | 128); x >>= 7; } o.push(...st); } return der(6, Buffer.from(o)); };
+function makeCertDer() {
+  const { publicKey, privateKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const alg = der(0x30, derOid("1.2.840.113549.1.1.11"), Buffer.from([5, 0]));
+  const name = der(0x30, der(0x31, der(0x30, derOid("2.5.4.3"), der(0x0c, "TRMWO Service App"))));
+  const ut = d => der(0x17, d.toISOString().replace(/[-:T]/g, "").replace(/\.\d+Z$/, "Z").slice(2));
+  const nb = new Date(Date.now() - 864e5), na = new Date(Date.now() + 3650 * 864e5);
+  const serial = crypto.randomBytes(8); serial[0] = (serial[0] & 0x7f) | 0x01;
+  const san = der(0xa3, der(0x30, der(0x30, derOid("2.5.29.17"), der(4, der(0x30, der(0x82, "trmwo.local"))))));
+  const tbs = der(0x30, der(0xa0, der(2, Buffer.from([2]))), der(2, serial), alg, name, der(0x30, ut(nb), ut(na)), name, publicKey.export({ type: "spki", format: "der" }), san);
+  const sig = crypto.sign("sha256", tbs, privateKey);
+  const cert = der(0x30, tbs, alg, der(3, Buffer.concat([Buffer.from([0]), sig])));
+  return { cert: "-----BEGIN CERTIFICATE-----\n" + cert.toString("base64").replace(/(.{64})/g, "$1\n") + "\n-----END CERTIFICATE-----\n", key: privateKey.export({ type: "pkcs8", format: "pem" }) };
+}
+function camCert() {
+  const cf = path.join(DATA_DIR, "cam-cert.pem"), kf = path.join(DATA_DIR, "cam-key.pem");
+  try { const c = fs.readFileSync(cf), k = fs.readFileSync(kf); new crypto.X509Certificate(c); return { cert: c, key: k }; } catch {}
+  const g = makeCertDer(); try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(cf, g.cert); fs.writeFileSync(kf, g.key, { mode: 0o600 }); } catch {}
+  return g;
+}
+function camHandler(req, res) {
+  const p = new URL(req.url, "http://x").pathname;
+  if (!ACTIVATED) { res.writeHead(403, { "content-type": "text/plain; charset=utf-8" }); return res.end("TRMWO Service App isn't activated on this computer yet."); }
+  if (p !== "/" && p !== "/camera.html") { res.writeHead(404, { "content-type": "text/plain" }); return res.end("Not found"); }
+  fs.readFile(path.join(ROOT, "camera.html"), (err, data) => {
+    if (err) { res.writeHead(404); return res.end("Not found"); }
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer" }); res.end(data);
+  });
+}
+function camInfo(extra) { return { type: "cam-info", on: CAM.on, port: CAM.port, ips: CAM.on ? lanIps() : [], code: loadCode(), phones: [...CAM.phones.values()].map(p => ({ id: p.id, name: p.name })), ...extra }; }
+function startCam(cb) {
+  if (CAM.srv) return cb(null);
+  loadCode(); let opts; try { opts = camCert(); } catch (e) { return cb(e); }
+  const srv = https.createServer(opts, camHandler);
+  srv.on("upgrade", (req, socket) => {
+    const u = new URL(req.url, "https://x"), ip = (socket.remoteAddress || "").replace(/^::ffff:/, "");
+    if (u.pathname !== "/camws" || !CAM.on) { socket.destroy(); return; }
+    let f = fails.get(ip); if (f && f.until && f.until <= Date.now()) { fails.delete(ip); f = null; }
+    const deny = (reason, wait) => acceptWs(req, socket, ws => { ws.json({ type: "denied", reason, wait: wait || 0 }); setTimeout(() => socket.end(), 300); });
+    if (f && f.until > Date.now()) return deny("locked", Math.ceil((f.until - Date.now()) / 1000));
+    if (!sameCode(u.searchParams.get("key"), loadCode())) { const now = Date.now(), rec = f && now - f.t < 600000 ? f : { n: 0, t: now, until: 0 }; const n = ++rec.n; rec.t = now; if (n >= 8) rec.until = now + 300000; fails.set(ip, rec); log(`Phone camera: wrong code from ${ip} (${n})`); return deny(n >= 8 ? "locked" : "code", n >= 8 ? 300 : 0); }
+    fails.delete(ip);
+    if (!hostWs || hostWs.closed) return deny("nohost");
+    acceptWs(req, socket, ws => {
+      const ph = { ws, ip, id: crypto.randomBytes(4).toString("hex"), name: (u.searchParams.get("name") || "Phone").replace(/[^\w .\-]+/g, "").slice(0, 30) || "Phone" };
+      CAM.phones.set(ph.id, ph); log(`Phone camera connected: ${ph.name} (${ip})`);
+      ws.json({ type: "hello", id: ph.id });
+      camHostMsg({ type: "cam-join", id: ph.id, name: ph.name }); camHostMsg(camInfo());
+      ws.onMessage = (data, isText) => { if (!isText || data.length > 2e5) return; let m; try { m = JSON.parse(data.toString("utf8")); } catch { return; } if (m.type === "sig") camHostMsg({ type: "cam-sig", id: ph.id, data: m.data }); };
+      ws.onClose = () => { CAM.phones.delete(ph.id); camHostMsg({ type: "cam-leave", id: ph.id }); camHostMsg(camInfo()); };
+    });
+  });
+  let port = 8543;
+  const go = () => { srv.once("error", e => { if (e.code === "EADDRINUSE" && port < 8552) { port++; go(); } else { log("Phone camera couldn't start: " + e.message); cb(e); } }); srv.listen(port, "0.0.0.0", () => { CAM.srv = srv; CAM.port = port; log(`Phone camera on, port ${port}: ${lanIps().join(", ") || "no network found"}`); cb(null); }); };
+  go();
+}
+function stopCam() { for (const p of CAM.phones.values()) { try { p.ws.json({ type: "bye" }); p.ws.s.end(); } catch {} } CAM.phones.clear(); if (CAM.srv) { try { CAM.srv.close(); } catch {} CAM.srv = null; CAM.port = 0; log("Phone camera off"); } }
+function broadcast(text) {
+  const buf = Buffer.from(text); for (const r of remotes) if (!r.ws.closed && r.ws.s.writableLength < 2e6) r.ws.send(buf, 0x1);
+}
+function acceptWs(req, socket, ready) {
+  const key = req.headers["sec-websocket-key"];
+  if (!key || (req.headers.upgrade || "").toLowerCase() !== "websocket") { socket.destroy(); return; }
+  socket.setNoDelay(true);
+  socket.write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + wsAccept(key) + "\r\n\r\n");
+  const ws = new WsConn(socket, () => {}, () => {});   // the caller replaces these with its own handlers
+  ready(ws);
+}
+// Only the app itself may use the local control and stream links, not other websites open in the browser.
+function trustedOrigin(req) {
+  const o = req.headers.origin;
+  if (!o || o === "null") return true;                       // the app opened from a file, or a local tool
+  try { const u = new URL(o); return (u.hostname === "localhost" || u.hostname === "127.0.0.1") && String(u.port || 80) === String(PORT); } catch { return false; }
+}
+
+server.on("upgrade", (req, socket) => {
+  if (!trustedOrigin(req)) { log("Refused a connection from " + req.headers.origin); socket.destroy(); return; }
+  const u = new URL(req.url, "http://x");
+  if (u.pathname === "/ctl") {
+    acceptWs(req, socket, ws => {
+      if (hostWs && !hostWs.closed) { try { hostWs.json({ type: "replaced" }); hostWs.s.end(); } catch {} }
+      hostWs = ws;
+      ws.json(remoteInfo());
+      for (const r of remotes) r.ws.json({ type: "hello", app: "TRMWO Podcast Recorder", hostOnline: true });
+      ws.onMessage = (data, isText) => {
+        if (!isText) return;
+        const text = data.toString("utf8");
+        let msg; try { msg = JSON.parse(text); } catch { return; }
+        if (msg.type === "state" || msg.type === "thumb" || msg.type === "note") broadcast(text);
+        else if (msg.type === "remote" || msg.type === "ext") {
+          if (msg.type === "remote") remoteOn = !!msg.on; else { extOn = !!msg.on; log("External control (Duet / Companion) " + (extOn ? "on" : "off")); }
+          if (msg.on) startLan(err => ws.json(remoteInfo(err ? { error: err.code === "EADDRINUSE" ? "The remote's network ports (8191–8199) are all in use." : err.message } : {})));
+          else {
+            if (msg.type === "remote") { for (const r of remotes) { try { r.ws.json({ type: "bye", reason: "off" }); r.ws.s.end(); } catch {} } remotes.clear(); }
+            stopLan(); ws.json(remoteInfo());
+          }
+        } else if (msg.type === "cam") {
+          CAM.on = !!msg.on;
+          if (msg.on) startCam(err => ws.json(camInfo(err ? { error: err.code === "EADDRINUSE" ? "The camera's network ports (8543–8552) are all in use." : err.message } : {})));
+          else { stopCam(); ws.json(camInfo()); }
+        } else if (msg.type === "cam-to") { const ph = CAM.phones.get(String(msg.id)); if (ph) ph.ws.json({ type: "sig", data: msg.data }); }
+        else if (msg.type === "cam-kick") { const ph = CAM.phones.get(String(msg.id)); if (ph) { try { ph.ws.json({ type: "bye" }); ph.ws.s.end(); } catch {} } }
+        else if (msg.type === "newcode") {
+          saveCode(newCode());
+          for (const r of remotes) { try { r.ws.json({ type: "bye", reason: "code" }); r.ws.s.end(); } catch {} }
+          remotes.clear(); log("Phone remote: new code, all phones disconnected");
+          ws.json(remoteInfo());
+        } else if (msg.type === "info") { ws.json(remoteInfo()); if (CAM.on) ws.json(camInfo()); }
+      };
+      ws.onClose = () => { if (hostWs === ws) { hostWs = null; for (const r of remotes) r.ws.json({ type: "hello", app: "TRMWO Podcast Recorder", hostOnline: false }); } };
+    });
+    return;
+  }
+  const key = req.headers["sec-websocket-key"];
+  if (!key || (req.headers.upgrade || "").toLowerCase() !== "websocket") { socket.destroy(); return; }
+  socket.setNoDelay(true);
+  socket.write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + wsAccept(key) + "\r\n\r\n");
+  let recS = null;
+  const ws = new WsConn(socket, (data, isText) => {
+    if (isText) {
+      let msg; try { msg = JSON.parse(data.toString("utf8")); } catch { return; }
+      if (msg.type === "hello") ws.json({ type: "hello", version: 2, busy: false, live: false, started: 0 });
+      else if (msg.type === "rec-start" && !ACTIVATED) ws.json({ type: "error", message: "This computer isn't approved yet. Open the app to activate it." });
+      else if (msg.type === "rec-start") { recS = startRecording(ws, msg); }
+      else if (msg.type === "rec-stop") { stopRecording(recS); }
+      return;
+    }
+    if (recS) recData(recS, data);
+  }, () => {
+    if (recS) stopRecording(recS);
+  });
+});
+
+let logFile = null;
+if (DESKTOP) {
+  try { fs.mkdirSync(DATA_DIR, { recursive: true }); logFile = path.join(DATA_DIR, "helper.log");
+    if (fs.existsSync(logFile) && fs.statSync(logFile).size > 1e6) fs.renameSync(logFile, logFile + ".old"); } catch { logFile = null; }
+}
+
+function log(m) {
+  const line = new Date().toLocaleString() + "  " + m;
+  if (logFile) { try { fs.appendFileSync(logFile, line + os.EOL); } catch {} } else console.log(line);
+}
+// a stray error is written to the log and the app carries on (no pop-up for every one; streams and recordings keep running)
+let lastErrAt = 0;
+function strayError(kind, e) {
+  log(kind + ": " + (e && e.stack || e));
+  try { if (typeof noteIssue === "function") noteIssue("helper", String(e && e.message || e).slice(0, 200)); } catch {}
+  // only a repeated burst of errors gets a message, at most once every 10 minutes
+  const t = Date.now(); strayError.n = (strayError.n || []).filter(x => t - x < 60000); strayError.n.push(t);
+  if (DESKTOP && strayError.n.length >= 8 && t - lastErrAt > 600000) { lastErrAt = t; alertBox("TRMWO Service App hit repeated errors. It keeps running; if something stops working, close and open the app. Details are in helper.log."); }
+}
+process.on("uncaughtException", e => strayError("Unexpected error", e));
+process.on("unhandledRejection", e => strayError("Unhandled promise error", e));
+/* ---------------- desktop window ---------------- */
+let lastAlive = 0;
+function alertBox(msg) {
+  log("Message: " + msg.replace(/\n/g, " "));
+  if (process.platform === "darwin") {
+    const s = String(msg).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+    try { spawn("/usr/bin/osascript", ["-e", `display dialog "${s}" buttons {"OK"} default button "OK" with title "TRMWO Service App" with icon note`], { stdio: "ignore", detached: true }).unref(); } catch {}
+    return;
+  }
+  if (process.platform !== "win32") { console.error(msg); return; }
+  const ps = "Add-Type -AssemblyName PresentationFramework;[System.Windows.MessageBox]::Show('" + String(msg).replace(/'/g, "''") + "','TRMWO Service App') | Out-Null";
+  try { spawn("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps], { stdio: "ignore", ...NOWIN }); } catch {}
+}
+function findBrowser() {
+  if (process.env.TRMWO_BROWSER) return process.env.TRMWO_BROWSER;
+  const c = [];
+  if (process.platform === "win32") {
+    const pf = [process.env["ProgramFiles(x86)"], process.env.ProgramFiles, process.env.LOCALAPPDATA].filter(Boolean);
+    for (const b of pf) c.push(path.join(b, "Microsoft", "Edge", "Application", "msedge.exe"));
+    for (const b of pf) c.push(path.join(b, "Google", "Chrome", "Application", "chrome.exe"));
+  } else if (process.platform === "darwin") {
+    // Chrome first on a Mac (Edge and Brave also work); each may live in /Applications or ~/Applications
+    const apps = [["Google Chrome", "Google Chrome"], ["Microsoft Edge", "Microsoft Edge"], ["Brave Browser", "Brave Browser"], ["Chromium", "Chromium"]];
+    for (const base of ["/Applications", path.join(os.homedir(), "Applications")]) for (const [a, b] of apps) c.push(`${base}/${a}.app/Contents/MacOS/${b}`);
+  } else {
+    c.push("/usr/bin/microsoft-edge", "/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser");
+  }
+  return c.find(p => { try { return fs.existsSync(p); } catch { return false; } }) || null;
+}
+/* ---------------- monitors plugged in, as the system sees them (names; mirrored ones count separately) ---------------- */
+const PHYS = { at: 0, list: null, busy: null };
+function physicalMonitors(fresh) {
+  if (!fresh && PHYS.list && Date.now() - PHYS.at < 15000) return Promise.resolve(PHYS.list);
+  if (PHYS.busy) return PHYS.busy;
+  const run = (cmd, args) => new Promise(r => { let out = ""; let p; try { p = spawn(cmd, args, { stdio: ["ignore", "pipe", "ignore"], ...NOWIN }); } catch { return r(""); }
+    const t = setTimeout(() => { try { p.kill(); } catch {} }, 8000); p.stdout.on("data", d => out += d); p.on("close", () => { clearTimeout(t); r(out); }); p.on("error", () => { clearTimeout(t); r(""); }); });
+  PHYS.busy = (async () => {
+    let list = null;
+    try {
+      if (process.platform === "win32") {
+        const ps = "Get-CimInstance -Namespace root\\wmi -ClassName WmiMonitorID -ErrorAction SilentlyContinue | ForEach-Object { $n=($_.UserFriendlyName | Where-Object {$_ -ne 0} | ForEach-Object {[char]$_}) -join ''; $m=($_.ManufacturerName | Where-Object {$_ -ne 0} | ForEach-Object {[char]$_}) -join ''; if(-not $n){$n=$m}; $n }";
+        const out = await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", ps]);
+        list = out.split(/\r?\n/).map(x => x.trim()).filter(Boolean).map(name => ({ name }));
+      } else if (process.platform === "darwin") {
+        const out = await run("/usr/sbin/system_profiler", ["SPDisplaysDataType", "-json"]);
+        const j = JSON.parse(out || "{}"); list = [];
+        for (const g of j.SPDisplaysDataType || []) for (const d of g.spdisplays_ndrvs || []) list.push({ name: d._name || "Display", mirror: /on/i.test(String(d.spdisplays_mirror || "")), main: /yes/i.test(String(d.spdisplays_main || "")), res: d._spdisplays_resolution || d.spdisplays_resolution || "" });
+      }
+    } catch { list = null; }
+    PHYS.list = list; PHYS.at = Date.now(); PHYS.busy = null; return list;
+  })();
+  return PHYS.busy;
+}
+/* ---------------- Whisper (whisper.cpp server): offline speech, more accurate than the light engine ---------------- */
+const WHISPER_BIN = (() => { const p = path.join(ROOT, "whisper", process.platform === "win32" ? "whisper-server.exe" : "whisper-server"); return fs.existsSync(p) ? p : null; })();
+// MB. The "-q5" files are compressed copies of the same models: about a third of the size, quicker, and as accurate in practice.
+// large-v3-turbo is the newest and most accurate Whisper that is still fast (best on a strong computer).
+const WHISPER_MODELS = { "base.en-q5_1": 57, "base-q5_1": 57, "small.en-q5_1": 181, "medium.en-q5_0": 514, "small-q5_1": 181, "medium-q5_0": 514, "large-v3-turbo-q5_0": 574,
+  "base.en": 148, "small.en": 488, "medium.en": 1533, "base": 148, "small": 488, "medium": 1533 };
+const WH = { proc: null, model: "", port: 8192, dl: null, busy: false, want: null, restarting: null, rs: [] };
+const whisperDir = () => path.join(DATA_DIR, "whisper-models");
+const whisperFile = m => path.join(whisperDir(), "ggml-" + m + ".bin");
+function whisperState() {
+  const models = {}; for (const [m, mb] of Object.entries(WHISPER_MODELS)) { let have = false; try { have = fs.statSync(whisperFile(m)).size > 1e5; } catch {} models[m] = { have, mb }; }
+  return { available: !!WHISPER_BIN, models, running: !!(WH.proc && WH.proc.exitCode == null), model: WH.model, download: WH.dl ? { m: WH.dl.m, pct: WH.dl.pct, error: WH.dl.error || "" } : null };
+}
+function whisperDownload(m) {
+  if (WH.dl && !WH.dl.done && !WH.dl.error) return;
+  try { fs.mkdirSync(whisperDir(), { recursive: true }); } catch {}
+  const dl = WH.dl = { m, pct: 0, done: false, error: "" }, dest = whisperFile(m), part = dest + ".part";
+  const get = (u, hops) => {
+    const g = https.get(u, { headers: { "user-agent": "TRMWO Service App" }, timeout: 30000 }, rs => {
+      if (rs.statusCode >= 300 && rs.statusCode < 400 && rs.headers.location && hops < 6) { rs.resume(); return get(new URL(rs.headers.location, u).href, hops + 1); }
+      if (rs.statusCode !== 200) { rs.resume(); dl.error = "the download server answered " + rs.statusCode; return; }
+      const total = +rs.headers["content-length"] || WHISPER_MODELS[m] * 1e6; let got = 0;
+      const out = fs.createWriteStream(part); rs.on("data", c => { got += c.length; dl.pct = Math.min(99, Math.round(got / total * 100)); }); rs.pipe(out);
+      out.on("finish", () => { try { fs.renameSync(part, dest); dl.pct = 100; dl.done = true; log("Whisper model " + m + " downloaded"); } catch (e) { dl.error = e.message; } });
+      rs.on("error", e => { dl.error = e.message; }); out.on("error", e => { dl.error = e.message; });
+    });
+    g.on("timeout", () => g.destroy(new Error("the download timed out"))); g.on("error", e => { dl.error = e.message; });
+  };
+  get("https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-" + m + ".bin", 0);
+}
+function whisperStop(keep) { if (!keep) WH.want = null; const p = WH.proc; WH.proc = null; WH.model = ""; if (p) try { p.kill(); } catch {} }
+async function whisperStart(m, lang) {
+  if (!WHISPER_BIN) return { ok: false, error: "The Whisper engine isn't part of this installation." };
+  if (!whisperState().models[m].have) return { ok: false, error: "need-model" };
+  if (WH.proc && WH.proc.exitCode == null && WH.model === m) return { ok: true, running: true };
+  whisperStop(true); WH.want = { m, lang };
+  const threads = Math.max(2, Math.min(12, Math.floor((os.cpus() || []).length * 0.6)));   // strong computers get more threads; the app keeps the rest
+  const args = ["-m", whisperFile(m), "--host", "127.0.0.1", "--port", String(WH.port), "-t", String(threads)];
+  if (!/\.en(-q\d_\d)?$/.test(m)) args.push("-l", lang || "en");
+  let p; try { p = spawn(WHISPER_BIN, args, { stdio: ["ignore", "ignore", "pipe"], cwd: path.dirname(WHISPER_BIN), ...NOWIN }); } catch (e) { return { ok: false, error: e.message }; }
+  WH.proc = p; WH.model = m; let errTail = "";
+  p.stderr.on("data", d => { errTail = (errTail + d).slice(-600); });
+  p.on("exit", c => { if (WH.proc === p) { WH.proc = null; WH.model = ""; log("Whisper engine stopped" + (c ? " (code " + c + "): " + errTail.split("\n").filter(Boolean).slice(-2).join(" ") : "")); whisperAutoRestart(); } });
+  // ready when it answers (loading a model takes a few seconds)
+  for (let i = 0; i < 60; i++) { await new Promise(r => setTimeout(r, 500)); if (WH.proc !== p) return { ok: false, error: "the engine stopped while starting: " + errTail.split("\n").filter(Boolean).slice(-1)[0] };
+    const up = await new Promise(r => { const q = http.get({ host: "127.0.0.1", port: WH.port, path: "/health", timeout: 800 }, rs => { rs.resume(); r(rs.statusCode === 200); }); q.on("error", () => r(false)); q.on("timeout", () => { q.destroy(); r(false); }); });
+    if (up) { log("Whisper engine ready (" + m + ", " + threads + " threads)"); return { ok: true }; } }
+  return { ok: false, error: "the engine took too long to start" };
+}
+// the engine stopped by itself (not because listening was stopped): start it again, up to 5 times in 5 minutes
+function whisperAutoRestart() {
+  if (!WH.want || WH.restarting) return;
+  const t = Date.now(); WH.rs = WH.rs.filter(x => t - x < 300000);
+  if (WH.rs.length >= 5) { log("The Whisper engine keeps stopping; it is not restarted again for a while"); return; }
+  WH.rs.push(t); const w = WH.want;
+  WH.restarting = whisperStart(w.m, w.lang).then(r => { log("Whisper engine restart: " + (r.ok ? "ok" : r.error)); return r; }).catch(() => ({ ok: false })).finally(() => { WH.restarting = null; });
+}
+async function whisperTranscribe(wav, prompt) {
+  let r = await whisperTranscribeOnce(wav, prompt);
+  if (!r.ok && WH.want && (r.error === "not-running" || /ECONNREFUSED|ECONNRESET|socket hang up/i.test(String(r.error)))) {
+    if (!WH.restarting) { WH.proc = null; whisperAutoRestart(); }
+    if (WH.restarting) { const rr = await WH.restarting; if (rr && rr.ok) r = await whisperTranscribeOnce(wav, prompt); }
+  }
+  return r;
+}
+function whisperTranscribeOnce(wav, prompt) {
+  return new Promise(resolve => {
+    if (!WH.proc || WH.proc.exitCode != null) return resolve({ ok: false, error: "not-running" });
+    const b = "----trmwo" + Date.now().toString(16), parts = [];
+    const field = (k, v) => parts.push(Buffer.from(`--${b}\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}\r\n`));
+    parts.push(Buffer.from(`--${b}\r\nContent-Disposition: form-data; name="file"; filename="speech.wav"\r\nContent-Type: audio/wav\r\n\r\n`), wav, Buffer.from("\r\n"));
+    field("response_format", "json"); field("temperature", "0.0"); field("temperature_inc", "0.2"); field("suppress_non_speech", "true"); if (prompt) field("prompt", prompt);
+    parts.push(Buffer.from(`--${b}--\r\n`));
+    const body = Buffer.concat(parts), t0 = Date.now();
+    const q = http.request({ host: "127.0.0.1", port: WH.port, path: "/inference", method: "POST", headers: { "content-type": "multipart/form-data; boundary=" + b, "content-length": body.length }, timeout: 60000 }, rs => {
+      let d = ""; rs.setEncoding("utf8"); rs.on("data", c => d += c);
+      rs.on("end", () => { let j = null; try { j = JSON.parse(d); } catch {} resolve(j && typeof j.text === "string" ? { ok: true, text: j.text.replace(/\[[A-Z _]+\]|\([a-z ]+\)/gi, " ").replace(/\s+/g, " ").trim(), ms: Date.now() - t0 } : { ok: false, error: (j && j.error) || "bad answer" }); });
+    });
+    q.on("timeout", () => q.destroy(new Error("timeout"))); q.on("error", e => resolve({ ok: false, error: e.message }));
+    q.end(body);
+  });
+}
+process.on("exit", () => { try { WH.proc && WH.proc.kill(); } catch {} });
+/* ---------------- online speech bridge (desktop app) ---------------- */
+const SPEECH = { proc: null, lang: "", clients: new Set(), state: "", idle: null };
+function speechSend(m) { const d = "data: " + JSON.stringify(m) + "\n\n"; for (const c of SPEECH.clients) { try { c.write(d); } catch {} } }
+function speechStop() { const p = SPEECH.proc; SPEECH.proc = null; SPEECH.state = ""; if (p) { try { p.kill(); } catch {} log("Online speech window closed"); } }
+function speechStart(lang) {
+  if (SPEECH.proc && SPEECH.lang === lang && SPEECH.proc.exitCode == null) return { ok: true, running: true };
+  speechStop();
+  const exe = findBrowser();
+  if (!exe) return { ok: false, error: process.platform === "darwin" ? "Google Chrome isn't installed. Install it (google.com/chrome) to use online speech in the desktop app." : "Microsoft Edge or Google Chrome wasn't found on this computer." };
+  const profile = path.join(DATA_DIR, "SpeechBrowser");
+  try { fs.mkdirSync(profile, { recursive: true }); } catch {}
+  grantPermissions(profile);
+  const args = [`--app=http://localhost:${PORT}/speech-bridge?lang=${encodeURIComponent(lang)}`, `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check",
+    "--window-size=420,180", "--window-position=-3200,-3200", "--hide-crash-restore-bubble", "--disable-translate",
+    "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding", "--disable-background-timer-throttling",
+    "--disable-features=Translate,msEdgeTranslate,CalculateNativeWinOcclusion,IntensiveWakeUpThrottling"];
+  if (process.env.TRMWO_BROWSER_ARGS) args.push(...process.env.TRMWO_BROWSER_ARGS.split(" ").filter(Boolean));
+  let p; try { p = spawn(exe, args, { stdio: "ignore", ...NOWIN }); } catch (e) { return { ok: false, error: e.message }; }
+  SPEECH.proc = p; SPEECH.lang = lang; SPEECH.state = "starting";
+  p.on("error", e => { log("Online speech window failed: " + e.message); speechSend({ state: "error", error: "browser" }); });
+  p.on("exit", () => { if (SPEECH.proc === p) { SPEECH.proc = null; SPEECH.state = ""; speechSend({ state: "closed" }); } });
+  log("Online speech window opened with " + path.basename(exe) + " (" + lang + ")");
+  return { ok: true, browser: path.basename(exe) };
+}
+process.on("exit", () => { try { SPEECH.proc && SPEECH.proc.kill(); } catch {} });
+const SPEECH_PAGE = `<!doctype html><meta charset="utf-8"><title>TRMWO online speech</title><meta name="viewport" content="width=device-width">
+<style>body{margin:0;font:14px system-ui,sans-serif;background:#0b0f14;color:#e7ebf1;display:flex;align-items:center;justify-content:center;height:100vh;text-align:center}b{color:#f2b134}</style>
+<div><b>TRMWO Service App</b><br>Online speech is listening. Keep this window open;<br>it closes by itself when listening stops.<div id="s" style="margin-top:6px;color:#8c96a6"></div></div>
+<script>
+const lang=new URLSearchParams(location.search).get("lang")||"en-US",SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const post=o=>fetch("/speech/push",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(o)}).catch(()=>{});
+const st=t=>{document.getElementById("s").textContent=t;};
+let fails=0;
+function go(){
+  if(!SR){post({state:"error",error:"no-speech"});st("This browser has no online speech.");return;}
+  const r=new SR();r.lang=lang;r.continuous=true;r.interimResults=true;r.maxAlternatives=4;
+  r.onstart=()=>{post({state:"listening"});st("Listening ("+lang+")");};
+  r.onresult=e=>{fails=0;let interim="";
+    for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];
+      if(x.isFinal){const alts=[];for(let k=0;k<x.length;k++)alts.push(x[k].transcript);post({final:true,text:x[0].transcript,alts});}
+      else interim+=" "+x[0].transcript;}
+    if(interim.trim())post({final:false,text:interim.trim()});};
+  r.onerror=e=>{if(e.error==="no-speech"||e.error==="aborted")return;fails++;post({state:"error",error:e.error});st("Problem: "+e.error);};
+  r.onend=()=>setTimeout(go,fails>3?5000:250);
+  try{r.start();}catch(e){setTimeout(go,1000);}
+}
+go();
+</script>`;
+let browserGone = false, browserStarted = 0;
+function openAppWindow(url, opt = {}) {
+  if (ELECTRON) { browserGone = false; browserStarted = Date.now(); ELECTRON.openWindow(url); return; }
+  const exe = findBrowser();
+  browserStarted = Date.now();
+  if (!exe) {
+    log("Edge or Chrome not found; opening the default browser instead");
+    alertBox(process.platform === "darwin"
+      ? "Google Chrome was not found, so the app opens in Safari. In Safari, live listening for verses, choosing screens for outputs and some camera settings don't work well. Please install Google Chrome (google.com/chrome), then open TRMWO again."
+      : "Microsoft Edge or Google Chrome was not found, so the app opens in your default browser. For cameras, screens and live listening, please install Edge or Chrome.");
+    const cmd = process.platform === "win32" ? ["cmd.exe", ["/c", "start", "", url]] : process.platform === "darwin" ? ["/usr/bin/open", ["-a", "Safari", url]] : ["xdg-open", [url]];
+    try { spawn(cmd[0], cmd[1], { stdio: "ignore", detached: true, ...NOWIN }).unref(); } catch {}
+    browserGone = true; return;
+  }
+  const profile = path.join(DATA_DIR, "Browser");
+  try { fs.mkdirSync(profile, { recursive: true }); } catch {}
+  grantPermissions(profile);
+  const args = [`--app=${url}`, `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check",
+    "--start-maximized", "--autoplay-policy=no-user-gesture-required", "--hide-crash-restore-bubble", "--disable-translate", "--overscroll-history-navigation=0",
+    // keep the app running at full speed when an output window covers it, it is behind another window or minimised
+    "--disable-popup-blocking",   // output windows and "All screens" open without the pop-up prompt
+    // draw on the graphics card, and on a laptop with two graphics chips use the stronger one
+    "--force_high_performance_gpu", "--enable-gpu-rasterization", "--enable-zero-copy",
+    "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding", "--disable-background-timer-throttling", "--disable-background-media-suspend",
+    "--disable-features=msEdgeSidebarV2,msUndersideButton,Translate,msEdgeTranslate,msShoppingExp,msEdgeShoppingUI,HardwareMediaKeyHandling,CalculateNativeWinOcclusion,IntensiveWakeUpThrottling"];
+  if (process.env.TRMWO_BROWSER_ARGS) args.push(...process.env.TRMWO_BROWSER_ARGS.split(" ").filter(Boolean));
+  // a private line to the browser (no network port): it tells us when the app page crashes or its window really closes
+  const watch = opt.watch !== false;
+  if (watch) args.push("--remote-debugging-pipe");
+  log(`Opening the app window with ${exe}`);
+  const b = appBrowser = spawn(exe, args, { stdio: watch ? ["ignore", "ignore", "ignore", "pipe", "pipe"] : "ignore" });
+  b.on("error", e => { log("Couldn't open the app window: " + e.message); browserGone = true; });
+  b.on("exit", (code, sig) => { browserGone = true; log("App window closed" + (code ? " (browser exit code " + code + ")" : sig ? " (" + sig + ")" : "")); });
+  if (watch) { try { cdp = cdpStart(b); } catch (e) { log("Window watch not available: " + e.message); cdp = null; } }
+}
+/* ---------------- permissions, approved in the app's own browser profile ----------------
+   The app window uses a private profile, so the app itself can approve what it needs for its own page (and nothing else):
+   camera, microphone, all screens, pop-ups for output windows, saving files, sound playing by itself. */
+function grantPermissions(profile) {
+  try {
+    const dir = path.join(profile, "Default"), file = path.join(dir, "Preferences");
+    fs.mkdirSync(dir, { recursive: true });
+    let pref = {}; try { pref = JSON.parse(fs.readFileSync(file, "utf8")); } catch {}
+    const ex = (((pref.profile = pref.profile || {}).content_settings = pref.profile.content_settings || {}).exceptions = pref.profile.content_settings.exceptions || {});
+    const origins = [`http://localhost:${PORT},*`, `http://127.0.0.1:${PORT},*`], now = String(Date.now() * 1000 + 11644473600000000);
+    const kinds = ["media_stream_camera", "media_stream_mic", "window_placement", "window_management", "popups", "automatic_downloads", "sound", "clipboard", "local_fonts", "file_system_write_guard", "file_system_read_guard", "notifications", "background_sync", "idle_detection"];
+    let changed = false;
+    for (const k of kinds) { const m = ex[k] = ex[k] || {}; for (const o of origins) if (!m[o] || m[o].setting !== 1) { m[o] = { last_modified: now, setting: 1 }; changed = true; } }
+    if (changed) { fs.writeFileSync(file, JSON.stringify(pref)); log("Approved camera, microphone, screens and pop-ups for the app window"); }
+  } catch (e) { log("Couldn't pre-approve permissions: " + e.message); }
+}
+/* ---------------- start with the computer ---------------- */
+const RUN_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run", RUN_NAME = "TRMWO Podcast Recorder helper";
+const LAUNCH_AGENT = () => path.join(os.homedir(), "Library", "LaunchAgents", "org.trmwo.podcast.helper.plist");
+const LINUX_AUTOSTART = () => path.join(os.homedir(), ".config", "autostart", "trmwo-podcast-helper.desktop");
+const startCmd = () => [process.execPath, path.join(ROOT, "stream-helper.js"), "--background"];
+const autostartSupported = () => ["win32", "darwin", "linux"].includes(process.platform);
+let autoCache = null;
+function startWithComputer() {
+  if (ELECTRON) return ELECTRON.getLogin();
+  if (autoCache !== null) return autoCache;
+  try {
+    if (process.platform === "win32") { const r = require("child_process").spawnSync("reg", ["query", RUN_KEY, "/v", RUN_NAME], { ...NOWIN, encoding: "utf8" }); autoCache = r.status === 0; }
+    else if (process.platform === "darwin") autoCache = fs.existsSync(LAUNCH_AGENT());
+    else autoCache = fs.existsSync(LINUX_AUTOSTART());
+  } catch { autoCache = false; }
+  return autoCache;
+}
+function setStartWithComputer(on) {
+  if (ELECTRON) { ELECTRON.setLogin(on); log("Start with the computer: " + (on ? "on" : "off")); return Promise.resolve(true); }
+  return new Promise(resolve => {
+    autoCache = null;
+    const [exe, script, flag] = startCmd(), fin = ok => { autoCache = null; log((on ? "Start with the computer: on" : "Start with the computer: off") + (ok ? "" : " (failed)")); resolve(ok); };
+    try {
+      if (process.platform === "win32") {
+        const args = on ? ["add", RUN_KEY, "/v", RUN_NAME, "/t", "REG_SZ", "/d", `"${exe}" "${script}" ${flag}`, "/f"] : ["delete", RUN_KEY, "/v", RUN_NAME, "/f"];
+        execFile("reg", args, { ...NOWIN }, e => fin(!e || !on));
+      } else if (process.platform === "darwin") {
+        if (on) { fs.mkdirSync(path.dirname(LAUNCH_AGENT()), { recursive: true });
+          const x = v => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+          fs.writeFileSync(LAUNCH_AGENT(), `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict><key>Label</key><string>org.trmwo.podcast.helper</string><key>ProgramArguments</key><array><string>${x(exe)}</string><string>${x(script)}</string><string>${flag}</string></array><key>RunAtLoad</key><true/><key>WorkingDirectory</key><string>${x(ROOT)}</string></dict></plist>\n`); }
+        else { try { fs.unlinkSync(LAUNCH_AGENT()); } catch {} }
+        fin(true);
+      } else {
+        if (on) { fs.mkdirSync(path.dirname(LINUX_AUTOSTART()), { recursive: true }); fs.writeFileSync(LINUX_AUTOSTART(), `[Desktop Entry]\nType=Application\nName=TRMWO Service App helper\nExec="${exe}" "${script}" ${flag}\nX-GNOME-Autostart-enabled=true\n`); }
+        else { try { fs.unlinkSync(LINUX_AUTOSTART()); } catch {} }
+        fin(true);
+      }
+    } catch (e) { fin(false); }
+  });
+}
+/* ---------------- watching the app window (Chrome DevTools protocol over the pipe) ---------------- */
+let cdp = null, lastRecover = 0;
+const oursUrl = u => !!u && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(u) && !/\/remote/.test(u);
+function cdpStart(proc) {
+  const out = proc.stdio[3], inp = proc.stdio[4]; if (!out || !inp) return null;
+  const c = { id: 0, wait: new Map(), pages: new Map(), ok: false, seen: false, closed: false };
+  let buf = "";
+  inp.on("data", d => { buf += d.toString("utf8"); let i; while ((i = buf.indexOf("\0")) >= 0) { const m = buf.slice(0, i); buf = buf.slice(i + 1); let j; try { j = JSON.parse(m); } catch { continue; } cdpMsg(c, j); } });
+  const gone = () => { c.ok = false; c.closed = true; };
+  inp.on("error", gone); inp.on("close", gone); out.on("error", gone);
+  c.send = (method, params = {}, sessionId) => new Promise(res => {
+    if (c.closed) return res(null);
+    const id = ++c.id; c.wait.set(id, res);
+    try { out.write(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }) + "\0"); } catch { c.wait.delete(id); return res(null); }
+    setTimeout(() => { if (c.wait.has(id)) { c.wait.delete(id); res(null); } }, 5000);
+  });
+  c.send("Target.setDiscoverTargets", { discover: true }).then(r => { c.ok = !!r && !r.error; log(c.ok ? "Watching the app window for crashes" : "Window watch not available (the window is checked by its heartbeat only)"); });
+  return c;
+}
+function cdpMsg(c, j) {
+  if (j.id) { const w = c.wait.get(j.id); if (w) { c.wait.delete(j.id); w(j.error ? { error: j.error } : (j.result || {})); } return; }
+  const p = j.params || {};
+  if (j.method === "Target.targetCreated" || j.method === "Target.targetInfoChanged") {
+    const t = p.targetInfo; if (t && t.type === "page") { if (oursUrl(t.url)) { c.pages.set(t.targetId, t); c.seen = true; } else c.pages.delete(t.targetId); }
+  } else if (j.method === "Target.targetDestroyed") c.pages.delete(p.targetId);
+  else if (j.method === "Target.targetCrashed" && c.pages.has(p.targetId)) {
+    const why = crashWhy(p.status, p.errorCode);
+    log("The app page crashed: " + why + ". Reloading it (streams and recordings keep running).");
+    noteIssue("crash", why); cdpReload(c, p.targetId);
+  }
+}
+function crashWhy(status, code) {
+  const s = String(status || "");
+  if (/oom/i.test(s) || code === -536870904 || code === -1073741801) return "the computer ran out of memory";
+  if (/kill/i.test(s)) return "the page was stopped by the computer";
+  return "the page crashed" + (s ? " (" + s + (code != null ? ", code " + code : "") + ")" : "");
+}
+async function cdpReload(c, targetId) {
+  lastAlive = Date.now(); lastRecover = Date.now();
+  const a = await c.send("Target.attachToTarget", { targetId, flatten: true });
+  if (a && a.sessionId) { await c.send("Page.reload", { ignoreCache: false }, a.sessionId); c.send("Target.detachFromTarget", { sessionId: a.sessionId }); }
+}
+/* what went wrong, kept so the app can say so when it opens again */
+const ISSUE_FILE = () => path.join(DATA_DIR, "last-run.json");
+let thisRun = { started: new Date().toISOString(), state: "running", issues: [] }, prevRun = null;
+function saveRun() { if (!DESKTOP) return; try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(ISSUE_FILE(), JSON.stringify(thisRun)); } catch {} }
+function noteIssue(kind, why) { thisRun.issues.push({ at: new Date().toISOString(), kind, why }); thisRun.issues = thisRun.issues.slice(-20); saveRun(); }
+function endRun(why) { thisRun.state = "closed"; thisRun.ended = new Date().toISOString(); thisRun.why = why; saveRun(); }
+if (DESKTOP) {
+  try { prevRun = JSON.parse(fs.readFileSync(ISSUE_FILE(), "utf8")); } catch {}
+  if (prevRun && prevRun.state === "running") log("The last run did not close normally (started " + prevRun.started + ")");
+  saveRun();
+}
+function issueReport() {
+  const out = [];
+  if (prevRun && prevRun.state === "running") out.push({ at: prevRun.started, kind: "unexpected", why: "Last time the app stopped without being closed (the computer may have shut down, slept for a long time, or the program was stopped)." });
+  if (prevRun && prevRun.issues) for (const i of prevRun.issues.slice(-3)) out.push({ ...i, prev: true });
+  for (const i of thisRun.issues) out.push(i);
+  return out;
+}
+// Quit when the app page has stopped checking in (its window was closed) and nothing is streaming.
+// The page checks in every 5 s from a background worker, so a minimised window still counts as open.
+// On a Mac the browser keeps running after its last window closes, so our private browser is closed too.
+let appBrowser = null, goneSince = 0;
+function watchForExit() {
+  if (ELECTRON) return;
+  setInterval(() => {
+    const t = Date.now(), busy = activeRecs.size > 0, silent = lastAlive ? t - lastAlive : 0;
+    const quit = why => { if (BACKGROUND || startWithComputer()) { if (!quit.said) { log("The app window is closed (" + why + "); the helper keeps running in the background"); quit.said = true; } return; }
+      log("Closing: " + why); endRun(why); if (appBrowser && !browserGone) { try { appBrowser.kill(); } catch {} } setTimeout(() => process.exit(0), 300); };
+    if (cdp && cdp.ok && cdp.pages.size) quit.said = false;
+    if (cdp && cdp.ok) {
+      // the browser tells us exactly whether the app window is open
+      if (cdp.seen && cdp.pages.size === 0) { if (!busy) { goneSince = goneSince || t; if (t - goneSince > 30000) quit("the app window was closed"); } return; }
+      goneSince = 0;
+      if (cdp.pages.size && silent > 90000 && t - lastRecover > 120000) {
+        log(`The app page has not answered for ${Math.round(silent / 1000)} s; reloading it`); noteIssue("frozen", "the page stopped responding for " + Math.round(silent / 1000) + " seconds");
+        for (const id of cdp.pages.keys()) cdpReload(cdp, id);
+      }
+      return;
+    }
+    if (busy) return;
+    if (!lastAlive && browserGone && t - browserStarted > 60000) return quit("the app window never opened");
+    if (lastAlive && silent > 120000) return quit("the app window stopped answering for 2 minutes (closed)");
+  }, 5000);
+}
+function getJson(url) {
+  return new Promise(res => {
+    const r = http.get(url, { timeout: 2500 }, rs => { let d = ""; rs.on("data", c => d += c); rs.on("end", () => { try { res(JSON.parse(d)); } catch { res(null); } }); });
+    r.on("error", () => res(null)); r.on("timeout", () => { r.destroy(); res(null); });
+  });
+}
+
+server.on("error", async e => {
+  if (e.code === "EADDRINUSE") {
+    if (DESKTOP) {
+      const h = await getJson(`http://127.0.0.1:${PORT}/health`);
+      if (h && h.ok && h.root && path.resolve(h.root) !== path.resolve(ROOT) && !h.live) {
+        // an older copy (another install, or the browser version's helper) is running: ask it to close and take over
+        const ok = await new Promise(r => { const q = http.request({ host: "127.0.0.1", port: PORT, path: "/quit", method: "POST", headers: { "x-trmwo": "quit", "x-trmwo-root": ROOT }, timeout: 3000 }, rs => { rs.resume(); r(rs.statusCode === 204); }); q.on("error", () => r(false)); q.end(); });
+        if (ok) { log("Took over from the copy in " + h.root); setTimeout(() => server.listen(PORT, HOST), 1200); return; }
+      }
+      if (h && h.ok) {
+        if (BACKGROUND) { process.exit(0); return; }      // started with the computer or by a link while it already runs: nothing to do
+        if (h.aliveAgo != null && h.aliveAgo < 12000 && !h.background) alertBox("TRMWO Service App is already open. Look for its window on the taskbar.");
+        else {
+          const asked = await new Promise(r => { const q = http.request({ host: "127.0.0.1", port: PORT, path: "/open-window", method: "POST", headers: { "x-trmwo": "open" }, timeout: 3000 }, rs => { rs.resume(); r(rs.statusCode === 200); }); q.on("error", () => r(false)); q.on("timeout", () => { q.destroy(); r(false); }); q.end(); });
+          if (!asked) openAppWindow(`http://localhost:${PORT}/`, { watch: false });
+        }
+        setTimeout(() => process.exit(0), 1500); return;
+      }
+      alertBox(`Another program is using port ${PORT}, which TRMWO Service App needs. Close that program, or restart the computer, then try again.`);
+      setTimeout(() => process.exit(1), 1500); return;
+    }
+    console.error(`Port ${PORT} is busy. The helper may already be running, or set another port: PORT=8191 node stream-helper.js`);
+  }
+  else console.error(e);
+  process.exit(1);
+});
+server.listen(PORT, HOST, () => {
+  if (DESKTOP) {
+    log(`TRMWO Service App started (${process.platform}${BACKGROUND ? ", in the background" : ""}), serving ${ROOT} on http://localhost:${PORT}, ffmpeg: ${FFMPEG}`);
+    if (!BACKGROUND || /trmwo:\/\/(open|app)/i.test(URL_ARG)) openAppWindow(`http://localhost:${PORT}/`);
+    watchForExit();
+    detectHw().then(n => log(n ? `Video encoding: ${HW_NAMES[n]}` : "Video encoding: browser pass-through or processor (no graphics-card encoder found)"));
+    return;
+  }
+  console.log("");
+  console.log("  TRMWO Service App – stream helper is running");
+  console.log(`  Open the app here:  http://localhost:${PORT}`);
+  console.log("  Keep this window open while you record. Press Ctrl+C to stop.");
+  console.log("");
+  const chk = spawn(FFMPEG, ["-hide_banner", "-version"], { stdio: "ignore", ...NOWIN });
+  chk.on("error", () => console.log("  WARNING: ffmpeg was not found. Recording and clips will not work until ffmpeg is installed.\n"));
+  chk.on("close", c => { if (c === 0) detectHw().then(n => console.log(n ? `  Video encoding: ${HW_NAMES[n]} (light on the processor)\n` : "  Video encoding: processor (no graphics-card encoder found)\n")); });
+});
