@@ -478,3 +478,18 @@ NEW IN 1.29 (all optional; nothing here runs unless you switch it on)
   Timer on screen: shows the service timer on the program when you press it, with its own size slider and corner.
 - Countdown to service (▾ next to Clock): full-screen pre-service picture, plays STARTING NOW at zero, then cuts to the input you choose.
 - Crash recovery: if TRMWO closes unexpectedly, the next start offers to restore inputs, program, overlays and timer. It never goes live again by itself.
+
+
+NEW IN 1.30 - SMART CLIPS
+-------------------------
+Clip menu (the arrow next to Clip) > "Review suggested clips".
+ - While you record, strong moments are scored 0-100 (scripture, key sentences, crowd response, loud and passionate delivery, your marks).
+   A star button with a number appears next to Clip when there are suggestions. Nothing is cut until you confirm.
+ - When you stop recording the whole service is analysed. Open the review screen, tick the clips you want, use Edit to make a clip
+   longer or shorter (minimum 30 seconds), then press Cut selected.
+ - Vertical clips follow the speaker automatically (a small face finder runs on this computer, offline, while you record).
+ - You can also analyse a video FILE you choose, or paste a LINK (it is downloaded first, then analysed). Only use videos you own
+   or have permission to use. The first time you use a link, a free download tool (yt-dlp) is fetched once into the app data folder.
+   Clips cut from a file have no captions; the speaker is still followed.
+ - The score is an estimate from signals the app can see. It is a ranking to help you choose, not a prediction of how a clip will perform.
+Third-party parts: face finder "face-api" (MIT licence, in vendor/faceapi), downloader "yt-dlp" (Unlicense, fetched on first use).

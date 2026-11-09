@@ -922,6 +922,11 @@ dialog.addsel{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 40px)}
 .mkpop select.inp{min-width:140px}
 .tmcue{display:flex;gap:6px;align-items:center;margin:-2px 0 8px 22px;font-size:12px;color:var(--muted);flex-wrap:wrap}.tmcue .inp{height:28px;font-size:12px;flex:1;min-width:120px}
 .hlb{padding:0 8px}#hlBtn.hlwork{animation:hlp 1.6s ease-in-out infinite}@keyframes hlp{50%{opacity:.55}}#hlBtn{color:var(--gold);border-color:#f2b03066}#hlMore{padding:0 5px}
+.smring{width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none}.smring i{width:36px;height:36px;border-radius:50%;background:var(--panel);display:flex;align-items:center;justify-content:center;font:700 15px system-ui,sans-serif;font-style:normal}
+.smrow{display:grid;grid-template-columns:auto auto 1fr auto;gap:10px;align-items:center;padding:9px 12px;background:var(--panel-2);border:1px solid var(--line-2);border-radius:8px;margin-bottom:7px}.smrow .n{font-size:12px;color:var(--muted)}.smrow b{font-size:14px}.smrow.sel{border-color:#f2b030}
+.smed{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding-top:6px;border-top:1px dashed var(--line-2)}.smed .v{font:600 13px "JetBrains Mono",monospace;color:#f2b030;min-width:90px}
+#smPop{position:fixed;right:14px;top:58px;width:min(520px,calc(100vw - 28px));z-index:60;background:var(--panel);border:1px solid var(--line-2);border-radius:12px;box-shadow:0 18px 60px #000a;padding:10px}
+#smBtn{background:#f2b030;color:#1a1200;font-weight:700}
 .hlrow{display:grid;grid-template-columns:auto 1fr auto;gap:2px 10px;align-items:center;padding:7px 10px;background:var(--panel-2);border:1px solid var(--line-2);border-radius:6px;margin-bottom:6px}.hlrow .n{font-size:12px;color:var(--muted)}.hlrow b{font-size:14px}.hlsc{background:#f2b03022;color:var(--gold);border-radius:99px;padding:2px 9px;font-size:12px;font-weight:700}.hlbar{grid-column:1/-1;height:5px;background:#1a212b;border-radius:3px;overflow:hidden}.hlbar i{display:block;height:100%;background:#2fbf71}
 .top.tight .bname,.top.tight .cgl,.top.tight .olbl{display:none!important}
 .agcbtn.on{background:var(--pvw);color:#04180d;border-color:var(--pvw)}
@@ -984,7 +989,7 @@ dialog.addsel{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 40px)}
   <button class="btn" id="btnInstall" type="button" hidden title="Install TRMWO Service App on this computer, with its own icon">⤓ Install app</button>
   <span class="sdbtns" id="sdTop" aria-label="Start or stop each stream"></span><select class="inp" id="streamSrc" title="What the live stream viewers see. The screens in church keep showing the program." aria-label="Stream shows"><option value="program">Stream: program</option></select><button class="btn sm" id="btnStandby" hidden title="Show the standby picture to viewers instead of the program (press again to go back)">Standby</button>
   <button class="btn primary" id="btnLive" title="Start every ticked stream at once">Go live</button>
-  <span class="recgrp"><button class="btn red" id="btnRec">● Record</button><button class="btn hlb" id="hlBtn" type="button" title="Save the last seconds of the service as a short vertical clip with captions. It is cut in the background at low priority, so the stream is never slowed.">✂ Clip</button><button class="btn hlb" id="hlMore" type="button" aria-label="Highlights" title="Highlights: moments from this service and your clips">▾</button><button class="btn" id="btnRecCfg" type="button" title="Recording settings: quality, format, where to save" aria-label="Recording settings">⚙</button></span>
+  <span class="recgrp"><button class="btn red" id="btnRec">● Record</button><button class="btn hlb" id="hlBtn" type="button" title="Save the last seconds of the service as a short vertical clip with captions. It is cut in the background at low priority, so the stream is never slowed.">✂ Clip</button><button class="btn hlb" id="hlMore" type="button" aria-label="Highlights" title="Highlights: moments from this service and your clips">▾</button><button class="btn hlb" id="smBtn" type="button" hidden title="Suggested clips: strong moments found in this service">★ <span id="smCount">0</span></button><button class="btn" id="btnRecCfg" type="button" title="Recording settings: quality, format, where to save" aria-label="Recording settings">⚙</button></span>
   <button class="btn" type="button" data-open="outputs" title="Send program, projector and stage timer to your screens"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="4" width="13" height="9" rx="1.5"/><rect x="9.5" y="9" width="13" height="9" rx="1.5"/><path d="M5 17h5M16 21h3"/></svg> <span class="olbl">Outputs</span></button>
   <button class="btn" id="btnSnap" title="Save a still picture of the program" aria-label="Snapshot">📷</button><button class="btn" id="topMoreBtn" type="button" hidden aria-haspopup="true" title="More buttons">⋯ More</button>
   <span class="winbtns" id="winBtns" hidden><button type="button" id="winMin" title="Minimise the app window" aria-label="Minimise">&#x2013;</button><button type="button" id="winMax" title="Maximise or full screen" aria-label="Maximise">&#x25A2;</button><button type="button" class="wclose" id="winClose" title="Close TRMWO Service App" aria-label="Close the app">&#x2715;</button></span>
@@ -1780,7 +1785,16 @@ Finish what God started in you</textarea></div>
     <div class="line wrap"><button class="btn primary" id="hlCut">Cut selected clips</button><button class="btn sm" id="hlClearM">Clear list</button></div>
     <div class="sub">Clips</div>
     <div id="hlJobs"><div class="hint">No clips yet.</div></div>
-    <div class="sub">Style</div>
+        <div class="sub">Smart clips</div>
+    <div class="line wrap" style="align-items:center;gap:8px"><button class="btn primary" id="smOpen" type="button">★ Review suggested clips</button><span class="hint">Finds the strongest moments, scores them 0 to 100, and cuts only the ones you confirm.</span></div>
+    <div class="ccgrid">
+      <label>Live suggestions</label><select class="inp" id="smLive"><option value="1" selected>Suggest clips while I record</option><option value="0">Off</option></select>
+      <label>After the service</label><select class="inp" id="smScan"><option value="1" selected>Analyse when I stop recording</option><option value="0">Only when I press Analyse</option></select>
+      <label>Show clips scoring at least</label><select class="inp" id="smMin"><option value="50">50</option><option value="60">60</option><option value="65" selected>65</option><option value="75">75</option><option value="85">85</option></select>
+      <label>Clips to list</label><select class="inp" id="smN"><option value="5">5</option><option value="8" selected>8</option><option value="12">12</option></select>
+      <label>Follow the speaker</label><select class="inp" id="smFollow" title="A small face finder (runs on this computer, offline) watches the program while you record, so vertical clips stay centred on the speaker."><option value="1" selected>Automatic (vertical clips keep the speaker centred)</option><option value="0">Off (centre of the picture)</option></select>
+    </div>
+<div class="sub">Style</div>
     <div class="ccgrid">
       <label>Shape</label><select class="inp" id="hlShape"><option value="v" selected>Vertical 9:16 (phones, Reels, Shorts)</option><option value="w">Wide 16:9</option></select>
       <label>Captions</label><select class="inp" id="hlCap"><option value="1" selected>Burned in</option><option value="0">Off</option></select>
@@ -1792,6 +1806,23 @@ Finish what God started in you</textarea></div>
     <div class="line" style="justify-content:flex-end"><button class="btn primary" data-close>Close</button></div>
   </div>
 </dialog>
+<div id="smPop" hidden><div class="line" style="align-items:center"><b>Suggested clips</b><span class="hint" style="margin-left:8px">live</span><span class="spacer"></span><button class="btn sm" id="smPopClose" type="button">✕</button></div><div id="smPopList"></div><div class="line" style="justify-content:space-between"><span class="hint">Nothing is cut until you confirm.</span><button class="btn sm primary" id="smPopOpen" type="button">Open review</button></div></div>
+<dialog id="dlgSm" style="width:min(860px,calc(100vw - 32px))">
+  <div class="ph">Clip review <span class="spacer"></span><span class="pill" id="smInfo"></span></div>
+  <div class="pb">
+    <div class="line wrap" style="align-items:center;gap:8px"><button class="btn primary" id="smAnalyse" type="button">Analyse service</button><span class="hint">Length: minimum <b>30 s</b>. Use the buttons on a clip to make it longer or shorter.</span><span style="margin-left:auto" class="hint">Default length</span><select class="inp" id="smLen" style="width:90px"><option value="30">30 s</option><option value="45">45 s</option><option value="60">60 s</option><option value="75">75 s</option><option value="90">90 s</option></select></div>
+    <details id="smSrc" style="margin-top:8px"><summary style="cursor:pointer">Analyse a video file or a link</summary>
+      <div class="line wrap" style="margin-top:6px"><input class="inp" id="smPath" placeholder="Video file on this computer" style="flex:1;min-width:200px"><button class="btn" id="smPick" type="button">Choose file…</button><button class="btn primary" id="smGoFile" type="button">Analyse file</button></div>
+      <div class="line wrap" style="margin-top:6px"><input class="inp" id="smUrl" placeholder="Paste a link (YouTube, Facebook, or a direct video link)" style="flex:1;min-width:200px"><button class="btn primary" id="smGoUrl" type="button">Download &amp; analyse</button></div>
+      <div class="hint">Use only videos you own or have permission to use. Links are downloaded first (a free download tool is fetched once), then analysed here on this computer. Some sites refuse downloads.</div>
+      <div class="line" style="align-items:center;gap:8px"><span class="hint" id="smProg"></span><button class="btn sm" id="smCancelAna" type="button" hidden>Cancel</button><button class="btn sm" id="smBack" type="button" hidden>Back to this recording</button></div>
+    </details>
+    <div id="smList" style="margin-top:8px"></div>
+    <div class="hint" id="smHint"></div>
+    <div class="line" style="justify-content:flex-end;gap:8px"><button class="btn primary" id="smCut" type="button">Cut selected</button><button class="btn" data-close>Close</button></div>
+  </div>
+</dialog>
+
 
 <dialog id="dlgClk" style="width:min(520px,calc(100vw - 32px))">
   <div class="ph">Clock &amp; countdown to service <span class="spacer"></span></div>
@@ -8378,6 +8409,203 @@ async function hlPoll(force){
 setInterval(()=>{const act=HL.jobs.some(x=>["queued","waiting","cutting"].includes(x.state));if($("#dlgHl").open||act)hlPoll();if($("#dlgHl").open)setTxt($("#hlRec"),hlT()==null?"Not recording":"Recording "+hms(hlT()));},ECO.on?4000:1500);
 setInterval(()=>{if(rec.hpath&&rec.hpath!==HL.src){HL.src=rec.hpath;HL.moments=HL.moments.filter(m=>m.src===HL.src);hlSave();}},3000);
 
+/* ---------- v1.30 smart clips: scores the strongest moments (live and after the service), you confirm, the speaker stays centred ---------- */
+const SM={lvl:[],pos:[],sug:[],dis:new Set(),cands:[],src:"",maxT:0,fa:null,faBusy:false,faT:0,prev:null,mot:{},cur:null,sw:0,
+  cfg:{live:store.get("smLive","1"),scan:store.get("smScan","1"),min:+store.get("smMin",65),n:+store.get("smN",8),len:+store.get("smLen",45),follow:store.get("smFollow","1")}};
+const smClampLen=v=>Math.max(30,Math.min(90,v|0));
+SM.file=null;SM.useFile=false;
+const smCtx=()=>SM.file&&SM.useFile?{lvl:SM.file.lvl,pos:SM.file.pos,ms:[],sents:[],T:SM.file.dur,file:true}:{lvl:SM.lvl,pos:SM.pos,ms:smMoments(),sents:smSents(),T:SM.maxT};
+function smSents(){const L=(TR.lines||[]).filter(l=>l.k==="speech"&&l.r!=null),out=[];
+  for(let i=0;i<L.length;i++){const s=L[i].r,nx=L[i+1]?L[i+1].r:s+6;out.push({s,e:Math.min(nx,s+9),x:String(L[i].x||"")});}return out;}
+function smMoments(){return HL.moments.filter(m=>!HL.src||!m.src||m.src===HL.src);}
+function smMed(){const v=smCtx().lvl.filter(x=>x>-69).sort((a,b)=>a-b);return v.length?v[v.length>>1]:-40;}
+function smLv(a,b){const LV=smCtx().lvl;let s=0,n=0,pk=-99;for(let i=Math.max(0,Math.floor(a));i<Math.min(LV.length,Math.ceil(b));i++){const v=LV[i];if(v!=null&&v>-69){s+=v;n++;if(v>pk)pk=v;}}return n>3?{mean:s/n,peak:pk}:null;}
+function smScore(a,b,ms,sents){
+  let sc=40;const why=[],inW=ms.filter(m=>m.t>=a&&m.t<=b);
+  const verse=inW.filter(m=>m.kind==="verse"),key=inW.filter(m=>m.kind==="key"),crowd=inW.filter(m=>m.kind==="crowd"),mark=inW.filter(m=>m.kind==="mark");
+  if(verse.length){sc+=Math.min(32,20+verse.length*6);why.push("scripture");}
+  if(key.length){sc+=Math.round((Math.max(...key.map(m=>m.score))-40)*.6)+(key.length>1?4:0);why.push("key sentence");}
+  if(crowd.length){sc+=26+(crowd.length>1?5:0);why.push("crowd response");}
+  if(mark.length){sc+=18;why.push("marked by you");}
+  const lv=smLv(a,b);if(lv){const d=lv.mean-smMed();if(d>=1.5){sc+=Math.min(24,Math.round(d*4));why.push("energy peak");}}
+  const ss=sents.filter(x=>x.s>=a-1&&x.s<=b),words=ss.reduce((n,x)=>n+x.x.split(/\s+/).filter(Boolean).length,0),wps=words/Math.max(1,b-a);
+  if(sents.length){if(wps<.6)sc-=15;else if(wps>=2.6){sc+=5;why.push("passionate delivery");}}
+  if(ss[0]&&HL_CUES.test(ss[0].x)){sc+=4;}HL_CUES.lastIndex=0;
+  const first=(ss[0]&&ss[0].x)||"";
+  return {score:Math.max(20,Math.min(99,Math.round(sc))),why,text:first.split(/\s+/).slice(0,10).join(" ")};
+}
+function smSnap(t,X){const m=smMed();let best=Math.round(t),bv=1e9;for(let i=Math.round(t)-4;i<=Math.round(t)+4;i++){const v=X.lvl[i];if(v!=null&&v<bv){bv=v;best=i;}}return bv<m-5?best:t;}
+function smBuild(){
+  const X=smCtx(),ms=X.ms,sents=X.sents,T=X.T;if(T<35)return [];
+  const len=smClampLen(SM.cfg.len),anch=ms.map(m=>({t:m.t,k:m.kind}));
+  // energy peaks: the loudest, most intense stretches also count, even when nothing else was detected
+  const sm=[];for(let i=0;i+10<=X.lvl.length;i+=5){const r=smLv(i,i+10);if(r)sm.push({t:i+5,v:r.mean});}
+  sm.sort((a,b)=>b.v-a.v);for(const p of sm){if(anch.filter(a=>a.k==="energy").length>=4)break;if(!anch.some(a=>a.k==="energy"&&Math.abs(a.t-p.t)<60))anch.push({t:p.t,k:"energy"});}
+  const out=[];
+  for(const a of anch){
+    let s0=a.k==="verse"?a.t-8:a.k==="key"?a.t-12:a.k==="crowd"?a.t-len*.7:a.k==="mark"?a.t-len*.8:a.t-len/2;
+    s0=Math.max(0,s0);let s=s0;
+    if(sents.length){const c=sents.filter(x=>x.s<=s0+1);if(c.length)s=c[c.length-1].s;}
+    let e=s+len;if(sents.length){const c=sents.find(x=>x.e>=e);if(c)e=c.e;}
+    if(!sents.length){s=smSnap(s,X);e=smSnap(e,X);}
+    if(e>T){e=T;s=Math.max(0,e-len);}
+    if(e-s<30){e=Math.min(T,s+30);s=Math.max(0,e-30);}if(e-s<30)continue;
+    const r=smScore(s,e,ms,sents);out.push({id:"c"+Math.round(s)+"-"+Math.round(e),s,e,score:r.score,why:r.why.length?r.why:["steady teaching"],text:r.text,sel:false});
+  }
+  out.sort((a,b)=>b.score-a.score);const keep=[];
+  for(const c of out){if(keep.some(k=>Math.min(k.e,c.e)-Math.max(k.s,c.s)>.3*Math.min(k.e-k.s,c.e-c.s)))continue;keep.push(c);}
+  return keep.slice(0,Math.max(3,SM.cfg.n*2));
+}
+const smWhy=c=>c.why.join(" + ");
+const smRing=sc=>{const col=sc>=80?"#2fbf71":sc>=65?"#f2b030":"#8b97a6";return '<div class="smring" style="background:conic-gradient('+col+" "+sc*3.6+'deg,#26303c 0)"><i>'+sc+"</i></div>";};
+/* live: every few seconds while recording, look at what has happened so far and suggest strong moments */
+function smLive(){
+  if(SM.cfg.live!=="1")return;const c=smBuild();let fresh=0;
+  for(const x of c){if(x.score<SM.cfg.min)continue;
+    if(SM.sug.some(k=>Math.min(k.e,x.e)-Math.max(k.s,x.s)>.3*Math.min(k.e-k.s,x.e-x.s))||[...SM.dis].some(id=>id===x.id))continue;
+    SM.sug.push(x);fresh++;toast("★ New moment · "+x.score+" · "+smWhy(x),5500);}
+  if(fresh)smPopUi();
+}
+function smPopUi(){
+  const act=SM.sug.filter(x=>!SM.dis.has(x.id)),b=$("#smBtn");if(b){b.hidden=!act.length;$("#smCount").textContent=act.length;}
+  const box=$("#smPopList");if(!box||$("#smPop").hidden)return;box.innerHTML="";
+  for(const c of act.slice().reverse().slice(0,6)){const el=document.createElement("div");el.className="smrow";
+    el.innerHTML=smRing(c.score)+'<span></span><span><b></b><div class="n"></div></span><span class="line" style="gap:6px"><button class="btn sm" type="button">+ Review</button><button class="btn sm" type="button" aria-label="Dismiss">✕</button></span>';
+    el.querySelector("b").textContent=smWhy(c);el.querySelector(".n").textContent=hms(c.s)+" · "+Math.round(c.e-c.s)+" s"+(c.text?" · “"+c.text+"…”":"");
+    const bs=el.querySelectorAll("button");bs[0].onclick=()=>{c.sel=true;smOpenReview(false);};bs[1].onclick=()=>{SM.dis.add(c.id);smPopUi();};box.appendChild(el);}
+  if(!act.length)box.innerHTML='<div class="hint">No suggestions right now.</div>';
+}
+$("#smBtn").onclick=()=>{const p=$("#smPop");p.hidden=!p.hidden;smPopUi();};$("#smPopClose").onclick=()=>{$("#smPop").hidden=true;};$("#smPopOpen").onclick=()=>smOpenReview(false);
+/* the review screen */
+function smOpenReview(analyse){
+  $("#smPop").hidden=true;
+  if(analyse||!SM.cands.length){smAnalyse();}else{const sug=SM.sug.filter(x=>!SM.cands.some(c=>c.id===x.id));SM.cands.push(...sug);}
+  for(const x of SM.sug)if(x.sel){const c=SM.cands.find(y=>y.id===x.id);if(c)c.sel=true;}
+  if(!$("#dlgSm").open)$("#dlgSm").showModal();smUi();
+}
+function smAnalyse(){
+  const old=new Map(SM.cands.map(c=>[c.id,c.sel]));SM.cands=smBuild().slice(0,SM.cfg.n);
+  for(const c of SM.cands){c.sel=!!old.get(c.id)||c.score>=Math.min(SM.cfg.min,55)&&SM.cands.indexOf(c)<3;}
+  for(const x of SM.sug)if(!SM.cands.some(c=>c.id===x.id)&&!SM.cands.some(c=>Math.min(c.e,x.e)-Math.max(c.s,x.s)>.3*(x.e-x.s)))SM.cands.push(x);
+  SM.cands.sort((a,b)=>b.score-a.score);
+}
+const smMax=()=>Math.max(smCtx().T,30);
+function smUi(){
+  const box=$("#smList");box.innerHTML="";
+  setTxt($("#smInfo"),(SM.file&&SM.useFile?SM.file.name+" · ":"")+(SM.cands.length?SM.cands.length+" moments":"No moments yet"));$("#smBack").hidden=!(SM.file&&SM.useFile);
+  if(!SM.cands.length)box.innerHTML='<div class="hint">Nothing to suggest yet. Record a service (with the built-in recorder); verses, key sentences, applause and your marks are scored here. Needs at least 35 seconds of recording.</div>';
+  for(const c of SM.cands){const el=document.createElement("div");el.className="smrow"+(c.sel?" sel":"");
+    const trk=smTrack(c.s,c.e);
+    el.innerHTML='<input type="checkbox" aria-label="Cut this clip">'+smRing(c.score)+'<span><b></b><div class="n"></div></span><button class="btn sm" type="button">Edit</button><div class="smed" hidden></div>';
+    el.querySelector("b").textContent=smWhy(c);
+    el.querySelector(".n").textContent="at "+hms(c.s)+" · "+Math.round(c.e-c.s)+" s"+(c.text?" · “"+c.text+"…”":"")+(SM.cfg.follow==="1"?(trk?" · speaker followed":" · centre crop"):"");
+    const cb=el.querySelector("input");cb.checked=!!c.sel;cb.onchange=()=>{c.sel=cb.checked;el.classList.toggle("sel",c.sel);};
+    const ed=el.querySelector(".smed"),eb=el.querySelector("button");
+    const draw=()=>{ed.innerHTML='<span>Start</span><button class="btn sm" data-a="s-5">−5 s</button><button class="btn sm" data-a="s+5">+5 s</button><span style="margin-left:8px">End</span><button class="btn sm" data-a="e-5">−5 s</button><button class="btn sm" data-a="e+5">+5 s</button><button class="btn sm" data-a="e+15">+15 s</button><button class="btn sm" data-a="e+30">+30 s</button><span class="v">'+Math.round(c.e-c.s)+' s ('+hms(c.s).slice(3)+'–'+hms(c.e).slice(3)+')</span><span class="n">minimum 30 s</span>';
+      for(const b of ed.querySelectorAll("[data-a]"))b.onclick=()=>smNudge(c,b.dataset.a,draw,el);};
+    eb.onclick=()=>{ed.hidden=!ed.hidden;if(!ed.hidden)draw();};box.appendChild(el);}
+  $("#smLen").value=String(SM.cfg.len);
+  $("#smHint").textContent=SM.file&&SM.useFile?"Clips from a video file have no captions (captions come from the live transcript). The speaker is still followed.":!HL.src?"Clips are cut from the recording made with the built-in recorder (Recording settings → Recorder).":"";
+}
+function smNudge(c,a,draw,el){
+  const k=a[0],d=+a.slice(1);let s=c.s,e=c.e;
+  if(k==="s")s=Math.max(0,s+d);else e=e+d;
+  if(e>smMax()+0.01){const over=e-smMax();e=smMax();if(k==="e")s=Math.max(0,s-over);}   // at the end of the recording: extend backwards instead
+  if(e-s<30){toast("A clip must be at least 30 seconds.",2200);return;}
+  if(e-s>300){toast("That is the longest clip the cutter makes (5 minutes).",2200);return;}
+  c.s=s;c.e=e;c.id="c"+Math.round(s)+"-"+Math.round(e);draw();
+  const trk=smTrack(c.s,c.e);el.querySelector(".n").textContent="at "+hms(c.s)+" · "+Math.round(c.e-c.s)+" s"+(c.text?" · “"+c.text+"…”":"")+(SM.cfg.follow==="1"?(trk?" · speaker followed":" · centre crop"):"");
+}
+function smTrack(a,b){if(SM.cfg.follow!=="1")return null;const p=smCtx().pos.filter(q=>q[0]>=a-1&&q[0]<=b+1);return p.length>=3?p:null;}
+$("#smAnalyse").onclick=()=>{smAnalyse();smUi();};
+$("#smLen").onchange=e=>{SM.cfg.len=+e.target.value;store.set("smLen",SM.cfg.len);};
+$("#smCut").onclick=async()=>{
+  const sel=SM.cands.filter(c=>c.sel);if(!sel.length){toast("Tick the clips you want first.",2500);return;}
+  const isF=!!(SM.file&&SM.useFile),src=isF?SM.file.path:(HL.src||rec.hpath);if(!src){toast("Clips are cut from a recording made with the built-in recorder. Start it in Recording settings → Recorder.",5000);return;}
+  let n=0;for(const c of sel){
+    try{const j=await hlPost("/clip",{src,start:c.s,dur:c.e-c.s,name:"Clip "+hms(c.s).replace(/:/g,"-")+" score "+c.score,vertical:$("#hlShape").value==="v",captions:!isF&&$("#hlCap").value==="1",title:$("#hlTitle").value.trim(),ref:"",enc:$("#clEnc").value,caps:isF?[]:hlCaps(c.s,c.e),track:smTrack(c.s,c.e)||undefined});
+      if(j.error){toast(j.error,6000);break;}n++;}catch{toast("The clip maker needs the app's helper (desktop app or the helper running).",5000);break;}}
+  if(n){toast(n+" clip"+(n>1?"s":"")+" queued, cut in the background at low priority.",4000);hlPoll(true);}
+};
+$("#smOpen").onclick=()=>{$("#dlgHl").close();smOpenReview(true);};
+for(const id of ["smLive","smScan","smMin","smN","smFollow"]){const e=$("#"+id),k=id,v=store.get(k,null);if(v!=null)e.value=String(v);e.addEventListener("change",()=>{store.set(k,e.value);SM.cfg[id.slice(2).toLowerCase()]=id==="smMin"||id==="smN"?+e.value:e.value;if(id==="smFollow")smFaceInit();});}
+SM.cfg.live=$("#smLive").value;SM.cfg.scan=$("#smScan").value;SM.cfg.min=+$("#smMin").value;SM.cfg.n=+$("#smN").value;SM.cfg.follow=$("#smFollow").value;
+/* what is sampled each second while recording: loudness, and where the speaker is */
+let smWasRec=false;
+setInterval(()=>{
+  const t=hlT();
+  if(rec.hpath&&rec.hpath!==SM.src){SM.src=rec.hpath;SM.lvl=[];SM.pos=[];SM.sug=[];SM.dis.clear();SM.cands=[];SM.maxT=0;smPopUi();}
+  if(t==null){if(smWasRec){smWasRec=false;if(SM.cfg.scan==="1"&&SM.maxT>=35){smAnalyse();if(SM.cands.length){toast("Service analysed: "+SM.cands.length+" moments scored. Open Clip ▾ → Review suggested clips.",6000);const b=$("#smBtn");if(b){b.hidden=false;$("#smCount").textContent=SM.cands.length;}}}}return;}
+  smWasRec=true;SM.maxT=Math.max(SM.maxT,t);SM.lvl[Math.floor(t)]=SND.lufs<=-69?-70:Math.round(SND.lufs*10)/10;
+  if(t-(SM.lastLiveT||0)>=15){SM.lastLiveT=t;try{smLive();}catch{}}
+},1000);
+/* the speaker finder: a very small face detector (runs here, offline). It notes where the speaker is, about once a second, and the clip cutter follows. */
+function smFaceInit(){
+  if(SM.cfg.follow!=="1"||SM.fa||SM.faLoad)return;SM.faLoad=true;
+  const s=document.createElement("script");s.src="vendor/faceapi/face-api.js";
+  s.onload=async()=>{try{await faceapi.nets.tinyFaceDetector.loadFromUri("vendor/faceapi");SM.fa=faceapi;SM.cv=document.createElement("canvas");SM.cv.width=384;SM.cv.height=216;SM.cx=SM.cv.getContext("2d",{willReadFrequently:true});}catch{SM.faFail=true;}SM.faLoad=false;};
+  s.onerror=()=>{SM.faFail=true;SM.faLoad=false;};document.head.appendChild(s);
+}
+async function smFaceFrame(arr,t){
+  const W=384,H=216;
+  const det=await SM.fa.detectAllFaces(SM.cv,new SM.fa.TinyFaceDetectorOptions({inputSize:256,scoreThreshold:.35}));
+  if(!det.length){SM.cur=null;return;}
+  const img=SM.cx.getImageData(0,0,W,H).data,luma=i=>img[i]*.3+img[i+1]*.59+img[i+2]*.11;
+  let faces=det.map(d=>{const b=d.box,cx=(b.x+b.width/2)/W;let m=0;
+    if(SM.prev){const x0=Math.max(0,Math.floor(b.x)),x1=Math.min(W-1,Math.ceil(b.x+b.width)),y0=Math.max(0,Math.floor(b.y+b.height*.55)),y1=Math.min(H-1,Math.ceil(b.y+b.height));let sm=0,n=0;
+      for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const i=(y*W+x)*4;sm+=Math.abs(luma(i)-SM.prev[i]);n++;}m=n?sm/n:0;}
+    return {cx,w:b.width/W,m};});
+  SM.prev=new Float32Array(img.length);for(let i=0;i<img.length;i+=4)SM.prev[i]=luma(i);
+  let pick;
+  if(faces.length===1)pick=faces[0];
+  else{ // several people: the one whose mouth area moves most while the room is hearing speech; hysteresis stops it jumping
+    const loud=SM.file&&SM.useFile?true:SND.lufs>-48;
+    for(const f of faces){const k=Object.keys(SM.mot).find(x=>Math.abs(+x-f.cx)<.1);const key=k!=null?k:String(f.cx);const old=SM.mot[key]||0;delete SM.mot[k];SM.mot[key]=old*.6+(loud?f.m:0)*.4+f.w*.5;f.sc=SM.mot[key];}
+    const best=faces.reduce((a,b)=>b.sc>a.sc?b:a),cur=SM.cur!=null?faces.find(f=>Math.abs(f.cx-SM.cur)<.1):null;
+    if(cur&&best!==cur&&best.sc<cur.sc*1.6+.5){SM.sw=0;pick=cur;}else if(cur&&best!==cur){if(++SM.sw>=3){pick=best;SM.sw=0;}else pick=cur;}else pick=best;
+  }
+  SM.cur=pick.cx;arr.push([Math.round(t*10)/10,Math.round(pick.cx*1000)/1000]);if(arr.length>30000)arr.splice(0,5000);
+}
+async function smFaceTick(){
+  const t=hlT();if(t==null||SM.cfg.follow!=="1"||SM.faBusy||SM.fileBusy)return;
+  if(!SM.fa){smFaceInit();return;}
+  if(t-SM.faT<Math.max(ECO.on?2:.9,(SM.faMs||0)*4/1000))return;SM.faT=t;SM.faBusy=true;const t0=performance.now();
+  try{SM.cx.drawImage(pgm,0,0,384,216);await smFaceFrame(SM.pos,t);}catch(e){SM.faErr=String(e&&e.message||e);}finally{SM.faMs=performance.now()-t0;SM.faBusy=false;}
+}
+setInterval(smFaceTick,500);
+const smPost=async(path,body)=>{const r=await fetch(hlHelper()+path,{method:"POST",headers:{"content-type":"application/json","x-trmwo":"analyse"},body:JSON.stringify(body||{})});return r.json();};
+const smGet=async path=>{const r=await fetch(hlHelper()+path,{headers:{"x-trmwo":"analyse"},cache:"no-store"});return r.json();};
+async function smAna(body,kind){
+  if(SM.fileBusy)return;SM.fileBusy=true;const prog=$("#smProg"),cx=$("#smCancelAna");
+  try{
+    const r=await smPost(kind==="url"?"/ana-url":"/ana-file",body);if(r.error){setTxt(prog,r.error);toast(r.error,5000);return;}
+    SM.job=r.id;cx.hidden=false;let st;
+    for(;;){await new Promise(z=>setTimeout(z,1000));st=await smGet("/ana-state?id="+r.id);if(st.error){setTxt(prog,"The helper lost this job.");return;}
+      setTxt(prog,st.stage+(st.state==="working"&&st.pct?" "+st.pct+"%":""));if(st.state==="ready")break;if(st.state==="failed"||st.state==="cancelled"){setTxt(prog,st.state==="failed"?st.err:"Cancelled.");if(st.state==="failed")toast(st.err,6000);return;}}
+    const full=await smGet("/ana-state?id="+r.id+"&levels=1");
+    SM.file={path:full.path,name:full.name,dur:full.dur,lvl:full.levels||[],pos:[]};SM.useFile=true;SM.cands=[];smAnalyse();smUi();
+    setTxt(prog,SM.cands.length+" moments found in "+full.name+". Finding the speaker…");
+    if(SM.cfg.follow==="1"&&SM.cands.length){smFaceInit();for(let i=0;i<60&&!SM.fa&&!SM.faFail;i++)await new Promise(z=>setTimeout(z,500));
+      if(SM.fa){let k=0;for(const c of SM.cands){k++;setTxt(prog,"Finding the speaker in clip "+k+" of "+SM.cands.length+"…");await smFileTrack(c);}}}
+    setTxt(prog,"Done: "+SM.cands.length+" moments in "+full.name+".");smUi();
+  }catch(e){setTxt(prog,"The helper isn't reachable. Run the app's helper to analyse files.");}
+  finally{SM.fileBusy=false;cx.hidden=true;}
+}
+async function smFileTrack(c){
+  const f=SM.file;if(!f)return;
+  try{const r=await smPost("/ana-frames",{src:f.path,s:c.s,e:c.e});if(r.error||!r.n)return;SM.prev=null;SM.mot={};SM.cur=null;
+    for(let i=1;i<=r.n;i++){const resp=await fetch(hlHelper()+"/ana-frame?id="+r.id+"&i="+i,{headers:{"x-trmwo":"analyse"}});if(!resp.ok)continue;const bm=await createImageBitmap(await resp.blob());
+      SM.cx.drawImage(bm,0,0,384,216);try{bm.close();}catch{}await smFaceFrame(f.pos,c.s+(i-1)*1.5);await new Promise(z=>setTimeout(z,30));}
+  }catch{}
+}
+$("#smPick").onclick=async()=>{try{const r=await smPost("/ana-pick",{});if(r.path)$("#smPath").value=r.path;}catch{toast("The file chooser needs the helper.",3000);}};
+$("#smGoFile").onclick=()=>{const v=$("#smPath").value.trim();if(!v){toast("Choose a video file first.",2500);return;}smAna({path:v},"file");};
+$("#smGoUrl").onclick=()=>{const v=$("#smUrl").value.trim();if(!v){toast("Paste the link first.",2500);return;}smAna({url:v},"url");};
+$("#smCancelAna").onclick=()=>{if(SM.job)smPost("/ana-cancel",{id:SM.job});};
+$("#smBack").onclick=()=>{SM.useFile=false;SM.cands=[];smAnalyse();smUi();setTxt($("#smProg"),"");};
+
+
+
 /* ---------- v1.29 stream guard: heals the stream by itself ---------- */
 const SG={bad:0,good:0,auto:false,since:{},warnAt:0};
 setInterval(()=>{
@@ -9665,7 +9893,7 @@ $("#keyImport").onclick=()=>$("#keyFile").click();
 $("#keyFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;try{const j=JSON.parse(await f.text()),k=j.keys||j;if(typeof k!=="object")throw new Error("not a keys file");
   const ok={};for(const [id,v] of Object.entries(k))if(KEY_ACTIONS.some(a=>a[0]===id)&&Array.isArray(v))ok[id]=v.filter(x=>typeof x==="string").slice(0,2);KEYMAP=ok;keySave();toast("Keys imported.",2500);}catch(err){toast("Import failed: "+err.message,4000);}};
 keyBuild();
-window.TRMWO_DEBUG={rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get HL(){return HL;},hlAdd,hlKey,hlNow,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
+window.TRMWO_DEBUG={rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get HL(){return HL;},get SM(){return SM;},smBuild,smAnalyse,smFaceTick,smAna,smOpenReview,smLive,hlAdd,hlKey,hlNow,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
 
 
 /* ---------- templates ---------- */
