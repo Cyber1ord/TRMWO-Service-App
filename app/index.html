@@ -1554,7 +1554,7 @@ Finish what God started in you</textarea></div>
     </section>
 
     <section class="panel">
-      <div class="ph" id="ocHead">On air <div class="grp"><button class="btn" id="btnPT" type="button" aria-pressed="false">Points <kbd>P</kbd></button><button class="btn sm" id="ptPrev" aria-label="Previous point">◀</button><span class="tm" id="ptPos"></span><button class="btn sm" id="ptNext" aria-label="Next point">▶</button></div><button class="btn" id="btnTK" type="button" aria-pressed="false">Ticker <kbd>T</kbd></button><span class="spacer"></span><button class="btn sm" id="btnOvPvw" type="button" aria-pressed="false" title="Preview first: overlay buttons put overlays on the Preview screen; Take sends them to the program">👁 Preview first</button><button class="btn sm" id="btnOvTake" type="button" hidden title="Send the overlays on Preview, with their new looks, to the program">Take ▶ Program</button><button class="btn sm" id="btnLayout" type="button" aria-pressed="false" title="Drag and resize overlays on the program monitor">✥ Move &amp; resize</button><button class="btn sm" id="btnFadeAll" type="button" title="Fade every overlay and graphic off the program">Fade all out</button><button class="btn sm" data-open="overlays" type="button">Edit overlays</button></div>
+      <div class="ph" id="ocHead">On air <div class="grp"><button class="btn" id="btnPT" type="button" aria-pressed="false">Points <kbd>P</kbd></button><button class="btn sm" id="ptPrev" aria-label="Previous point">◀</button><span class="tm" id="ptPos"></span><button class="btn sm" id="ptNext" aria-label="Next point">▶</button></div><button class="btn" id="btnTK" type="button" aria-pressed="false">Ticker <kbd>T</kbd></button><button class="btn" id="btnClk" type="button" aria-pressed="false" title="Show the time of day on the program (stream, recording and screens)">Clock</button><button class="btn" id="btnTmO" type="button" aria-pressed="false" title="Show the service timer (time left in the current section) on the program">Timer on screen</button><button class="btn sm" id="clkMore" type="button" aria-label="Clock and countdown settings" title="Clock settings and Countdown to service">▾</button><span class="spacer"></span><button class="btn sm" id="btnOvPvw" type="button" aria-pressed="false" title="Preview first: overlay buttons put overlays on the Preview screen; Take sends them to the program">👁 Preview first</button><button class="btn sm" id="btnOvTake" type="button" hidden title="Send the overlays on Preview, with their new looks, to the program">Take ▶ Program</button><button class="btn sm" id="btnLayout" type="button" aria-pressed="false" title="Drag and resize overlays on the program monitor">✥ Move &amp; resize</button><button class="btn sm" id="btnFadeAll" type="button" title="Fade every overlay and graphic off the program">Fade all out</button><button class="btn sm" data-open="overlays" type="button">Edit overlays</button></div>
       <div class="strip" style="display:none"><!-- Now ministering and Topic: use their chips in the On program row, or the L and O keys -->
         <button class="btn" id="btnLT" type="button" aria-pressed="false">Now ministering <kbd>L</kbd></button>
         <button class="btn" id="btnTP" type="button" aria-pressed="false">Topic <kbd>O</kbd></button>
@@ -1790,6 +1790,50 @@ Finish what God started in you</textarea></div>
     </div>
     <div class="hint" id="hlHint"></div>
     <div class="line" style="justify-content:flex-end"><button class="btn primary" data-close>Close</button></div>
+  </div>
+</dialog>
+
+<dialog id="dlgClk" style="width:min(520px,calc(100vw - 32px))">
+  <div class="ph">Clock &amp; countdown to service <span class="spacer"></span></div>
+  <div class="pb">
+    <div class="sub">Time of day on the program</div>
+    <div class="hint">Shown on everything the program feeds: the stream, the recording and the screens. Use the Clock button on the main screen to turn it on or off.</div>
+    <div class="ccgrid">
+      <label>Show</label><label class="check"><input type="checkbox" id="clkOn"> Clock on the program</label>
+      <label>Corner</label><select class="inp" id="clkPos"><option value="tr">Top right</option><option value="tl">Top left</option><option value="br">Bottom right</option><option value="bl">Bottom left</option></select>
+      <label>Size</label><select class="inp" id="clkSize"><option value="s">Small</option><option value="m">Medium</option><option value="l">Large</option></select>
+      <label>Seconds</label><label class="check"><input type="checkbox" id="clkSec"> Show seconds</label>
+    </div>
+    <div class="sub">Service timer on the program</div>
+    <div class="hint">The time left in the current section of the order of service. It is off the program until you switch it on with the <b>Timer on screen</b> button. The stage timer for the preacher is separate.</div>
+    <div class="ccgrid">
+      <label>Show</label><label class="check"><input type="checkbox" id="tmoOn"> Service timer on the program</label>
+      <label>Corner</label><select class="inp" id="tmoPos"><option value="tl">Top left</option><option value="tr">Top right</option><option value="bl">Bottom left</option><option value="br">Bottom right</option></select>
+      <label>Size</label><span class="line" style="margin:0;gap:8px"><input id="tmoSize" type="range" min="50" max="250" step="5" style="flex:1"><b id="tmoSizeV" style="min-width:48px">100%</b></span>
+      <label>Section name</label><label class="check"><input type="checkbox" id="tmoName"> Show the section name above the time</label>
+    </div>
+    <div class="sub">Countdown to service</div>
+    <div class="hint">A full-screen pre-service picture with the time left. At zero it plays “STARTING NOW”, then cuts to the input you choose.</div>
+    <div class="ccgrid">
+      <label>Title</label><input class="inp" id="cdTitle" value="Service begins in">
+      <label>Message</label><input class="inp" id="cdSub" value="Welcome to The Revivalists Media">
+      <label>Then cut to</label><select class="inp" id="cdIn"></select>
+      <label>Service timer</label><label class="check"><input type="checkbox" id="cdTimer"> Also start the first section of the service timer</label>
+      <label>Start at</label><span class="line" style="margin:0"><input class="inp" id="cdAt" type="time" style="width:130px"><button class="btn sm" id="cdGoAt" type="button">Start for this time</button></span>
+      <label>Or in</label><span class="line" style="margin:0"><input class="inp" id="cdMin" type="number" min="1" max="240" value="10" style="width:80px"> min <button class="btn sm" id="cdGoMin" type="button">Start</button></span>
+    </div>
+    <div class="banner" id="cdSt" hidden></div>
+    <div class="line wrap"><button class="btn sm" id="cdTest" type="button">Test (15 seconds)</button><button class="btn sm red" id="cdCancel" type="button">Cancel countdown</button><span class="spacer"></span><button class="btn primary" data-close>Close</button></div>
+  </div>
+</dialog>
+
+<dialog id="dlgRcv" style="width:min(520px,calc(100vw - 32px))">
+  <div class="ph">TRMWO closed unexpectedly</div>
+  <div class="pb">
+    <div class="hint" id="rcvInfo"></div>
+    <label class="check" id="rcvRecW"><input type="checkbox" id="rcvRec"> Start recording again (a new file; the earlier one is kept)</label>
+    <div class="hint">Going live again is never done for you: the stream may still be running in the helper, and you decide when viewers see it.</div>
+    <div class="line wrap"><button class="btn primary" id="rcvGo">Restore</button><button class="btn" id="rcvNo">Start fresh</button></div>
   </div>
 </dialog>
 
@@ -4888,6 +4932,7 @@ function drawOverlays(ctx,W,H,t){
   const ta=ovAlpha(OV.tp);if(ta>0)xf(ctx,"tp",W,H,()=>drawTopic(ctx,W,H,k,ta,s));
   if(tkA>0)xf(ctx,"tk",W,H,()=>drawTicker(ctx,W,H,k,t,tkA));
   ctx.globalAlpha=1;if(LTX)LTX.draw(ctx,W,H,k,tkA>0&&OVC.tk.pos!=="top"?tkH*tkA:0);ctx.globalAlpha=1;OPA=1;
+  if(!PVPASS){try{drawClockOv(ctx,W,H);drawTimerOv(ctx,W,H);drawCountdown(ctx,W,H,t);}catch(e){}ctx.globalAlpha=1;}
 }
 
 
@@ -5689,7 +5734,7 @@ function projNeedsDraw(t){
 function drawProjector(t){
   const W=1920,H=1080;
   if(pgmToProj){pjx.fillStyle="#000";pjx.fillRect(0,0,W,H);pjx.drawImage(pgm,0,0,W,H);return;}
-  drawProjectorBase(t);drawGfx(pjx,W,H,true);
+  drawProjectorBase(t);drawGfx(pjx,W,H,true);try{drawClockOv(pjx,W,H);drawTimerOv(pjx,W,H);drawCountdown(pjx,W,H,t);}catch(e){}
 }
 function drawProjectorBase(t){
   const W=1920,H=1080;projMirror=false;
@@ -8435,6 +8480,151 @@ function rlRender(){
 $("#rlOn").onchange=e=>{RL.on=e.target.checked;store.set("rlOn",RL.on);rlSend();rlRender();if(RL.on&&!(RM.ws&&RM.ws.readyState===1))rmConnect();};
 for(const [id,k,sk] of [["#rlUrl","url","rlUrl"],["#rlTok","tok","rlTok"]])$(id).onchange=e=>{RL[k]=e.target.value.trim();store.set(sk,RL[k]);if(RL.on)rlSend();rlRender();};
 $("#rlCopy").onclick=async()=>{const l=$("#rlLink").textContent;if(!l)return;try{await navigator.clipboard.writeText(l);toast("Link copied.",1500);}catch{toast(l,6000);}};
+
+/* ---------- v1.29 time of day on the program, countdown to service ---------- */
+const CLK=Object.assign({on:false,pos:"tr",size:"m",sec:false},store.get("clk",{}));
+const CD=Object.assign({on:false,target:0,start:0,title:"Service begins in",sub:"Welcome to The Revivalists Media",input:"",timer:false},store.get("cd",{}));if(CD.on&&Date.now()-CD.target>10000)CD.on=false;   // the countdown ended while the app was closed
+CD.phase=CD.on?"count":"";CD.phaseAt=0;CD.shown=now();
+const p2=n=>String(n).padStart(2,"0");
+function timeOfDay(d,sec){let h=d.getHours();const ap=h>=12?"PM":"AM";h=h%12||12;return [h+":"+p2(d.getMinutes())+(sec?":"+p2(d.getSeconds()):""),ap];}
+function drawClockOv(ctx,W,H){
+  if(!CLK.on)return;const k=W/1280,fs=({s:22,m:30,l:44}[CLK.size]||30)*k,[tm,ap]=timeOfDay(new Date(),CLK.sec);
+  ctx.save();ctx.font=`700 ${fs}px Barlow, "Segoe UI", system-ui, sans-serif`;ctx.textBaseline="middle";
+  const wT=ctx.measureText(CLK.sec?"00:00:00":"00:00").width,wA=ctx.measureText(" PM").width*.7,pad=fs*.55,w=wT+wA+pad*2,h=fs*1.7,m=22*k;
+  const x=CLK.pos[1]==="r"?W-m-w:m,y=CLK.pos[0]==="t"?m:H-m-h;
+  ctx.fillStyle="rgba(5,10,20,.62)";ctx.beginPath();ctx.roundRect(x,y,w,h,h*.28);ctx.fill();ctx.strokeStyle="rgba(242,176,48,.55)";ctx.lineWidth=Math.max(1,1.5*k);ctx.stroke();
+  ctx.fillStyle="#fff";ctx.textAlign="right";ctx.fillText(tm,x+pad+wT,y+h/2+fs*.03);
+  ctx.fillStyle="#f2b030";ctx.textAlign="left";ctx.font=`700 ${fs*.62}px Barlow, "Segoe UI", system-ui, sans-serif`;ctx.fillText(" "+ap,x+pad+wT,y+h/2+fs*.06);
+  ctx.restore();
+}
+function clkSave(){store.set("clk",{on:CLK.on,pos:CLK.pos,size:CLK.size,sec:CLK.sec});}
+function clkUi(){const b=$("#btnClk");if(b){b.setAttribute("aria-pressed",CLK.on);b.classList.toggle("on",CLK.on);}const o=$("#clkOn");if(o)o.checked=CLK.on;}
+function clkSet(v){CLK.on=v==null?!CLK.on:!!v;clkSave();clkUi();}
+$("#btnClk").onclick=()=>clkSet();
+$("#clkMore").onclick=()=>{cdFillInputs();cdUi();clkUi();$("#tmoPos").value=TMO.pos;$("#tmoSize").value=TMO.size;$("#tmoSizeV").textContent=TMO.size+"%";$("#tmoName").checked=TMO.name;tmoUi();$("#clkPos").value=CLK.pos;$("#clkSize").value=CLK.size;$("#clkSec").checked=CLK.sec;$("#cdTitle").value=CD.title;$("#cdSub").value=CD.sub;$("#cdTimer").checked=!!CD.timer;$("#dlgClk").showModal();};
+$("#clkOn").onchange=e=>clkSet(e.target.checked);
+$("#clkPos").onchange=e=>{CLK.pos=e.target.value;clkSave();};$("#clkSize").onchange=e=>{CLK.size=e.target.value;clkSave();};$("#clkSec").onchange=e=>{CLK.sec=e.target.checked;clkSave();};
+function cdFillInputs(){const sel=$("#cdIn"),keep=CD.input;sel.innerHTML='<option value="">Stay on the current program</option>';for(const i of inputs){const o=document.createElement("option");o.value=i.name;o.textContent=i.name;sel.appendChild(o);}sel.value=keep||"";}
+function cdSave(){store.set("cd",{on:CD.on,target:CD.target,start:CD.start,title:CD.title,sub:CD.sub,input:CD.input,timer:CD.timer});}
+function cdBegin(target){
+  CD.title=$("#cdTitle").value.trim()||"Service begins in";CD.sub=$("#cdSub").value.trim();CD.input=$("#cdIn").value;CD.timer=$("#cdTimer").checked;
+  CD.target=target;CD.start=Date.now();CD.on=true;CD.phase="count";CD.phaseAt=0;CD.shown=now();CD.test=false;cdSave();cdUi();
+  toast("Countdown started. The program now shows the pre-service screen.",3500);
+}
+function cdUi(){const b=$("#cdSt");if(!b)return;if(!CD.on){b.hidden=true;return;}const r=Math.max(0,CD.target-Date.now());b.hidden=false;b.textContent=CD.phase==="count"?`Countdown running: ${cdFmt(r)} left (starts ${new Date(CD.target).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}).`:"Starting now…";}
+function cdFmt(ms){const s=Math.max(0,Math.ceil(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s/60)%60;return h?`${h}:${p2(m)}:${p2(s%60)}`:`${p2(m)}:${p2(s%60)}`;}
+$("#cdGoAt").onclick=()=>{const v=$("#cdAt").value;if(!v){toast("Pick the start time first.",3000);return;}const [h,m]=v.split(":").map(Number),d=new Date();d.setHours(h,m,0,0);if(d.getTime()<=Date.now()){toast("That time has already passed today. Pick a later time.",4000);return;}cdBegin(d.getTime());};
+$("#cdGoMin").onclick=()=>{const n=Math.max(1,Math.min(240,+$("#cdMin").value||10));cdBegin(Date.now()+n*60000);};
+$("#cdTest").onclick=()=>{cdBegin(Date.now()+15000);CD.test=true;CD.input="";CD.timer=false;};
+$("#cdCancel").onclick=()=>{CD.on=false;CD.phase="";cdSave();cdUi();toast("Countdown cancelled.",2000);};
+function cdFinish(){
+  if(CD.test){CD.test=false;return;}
+  try{if(CD.input){const i=inputs.find(x=>x.name===CD.input);if(i){if(tx.active)finishTx();cutTo(i.id);}}
+    if(CD.timer&&tmSections.length)tmGo(0,true);}catch(e){console.warn(e);}
+}
+function drawCountdown(ctx,W,H,t){
+  if(!CD.on)return;const n=now();
+  if(CD.phase==="count"&&CD.target-Date.now()<=0){CD.phase="now";CD.phaseAt=n;}
+  if(CD.phase==="now"&&n-CD.phaseAt>6000){CD.phase="out";CD.phaseAt=n;cdFinish();}
+  if(CD.phase==="out"&&n-CD.phaseAt>700){CD.on=false;CD.phase="";cdSave();cdUi();return;}
+  const rem=Math.max(0,CD.target-Date.now()),a=Math.max(0,Math.min(1,CD.phase==="out"?1-(n-CD.phaseAt)/700:Math.min(1,(n-CD.shown)/500)));
+  const F=s=>`800 ${s}px Barlow, "Segoe UI", system-ui, sans-serif`,F6=s=>`600 ${s}px Barlow, "Segoe UI", system-ui, sans-serif`;
+  ctx.save();ctx.globalAlpha=a;
+  const g=ctx.createRadialGradient(W/2,H*.45,H*.05,W/2,H*.5,H*.9);g.addColorStop(0,"#16346b");g.addColorStop(.55,"#0a1a38");g.addColorStop(1,"#040914");ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  const T=t/1000;for(let i=0;i<5;i++){const r=H*(.22+.1*i)+Math.sin(T*.4+i*1.7)*H*.02,cx=W*(.5+.38*Math.sin(T*.12+i*1.3)),cy=H*(.5+.3*Math.cos(T*.1+i*2.1));const q=ctx.createRadialGradient(cx,cy,0,cx,cy,r);q.addColorStop(0,"rgba(242,176,48,.07)");q.addColorStop(1,"rgba(242,176,48,0)");ctx.fillStyle=q;ctx.fillRect(0,0,W,H);}
+  ctx.textAlign="center";ctx.textBaseline="middle";
+  if(LOGO.complete&&LOGO.naturalWidth){const lh=H*.17,lw=lh*LOGO.naturalWidth/LOGO.naturalHeight;ctx.drawImage(LOGO,W/2-lw/2,H*.07,lw,lh);}
+  if(CD.phase==="count"){
+    ctx.fillStyle="#f2b030";ctx.font=F(H*.05);ctx.fillText(CD.title.toUpperCase(),W/2,H*.37);
+    const last=rem<=10000,pulse=last?1+.05*Math.sin(n/110):1;ctx.save();ctx.translate(W/2,H*.53);ctx.scale(pulse,pulse);
+    ctx.fillStyle=last?"#f2b030":"#fff";ctx.shadowColor="rgba(0,0,0,.5)";ctx.shadowBlur=H*.02;ctx.font=F(H*.24);ctx.fillText(cdFmt(rem),0,0);ctx.restore();
+    if(CD.sub){ctx.fillStyle="rgba(255,255,255,.85)";ctx.font=F6(H*.045);ctx.fillText(CD.sub,W/2,H*.74);}
+    const tot=Math.max(1,CD.target-CD.start),f=Math.max(0,Math.min(1,1-rem/tot));ctx.fillStyle="rgba(255,255,255,.12)";ctx.fillRect(W*.2,H*.88,W*.6,H*.008);ctx.fillStyle="#f2b030";ctx.fillRect(W*.2,H*.88,W*.6*f,H*.008);
+  }else{
+    const dt=(n-CD.phaseAt)/1000;
+    if(dt<.45){ctx.fillStyle=`rgba(255,255,255,${.7*(1-dt/.45)})`;ctx.fillRect(0,0,W,H);}
+    for(let i=0;i<3;i++){const u=((dt*.8+i/3)%1),r=H*(.1+.75*u);ctx.strokeStyle=`rgba(242,176,48,${.55*(1-u)})`;ctx.lineWidth=H*.012*(1-u)+1;ctx.beginPath();ctx.arc(W/2,H*.52,r,0,Math.PI*2);ctx.stroke();}
+    const e=Math.min(1,dt/.6),c1=1.70158,c3=c1+1,sc=.55+.45*(1+c3*Math.pow(e-1,3)+c1*Math.pow(e-1,2));
+    ctx.save();ctx.translate(W/2,H*.52);ctx.scale(sc,sc);ctx.font=F(H*.16);ctx.shadowColor="rgba(242,176,48,.6)";ctx.shadowBlur=H*.05;
+    const cl=v=>Math.max(0,Math.min(1,v)),sw=((dt*.7)%1.4)-.2,gx=ctx.createLinearGradient(-W*.4,0,W*.4,0);gx.addColorStop(0,"#fff");gx.addColorStop(cl(sw-.12),"#fff");gx.addColorStop(cl(sw),"#f2b030");gx.addColorStop(cl(sw+.12),"#fff");gx.addColorStop(1,"#fff");
+    ctx.fillStyle=gx;ctx.fillText("STARTING NOW",0,0);ctx.restore();
+    if(CD.sub){ctx.globalAlpha=a*cl((dt-.5)*2);ctx.fillStyle="rgba(255,255,255,.9)";ctx.font=F6(H*.05);ctx.fillText(CD.sub,W/2,H*.72);}
+  }
+  ctx.globalAlpha=a;ctx.fillStyle="rgba(255,255,255,.6)";ctx.textAlign="left";ctx.font=F6(H*.034);ctx.fillText(timeOfDay(new Date(),false).join(" "),W*.03,H*.94);
+  ctx.restore();
+}
+setInterval(()=>{if(CD.on&&$("#dlgClk").open)cdUi();},1000);
+clkUi();
+
+/* ---------- service timer on the program (switch on and size it yourself) ---------- */
+const TMO=Object.assign({on:false,pos:"tl",size:100,name:true},store.get("tmo",{}));
+function tmoSave(){store.set("tmo",{on:TMO.on,pos:TMO.pos,size:TMO.size,name:TMO.name});}
+function tmoUi(){const b=$("#btnTmO");if(b){b.setAttribute("aria-pressed",TMO.on);b.classList.toggle("on",TMO.on);}const o=$("#tmoOn");if(o)o.checked=TMO.on;}
+function tmoSet(v){TMO.on=v==null?!TMO.on:!!v;tmoSave();tmoUi();}
+$("#btnTmO").onclick=()=>tmoSet();
+$("#tmoOn").onchange=e=>tmoSet(e.target.checked);
+$("#tmoPos").onchange=e=>{TMO.pos=e.target.value;tmoSave();};
+$("#tmoSize").oninput=e=>{TMO.size=+e.target.value;$("#tmoSizeV").textContent=TMO.size+"%";tmoSave();};
+$("#tmoName").onchange=e=>{TMO.name=e.target.checked;tmoSave();};
+function tmoFmt(ms){const neg=ms<0,s=Math.floor(Math.abs(ms)/1000),h=Math.floor(s/3600),m=Math.floor(s/60)%60;return (neg?"-":"")+(h?h+":"+p2(m)+":"+p2(s%60):p2(m)+":"+p2(s%60));}
+function drawTimerOv(ctx,W,H){
+  if(!TMO.on||!tmCur())return;const k=W/1280,sc=TMO.size/100,fs=44*k*sc,m=22*k,cur=tmCur(),rem=TM.remain,warn=(+$("#tmWarn").value||0)*60000;
+  const col=rem<0?"#ff5a5a":rem<=warn&&warn>0?"#f2b030":"#fff";
+  ctx.save();ctx.textBaseline="middle";
+  const f=(w,z)=>`${w} ${z}px Barlow, "Segoe UI", system-ui, sans-serif`;
+  ctx.font=f(800,fs);const wT=ctx.measureText(tmoFmt(rem<0?-3599000:3599000)).width;
+  let nm=TMO.name?String(cur.name||"").toUpperCase():"";ctx.font=f(700,fs*.36);const wN=nm?Math.min(ctx.measureText(nm).width,W*.4):0;
+  const pad=fs*.45,w=Math.max(wT,wN)+pad*2,h=fs*(nm?1.75:1.35);
+  const right=TMO.pos[1]==="r",x=right?W-m-w:m;let y=TMO.pos[0]==="t"?m:H-m-h;
+  if(CLK.on&&CLK.pos===TMO.pos){const ch=({s:22,m:30,l:44}[CLK.size]||30)*k*1.7+10*k;y+=TMO.pos[0]==="t"?ch:-ch;}
+  ctx.fillStyle="rgba(5,10,20,.7)";ctx.beginPath();ctx.roundRect(x,y,w,h,fs*.3);ctx.fill();ctx.strokeStyle=col==="#fff"?"rgba(242,176,48,.55)":col;ctx.lineWidth=Math.max(1.5,2*k);ctx.stroke();
+  ctx.textAlign="center";
+  if(nm){ctx.fillStyle="#f2b030";ctx.font=f(700,fs*.36);ctx.fillText(nm,x+w/2,y+fs*.4,w-pad);}
+  ctx.fillStyle=col;ctx.font=f(800,fs);ctx.fillText(tmoFmt(rem),x+w/2,y+h-fs*.68);
+  ctx.restore();
+}
+tmoUi();
+
+/* ---------- v1.29 crash recovery: if the app closes unexpectedly, offer to put everything back ---------- */
+const RCV={was:false,sig:"",inp:null,busy:false};
+try{RCV.was=localStorage.getItem("trmwo-run")==="1";localStorage.setItem("trmwo-run","1");}catch{}
+addEventListener("pagehide",()=>{try{localStorage.setItem("trmwo-run","0");}catch{}});   // a normal close or reload: not a crash
+async function rcvSave(){
+  if(RCV.busy)return;RCV.busy=true;
+  try{
+    localStorage.setItem("trmwo-run","1");   // still running (also covers a close that was cancelled)
+    const sig=inputs.map(i=>i.id+":"+i.name+":"+i.type).join("|");
+    if(sig!==RCV.sig||!RCV.inp){RCV.inp=(await inputsSnapshot()).list;RCV.sig=sig;}   // the heavy part only when the inputs changed
+    const s=snapshot();s.inputs=RCV.inp;s.prog=byId(programId)?.name||"";s.pvw=byId(previewId)?.name||"";s.wasRec=!!rec.mr;s.wasLive=live.state==="live";s.at=Date.now();
+    s.tm={idx:TM.idx,remain:TM.remain,running:TM.running};s.ov={clk:CLK.on,tmo:TMO.on,tk:!!OV.tk.on,pt:!!OV.pt.on};
+    store.set("rcvSave",s);
+  }catch(e){}
+  RCV.busy=false;
+}
+setInterval(rcvSave,20000);setTimeout(rcvSave,15000);
+async function rcvRestore(withRec){
+  const s=store.get("rcvSave",null);if(!s)return;
+  try{
+    applySnapshot(s);
+    if(Array.isArray(s.inputs)&&s.inputs.length){const failed=await inputsRestore(s.inputs);if(failed.length)toast("Couldn't reopen: "+failed.join(", ")+". Check the camera or file and add it again.",6000);}
+    const P=inputs.find(i=>i.name===s.prog),V=inputs.find(i=>i.name===s.pvw);
+    if(P){if(tx.active)finishTx();if(P.id!==programId)cutTo(P.id);}if(V&&V.id!==programId){previewId=V.id;renderInputs();}
+    if(s.ov){if(s.ov.clk)clkSet(true);if(s.ov.tmo)tmoSet(true);}
+    if(s.tm&&tmSections[s.tm.idx]){TM.idx=s.tm.idx;TM.remain=s.tm.remain-(s.tm.running?Date.now()-s.at:0);TM.running=!!s.tm.running;TM.last=now();tmPersist();tmRender();renderTmList();}
+    toast("Restored: inputs, program, overlays and timer.",4000);
+    if(withRec&&s.wasRec&&!rec.mr)setTimeout(()=>$("#btnRec").click(),600);
+  }catch(e){toast("Couldn't restore everything: "+e.message,6000);}
+}
+function rcvAsk(){
+  const s=store.get("rcvSave",null);if(!s||!RCV.was||Date.now()-s.at>12*3600e3)return;
+  const when=new Date(s.at).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"});
+  $("#rcvInfo").textContent=`The last saved state is from ${when}: ${(s.inputs||[]).length} input${(s.inputs||[]).length===1?"":"s"}, program “${s.prog||"none"}”${s.wasRec?", recording was running":""}${s.wasLive?", and the stream was live. If the helper is still streaming, it keeps going (viewers see the standby picture meanwhile)":""}.`;
+  $("#rcvRecW").hidden=!s.wasRec;$("#rcvRec").checked=!!s.wasRec;
+  $("#dlgRcv").showModal();
+}
+$("#rcvGo").onclick=()=>{const r=$("#rcvRec").checked;$("#dlgRcv").close();rcvRestore(r);};
+$("#rcvNo").onclick=()=>{$("#dlgRcv").close();store.set("rcvSave",null);};
+if(RCV.was){let n=0;const w=setInterval(()=>{const sp=document.querySelector("#splash");if(++n>80||!sp||getComputedStyle(sp).display==="none"){clearInterval(w);setTimeout(rcvAsk,800);}},500);}
 /* ---------- v1.28 the top bar always fits the window: what does not fit folds into "More" ---------- */
 (function(){
   const ids=["btnSnap","themeBtn","pureBtn","btnInstall","diskPill","perfPill","sysPill","hpTop","netPill","rmPill","muteTop","sdTop","btnStandby","streamSrc","hlMore","hlBtn"];
@@ -9359,6 +9549,8 @@ function rmCommand(a,arg){
     case "endLive":if(live.state==="live")endLive();break;
     case "rec":$("#btnRec").click();break;
     case "congregation":cgGo();break;
+    case "clock":clkSet();break;
+    case "timerOnScreen":tmoSet();break;
     case "clip":hlNow();break;
     case "follow":folSet(!FOL.on);break;
     case "say":rmSay(String(arg||""));break;
@@ -9473,7 +9665,7 @@ $("#keyImport").onclick=()=>$("#keyFile").click();
 $("#keyFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;try{const j=JSON.parse(await f.text()),k=j.keys||j;if(typeof k!=="object")throw new Error("not a keys file");
   const ok={};for(const [id,v] of Object.entries(k))if(KEY_ACTIONS.some(a=>a[0]===id)&&Array.isArray(v))ok[id]=v.filter(x=>typeof x==="string").slice(0,2);KEYMAP=ok;keySave();toast("Keys imported.",2500);}catch(err){toast("Import failed: "+err.message,4000);}};
 keyBuild();
-window.TRMWO_DEBUG={get rec(){return rec;},get HL(){return HL;},hlAdd,hlKey,hlNow,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
+window.TRMWO_DEBUG={rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get HL(){return HL;},hlAdd,hlKey,hlNow,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
 
 
 /* ---------- templates ---------- */

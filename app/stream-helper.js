@@ -1175,7 +1175,7 @@ function lanIps() {
 }
 let hostWs = null, lan = null, lanPort = 0;
 let remoteOn = false, extOn = false;   // phone remote / optional external control (GoStream Duet via Companion); both off until switched on in the app
-const EXT_ACTIONS = new Set(["cut", "auto", "preview", "take", "goLive", "endLive", "rec", "fadeAll", "mic", "ov", "nmNext", "nmPrev", "verseNext", "versePrev", "verseClear", "lyNext", "lyPrev", "ptNext", "ptPrev", "tmPlay", "tmReset", "tmNext", "tmPrev", "snd", "gfx", "congregation", "follow", "clip"]);
+const EXT_ACTIONS = new Set(["cut", "auto", "preview", "take", "goLive", "endLive", "rec", "fadeAll", "mic", "ov", "nmNext", "nmPrev", "verseNext", "versePrev", "verseClear", "lyNext", "lyPrev", "ptNext", "ptPrev", "tmPlay", "tmReset", "tmNext", "tmPrev", "snd", "gfx", "congregation", "follow", "clip", "clock", "timerOnScreen"]);
 const remotes = new Set();
 const fails = new Map();             // ip -> { n, until }
 function remoteInfo(extra) {
