@@ -1,0 +1,106 @@
+/* TRMWO Podcast Recorder – studio layout (option B).
+   Rearranges the app into: transport bar · program + camera multiview · tracks with a live timeline · track knobs,
+   with Bible listen / Lower thirds / Virality as tabs on the right. Loaded after the app's own styles. */
+body.studio{--st-h:calc(100vh - var(--hdr,56px));overflow:hidden}
+body.studio .app{grid-template-columns:minmax(0,1fr) 380px;gap:0;padding:0;height:var(--st-h);overflow:hidden}
+body.studio .app>.col{gap:0;min-height:0;height:var(--st-h)}
+body.studio .app>.col:first-child{display:flex;flex-direction:column;border-right:1px solid var(--line);overflow:hidden}
+body.studio .app>.col:first-child>*:not(.stTop):not(.stTracks):not(.stKnobs):not(.stOnAir){display:none!important}
+
+/* ---- transport bar ---- */
+body.studio .top{background:#1f2126;border-bottom:1px solid #34363c}
+body.studio #btnRec{min-height:36px;padding:0 18px;font-size:14px;font-weight:800;border-radius:8px}
+body.studio #recPill{font:700 18px var(--mono);padding:6px 14px;background:#0f1012;border:1px solid #34363c;border-radius:8px;color:#ff6b6d}
+body.studio #recPill[hidden]{display:inline-flex!important;color:#8a8d95}
+body.studio #recPill:not(.rec)::before{content:"READY ";font-size:11px;margin-right:6px;color:#8a8d95}
+
+/* ---- top row: program, switch buttons, camera multiview ---- */
+.stTop{display:flex;gap:14px;padding:10px 14px;border-bottom:1px solid var(--line);flex:none;min-height:0}
+.stTop .mon.pgm{flex:0 1 46%;min-width:300px;max-width:none!important}
+.stTop .mon.pgm canvas{border:3px solid #e5484d;border-radius:8px}
+.stTop .mon.pgm .lbl b::after{content:" · what is being recorded";color:var(--muted);text-transform:none;letter-spacing:0;font:500 11px var(--ui)}
+.stSw{display:flex;flex-direction:column;justify-content:center;gap:8px;width:112px;flex:none}
+.stSw .vxcol{width:auto}
+.stSw .vxb{min-height:48px}
+.stSw .stCut{background:linear-gradient(#3a3c43,#2c2e33);border:1px solid #4a4c53;color:#fff}
+.stSw .hint{font-size:10.5px;text-align:center;line-height:1.4;margin:0}
+.stMulti{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;min-height:0}
+.stHead{display:flex;align-items:center;gap:8px;font:700 11px var(--ui);letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
+.stHead small{font-weight:500;letter-spacing:0;text-transform:none}
+.stHead .spacer{flex:1}
+body.studio .stMulti .inputs{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;padding:0;gap:8px;overflow:auto;max-height:calc(var(--st-h)*.42);align-content:start}
+.stMulti .tile{border-width:3px;border-radius:8px;position:relative}
+.stMulti .tile .meta{position:absolute;left:0;right:0;top:0;background:linear-gradient(#000c,#0000);padding:6px 8px;z-index:3}
+.stMulti .tile .acts{position:absolute;right:6px;bottom:6px;padding:0;z-index:3;gap:5px}
+.stMulti .tile .acts .btn{flex:none;padding:4px 10px;font-weight:800}
+.stMulti .tile .acts .pv{background:#35c46b;border-color:#35c46b;color:#0b1a10}
+.stMulti .tile.is-pgm::after,.stMulti .tile.is-pvw::after{position:absolute;left:8px;top:34px;font:800 10px var(--ui);letter-spacing:.06em;padding:2px 6px;border-radius:3px;z-index:3}
+.stMulti .tile.is-pgm::after{content:"PROGRAM";background:#e5484d;color:#fff}
+.stMulti .tile.is-pvw:not(.is-pgm)::after{content:"PREVIEW";background:#35c46b;color:#0b1a10}
+.stOnAir{padding:6px 14px;border-bottom:1px solid var(--line);flex:none}
+.stOnAir .onair{margin:0}
+
+/* ---- tracks with the live timeline ---- */
+.stTracks{flex:1;min-height:150px;display:grid;grid-template-columns:250px minmax(0,1fr);overflow:hidden}
+.stTL{border-right:1px solid var(--line);background:#202125;overflow:hidden;display:flex;flex-direction:column}
+.stTL .stHead{height:30px;padding:0 6px 0 10px;border-bottom:1px solid var(--line);flex:none}
+.stRows{overflow:auto;flex:1}
+.stRow{height:46px;box-sizing:border-box;border-bottom:1px solid #2c2e33;display:flex;align-items:center;gap:8px;padding:0 8px 0 10px;cursor:pointer}
+.stRow.sel{background:#2a2c35}
+.stRow .bdg{width:30px;height:30px;flex:none;border-radius:7px;color:#111;font:800 9px var(--ui);display:flex;align-items:center;justify-content:center}
+.stRow .nm{flex:1;min-width:0}
+.stRow .nm b{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stRow .ctl{display:flex;align-items:center;gap:4px;margin-top:4px}
+.stRow .ms{width:22px;height:18px;padding:0;border-radius:3px;border:1px solid #44464d;background:#2f3036;color:#e8e9ec;font:700 9px var(--ui);cursor:pointer}
+.stRow .ms.on{background:#f2b134;border-color:#f2b134;color:#1d1608}
+.stRow .ms.mute.on{background:#4a7bd8;border-color:#4a7bd8;color:#fff}
+.stRow input[type=range]{flex:1;min-width:0;height:14px;accent-color:#c9cbd1}
+.stRow .lv{width:5px;height:30px;border-radius:2px;background:#0f1012;display:flex;align-items:flex-end;flex:none}
+.stRow .lv i{display:block;width:5px;border-radius:2px;background:linear-gradient(0deg,#35c46b 70%,#f2b134)}
+.stCanvasWrap{position:relative;overflow:hidden;background:#1b1c1f}
+.stCanvasWrap canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+
+/* ---- knobs for the selected track ---- */
+.stKnobs{flex:none;display:grid;grid-template-columns:250px minmax(0,1fr);border-top:1px solid var(--line);background:#202125;height:178px}
+.stKInfo{padding:10px 12px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:6px;overflow:hidden}
+.stKInfo b{font-size:13px}
+.stKInfo label{display:flex;align-items:center;gap:8px;font-size:12px;color:#c9cbd1}
+.stKPanel{display:flex;align-items:center;justify-content:center;padding:10px;overflow:auto}
+.stKBox:empty{display:none}
+.stKBox{display:flex;gap:12px;padding:10px 14px;border-radius:10px;background:linear-gradient(180deg,#2c3e63,#1f2c47);border:1px solid #3b5384}
+.stKGrp{display:flex;flex-direction:column;align-items:center;gap:6px;padding:5px 10px 7px;border:1px solid #5d77a8;border-radius:8px}
+.stKGrp>b{font:700 11.5px var(--ui);letter-spacing:.08em}
+.stKGrp>div{display:flex;gap:8px}
+.stKnob{display:flex;flex-direction:column;align-items:center;gap:4px;width:60px;user-select:none}
+.stKnob span{font:600 9.5px var(--ui);color:#d6deee;letter-spacing:.04em}
+.stKnob .kb{width:44px;height:44px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#50535b,#18191c 72%);border:1px solid #0b0c0e;box-shadow:0 3px 8px #0009;position:relative;cursor:ns-resize;touch-action:none}
+.stKnob .kb.off{opacity:.45}
+.stKnob .kb i{position:absolute;left:21px;top:4px;width:2px;height:13px;border-radius:1px;background:#f4f5f7}
+.stKnob output{font:500 10px var(--mono);color:#c3cde0}
+.stKnob .kb:focus-visible{outline:2px solid #7fb0ff;outline-offset:2px}
+
+/* ---- right side: tabs ---- */
+body.studio .app>.col:last-child{background:#202125;overflow:hidden;display:flex;flex-direction:column}
+.stTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid var(--line);flex:none}
+.stTabs button{height:42px;border:0;border-bottom:2px solid transparent;background:none;color:var(--muted);font:600 12.5px var(--ui);cursor:pointer}
+.stTabs button[aria-selected=true]{color:var(--fg);border-bottom-color:#35c46b;font-weight:700}
+.stPane{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:10px}
+.stPane[hidden]{display:none!important}
+.stPane>section[data-drawer]{display:block!important}
+.stPane .panel{margin:0}
+.stPane .stVirIntro{font-size:12px;color:var(--muted);line-height:1.45}
+.stPane .pb[data-moved]{padding:0}
+body.studio .stMulti .inputs>.tile{width:auto!important;max-width:none!important;flex:none!important;min-width:0}
+
+/* ---- editor (after Stop) ---- */
+.stEdit{display:flex;gap:14px;flex:1;min-width:0}
+.stPlayer{position:relative;flex:0 1 46%;min-width:300px;background:#000;border-radius:8px;overflow:hidden;border:3px solid #35c46b;aspect-ratio:16/9;align-self:flex-start}
+.stPlayer video{width:100%;height:100%;display:block;object-fit:contain;background:#000}
+.stPb{position:absolute;left:8px;top:8px;font:800 10px var(--ui);letter-spacing:.06em;background:#35c46b;color:#0b1a10;padding:2px 6px;border-radius:3px}
+.stEdPanel{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.stEdBtns{display:flex;flex-wrap:wrap;gap:6px}
+.stEdBtns kbd{margin-left:4px}
+.stEdInfo{font-size:12.5px;color:#c9cbd1;line-height:1.5;background:#222327;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.stJobs{display:flex;flex-direction:column;gap:6px;overflow:auto;max-height:120px}
+.stJob{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;font-size:12px;background:#222327;border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.stJob .bar{height:6px;border-radius:3px;background:#3a3c43;overflow:hidden}.stJob .bar i{display:block;height:6px;width:0;background:#35c46b}

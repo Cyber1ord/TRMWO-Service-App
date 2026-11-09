@@ -459,6 +459,7 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (/^\/ana-(state|frame|pick|file|url|cancel|frames)$/.test(p)) return anaRoute(p, req, res);
+  if (p.startsWith("/edit/")) return editRoute(p, req, res);
   if (p === "/clip" || p === "/clips" || p === "/clip-open" || p === "/clip-cancel") {
     const o = req.headers.origin || "", okOrigin = !o || o === "null" || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(o);
     const cors = okOrigin && o ? { "access-control-allow-origin": o, "access-control-allow-headers": "content-type, x-trmwo", "access-control-allow-methods": "POST, GET, OPTIONS" } : {};
@@ -825,6 +826,89 @@ function clipAdd(o) {
 }
 const clipView = () => CLIPS.jobs.map(j => ({ id: j.id, name: j.name, state: j.state, pct: j.pct, why: j.why || "", err: j.err || "", note: j.note || "", out: j.out || "", dur: j.dur, vertical: j.vertical, size: j.size || 0 }));
 
+/* ---------------- editor: play a recording back, then export the parts that were kept ----------------
+ * /edit/prepare  copies the recording into an .mp4 the app can play (no re-encoding, a few seconds)
+ * /edit/media    streams that .mp4 to the app's player, with seeking
+ * /edit/render   joins the kept parts into a full episode (.mp4) or audio for podcast apps (.mp3)
+ * /edit/state    how far an export has got; /edit/open shows the finished file in the folder */
+const EDIT = { files: new Set(), jobs: new Map(), seq: 0 };
+function editDur(file) {
+  return new Promise(r => { let out = ""; const p = spawn(FFMPEG, ["-hide_banner", "-i", file], { stdio: ["ignore", "ignore", "pipe"], ...NOWIN });
+    p.stderr.on("data", d => { out += d; }); p.on("error", () => r(0));
+    p.on("close", () => { const m = /Duration:\s*(\d+):(\d+):([\d.]+)/.exec(out); r(m ? +m[1] * 3600 + +m[2] * 60 + +m[3] : 0); }); });
+}
+function editPrepare(src) {
+  return new Promise(async r => {
+    if (!src || !fs.existsSync(src)) return r({ error: "The recording wasn't found." });
+    if (/\.mp4$/i.test(src)) { EDIT.files.add(path.resolve(src)); return r({ path: src, dur: await editDur(src) }); }
+    const out = src.replace(/\.[^.\\/]+$/, "") + ".edit.mp4";
+    if (fs.existsSync(out) && fs.statSync(out).mtimeMs >= fs.statSync(src).mtimeMs) { EDIT.files.add(path.resolve(out)); return r({ path: out, dur: await editDur(out) }); }
+    const p = spawn(FFMPEG, ["-hide_banner", "-loglevel", "error", "-y", "-i", src, "-map", "0:v:0?", "-map", "0:a:0?", "-c", "copy", "-movflags", "+faststart", out], { stdio: ["ignore", "ignore", "pipe"], ...NOWIN });
+    let err = ""; p.stderr.on("data", d => { err += d; }); p.on("error", e => r({ error: e.message }));
+    p.on("close", async c => { if (c !== 0 || !fs.existsSync(out)) return r({ error: "Couldn't open the recording for editing. " + err.slice(-200) }); EDIT.files.add(path.resolve(out)); r({ path: out, dur: await editDur(out) }); });
+  });
+}
+function editMedia(req, res, file) {
+  file = path.resolve(file || "");
+  if (!EDIT.files.has(file) || !fs.existsSync(file)) { res.writeHead(404); return res.end(); }
+  const size = fs.statSync(file).size, m = /bytes=(\d*)-(\d*)/.exec(req.headers.range || "");
+  if (!m) { res.writeHead(200, { "content-type": "video/mp4", "content-length": size, "accept-ranges": "bytes" }); return fs.createReadStream(file).pipe(res); }
+  const a = m[1] ? +m[1] : 0, b = m[2] ? Math.min(+m[2], size - 1) : size - 1;
+  if (a >= size) { res.writeHead(416, { "content-range": "bytes */" + size }); return res.end(); }
+  res.writeHead(206, { "content-type": "video/mp4", "content-length": b - a + 1, "content-range": `bytes ${a}-${b}/${size}`, "accept-ranges": "bytes" });
+  fs.createReadStream(file, { start: a, end: b }).pipe(res);
+}
+function editRender(o) {
+  const src = String(o.src || ""), keep = (Array.isArray(o.keep) ? o.keep : []).map(x => [Math.max(0, +x[0] || 0), Math.max(0, +x[1] || 0)]).filter(x => x[1] - x[0] > 0.2).slice(0, 400);
+  if (!src || !fs.existsSync(src)) return { error: "The recording wasn't found." };
+  if (!keep.length) return { error: "Nothing is left to export: every part was deleted." };
+  const audioOnly = o.format === "mp3", mp3 = audioOnly && hasEnc("libmp3lame"), ext = audioOnly ? (mp3 ? ".mp3" : ".m4a") : ".mp4";
+  const dir = path.join(path.dirname(src), "Exports"); try { fs.mkdirSync(dir, { recursive: true }); } catch (e) { return { error: "Can't make the Exports folder: " + e.message }; }
+  const base = String(o.name || path.basename(src).replace(/(\.edit)?\.[^.]+$/, "")).replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 100) || "Episode";
+  let out = path.join(dir, base + ext); for (let i = 2; fs.existsSync(out) && i < 500; i++) out = path.join(dir, `${base} (${i})${ext}`);
+  const n = keep.length, parts = [], fc = [];
+  keep.forEach(([s, e], i) => {
+    const fi = i > 0 ? `,afade=t=in:st=0:d=0.03` : "", fo = i < n - 1 ? `,afade=t=out:st=${Math.max(0, e - s - 0.03).toFixed(3)}:d=0.03` : "";   // no clicks at the joins
+    if (!audioOnly) fc.push(`[0:v]trim=start=${s.toFixed(3)}:end=${e.toFixed(3)},setpts=PTS-STARTPTS[v${i}]`);
+    fc.push(`[0:a]atrim=start=${s.toFixed(3)}:end=${e.toFixed(3)},asetpts=PTS-STARTPTS${fi}${fo}[a${i}]`);
+    parts.push(audioOnly ? `[a${i}]` : `[v${i}][a${i}]`);
+  });
+  fc.push(parts.join("") + `concat=n=${n}:v=${audioOnly ? 0 : 1}:a=1` + (audioOnly ? "[a]" : "[v][a]"));
+  const total = keep.reduce((t, [s, e]) => t + e - s, 0);
+  const enc = audioOnly ? (mp3 ? ["-c:a", "libmp3lame", "-b:a", "192k"] : ["-c:a", "aac", "-b:a", "192k"])
+    : ["-map", "[v]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"];
+  const args = ["-hide_banner", "-loglevel", "error", "-progress", "pipe:1", "-nostats", "-y", "-i", src, "-filter_complex", fc.join(";"), "-map", "[a]", ...enc, out];
+  const job = { id: "e" + (++EDIT.seq), state: "working", pct: 0, out, total, kind: audioOnly ? "audio" : "video" }; EDIT.jobs.set(job.id, job);
+  let ff; try { ff = spawn(FFMPEG, args, { stdio: ["ignore", "pipe", "pipe"], ...NOWIN }); } catch (e) { job.state = "failed"; job.err = e.message; return { id: job.id }; }
+  job.ff = ff; trackProc(ff, "export"); let err = "";
+  ff.stdout.on("data", d => { const m = /out_time_us=(\d+)/.exec(String(d)); if (m) job.pct = Math.min(99, Math.round(+m[1] / 1e6 / Math.max(1, total) * 100)); });
+  ff.stderr.on("data", d => { err += d; if (err.length > 4000) err = err.slice(-4000); });
+  ff.on("close", c => { job.ff = null; if (job.cancel) { job.state = "cancelled"; try { fs.unlinkSync(out); } catch {} return; }
+    if (c === 0 && fs.existsSync(out)) { job.state = "done"; job.pct = 100; log("Exported " + out); } else { job.state = "failed"; job.err = err.trim().split("\n").slice(-2).join(" ") || "ffmpeg stopped (" + c + ")"; } });
+  log(`Exporting ${n} part${n > 1 ? "s" : ""} (${Math.round(total)} s) to ${out}`);
+  return { id: job.id };
+}
+function editRoute(p, req, res) {
+  const o = req.headers.origin || "", okOrigin = !o || o === "null" || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(o);
+  const cors = okOrigin && o ? { "access-control-allow-origin": o, "access-control-allow-headers": "content-type, x-trmwo", "access-control-allow-methods": "POST, GET, OPTIONS" } : {};
+  const send = (code, j) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", ...cors }); res.end(JSON.stringify(j)); };
+  if (req.method === "OPTIONS") { res.writeHead(okOrigin ? 204 : 403, cors); return res.end(); }
+  if (!okOrigin) return send(403, { error: "no" });
+  const q = new URL(req.url, "http://x").searchParams;
+  if (p === "/edit/media") return editMedia(req, res, q.get("path"));
+  if (p === "/edit/state") { const j = EDIT.jobs.get(q.get("id")); if (!j) return send(404, { error: "Not found" }); return send(200, { state: j.state, pct: j.pct, out: j.out, err: j.err || "", kind: j.kind }); }
+  if (req.method !== "POST" || req.headers["x-trmwo"] !== "edit") return send(403, { error: "no" });
+  if (!ACTIVATED) return send(403, { error: "This computer isn't approved yet." });
+  let body = ""; req.on("data", c => { body += c; if (body.length > 1e6) req.destroy(); });
+  req.on("end", async () => { let j = {}; try { j = JSON.parse(body || "{}"); } catch {}
+    if (p === "/edit/prepare") return send(200, await editPrepare(String(j.src || "")));
+    if (p === "/edit/render") return send(200, editRender(j));
+    if (p === "/edit/cancel") { const job = EDIT.jobs.get(String(j.id)); if (job) { job.cancel = true; if (job.ff) try { job.ff.kill(); } catch {} } return send(200, { ok: true }); }
+    if (p === "/edit/open") { const job = EDIT.jobs.get(String(j.id)); const f = job && job.out; if (!f || !fs.existsSync(f)) return send(404, { error: "Not ready" });
+      const ex = require("child_process"); try { if (process.platform === "win32") ex.spawn("explorer", ["/select," + f], NOWIN).unref(); else if (process.platform === "darwin") ex.spawn("open", ["-R", f]).unref(); else ex.spawn("xdg-open", [path.dirname(f)]).unref(); } catch {}
+      return send(200, { ok: true }); }
+    send(404, { error: "Not found" }); });
+}
 /* ---------- smart clips: analyse a video file or a downloaded link ---------- */
 const ANA = { jobs: new Map(), seq: 0 };
 function anaBin(name) { return path.join(DATA_DIR, "bin", name + (process.platform === "win32" ? ".exe" : "")); }
@@ -1615,7 +1699,7 @@ server.listen(PORT, HOST, () => {
     return;
   }
   console.log("");
-  console.log("  TRMWO Service App – stream helper is running");
+  console.log("  TRMWO Podcast Recorder – helper is running");
   console.log(`  Open the app here:  http://localhost:${PORT}`);
   console.log("  Keep this window open while you record. Press Ctrl+C to stop.");
   console.log("");
