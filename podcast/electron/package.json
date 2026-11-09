@@ -70,6 +70,7 @@
       },
       "artifactName": "TRMWO-Podcast-Recorder-${version}-mac-${arch}.${ext}"
     },
-    "afterPack": "build/after-pack.js"
+    "afterPack": "build/after-pack.js",
+    "publish": null
   }
 }

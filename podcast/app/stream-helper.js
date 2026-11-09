@@ -460,6 +460,7 @@ const server = http.createServer((req, res) => {
   }
   if (/^\/ana-(state|frame|pick|file|url|cancel|frames)$/.test(p)) return anaRoute(p, req, res);
   if (p.startsWith("/edit/")) return editRoute(p, req, res);
+  if (p.startsWith("/ai/")) return aiRoute(p, req, res);
   if (p === "/clip" || p === "/clips" || p === "/clip-open" || p === "/clip-cancel") {
     const o = req.headers.origin || "", okOrigin = !o || o === "null" || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(o);
     const cors = okOrigin && o ? { "access-control-allow-origin": o, "access-control-allow-headers": "content-type, x-trmwo", "access-control-allow-methods": "POST, GET, OPTIONS" } : {};
@@ -907,6 +908,69 @@ function editRoute(p, req, res) {
     if (p === "/edit/open") { const job = EDIT.jobs.get(String(j.id)); const f = job && job.out; if (!f || !fs.existsSync(f)) return send(404, { error: "Not ready" });
       const ex = require("child_process"); try { if (process.platform === "win32") ex.spawn("explorer", ["/select," + f], NOWIN).unref(); else if (process.platform === "darwin") ex.spawn("open", ["-R", f]).unref(); else ex.spawn("xdg-open", [path.dirname(f)]).unref(); } catch {}
       return send(200, { ok: true }); }
+    send(404, { error: "Not found" }); });
+}
+/* ---------------- AI judge for the virality check (optional; Claude or OpenAI) ----------------
+ * The API key is kept here, in the helper's data folder, never in the page. /ai/config saves or reports it;
+ * /ai/virality sends the best moments' transcripts and offline signals and returns scores, reasons, tips and titles. */
+const AI_FILE = path.join(DATA_DIR, "podcast-ai.json");
+const AI_DEFAULT = { claude: "claude-sonnet-5-5", openai: "gpt-4o-mini" };
+function aiLoad() { try { return JSON.parse(fs.readFileSync(AI_FILE, "utf8")); } catch { return { provider: "claude", model: "", key: "" }; } }
+function aiSave(c) { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(AI_FILE, JSON.stringify(c), { mode: 0o600 }); }
+function aiPrompt(items, learned) {
+  return `You judge which moments of a Christian podcast or sermon recording will do best as short vertical clips (TikTok, Instagram Reels, YouTube Shorts, Facebook).
+For each moment you get its transcript and signals measured offline (0-1). Judge like an experienced faith-content editor:
+- the hook: does the first sentence stop the scroll?
+- does it make sense on its own, without what came before?
+- is there a quotable line, a testimony, scripture, a declaration or an altar call that this audience shares and comments on?
+- emotion, humour, energy; a clear ending.
+Score each platform 0-100 (TikTok and Reels reward hooks, pace and emotion; Shorts rewards clear teaching; Facebook rewards testimony, scripture and longer moments).
+${learned ? "What this ministry's own audience responded to so far: " + learned + "\n" : ""}Answer with JSON only, no other text:
+{"results":[{"id":"<id>","scores":{"tiktok":0,"reels":0,"shorts":0,"facebook":0},"hook":"<the opening line to use, max 90 chars>","reasons":["+ <why it works>","- <what holds it back>"],"tips":["<one concrete edit, e.g. start at the line ...>"],"title":"<max 60 chars>","caption":"<max 200 chars, no hashtags>","hashtags":{"tiktok":["..."],"reels":["..."],"shorts":["..."],"facebook":["..."]}}]}
+Use at most 4 reasons and 3 tips per moment, plain words, no emojis. Hashtags without the # sign, at most 8 (4 for Facebook).
+Moments:
+${JSON.stringify(items)}`;
+}
+function aiCall(cfg, prompt) {
+  return new Promise((resolve, reject) => {
+    const claude = cfg.provider !== "openai", model = cfg.model || AI_DEFAULT[claude ? "claude" : "openai"];
+    const body = JSON.stringify(claude ? { model, max_tokens: 4096, messages: [{ role: "user", content: prompt }] }
+      : { model, response_format: { type: "json_object" }, messages: [{ role: "user", content: prompt }] });
+    const opt = claude ? { host: "api.anthropic.com", path: "/v1/messages", headers: { "x-api-key": cfg.key, "anthropic-version": "2023-06-01" } }
+      : { host: "api.openai.com", path: "/v1/chat/completions", headers: { authorization: "Bearer " + cfg.key } };
+    const rq = https.request({ ...opt, method: "POST", timeout: 120000, headers: { ...opt.headers, "content-type": "application/json", "content-length": Buffer.byteLength(body) } }, rs => {
+      let d = ""; rs.setEncoding("utf8"); rs.on("data", c => { if (d.length < 4e6) d += c; });
+      rs.on("end", () => { let j; try { j = JSON.parse(d); } catch { return reject(new Error("unreadable answer (" + rs.statusCode + ")")); }
+        if (rs.statusCode !== 200) return reject(new Error((j.error && (j.error.message || j.error.type)) || "HTTP " + rs.statusCode));
+        const text = claude ? (j.content || []).map(c => c.text || "").join("") : ((j.choices || [])[0] || {}).message?.content || "";
+        const m = text.indexOf("{"), n = text.lastIndexOf("}"); try { resolve(JSON.parse(text.slice(m, n + 1))); } catch { reject(new Error("the AI's answer wasn't valid JSON")); } });
+    });
+    rq.on("error", e => reject(new Error(e.code === "ENOTFOUND" || e.code === "EAI_AGAIN" ? "no internet connection" : e.message)));
+    rq.on("timeout", () => rq.destroy(new Error("the AI took too long")));
+    rq.end(body);
+  });
+}
+function aiRoute(p, req, res) {
+  const o = req.headers.origin || "", okOrigin = !o || o === "null" || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(o);
+  const cors = okOrigin && o ? { "access-control-allow-origin": o, "access-control-allow-headers": "content-type, x-trmwo", "access-control-allow-methods": "POST, GET, OPTIONS" } : {};
+  const send = (code, j) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", ...cors }); res.end(JSON.stringify(j)); };
+  if (req.method === "OPTIONS") { res.writeHead(okOrigin ? 204 : 403, cors); return res.end(); }
+  if (!okOrigin) return send(403, { error: "no" });
+  const c = aiLoad();
+  if (p === "/ai/config" && req.method === "GET") return send(200, { provider: c.provider || "claude", model: c.model || "", hasKey: !!c.key, defaults: AI_DEFAULT });
+  if (req.method !== "POST" || req.headers["x-trmwo"] !== "ai") return send(403, { error: "no" });
+  let body = ""; req.on("data", d => { body += d; if (body.length > 2e6) req.destroy(); });
+  req.on("end", async () => { let j = {}; try { j = JSON.parse(body || "{}"); } catch {}
+    if (p === "/ai/config") { const n = { provider: j.provider === "openai" ? "openai" : "claude", model: String(j.model || "").slice(0, 80), key: j.key ? String(j.key).trim().slice(0, 300) : c.key || "" };
+      if (n.provider !== (c.provider || "claude") && !j.key) n.key = "";   // a key belongs to one provider
+      try { aiSave(n); } catch (e) { return send(200, { error: e.message }); } log("Virality AI set to " + n.provider + (n.key ? " (key saved)" : " (no key)")); return send(200, { provider: n.provider, model: n.model, hasKey: !!n.key }); }
+    if (p === "/ai/virality") {
+      if (!ACTIVATED) return send(200, { error: "This computer isn't approved yet." });
+      if (!c.key) return send(200, { error: "no API key saved (Virality tab → AI → API key)" });
+      const items = Array.isArray(j.items) ? j.items.slice(0, 12) : []; if (!items.length) return send(200, { error: "nothing to judge" });
+      try { const r = await aiCall(c, aiPrompt(items, String(j.learned || "").slice(0, 400))); return send(200, { results: Array.isArray(r.results) ? r.results : [] }); }
+      catch (e) { log("Virality AI failed: " + e.message); return send(200, { error: e.message }); }
+    }
     send(404, { error: "Not found" }); });
 }
 /* ---------- smart clips: analyse a video file or a downloaded link ---------- */
