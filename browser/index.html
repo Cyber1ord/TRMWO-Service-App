@@ -1257,6 +1257,7 @@ Finish what God started in you</textarea></div>
         <label class="field" style="width:230px"><span>On program as</span><select class="inp" id="lyMode"><option value="bar">Lower third</option><option value="full">Full screen</option><option value="sbs">Side by side: camera left ⅓, lyrics ⅔</option><option value="sbsr">Side by side: lyrics ⅔, camera right ⅓</option></select></label>
         <label class="field" style="width:150px"><span>Lines on screen</span><select class="inp" id="lyLines"><option value="1">1 line</option><option value="2" selected>2 lines</option><option value="3">3 lines</option><option value="4">4 lines</option></select></label>
         <label class="check"><input type="checkbox" id="lyProj" checked> Also on projector</label>
+        <label class="field" style="flex:1;min-width:240px" title="Make the lyrics bigger or smaller"><span>Lyrics text size <output id="lzOut">100%</output></span><input type="range" id="lzSize" min="50" max="300" step="10" value="100"></label>
       </div>
       <div class="line"><button class="btn sm" id="lyExport">Export songs to a file</button><button class="btn sm" id="lyImport">Import songs…</button><input type="file" id="lyFile" accept=".json,.txt,application/json,text/plain" multiple hidden></div>
       <div class="hint">Import a songs file exported from this app, or plain .txt files (first line = title).</div>
@@ -1804,6 +1805,7 @@ Finish what God started in you</textarea></div>
           <label class="check pill2"><input type="checkbox" id="optProj" checked> Projector</label>
           <label class="check pill2" title="Heard and quoted verses appear on the Preview screen first; press Show on program when it is the right one"><input type="checkbox" id="optPvwVerse" checked> Preview first</label>
         </div>
+        <div class="line"><label class="field" style="flex:1;min-width:240px" title="Make the verse bigger or smaller on the program and the projector"><span>Verse text size <output id="vzOut">100%</output></span><input type="range" id="vzSize" min="50" max="300" step="10" value="100"></label></div>
         <div class="line vc4">
           <label class="check pill2"><input type="checkbox" id="optAuto" checked> Auto-show</label><label class="check pill2" title="When the speaker has finished reading the verse (Follow must be on), move to the next verse by itself"><input type="checkbox" id="folAuto" checked> Auto-next</label>
           <label class="check pill2" title="The lower bar fades out by itself after this many seconds. A new verse or slide brings it back."><input type="checkbox" id="optBarHide" checked> Hide after <input class="inp" type="number" id="barHideSec" min="3" max="300" value="10" style="width:50px;height:24px;padding:0 4px"> s</label>
@@ -1990,6 +1992,20 @@ Finish what God started in you</textarea></div>
     <div class="ccgrid">
       <label>Title</label><input class="inp" id="cdTitle" value="Service begins in">
       <label>Message</label><input class="inp" id="cdSub" value="Welcome to The Revivalists Media">
+      <label>Look</label><select class="inp" id="cdLook"></select>
+      <div id="cdScn" style="grid-column:1/-1" hidden>
+        <div class="ccgrid" style="margin-bottom:6px">
+          <label>Colours</label><select class="inp" id="cdTheme"></select>
+          <label>Background</label><select class="inp" id="cdBg"></select>
+          <label>Picture or video</label><span class="line wrap" style="margin:0;gap:8px" id="cdMediaRow"><button class="btn sm" id="cdMediaPick" type="button">Choose a picture or video…</button><button class="btn sm" id="cdMediaDel" type="button">Remove</button><span class="hint" id="cdMediaName">No file chosen yet</span><input type="file" id="cdMediaFile" accept="image/*,video/*" hidden></span>
+          <label>Text effect</label><select class="inp" id="cdAnim"></select>
+          <label>Lettering font</label><select class="inp" id="cdFont"></select>
+          <label>Lettering</label><select class="inp" id="cdTstyle"><option value="gold">Gold metallic</option><option value="white">Pearl white</option></select>
+          <label>Extras</label><span class="line wrap" style="margin:0;gap:12px"><label class="check"><input type="checkbox" id="cdFx"> Cinematic (slow push-in, film grain, bars)</label><label class="check"><input type="checkbox" id="cdFrame"> Gold frame</label><label class="check"><input type="checkbox" id="cdLogo"> Logo</label></span>
+        </div>
+        <canvas id="cdPrev" width="480" height="270" style="width:100%;max-width:480px;border-radius:8px;background:#0b0f14;display:block"></canvas>
+        <div class="hint">The picture or video is saved in the app. Videos play silently on a loop behind the countdown. The title, message and time animate over it.</div>
+      </div>
       <label>Then cut to</label><select class="inp" id="cdIn"></select>
       <label>Service timer</label><label class="check"><input type="checkbox" id="cdTimer"> Also start the first section of the service timer</label>
       <label>Start at</label><span class="line" style="margin:0"><input class="inp" id="cdAt" type="time" style="width:130px"><button class="btn sm" id="cdGoAt" type="button">Start for this time</button></span>
@@ -5003,6 +5019,8 @@ function centerText(ctx,text,font,w,h,cy,maxH,maxS,minS,lh,color,alpha=1){
   ctx.textAlign="center";ctx.textBaseline="middle";
   const bh=f.lines.length*f.size*lh;f.lines.forEach((ln,i)=>ctx.fillText(ln,w/2,cy-bh/2+f.size*lh*(i+.5)));ctx.globalAlpha=1;return bh;
 }
+let _vz=null,_lz=null;
+const txtM=which=>{const e=which==="l"?(_lz||(_lz=document.getElementById("lzSize"))):(_vz||(_vz=document.getElementById("vzSize")));return e?Math.max(.5,Math.min(3,(+e.value||100)/100)):1;};   // the operator's text size for verses (v) and lyrics (l)
 function drawScripture(ctx,w,h,t,kk){
   const th=bgTheme(THEMES[S.theme]||THEMES.midnight,"bible");
   bg(ctx,w,h,th,"bible");
@@ -5014,8 +5032,8 @@ function drawScripture(ctx,w,h,t,kk){
     return;}
   const sl=S.slides[S.slide];const a=Math.min(1,(now()-S.changedAt)/450);const rise=(1-ease(a))*24*k;
   ctx.globalAlpha=a;ctx.textAlign="center";ctx.textBaseline="middle";
-  const padX=w*.08,refH=86*k;
-  const vf=ftpl("verse",th.font),f=fit(ctx,sl.text||" ",vf,w-padX*2,h*.72,104*k|0,38*k|0,th.lh);
+  const vm=txtM("v"),padX=w*(vm>1?.05:.08),refH=86*k;
+  const vf=ftpl("verse",th.font),f=fit(ctx,sl.text||" ",vf,w-padX*2,h*(vm>1?.8:.72),104*k*vm|0,38*k*Math.min(vm,1.6)|0,th.lh);
   ctx.font=vf.replace("{s}",f.size);ctx.fillStyle=th.fg;
   const blockH=sl.text?f.lines.length*f.size*th.lh:0;const top=(h-refH-blockH)/2;
   if(sl.text){
@@ -5088,7 +5106,7 @@ function drawPreacher(ctx,k,bottom,a,s){
 function drawBar(ctx,W,H,k,y,ba){
   const sl=S.live?S.slides[S.slide]:OV.bar.last;if(S.live)OV.bar.last=sl;
   const bs=barStyle(),pad=28*k,maxW=W-pad*2-8*k;
-  const f=fit(ctx,sl.text||" ",bs.font,maxW,H*.2,34*k|0,20*k|0,1.2);
+  const vm=txtM("v"),f=fit(ctx,sl.text||" ",bs.font,maxW,H*Math.min(.38,.2*Math.max(1,vm)),34*k*vm|0,20*k*Math.min(vm,1.5)|0,1.2);
   const bh=(sl.text?f.lines.length*f.size*1.2:0)+56*k,top=y-bh,dy=(1-ba)*20*k;
   rbb("bar",0,top,W,bh);
   ctx.globalAlpha=ba*OPA;ctx.fillStyle=bs.bg;ctx.fillRect(0,top+dy,W,bh);
@@ -5867,9 +5885,9 @@ function curLyric(){return LY.slides[LY.idx]||null;}
 function drawLyricsBox(ctx,W,H,k,bottom,a,s){
   const sl=OV.ly.on?curLyric():(OV.ly.last||curLyric());if(!sl)return bottom;if(OV.ly.on)OV.ly.last=sl;
   const fresh=Math.min(1,(now()-LY.changed)/300),pad=28*k,maxW=W-pad*2-8*k;
-  let size=34*k;ctx.font=oFontC("lyrics",600,size,s.fam);
+  const lm=txtM("l");let size=34*k*lm;ctx.font=oFontC("lyrics",600,size,s.fam);
   let lines=sl.lines.flatMap(l=>wrap(ctx,l,maxW));
-  while(lines.length*size*1.2>H*.24&&size>20*k){size-=2*k;ctx.font=oFontC("lyrics",600,size,s.fam);lines=sl.lines.flatMap(l=>wrap(ctx,l,maxW));}
+  while(lines.length*size*1.2>H*Math.min(.42,.24*Math.max(1,lm))&&size>20*k){size-=2*k;ctx.font=oFontC("lyrics",600,size,s.fam);lines=sl.lines.flatMap(l=>wrap(ctx,l,maxW));}
   const tag=(LY.song?.title||"")+(sl.label?"  ·  "+sl.label:"");
   const head=tag?40*k:14*k,bh=head+lines.length*size*1.2+16*k,top=bottom-bh,dy=(1-a)*20*k;
   rbb("ly",0,top,W,bh);ctx.globalAlpha=(a)*OPA;ctx.fillStyle=s.bg;ctx.fillRect(0,top+dy,W,bh);
@@ -5886,8 +5904,8 @@ function drawLyricsBox(ctx,W,H,k,bottom,a,s){
 function drawLyricsSlide(ctx,w,h){
   const th=bgTheme(THEMES[S.theme]||THEMES.midnight,"lyrics"),k=w/1920;bg(ctx,w,h,th,"lyrics");
   const sl=curLyric();if(!sl)return;const fresh=Math.min(1,(now()-LY.changed)/350);
-  const lf=ftpl("lyrics",th.font);let size=112*k,rows;const lay=()=>{ctx.font=lf.replace("{s}",size|0);rows=sl.lines.flatMap(l=>wrap(ctx,l,w*.86));};
-  lay();while(rows.length*size*th.lh>h*.66&&size>46*k){size-=4*k;lay();}
+  const lf=ftpl("lyrics",th.font);const lm=txtM("l");let size=112*k*lm,rows;const lay=()=>{ctx.font=lf.replace("{s}",size|0);rows=sl.lines.flatMap(l=>wrap(ctx,l,w*(lm>1?.92:.86)));};
+  lay();while(rows.length*size*th.lh>h*(lm>1?.78:.66)&&size>46*k){size-=4*k;lay();}
   ctx.globalAlpha=fresh;ctx.fillStyle=th.fg;ctx.textAlign="center";ctx.textBaseline="middle";
   const bh=rows.length*size*th.lh;rows.forEach((l,i)=>ctx.fillText(l,w/2,h*.47-bh/2+size*th.lh*(i+.5)));ctx.globalAlpha=1;
   ctx.globalAlpha=.85;ctx.font=ftpl("ref",th.refFont).replace("{s}",40*k|0);ctx.fillStyle=th.ref;ctx.textAlign="center";ctx.textBaseline="middle";
@@ -5925,7 +5943,7 @@ let projSig="",projUntil=0,projMirror=false,fontsVer=0;
 function projNeedsDraw(t){
   if(pgmToProj||projMirror)return true;
   const L=S.live,sig=[L?`${L.bi}:${L.c}:${L.vs}-${L.ve}`:"",S.slide,S.changedAt,S.theme,translation,projIdle.value,idleText.value,$("#idleLogo").checked,LOGO.complete,fontsVer,
-    $("#optProj").checked,OV.ly.on,$("#lyProj").checked,LY.idx,LY.changed,LY.song?.id,OV.pt.on,$("#ptProj").checked,OV.pt.idx,OV.pt.changed,$("#ptMode").value,$("#ptText").value,
+    $("#optProj").checked,$("#vzSize").value,$("#lzSize").value,OV.ly.on,$("#lyProj").checked,LY.idx,LY.changed,LY.song?.id,OV.pt.on,$("#ptProj").checked,OV.pt.idx,OV.pt.changed,$("#ptMode").value,$("#ptText").value,
     OV.tp.on,OV.tp.t,$("#tpProj").checked,$("#tpText").value,$("#tpLabel").value,NMS.proj?`${OV.lt.on}${OV.lt.t}${NM.drawId}${JSON.stringify(NMS.size)}${NMS.spot}`:"",
     gfx.map((g,i)=>g.proj&&gfxRt[i].img?`${gfxRt[i].on?1:0}${gfxRt[i].t}${g.pos}${g.size}${g.opacity}${g.dx||0}${g.dy||0}`:"").join(",")].join("|");
   if(sig!==projSig){projSig=sig;projUntil=t+900;return true;}
@@ -6279,13 +6297,14 @@ $$(".subtabs button").forEach(b=>b.onclick=()=>{
 const STYLE_DEFAULTS={stBg:"#0a0e14",stFg:"#ffffff",stAccent:"#f2b134",stAccFg:"#1a1200",stOpacity:"90",stFont:"Barlow",sbCustom:false,sbBg:"#08142b",sbFg:"#ffffff",sbRef:"#f2c45a",sbOpacity:"88"};
 const opOut=()=>{$("#stOpOut").textContent=$("#stOpacity").value+"%";$("#sbOpOut").textContent=$("#sbOpacity").value+"%";};
 ["stOpacity","sbOpacity"].forEach(id=>$("#"+id).addEventListener("input",opOut));
+for(const [id,o] of [["vzSize","vzOut"],["lzSize","lzOut"]]){const e=$("#"+id);e.addEventListener("input",()=>{$("#"+o).textContent=e.value+"%";fitCache.clear();});e.addEventListener("dblclick",()=>{e.value=100;e.dispatchEvent(new Event("input",{bubbles:true}));e.dispatchEvent(new Event("change",{bubbles:true}));});}
 $("#btnStyleReset").onclick=()=>{Object.entries(STYLE_DEFAULTS).forEach(([id,v])=>writeField($("#"+id),v));fitCache.clear();toast("Colours reset.",1600);};
 $("#stFont").addEventListener("change",()=>fitCache.clear());
 
 /* ---------- settings that persist and go into templates ---------- */
 const PERSIST=["ltName","ltTitle","tpLabel","tpText","tpProj","ptText","ptMode","ptProj","tkText",
   "stBg","stFg","stAccent","stAccFg","stOpacity","stFont","sbCustom","sbBg","sbFg","sbRef","sbOpacity",
-  "theme","projIdle","ndiSize","ndiFps","ndiNamePgm","ndiNamePvw","idleText","optProj","optBar","verseMode","lyMode","optAuto","optPvwVerse","optBarHide","barHideSec","bbBlur","bbDim","txType","txDur","lang","afv",
+  "theme","projIdle","vzSize","lzSize","ndiSize","ndiFps","ndiNamePgm","ndiNamePvw","idleText","optProj","optBar","verseMode","lyMode","optAuto","optPvwVerse","optBarHide","barHideSec","bbBlur","bbDim","txType","txDur","lang","afv",
   "streamRes","streamFps","streamQ","streamKbps","streamEnc","streamEng","relayUrl","dYtOn","dYtUrl","dFbOn","dFbUrl","dCuOn","dCuUrl","dYtQ","dYtA","dFbQ","dFbA","dCuQ","dCuA","dNwOn","dNwMode","dNwPort","dNwHost","dNwQ","dNwA","streamAk","streamAch","sbAuto","sbText","sgBrb","sgBk","lyLines","lyProj","rcEng","rcEnc","rcHFmt","rcHDir","rcFmt","rcVq","rcAq","rcFps","rcName","tmWarn","tmAuto","tmRun","tmStageClock","tmStageMode","tmClockFmt","tmMsg","idleLogo"];
 const SECRETS=["dYtKey","dFbKey","dCuKey"];   // stream keys: this computer only, never in templates
 function readField(el){return el.type==="checkbox"?el.checked:el.value;}
@@ -7030,7 +7049,7 @@ function prBg(ctx,W,H,e,P){
         ctx.globalAlpha=tw*.8;ctx.drawImage(prGlow(c1),x-r,y-r,r*2,r*2);}
       ctx.shadowBlur=0;break;}
     case"media":{
-      const Md=PRS.media;let drawn=false;if(Md&&Md.kind==="video"&&Md.el.paused)Md.el.play().catch(()=>{});
+      const Md=P.cdm?CDM.media:PRS.media;let drawn=false;if(Md&&Md.kind==="video"&&Md.el.paused)Md.el.play().catch(()=>{});
       if(Md&&Md.el){const el=Md.el,w=el.videoWidth||el.naturalWidth||el.width,hh=el.videoHeight||el.naturalHeight||el.height;
         if(w&&hh&&(Md.kind!=="video"||el.readyState>=2)){const sc=Math.max(W/w,H/hh)*(1+.05*Math.min(e/20,1)),dw=w*sc,dh=hh*sc;ctx.drawImage(el,(W-dw)/2,(H-dh)/2,dw,dh);drawn=true;}}
       if(drawn){const sg=ctx.createLinearGradient(0,0,0,H);sg.addColorStop(0,"rgba(0,0,0,.35)");sg.addColorStop(.5,"rgba(0,0,0,.30)");sg.addColorStop(1,"rgba(0,0,0,.6)");ctx.fillStyle=sg;ctx.fillRect(0,0,W,H);}
@@ -7094,6 +7113,7 @@ function prFrameLine(ctx,P,W,H,k,d){
   if(p>.95){const a=clamp01((d-2.1)/.6);ctx.fillStyle=P.c1;ctx.globalAlpha*=a;for(const [px,py] of [[x,y],[x+w,y],[x,y+h],[x+w,y+h]]){ctx.save();ctx.translate(px,py);ctx.rotate(Math.PI/4);ctx.fillRect(-5*k,-5*k,10*k,10*k);ctx.restore();}}
   ctx.restore();}
 function prCountdown(P,e){
+  if(P.count==="cd")return Math.max(0,Math.ceil((CD.target-Date.now())/1000));
   if(P.count==="clock"){const m=/^(\d{1,2}):(\d{2})$/.exec(P.clock||"");if(!m)return null;const d=new Date();d.setHours(+m[1],+m[2],0,0);return Math.max(0,Math.round((d-Date.now())/1000));}
   return Math.max(0,Math.round((+P.mins||0)*60-e));}
 const prFmt=s=>{const h=Math.floor(s/3600),m=Math.floor(s%3600/60),c=s%60;return (h?h+":"+String(m).padStart(2,"0"):String(m).padStart(2,"0"))+":"+String(c).padStart(2,"0");};
@@ -7128,7 +7148,7 @@ function prRender(ctx,W,H,kind,P,e,ex){
   prTitle(ctx,P,L,cx,y+hTit/2,k,(isS?dd:e)-.5,e,W);y+=hTit+gRule;
   prRule(ctx,P,cx,y+hRule/2,k,(isS?dd:e)-1.0);y+=hRule+gRule*.6;
   if(kind==="start"){const c=prCountdown(P,e);if(c!=null)prDigits(ctx,P,prFmt(c),cx,y+hCnt/2,200*k*sc,hw,fH,e-1.1,k);y+=hCnt+gCnt;
-    if(barH){const bwid=520*k*sc,frac=clamp01(1-(prCountdown(P,e)||0)/Math.max(1,(+P.mins||1)*60)),p=eo((e-1.5)/.8);ctx.save();ctx.globalAlpha*=p;ctx.fillStyle=hexA("#ffffff",.16);ctx.fillRect(cx-bwid/2,y+barH/2-2*k*sc,bwid,4*k*sc);ctx.fillStyle=P.c1;ctx.shadowColor=P.c1;ctx.shadowBlur=10*k;ctx.fillRect(cx-bwid/2,y+barH/2-2*k*sc,bwid*frac,4*k*sc);ctx.restore();y+=barH;}}
+    if(barH){const bwid=520*k*sc,frac=clamp01(1-(prCountdown(P,e)||0)/Math.max(1,P.count==="cd"?(CD.target-CD.start)/1000:(+P.mins||1)*60)),p=eo((e-1.5)/.8);ctx.save();ctx.globalAlpha*=p;ctx.fillStyle=hexA("#ffffff",.16);ctx.fillRect(cx-bwid/2,y+barH/2-2*k*sc,bwid,4*k*sc);ctx.fillStyle=P.c1;ctx.shadowColor=P.c1;ctx.shadowBlur=10*k;ctx.fillRect(cx-bwid/2,y+barH/2-2*k*sc,bwid*frac,4*k*sc);ctx.restore();y+=barH;}}
   if(sLines.length){prSet(ctx,500,sS,fB,.01*sS);sLines.forEach((ln,i)=>prSmall(ctx,P,ln,cx,y+(i+.5)*sS*1.4,sS,500,fB,.01,"#e6eaf5",(isS?dd:e)-1.2-i*.15,k,"rise"));}y+=hSub+gSub;
   if(extra)prSmall(ctx,P,extra,cx,y+hX/2,xS,700,fB,.14,P.c1,(isS?dd:e)-1.7,k,"rise");
   if(isS&&full&&items.length>1){ctx.globalAlpha=ex;const dwd=12*k,gp=14*k,tw=items.length*dwd+(items.length-1)*gp;for(let i=0;i<items.length;i++){ctx.globalAlpha=ex*(i===idx?1:.3);ctx.fillStyle=P.c1;ctx.beginPath();ctx.arc(cx-tw/2+i*(dwd+gp)+dwd/2,H*.915,dwd/2,0,7);ctx.fill();}}
@@ -7159,12 +7179,15 @@ function drawPreset(ctx,W,H,t){
 function presetShow(kind){if(kind)PRS.cur=kind;PSHOW.kind=PRS.cur;PSHOW.out=0;PSHOW.on=true;PSHOW.start=now();PSHOW.until=PSHOW.start+(+PRS.cfg[PSHOW.kind].dur||0)*1000;prUi();}
 function presetHide(){if(PSHOW.on){PSHOW.on=false;PSHOW.out=now();}prUi();}
 function presetToggle(kind){if(PSHOW.on&&PSHOW.kind===kind)presetHide();else presetShow(kind);}
+function prMediaMake(blob,type){
+  if(!blob)return null;
+  const url=URL.createObjectURL(blob),isV=/^video\//.test(type||blob.type);
+  if(isV){const v=document.createElement("video");v.muted=true;v.loop=true;v.playsInline=true;v.preload="auto";v.src=url;return {kind:"video",el:v,url,name:blob.name||""};}
+  const im=new Image();im.src=url;return {kind:"image",el:im,url,name:blob.name||""};
+}
 function prMediaSet(blob,type){
   try{if(PRS.media&&PRS.media.url)URL.revokeObjectURL(PRS.media.url);}catch{}
-  if(!blob){PRS.media=null;return;}
-  const url=URL.createObjectURL(blob),isV=/^video\//.test(type||blob.type);
-  if(isV){const v=document.createElement("video");v.muted=true;v.loop=true;v.playsInline=true;v.preload="auto";v.src=url;PRS.media={kind:"video",el:v,url,name:blob.name||""};}
-  else{const im=new Image();im.src=url;PRS.media={kind:"image",el:im,url,name:blob.name||""};}
+  PRS.media=prMediaMake(blob,type);
 }
 async function prMediaLoad(){try{const r=await idb.get("file:prbg");if(r&&r.blob){prMediaSet(r.blob,r.type);if(PRS.media)PRS.media.name=r.name||"";prUi();}}catch{}}
 /* the Presets panel */
@@ -9174,6 +9197,21 @@ $("#rlCopy").onclick=async()=>{const l=$("#rlLink").textContent;if(!l)return;try
 const CLK=Object.assign({on:false,pos:"tr",size:"m",sec:false},store.get("clk",{}));
 const CD=Object.assign({on:false,target:0,start:0,title:"Service begins in",sub:"Welcome to The Revivalists Media",input:"",timer:false},store.get("cd",{}));if(CD.on&&Date.now()-CD.target>10000)CD.on=false;   // the countdown ended while the app was closed
 CD.phase=CD.on?"count":"";CD.phaseAt=0;CD.shown=now();
+/* v1.32 countdown looks: the classic screen, or a cinematic scene (theme, background, text effect) with your own picture or video behind it */
+const CDM={media:null};
+const CD_LOOKS={classic:{n:"Classic (the original blue and gold)"},gold:{n:"Royal gold",theme:"gold",bg:"cinema",anim:"focus",font:"elegant",tstyle:"gold"},crimson:{n:"Crimson glory",theme:"crimson",bg:"silk",anim:"letters",font:"classic",tstyle:"gold"},emerald:{n:"Emerald grace",theme:"emerald",bg:"dust",anim:"shine",font:"graceful",tstyle:"gold"},amethyst:{n:"Amethyst night",theme:"amethyst",bg:"bokeh",anim:"words",font:"classic",tstyle:"white"},ocean:{n:"Ocean deep",theme:"ocean",bg:"cosmos",anim:"focus",font:"elegant",tstyle:"white"},sunrise:{n:"Sunrise",theme:"sunrise",bg:"embers",anim:"rise",font:"modern",tstyle:"gold"},graphite:{n:"Graphite",theme:"graphite",bg:"mesh",anim:"type",font:"modern",tstyle:"white"},media:{n:"My own picture or video",theme:"gold",bg:"media",anim:"zoom",font:"elegant",tstyle:"gold"}};
+const cdApply=k=>{const L=CD_LOOKS[k],T=L&&PR_THEMES[L.theme];if(!L||!T)return;CD.sc={theme:L.theme,c1:T.c1,c2:T.c2,c3:T.c3,bg:L.bg,anim:L.anim,font:L.font,tstyle:L.tstyle,fx:true,frame:true,logo:true};};
+if(!CD.look||!CD_LOOKS[CD.look])CD.look="classic";
+if(!CD.sc||typeof CD.sc!=="object"){cdApply("gold");}
+const cdScene=()=>Object.assign({},PR_DEF.start,CD.sc,{eyebrow:"",title:CD.title||"Service begins in",sub:CD.sub||"",extra:"",mode:"full",count:"cd",cdm:true,dur:0});
+function cdPauseMedia(){try{const M=CDM.media;if(M&&M.kind==="video")M.el.pause();}catch{}}
+function drawCdScene(ctx,W,H,a,n){
+  const P=cdScene();
+  if(CD.phase==="count"){prFrame(ctx,W,H,"start",P,Math.max(0,(n-CD.shown)/1000),a,true);return;}
+  const dt=Math.max(0,(n-CD.phaseAt)/1000),P2=Object.assign({},P,{title:"Starting now",sub:CD.sub||"",count:"min"});
+  prFrame(ctx,W,H,"thanks",P2,dt,a,true);
+  if(dt<.45){ctx.save();ctx.fillStyle="rgba(255,255,255,"+(.6*(1-dt/.45)*a)+")";ctx.fillRect(0,0,W,H);ctx.restore();}
+}
 const p2=n=>String(n).padStart(2,"0");
 function timeOfDay(d,sec){let h=d.getHours();const ap=h>=12?"PM":"AM";h=h%12||12;return [h+":"+p2(d.getMinutes())+(sec?":"+p2(d.getSeconds()):""),ap];}
 function drawClockOv(ctx,W,H){
@@ -9194,7 +9232,7 @@ $("#clkMore").onclick=()=>{cdFillInputs();cdUi();clkUi();$("#tmoPos").value=TMO.
 $("#clkOn").onchange=e=>clkSet(e.target.checked);
 $("#clkPos").onchange=e=>{CLK.pos=e.target.value;clkSave();};$("#clkSize").onchange=e=>{CLK.size=e.target.value;clkSave();};$("#clkSec").onchange=e=>{CLK.sec=e.target.checked;clkSave();};
 function cdFillInputs(){const sel=$("#cdIn"),keep=CD.input;sel.innerHTML='<option value="">Stay on the current program</option>';for(const i of inputs){const o=document.createElement("option");o.value=i.name;o.textContent=i.name;sel.appendChild(o);}sel.value=keep||"";}
-function cdSave(){store.set("cd",{on:CD.on,target:CD.target,start:CD.start,title:CD.title,sub:CD.sub,input:CD.input,timer:CD.timer});}
+function cdSave(){store.set("cd",{on:CD.on,target:CD.target,start:CD.start,title:CD.title,sub:CD.sub,input:CD.input,timer:CD.timer,look:CD.look,sc:CD.sc});}
 function cdBegin(target){
   CD.title=$("#cdTitle").value.trim()||"Service begins in";CD.sub=$("#cdSub").value.trim();CD.input=$("#cdIn").value;CD.timer=$("#cdTimer").checked;
   CD.target=target;CD.start=Date.now();CD.on=true;CD.phase="count";CD.phaseAt=0;CD.shown=now();CD.test=false;cdSave();cdUi();
@@ -9205,7 +9243,7 @@ function cdFmt(ms){const s=Math.max(0,Math.ceil(ms/1000)),h=Math.floor(s/3600),m
 $("#cdGoAt").onclick=()=>{const v=$("#cdAt").value;if(!v){toast("Pick the start time first.",3000);return;}const [h,m]=v.split(":").map(Number),d=new Date();d.setHours(h,m,0,0);if(d.getTime()<=Date.now()){toast("That time has already passed today. Pick a later time.",4000);return;}cdBegin(d.getTime());};
 $("#cdGoMin").onclick=()=>{const n=Math.max(1,Math.min(240,+$("#cdMin").value||10));cdBegin(Date.now()+n*60000);};
 $("#cdTest").onclick=()=>{cdBegin(Date.now()+15000);CD.test=true;CD.input="";CD.timer=false;};
-$("#cdCancel").onclick=()=>{CD.on=false;CD.phase="";cdSave();cdUi();toast("Countdown cancelled.",2000);};
+$("#cdCancel").onclick=()=>{CD.on=false;CD.phase="";cdSave();cdUi();cdPauseMedia();toast("Countdown cancelled.",2000);};
 function cdFinish(){
   if(CD.test){CD.test=false;return;}
   try{if(CD.input){const i=inputs.find(x=>x.name===CD.input);if(i){if(tx.active)finishTx();cutTo(i.id);}}
@@ -9215,8 +9253,9 @@ function drawCountdown(ctx,W,H,t){
   if(!CD.on)return;const n=now();
   if(CD.phase==="count"&&CD.target-Date.now()<=0){CD.phase="now";CD.phaseAt=n;}
   if(CD.phase==="now"&&n-CD.phaseAt>6000){CD.phase="out";CD.phaseAt=n;cdFinish();}
-  if(CD.phase==="out"&&n-CD.phaseAt>700){CD.on=false;CD.phase="";cdSave();cdUi();return;}
+  if(CD.phase==="out"&&n-CD.phaseAt>700){CD.on=false;CD.phase="";cdSave();cdUi();cdPauseMedia();return;}
   const rem=Math.max(0,CD.target-Date.now()),a=Math.max(0,Math.min(1,CD.phase==="out"?1-(n-CD.phaseAt)/700:Math.min(1,(n-CD.shown)/500)));
+  if(CD.look!=="classic"){drawCdScene(ctx,W,H,a,n);return;}
   const F=s=>`800 ${s}px Barlow, "Segoe UI", system-ui, sans-serif`,F6=s=>`600 ${s}px Barlow, "Segoe UI", system-ui, sans-serif`;
   ctx.save();ctx.globalAlpha=a;
   const g=ctx.createRadialGradient(W/2,H*.45,H*.05,W/2,H*.5,H*.9);g.addColorStop(0,"#16346b");g.addColorStop(.55,"#0a1a38");g.addColorStop(1,"#040914");ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
@@ -9243,6 +9282,34 @@ function drawCountdown(ctx,W,H,t){
   ctx.restore();
 }
 setInterval(()=>{if(CD.on&&$("#dlgClk").open)cdUi();},1000);
+function cdLookInit(){
+  const opt=a=>a.map(([v,n])=>`<option value="${v}">${n}</option>`).join("");
+  $("#cdLook").innerHTML=Object.entries(CD_LOOKS).map(([v,L])=>`<option value="${v}">${L.n}</option>`).join("");
+  $("#cdTheme").innerHTML=Object.entries(PR_THEMES).map(([v,t])=>`<option value="${v}">${t.n}</option>`).join("");
+  $("#cdBg").innerHTML=opt(PR_BG);$("#cdAnim").innerHTML=opt(PR_ANIM);$("#cdFont").innerHTML=Object.entries(PR_FONTS).map(([v,f])=>`<option value="${v}">${f.n}</option>`).join("");
+  const ui=()=>{const sc=CD.sc;$("#cdLook").value=CD.look;$("#cdScn").hidden=CD.look==="classic";$("#cdTheme").value=PR_THEMES[sc.theme]?sc.theme:"gold";$("#cdBg").value=sc.bg;$("#cdAnim").value=sc.anim;$("#cdFont").value=sc.font;$("#cdTstyle").value=sc.tstyle;
+    $("#cdFx").checked=sc.fx!==false;$("#cdFrame").checked=sc.frame!==false;$("#cdLogo").checked=sc.logo!==false;
+    $("#cdMediaRow").hidden=sc.bg!=="media";$("#cdMediaName").textContent=CDM.media?(CDM.media.name||CDM.media.kind)+" ("+CDM.media.kind+")":"No file chosen yet";};
+  window._cdLookUi=ui;
+  $("#cdLook").onchange=()=>{CD.look=$("#cdLook").value;if(CD.look!=="classic")cdApply(CD.look);cdSave();ui();};
+  const bind=(id,key)=>$("#"+id).addEventListener("change",e=>{const v=e.target.type==="checkbox"?e.target.checked:e.target.value;CD.sc[key]=v;if(key==="theme"){const T=PR_THEMES[v];if(T){CD.sc.c1=T.c1;CD.sc.c2=T.c2;CD.sc.c3=T.c3;}}cdSave();ui();});
+  bind("cdTheme","theme");bind("cdBg","bg");bind("cdAnim","anim");bind("cdFont","font");bind("cdTstyle","tstyle");bind("cdFx","fx");bind("cdFrame","frame");bind("cdLogo","logo");
+  $("#cdFont").addEventListener("change",()=>{try{prFontsEnsure(cdScene());}catch{}});
+  $("#cdMediaPick").onclick=()=>$("#cdMediaFile").click();
+  $("#cdMediaFile").onchange=async e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;
+    if(!/^(image|video)\//.test(f.type)){toast("Please choose a picture or a video file.",3000);return;}
+    if(f.size>400e6){toast("That file is over 400 MB. Please use a shorter or smaller one.",4000);return;}
+    try{await idb.put("file:cdbg",{blob:f,type:f.type,name:f.name});}catch(er){toast("Couldn't save that file in the app: "+(er.message||er),4000);}
+    try{if(CDM.media&&CDM.media.url)URL.revokeObjectURL(CDM.media.url);}catch{}
+    CDM.media=prMediaMake(f,f.type);if(CDM.media)CDM.media.name=f.name;CD.sc.bg="media";cdSave();ui();toast("Background ready.",1800);};
+  $("#cdMediaDel").onclick=async()=>{try{await idb.del("file:cdbg");}catch{}try{if(CDM.media&&CDM.media.url)URL.revokeObjectURL(CDM.media.url);}catch{}CDM.media=null;ui();};
+  (async()=>{try{const r=await idb.get("file:cdbg");if(r&&r.blob){CDM.media=prMediaMake(r.blob,r.type);if(CDM.media)CDM.media.name=r.name||"";ui();}}catch{}})();
+  $("#clkMore").addEventListener("click",ui);
+  let ps=0;setInterval(()=>{if(!$("#dlgClk").open||CD.look==="classic")return;const c=$("#cdPrev"),x=c.getContext("2d");if(!ps)ps=now();let e=(now()-ps)/1000;if(e>14){ps=now();e=0;}
+    x.fillStyle="#0b0f14";x.fillRect(0,0,c.width,c.height);try{const P=Object.assign(cdScene(),{count:"min",mins:10});prFrame(x,c.width,c.height,"start",P,e,1,true);}catch(er){}},70);
+  ui();
+}
+try{cdLookInit();}catch(e){console.error("cd look",e);}
 clkUi();
 
 /* ---------- service timer on the program (switch on and size it yourself) ---------- */
@@ -10434,7 +10501,7 @@ $("#secDrop")?.addEventListener("click",()=>{SEC.pending=null;SEC.n=Math.max(0,S
 setInterval(()=>{if(SEC.s!=null){SEC.src=secBase()||SEC.src;if(!rec.mr)secEnd();else secUi();}else if(rec.mr)SEC.src=secBase()||SEC.src;},1000);
 addEventListener("keydown",e=>{if(e.altKey&&e.code==="KeyM"&&!e.ctrlKey&&!e.metaKey){e.preventDefault();secToggle();}});
 try{prInit();}catch(e){console.error("presets",e);}
-window.TRMWO_DEBUG={prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get HL(){return HL;},get SM(){return SM;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,smBuild,smAnalyse,smFaceTick,smAna,smOpenReview,smLive,hlAdd,hlKey,hlNow,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
+window.TRMWO_DEBUG={drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get HL(){return HL;},get SM(){return SM;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,smBuild,smAnalyse,smFaceTick,smAna,smOpenReview,smLive,hlAdd,hlKey,hlNow,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
 /* ---------- templates ---------- */
 let templates=store.get("templates",{});
 const validRef=r=>r&&Number.isInteger(r.bi)&&r.bi>=0&&r.bi<66&&r.c>0&&r.vs>0;
