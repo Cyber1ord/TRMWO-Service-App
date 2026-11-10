@@ -921,6 +921,8 @@ dialog.addsel{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 40px)}
 .mkpop .rd b{font-size:19px;color:var(--gold)}
 .mkpop select.inp{min-width:140px}
 .tmcue{display:flex;gap:6px;align-items:center;margin:-2px 0 8px 22px;font-size:12px;color:var(--muted);flex-wrap:wrap}.tmcue .inp{height:28px;font-size:12px;flex:1;min-width:120px}
+.vrhero{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px;margin-bottom:10px;border-radius:10px;background:linear-gradient(135deg,#f2b03022,#e5484d18);border:1px solid #f2b03055}.vrbig{display:flex;gap:8px;flex:1;min-width:220px}.vrbig .primary{flex:1;min-height:44px;font-size:15px}.vrlen{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}.vrlen .inp{width:80px}
+.vrtabs{display:flex;gap:4px;border-bottom:1px solid var(--line-2);margin-bottom:10px;overflow-x:auto}.vrtabs button{background:none;border:0;color:var(--muted);padding:8px 12px;font:600 13px system-ui,sans-serif;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}.vrtabs button.on{color:var(--gold);border-bottom-color:var(--gold)}.vrp[hidden]{display:none}
 .hlb{padding:0 8px}#hlBtn.hlwork{animation:hlp 1.6s ease-in-out infinite}@keyframes hlp{50%{opacity:.55}}#hlBtn{color:var(--gold);border-color:#f2b03066}#hlMore{padding:0 5px}
 .smring{width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none}.smring i{width:36px;height:36px;border-radius:50%;background:var(--panel);display:flex;align-items:center;justify-content:center;font:700 15px system-ui,sans-serif;font-style:normal}
 .smrow{display:grid;grid-template-columns:auto auto 1fr auto;gap:10px;align-items:center;padding:9px 12px;background:var(--panel-2);border:1px solid var(--line-2);border-radius:8px;margin-bottom:7px}.smrow .n{font-size:12px;color:var(--muted)}.smrow b{font-size:14px}.smrow.sel{border-color:#f2b030}
@@ -1077,7 +1079,7 @@ body:not(.lay-studio) .tbarcol{contain:size;min-height:176px}
   <button class="btn" id="btnInstall" type="button" hidden title="Install TRMWO Service App on this computer, with its own icon">⤓ Install app</button>
   <span class="sdbtns" id="sdTop" aria-label="Start or stop each stream"></span><select class="inp" id="streamSrc" title="What the live stream viewers see. The screens in church keep showing the program." aria-label="Stream shows"><option value="program">Stream: program</option></select><button class="btn sm" id="btnStandby" hidden title="Show the standby picture to viewers instead of the program (press again to go back)">Standby</button>
   <button class="btn primary" id="btnLive" title="Start every ticked stream at once">Go live</button>
-  <span class="recgrp"><button class="btn red" id="btnRec">● Record</button><button class="btn hlb" id="hlBtn" type="button" title="Save the last seconds of the service as a short vertical clip with captions. It is cut in the background at low priority, so the stream is never slowed.">✂ Clip</button><button class="btn hlb" id="hlMore" type="button" aria-label="Highlights" title="Highlights: moments from this service and your clips">▾</button><button class="btn hlb" id="smBtn" type="button" hidden title="Suggested clips: strong moments found in this service">★ <span id="smCount">0</span></button><button class="btn" id="btnRecCfg" type="button" title="Recording settings: quality, format, where to save" aria-label="Recording settings">⚙</button></span>
+  <span class="recgrp"><button class="btn red" id="btnRec">● Record</button><button class="btn hlb" id="hlBtn" type="button" title="Capture the last moment as a short vertical video with captions. Made in the background at low priority, so the stream is never slowed.">⚡ Virality</button><button class="btn hlb" id="hlMore" type="button" aria-label="Virality" title="Virality: top picks, moments and videos ready to post">▾</button><button class="btn hlb" id="smBtn" type="button" hidden title="Viral moments found in this service">★ <span id="smCount">0</span></button><button class="btn" id="btnRecCfg" type="button" title="Recording settings: quality, format, where to save" aria-label="Recording settings">⚙</button></span>
   <button class="btn" type="button" data-open="outputs" title="Send program, projector and stage timer to your screens"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="4" width="13" height="9" rx="1.5"/><rect x="9.5" y="9" width="13" height="9" rx="1.5"/><path d="M5 17h5M16 21h3"/></svg> <span class="olbl">Outputs</span></button>
   <button class="btn" id="btnSnap" title="Save a still picture of the program" aria-label="Snapshot">📷</button><button class="btn" id="topMoreBtn" type="button" hidden aria-haspopup="true" title="More buttons">⋯ More</button>
   <span class="winbtns" id="winBtns" hidden><button type="button" id="winMin" title="Minimise the app window" aria-label="Minimise">&#x2013;</button><button type="button" id="winMax" title="Maximise or full screen" aria-label="Maximise">&#x25A2;</button><button type="button" class="wclose" id="winClose" title="Close TRMWO Service App" aria-label="Close the app">&#x2715;</button></span>
@@ -1896,39 +1898,51 @@ Finish what God started in you</textarea></div>
   </div>
 </dialog>
 
-<dialog id="dlgHl" style="width:min(560px,calc(100vw - 32px))">
-  <div class="ph">Highlights <span class="spacer"></span><span class="pill" id="hlRec">Not recording</span></div>
+<dialog id="dlgHl" class="vrd" style="width:min(600px,calc(100vw - 32px))">
+  <div class="ph">⚡ Virality <span class="spacer"></span><span class="pill" id="hlRec">Not recording</span></div>
   <div class="pb">
-    <div class="line wrap" style="align-items:center;gap:8px"><button class="btn primary" id="hlNow">✂ Clip now</button><button class="btn" id="hlMark">+ Mark</button>
-      <span style="margin-left:auto" class="hint">Clip now saves the last</span><select class="inp" id="hlDur" style="width:90px"><option value="30">30 s</option><option value="45" selected>45 s</option><option value="60">60 s</option><option value="90">90 s</option></select></div>
-    <div class="sysr ok" style="margin:8px 0"><div class="k"><b>Cutting runs in the background</b></div><div class="v">Low priority</div><div class="n" style="grid-column:1/-1">Clips are cut from the recording file at the lowest priority and wait while the stream is busy, so the live program is never slowed. A clip may take a few minutes. Needs <b>Recorder: Built-in</b> (Recording settings) while you record.</div></div>
-    <div class="sub">Moments this service</div>
-    <div id="hlMoments"></div>
-    <div class="line wrap"><button class="btn primary" id="hlCut">Cut selected clips</button><button class="btn sm" id="hlClearM">Clear list</button></div>
-    <div class="sub">Clips</div>
-    <div id="hlJobs"><div class="hint">No clips yet.</div></div>
-        <div class="sub">Smart clips</div>
-    <div class="line wrap" style="align-items:center;gap:8px"><button class="btn primary" id="smOpen" type="button">★ Review suggested clips</button><span class="hint">Finds the strongest moments, scores them 0 to 100, and cuts only the ones you confirm.</span></div>
-    <div class="ccgrid">
-      <label>Live suggestions</label><select class="inp" id="smLive"><option value="1" selected>Suggest clips while I record</option><option value="0">Off</option></select>
-      <label>After the service</label><select class="inp" id="smScan"><option value="1" selected>Analyse when I stop recording</option><option value="0">Only when I press Analyse</option></select>
-      <label>Show clips scoring at least</label><select class="inp" id="smMin"><option value="50">50</option><option value="60">60</option><option value="65" selected>65</option><option value="75">75</option><option value="85">85</option></select>
-      <label>Clips to list</label><select class="inp" id="smN"><option value="5">5</option><option value="8" selected>8</option><option value="12">12</option></select>
-      <label>Follow the speaker</label><select class="inp" id="smFollow" title="A small face finder (runs on this computer, offline) watches the program while you record, so vertical clips stay centred on the speaker."><option value="1" selected>Automatic (vertical clips keep the speaker centred)</option><option value="0">Off (centre of the picture)</option></select>
+    <div class="vrhero">
+      <div class="vrbig"><button class="btn primary" id="hlNow" type="button">⚡ Capture the last moment</button><button class="btn" id="hlMark" type="button">+ Mark</button></div>
+      <div class="vrlen"><span>Length</span><select class="inp" id="hlDur" aria-label="Length of a quick capture"><option value="30">30 s</option><option value="45" selected>45 s</option><option value="60">60 s</option><option value="90">90 s</option></select></div>
     </div>
-<div class="sub">Style</div>
-    <div class="ccgrid">
-      <label>Shape</label><select class="inp" id="hlShape"><option value="v" selected>Vertical 9:16 (phones, Reels, Shorts)</option><option value="w">Wide 16:9</option></select>
-      <label>Captions</label><select class="inp" id="hlCap"><option value="1" selected>Burned in</option><option value="0">Off</option></select>
-      <label>Top line</label><input class="inp" id="hlTitle" value="The Revivalists Media" placeholder="Ministry name (leave empty for none)">
-      <label>Verse on clip</label><select class="inp" id="hlRef"><option value="1" selected>Show the verse for verse moments</option><option value="0">Off</option></select>
-      <label>Clip encoder</label><select class="inp" id="clEnc" title="Clips are short and cut afterwards, so the processor is fine and keeps the graphics card free for the stream."><option value="software" selected>Processor (keeps the graphics card for the stream)</option><option value="hardware">Graphics card</option></select>
+    <div class="vrtabs" role="tablist"><button type="button" class="on" data-vt="a">Top picks</button><button type="button" data-vt="b">All moments</button><button type="button" data-vt="c">Ready to post</button><button type="button" data-vt="d">Settings</button></div>
+    <div class="vrp" data-vp="a">
+      <div id="vrTop"></div>
+      <div class="line wrap" style="align-items:center;gap:8px"><button class="btn primary" id="smOpen" type="button">★ Find viral moments</button><span class="hint">Scores every moment 0 to 100. You review and confirm; nothing is cut or posted by itself.</span></div>
+    </div>
+    <div class="vrp" data-vp="b" hidden>
+      <div id="hlMoments"></div>
+      <div class="line wrap"><button class="btn primary" id="hlCut">Make selected</button><button class="btn sm" id="hlClearM">Clear list</button></div>
+    </div>
+    <div class="vrp" data-vp="c" hidden>
+      <div id="hlJobs"><div class="hint">Nothing made yet.</div></div>
+      <div class="hint">Made in the background at the lowest priority, so the live program is never slowed. It may take a few minutes. Needs <b>Recorder: Built-in</b> (Recording settings) while you record.</div>
+    </div>
+    <div class="vrp" data-vp="d" hidden>
+      <div class="sub">Format</div>
+      <div class="ccgrid">
+        <label>Shape</label><select class="inp" id="hlShape"><option value="v" selected>Vertical 9:16 (phones, Reels, Shorts)</option><option value="w">Wide 16:9</option></select>
+        <label>Captions</label><select class="inp" id="hlCap"><option value="1" selected>Burned in</option><option value="0">Off</option></select>
+        <label>Top line</label><input class="inp" id="hlTitle" value="The Revivalists Media" placeholder="Ministry name (leave empty for none)">
+        <label>Verse on screen</label><select class="inp" id="hlRef"><option value="1" selected>Show the verse for verse moments</option><option value="0">Off</option></select>
+      </div>
+      <div class="sub">Finding moments</div>
+      <div class="ccgrid">
+        <label>Live suggestions</label><select class="inp" id="smLive"><option value="1" selected>Spot viral moments while I record</option><option value="0">Off</option></select>
+        <label>After the service</label><select class="inp" id="smScan"><option value="1" selected>Analyse when I stop recording</option><option value="0">Only when I press Analyse</option></select>
+        <label>Show scores from</label><select class="inp" id="smMin"><option value="50">50</option><option value="60">60</option><option value="65" selected>65</option><option value="75">75</option><option value="85">85</option></select>
+        <label>Moments to list</label><select class="inp" id="smN"><option value="5">5</option><option value="8" selected>8</option><option value="12">12</option></select>
+        <label>Follow the speaker</label><select class="inp" id="smFollow" title="A small face finder (runs on this computer, offline) watches the program while you record, so vertical videos stay centred on the speaker."><option value="1" selected>Automatic (vertical videos keep the speaker centred)</option><option value="0">Off (centre of the picture)</option></select>
+      </div>
+      <details style="margin-top:8px"><summary style="cursor:pointer" class="hint">Advanced</summary>
+        <div class="ccgrid" style="margin-top:6px"><label>Encoder</label><select class="inp" id="clEnc" title="Short videos are made afterwards, so the processor is fine and keeps the graphics card free for the stream."><option value="software" selected>Processor (keeps the graphics card for the stream)</option><option value="hardware">Graphics card</option></select></div>
+      </details>
     </div>
     <div class="hint" id="hlHint"></div>
     <div class="line" style="justify-content:flex-end"><button class="btn primary" data-close>Close</button></div>
   </div>
 </dialog>
-<div id="smPop" hidden><div class="line" style="align-items:center"><b>Suggested clips</b><span class="hint" style="margin-left:8px">live</span><span class="spacer"></span><button class="btn sm" id="smPopClose" type="button">✕</button></div><div id="smPopList"></div><div class="line" style="justify-content:space-between"><span class="hint">Nothing is cut until you confirm.</span><button class="btn sm primary" id="smPopOpen" type="button">Open review</button></div></div>
+<div id="smPop" hidden><div class="line" style="align-items:center"><b>Viral moments</b><span class="hint" style="margin-left:8px">live</span><span class="spacer"></span><button class="btn sm" id="smPopClose" type="button">✕</button></div><div id="smPopList"></div><div class="line" style="justify-content:space-between"><span class="hint">Nothing is cut until you confirm.</span><button class="btn sm primary" id="smPopOpen" type="button">Open review</button></div></div>
 <dialog id="dlgSec" style="width:min(420px,calc(100vw - 32px))"><form method="dialog" id="secForm" class="pb">
   <h3 style="margin:0 0 4px">Name this section</h3>
   <div class="hint" id="secInfo"></div>
@@ -1936,7 +1950,7 @@ Finish what God started in you</textarea></div>
   <div class="line" style="justify-content:flex-end;gap:8px;margin-top:6px"><button class="btn" id="secDrop" type="button">Don't save</button><button class="btn primary" id="secSave" type="submit">Save section</button></div>
 </form></dialog>
 <dialog id="dlgSm" style="width:min(860px,calc(100vw - 32px))">
-  <div class="ph">Clip review <span class="spacer"></span><span class="pill" id="smInfo"></span></div>
+  <div class="ph">Virality review <span class="spacer"></span><span class="pill" id="smInfo"></span></div>
   <div class="pb">
     <div class="line wrap" style="align-items:center;gap:8px"><button class="btn primary" id="smAnalyse" type="button">Analyse service</button><span class="hint">Length: minimum <b>30 s</b>, any length above that. Type the length on a clip (Edit) or use the buttons.</span><span style="margin-left:auto" class="hint">Default length</span><span style="display:inline-flex;align-items:center;gap:4px"><input class="inp" id="smLen" type="number" min="30" max="3600" step="5" value="45" style="width:78px" aria-label="Default clip length in seconds"><span class="hint" style="margin:0">s</span></span></div>
     <details id="smSrc" style="margin-top:8px"><summary style="cursor:pointer">Analyse a video file or a link</summary>
@@ -1947,7 +1961,7 @@ Finish what God started in you</textarea></div>
     </details>
     <div id="smList" style="margin-top:8px"></div>
     <div class="hint" id="smHint"></div>
-    <div class="line" style="justify-content:flex-end;gap:8px"><button class="btn primary" id="smCut" type="button">Cut selected</button><button class="btn" data-close>Close</button></div>
+    <div class="line" style="justify-content:flex-end;gap:8px"><button class="btn primary" id="smCut" type="button">Make selected</button><button class="btn" data-close>Close</button></div>
   </div>
 </dialog>
 
@@ -8781,24 +8795,24 @@ function hlCaps(a,b){const L=(TR.lines||[]).filter(l=>l.k==="speech"&&l.r!=null)
 const hlHelper=()=>helperHttp();
 async function hlPost(path,body){const r=await fetch(hlHelper()+path,{method:"POST",headers:{"content-type":"application/json","x-trmwo":"clip"},body:JSON.stringify(body||{})});return r.json();}
 async function hlCutOne(m,dur){
-  const src=m.src||rec.hpath||HL.src;if(!src){toast("Clips are cut from a recording made with the built-in recorder. Start it in Recording settings → Recorder.",5000);return false;}
+  const src=m.src||rec.hpath||HL.src;if(!src){toast("Videos are made from a recording made with the built-in recorder. Start it in Recording settings → Recorder.",5000);return false;}
   const start=hlMomentWin(m,dur),verse=m.kind==="verse"&&$("#hlRef").value==="1";
-  const nm=(m.kind==="verse"?m.text:m.kind==="key"?m.text.replace(/[“”"]/g,"").split(/\s+/).slice(0,5).join(" "):m.kind==="crowd"?"Reaction":m.kind==="now"?"Clip":"Moment")+" "+hms(m.t).replace(/:/g,"-");
+  const nm=(m.kind==="verse"?m.text:m.kind==="key"?m.text.replace(/[“”"]/g,"").split(/\s+/).slice(0,5).join(" "):m.kind==="crowd"?"Reaction":m.kind==="now"?"Viral":"Moment")+" "+hms(m.t).replace(/:/g,"-");
   try{const j=await hlPost("/clip",{src,start,dur,name:nm,vertical:$("#hlShape").value==="v",captions:$("#hlCap").value==="1",title:$("#hlTitle").value.trim(),ref:verse?m.text:"",enc:$("#clEnc").value,caps:hlCaps(start,start+dur)});
     if(j.error){toast(j.error,6000);return false;}return true;}
-  catch{toast("The clip maker needs the app's helper (desktop app or the helper running).",5000);return false;}
+  catch{toast("The video maker needs the app's helper (desktop app or the helper running).",5000);return false;}
 }
 async function hlNow(){
-  const t=hlT();if(t==null){toast("Start recording first (built-in recorder), then press Clip to save the last moments.",4500);return;}
-  const dur=+$("#hlDur").value||45,m={id:"now-"+Date.now(),kind:"now",t,text:"Clip now",score:0,src:rec.hpath||""};
-  if(await hlCutOne(m,dur)){toast("Clip queued: it is cut in the background at low priority.",3500);hlPoll(true);}
+  const t=hlT();if(t==null){toast("Start recording first (built-in recorder), then press Virality to capture the last moment.",4500);return;}
+  const dur=+$("#hlDur").value||45,m={id:"now-"+Date.now(),kind:"now",t,text:"Captured moment",score:0,src:rec.hpath||""};
+  if(await hlCutOne(m,dur)){toast("Queued: it is made in the background at low priority.",3500);hlPoll(true);}
 }
 $("#hlBtn").onclick=hlNow;$("#hlMore").onclick=()=>{$("#dlgHl").showModal();hlUi();hlPoll(true);};
 $("#hlNow").onclick=hlNow;
 $("#hlMark").onclick=()=>{if(hlT()==null){toast("Start recording first.",3000);return;}hlAdd("mark","Marked by operator",70);toast("Moment marked.",1500);};
 $("#hlClearM").onclick=()=>{HL.moments=[];hlSave();hlUi();};
 $("#hlCut").onclick=async()=>{const dur=+$("#hlDur").value||45,sel=HL.moments.filter(m=>m.sel);if(!sel.length){toast("Tick the moments you want first.",2500);return;}
-  let n=0;for(const m of sel){if(await hlCutOne(m,dur))n++;}if(n){toast(n+" clip"+(n>1?"s":"")+" queued, cut in the background.",3500);hlPoll(true);}};
+  let n=0;for(const m of sel){if(await hlCutOne(m,dur))n++;}if(n){toast(n+" video"+(n>1?"s":"")+" queued, made in the background.",3500);hlPoll(true);}};
 for(const id of ["hlDur","hlShape","hlCap","hlTitle","hlRef","clEnc"]){const e=$("#"+id),v=store.get("hl_"+id,null);if(v!=null)e.value=v;e.addEventListener("change",()=>store.set("hl_"+id,e.value));}
 const HLK={verse:"verse",key:"key point",crowd:"crowd",mark:"mark"};
 function hlUi(){
@@ -8809,12 +8823,23 @@ function hlUi(){
     el.innerHTML='<input type="checkbox"><span><b></b><div class="n"></div></span><span class="hlsc"></span>';
     const cb=el.querySelector("input");cb.checked=!!m.sel;cb.onchange=()=>{m.sel=cb.checked;hlSave();};
     el.querySelector("b").textContent=m.text;el.querySelector(".n").textContent=hms(m.t)+" · "+(HLK[m.kind]||m.kind);el.querySelector(".hlsc").textContent=m.score?"score "+m.score:"mark";box.appendChild(el);}
-  hlJobsUi();
+  hlJobsUi();vrTopUi();
   $("#hlHint").textContent=hlInfo.note||"";
 }
 const hlInfo={note:"",busy:false};
+for(const b of $$("#dlgHl .vrtabs button"))b.onclick=()=>{for(const x of $$("#dlgHl .vrtabs button"))x.classList.toggle("on",x===b);for(const p of $$("#dlgHl .vrp"))p.hidden=p.dataset.vp!==b.dataset.vt;};
+function vrTopUi(){
+  const box=$("#vrTop");if(!box)return;box.innerHTML="";
+  let L=[];try{L=(SM.cands.length?SM.cands:SM.sug).slice().sort((a,b)=>b.score-a.score).slice(0,3);}catch{}
+  if(!L.length){box.innerHTML='<div class="hint" style="margin-bottom:10px">Record a service and the strongest moments show up here, ranked by score. Or press <b>Find viral moments</b> after recording.</div>';return;}
+  for(const c of L){const el=document.createElement("div");el.className="smrow";
+    el.innerHTML=smRing(c.score)+'<span><b></b><div class="n"></div></span><button class="btn sm primary" type="button">Make video</button>';
+    el.querySelector("b").textContent=smWhy(c);el.querySelector(".n").textContent="at "+hms(c.s)+" · "+Math.round(c.e-c.s)+" s"+(c.text?" · “"+c.text+"…”":"");
+    el.querySelector("button").onclick=async()=>{c.sel=true;const m={id:"vr-"+c.id,kind:"key",t:c.e,text:smWhy(c),score:c.score,src:rec.hpath||HL.src||""};const ok=await hlCutOne({...m,kind:"now"},Math.round(c.e-c.s));if(ok){toast("Queued: it is made in the background.",3000);hlPoll(true);}};
+    box.appendChild(el);}
+}
 function hlJobsUi(){
-  const box=$("#hlJobs");if(!HL.jobs.length){box.innerHTML='<div class="hint">No clips yet.</div>';return;}box.innerHTML="";
+  const box=$("#hlJobs");if(!HL.jobs.length){box.innerHTML='<div class="hint">Nothing made yet.</div>';return;}box.innerHTML="";
   for(const j of HL.jobs.slice().reverse()){const el=document.createElement("div");el.className="hlrow";
     el.innerHTML='<span></span><span><b></b><div class="n"></div></span><span class="b"></span><div class="hlbar"><i></i></div>';
     el.querySelector("b").textContent=j.name+".mp4";
@@ -8829,8 +8854,8 @@ function hlJobsUi(){
 let hlPollT=0;
 async function hlPoll(force){
   if(hlInfo.busy)return;hlInfo.busy=true;
-  try{const r=await fetch(hlHelper()+"/clips",{cache:"no-store"});if(r.ok){const j=await r.json();HL.jobs=j.jobs||[];hlInfo.note=j.ffass===false?"This ffmpeg can't burn captions in, so clips will have none.":"";if($("#dlgHl").open)hlJobsUi();
-      const act=HL.jobs.some(x=>["queued","waiting","cutting"].includes(x.state));$("#hlBtn").classList.toggle("hlwork",act);$("#hlBtn").title=act?"Clips are being cut in the background (low priority)":$("#hlBtn").title;}}catch{}
+  try{const r=await fetch(hlHelper()+"/clips",{cache:"no-store"});if(r.ok){const j=await r.json();HL.jobs=j.jobs||[];hlInfo.note=j.ffass===false?"This ffmpeg can't burn captions in, so videos will have none.":"";if($("#dlgHl").open)hlJobsUi();
+      const act=HL.jobs.some(x=>["queued","waiting","cutting"].includes(x.state));$("#hlBtn").classList.toggle("hlwork",act);$("#hlBtn").title=act?"Videos are being made in the background (low priority)":$("#hlBtn").title;}}catch{}
   hlInfo.busy=false;
 }
 setInterval(()=>{const act=HL.jobs.some(x=>["queued","waiting","cutting"].includes(x.state));if($("#dlgHl").open||act)hlPoll();if($("#dlgHl").open)setTxt($("#hlRec"),hlT()==null?"Not recording":"Recording "+hms(hlT()));},ECO.on?4000:1500);
@@ -8923,7 +8948,7 @@ function smUi(){
   if(!SM.cands.length)box.innerHTML='<div class="hint">Nothing to suggest yet. Record a service (with the built-in recorder); verses, key sentences, applause and your marks are scored here. Needs at least 35 seconds of recording.</div>';
   for(const c of SM.cands){const el=document.createElement("div");el.className="smrow"+(c.sel?" sel":"");
     const trk=smTrack(c.s,c.e);
-    el.innerHTML='<input type="checkbox" aria-label="Cut this clip">'+smRing(c.score)+'<span><b></b><div class="n"></div></span><button class="btn sm" type="button">Edit</button><div class="smed" hidden></div>';
+    el.innerHTML='<input type="checkbox" aria-label="Make this video">'+smRing(c.score)+'<span><b></b><div class="n"></div></span><button class="btn sm" type="button">Edit</button><div class="smed" hidden></div>';
     el.querySelector("b").textContent=smWhy(c);
     el.querySelector(".n").textContent="at "+hms(c.s)+" · "+Math.round(c.e-c.s)+" s"+(c.text?" · “"+c.text+"…”":"")+(SM.cfg.follow==="1"?(trk?" · speaker followed":" · centre crop"):"");
     const cb=el.querySelector("input");cb.checked=!!c.sel;cb.onchange=()=>{c.sel=cb.checked;el.classList.toggle("sel",c.sel);};
@@ -8933,14 +8958,14 @@ function smUi(){
       for(const b of ed.querySelectorAll("[data-a]"))b.onclick=()=>smNudge(c,b.dataset.a,draw,el);};
     eb.onclick=()=>{ed.hidden=!ed.hidden;if(!ed.hidden)draw();};box.appendChild(el);}
   $("#smLen").value=String(SM.cfg.len);
-  $("#smHint").textContent=SM.file&&SM.useFile?"Clips from a video file have no captions (captions come from the live transcript). The speaker is still followed.":!HL.src?"Clips are cut from the recording made with the built-in recorder (Recording settings → Recorder).":"";
+  $("#smHint").textContent=SM.file&&SM.useFile?"Videos from a video file have no captions (captions come from the live transcript). The speaker is still followed.":!HL.src?"Clips are cut from the recording made with the built-in recorder (Recording settings → Recorder).":"";
 }
 function smNudge(c,a,draw,el){
   const k=a[0],d=+a.slice(1);let s=c.s,e=c.e;
   if(k==="s")s=Math.max(0,s+d);else e=e+d;
   if(e>smMax()+0.01){const over=e-smMax();e=smMax();if(k==="e")s=Math.max(0,s-over);}   // at the end of the recording: extend backwards instead
-  if(e-s<30){toast("A clip must be at least 30 seconds.",2200);return;}
-  if(e-s>3600){toast("That is the longest clip the cutter makes (1 hour).",2200);return;}
+  if(e-s<30){toast("A video must be at least 30 seconds.",2200);return;}
+  if(e-s>3600){toast("That is the longest video the maker makes (1 hour).",2200);return;}
   c.s=s;c.e=e;c.id="c"+Math.round(s)+"-"+Math.round(e);draw();
   const trk=smTrack(c.s,c.e);el.querySelector(".n").textContent="at "+hms(c.s)+" · "+Math.round(c.e-c.s)+" s"+(c.text?" · “"+c.text+"…”":"")+(SM.cfg.follow==="1"?(trk?" · speaker followed":" · centre crop"):"");
 }
@@ -8948,12 +8973,12 @@ function smTrack(a,b){if(SM.cfg.follow!=="1")return null;const p=smCtx().pos.fil
 $("#smAnalyse").onclick=()=>{smAnalyse();smUi();};
 $("#smLen").onchange=e=>{SM.cfg.len=smClampLen(+e.target.value);e.target.value=SM.cfg.len;store.set("smLen",SM.cfg.len);};
 $("#smCut").onclick=async()=>{
-  const sel=SM.cands.filter(c=>c.sel);if(!sel.length){toast("Tick the clips you want first.",2500);return;}
-  const isF=!!(SM.file&&SM.useFile),src=isF?SM.file.path:(HL.src||rec.hpath);if(!src){toast("Clips are cut from a recording made with the built-in recorder. Start it in Recording settings → Recorder.",5000);return;}
+  const sel=SM.cands.filter(c=>c.sel);if(!sel.length){toast("Tick the moments you want first.",2500);return;}
+  const isF=!!(SM.file&&SM.useFile),src=isF?SM.file.path:(HL.src||rec.hpath);if(!src){toast("Videos are made from a recording made with the built-in recorder. Start it in Recording settings → Recorder.",5000);return;}
   let n=0;for(const c of sel){
-    try{const j=await hlPost("/clip",{src,start:c.s,dur:c.e-c.s,name:"Clip "+hms(c.s).replace(/:/g,"-")+" score "+c.score,vertical:$("#hlShape").value==="v",captions:!isF&&$("#hlCap").value==="1",title:$("#hlTitle").value.trim(),ref:"",enc:$("#clEnc").value,caps:isF?[]:hlCaps(c.s,c.e),track:smTrack(c.s,c.e)||undefined});
-      if(j.error){toast(j.error,6000);break;}n++;}catch{toast("The clip maker needs the app's helper (desktop app or the helper running).",5000);break;}}
-  if(n){toast(n+" clip"+(n>1?"s":"")+" queued, cut in the background at low priority.",4000);hlPoll(true);}
+    try{const j=await hlPost("/clip",{src,start:c.s,dur:c.e-c.s,name:"Viral "+hms(c.s).replace(/:/g,"-")+" score "+c.score,vertical:$("#hlShape").value==="v",captions:!isF&&$("#hlCap").value==="1",title:$("#hlTitle").value.trim(),ref:"",enc:$("#clEnc").value,caps:isF?[]:hlCaps(c.s,c.e),track:smTrack(c.s,c.e)||undefined});
+      if(j.error){toast(j.error,6000);break;}n++;}catch{toast("The video maker needs the app's helper (desktop app or the helper running).",5000);break;}}
+  if(n){toast(n+" video"+(n>1?"s":"")+" queued, made in the background at low priority.",4000);hlPoll(true);}
 };
 $("#smOpen").onclick=()=>{$("#dlgHl").close();smOpenReview(true);};
 for(const id of ["smLive","smScan","smMin","smN","smFollow"]){const e=$("#"+id),k=id,v=store.get(k,null);if(v!=null)e.value=String(v);e.addEventListener("change",()=>{store.set(k,e.value);SM.cfg[id.slice(2).toLowerCase()]=id==="smMin"||id==="smN"?+e.value:e.value;if(id==="smFollow")smFaceInit();});}
@@ -8963,7 +8988,7 @@ let smWasRec=false;
 setInterval(()=>{
   const t=hlT();
   if(rec.hpath&&rec.hpath!==SM.src){SM.src=rec.hpath;SM.lvl=[];SM.pos=[];SM.sug=[];SM.dis.clear();SM.cands=[];SM.maxT=0;smPopUi();}
-  if(t==null){if(smWasRec){smWasRec=false;if(SM.cfg.scan==="1"&&SM.maxT>=35){smAnalyse();if(SM.cands.length){toast("Service analysed: "+SM.cands.length+" moments scored. Open Clip ▾ → Review suggested clips.",6000);const b=$("#smBtn");if(b){b.hidden=false;$("#smCount").textContent=SM.cands.length;}}}}return;}
+  if(t==null){if(smWasRec){smWasRec=false;if(SM.cfg.scan==="1"&&SM.maxT>=35){smAnalyse();if(SM.cands.length){toast("Service analysed: "+SM.cands.length+" moments scored. Open Virality ▾ → Find viral moments.",6000);const b=$("#smBtn");if(b){b.hidden=false;$("#smCount").textContent=SM.cands.length;}}}}return;}
   smWasRec=true;SM.maxT=Math.max(SM.maxT,t);SM.lvl[Math.floor(t)]=SND.lufs<=-69?-70:Math.round(SND.lufs*10)/10;
   if(t-(SM.lastLiveT||0)>=15){SM.lastLiveT=t;try{smLive();}catch{}}
 },1000);
@@ -9014,7 +9039,7 @@ async function smAna(body,kind){
     SM.file={path:full.path,name:full.name,dur:full.dur,lvl:full.levels||[],pos:[]};SM.useFile=true;SM.cands=[];smAnalyse();smUi();
     setTxt(prog,SM.cands.length+" moments found in "+full.name+". Finding the speaker…");
     if(SM.cfg.follow==="1"&&SM.cands.length){smFaceInit();for(let i=0;i<60&&!SM.fa&&!SM.faFail;i++)await new Promise(z=>setTimeout(z,500));
-      if(SM.fa){let k=0;for(const c of SM.cands){k++;setTxt(prog,"Finding the speaker in clip "+k+" of "+SM.cands.length+"…");await smFileTrack(c);}}}
+      if(SM.fa){let k=0;for(const c of SM.cands){k++;setTxt(prog,"Finding the speaker in moment "+k+" of "+SM.cands.length+"…");await smFileTrack(c);}}}
     setTxt(prog,"Done: "+SM.cands.length+" moments in "+full.name+".");smUi();
   }catch(e){setTxt(prog,"The helper isn't reachable. Run the app's helper to analyse files.");}
   finally{SM.fileBusy=false;cx.hidden=true;}
@@ -10331,7 +10356,7 @@ keyBuild();
 const escH=s=>String(s==null?"":s).replace(/[<&>"]/g,c=>({"<":"&lt;","&":"&amp;",">":"&gt;",'"':"&quot;"}[c]));
 const IC_STATIC=[
   ["#hpTop>span[aria-hidden]","head",16],["#pureBtn>span[aria-hidden]","sliders",16],["#btnSnap","cam",17],
-  ["#hlBtn","cut",14,"Clip"],["#topMoreBtn","more",16,"More"],["#btnOvPvw","eye",14,"Preview first"],["#btnLayout","move",14,"Move &amp; resize"],
+  ["#hlBtn","cut",14,"Virality"],["#topMoreBtn","more",16,"More"],["#btnOvPvw","eye",14,"Preview first"],["#btnLayout","move",14,"Move &amp; resize"],
   ["#tmPrev","back",14],["#tmNextBtn","fwd",14],["#tmReset","reset",14,"Reset"],["#ptPrev","cleft",14],["#ptNext","cright",14],
   ["#lyPrev","cup",14],["#lyNext","cdown",14],["#btnPrev","cleft",14,"Prev"],["#btnQueueLive","plus",14,"Queue"],
   ["#btnAddIn2","plus",13,"Add input"],["#vxAll","presentation",15,"All screens"],["#vxTxIc","cdown",14],["#clkMore","cdown",14],
