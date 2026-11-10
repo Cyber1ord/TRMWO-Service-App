@@ -451,4 +451,8 @@ so a reinstall or a new version keeps them. Delete that folder to remove them.
 NEW IN 1.31.2
 -------------
  - Stability: the image-layers / cut-out model feature was taken out completely (it will come back later as a separate feature). The app no longer ships or loads the cut-out model files.
- - Removing the layers feature also removes the biggest change since 1.30 that could leave the dashboard not responding to clicks.
+
+
+NEW IN 1.31.3
+-------------
+ - Fixed: with Eco mode saved as On, the app stopped part-way through starting and most buttons did not respond (Windows from the second start, Mac Intel from the first). Eco mode is now applied after start-up finishes.
