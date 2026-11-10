@@ -139,13 +139,17 @@ async function analyse(img,opts){
   say("Finding text…");
   if(preset!=="photo")
   {
-    const lineH=Math.max(2,Math.round(h*.012)),d=dilate(E,w,h,Math.round(h*.028),Math.max(1,Math.round(h*.006)));
-    const cc=components(d,w,h);const boxes=[];
+    const boxes=[];
+    for(const rxK of [.028,.012]){   // wide gaps first, then tighter lines (headlines next to other edges)
+    const d=dilate(E,w,h,Math.round(h*rxK),Math.max(1,Math.round(h*.006)));
+    const cc=components(d,w,h);
     for(const c of cc.comps){const bw=c.x1-c.x0+1,bh=c.y1-c.y0+1;if(bh<h*.018||bh>h*.3||bw<w*.05)continue;if(bw/bh<1.6)continue;
-      let cov=0,e=0;for(let y=c.y0;y<=c.y1;y++)for(let x=c.x0;x<=c.x1;x++){const i=y*w+x;if(cc.lab[i]===c.id){cov++;if(E[i])e++;}if(taken[i])cov-=0;}
-      const dens=e/(bw*bh);if(dens<.04||dens>.55)continue;
+      let e=0;for(let y=c.y0;y<=c.y1;y++)for(let x=c.x0;x<=c.x1;x++){const i=y*w+x;if(cc.lab[i]===c.id&&E[i])e++;}
+      const dens=e/(bw*bh);if(dens<.04||dens>.8)continue;
       let overlap=0;for(let y=c.y0;y<=c.y1;y+=2)for(let x=c.x0;x<=c.x1;x+=2)if(taken[y*w+x])overlap++;if(overlap>(bw*bh/4)*.5)continue;
-      boxes.push(c);}
+      let dup=false;for(const b of boxes){const ix=Math.max(0,Math.min(b.x1,c.x1)-Math.max(b.x0,c.x0)),iy=Math.max(0,Math.min(b.y1,c.y1)-Math.max(b.y0,c.y0));if(ix*iy>.3*Math.min(bw*bh,(b.x1-b.x0+1)*(b.y1-b.y0+1))){dup=true;break;}}
+      if(!dup)boxes.push(c);}
+    }
     let ti=0;
     for(const c of boxes.slice(0,12)){
       const pad=Math.max(2,Math.round(h*.006)),x0=Math.max(0,c.x0-pad),y0=Math.max(0,c.y0-pad),x1=Math.min(w-1,c.x1+pad),y1=Math.min(h-1,c.y1+pad),bw=x1-x0+1,bh=y1-y0+1;
