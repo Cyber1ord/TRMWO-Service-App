@@ -561,7 +561,7 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (/^\/ana-(state|frame|pick|file|url|cancel|frames)$/.test(p)) return anaRoute(p, req, res);
-  if (p === "/clip" || p === "/clips" || p === "/clip-open" || p === "/clip-cancel") {
+  if (p === "/section" || p === "/clip" || p === "/clips" || p === "/clip-open" || p === "/clip-cancel") {
     const o = req.headers.origin || "", okOrigin = !o || o === "null" || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(o);
     const cors = okOrigin && o ? { "access-control-allow-origin": o, "access-control-allow-headers": "content-type, x-trmwo", "access-control-allow-methods": "POST, GET, OPTIONS" } : {};
     const send = (code, j) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", ...cors }); res.end(JSON.stringify(j)); };
@@ -572,6 +572,7 @@ const server = http.createServer((req, res) => {
     if (!ACTIVATED) return send(403, { error: "This computer isn't approved yet." });
     let body = ""; req.on("data", c => { body += c; if (body.length > 3e6) req.destroy(); });
     req.on("end", () => { let j = {}; try { j = JSON.parse(body || "{}"); } catch {}
+      if (p === "/section") return sectionCut(j).then(r => send(200, r), e => send(200, { error: String(e && e.message || e) }));
       if (p === "/clip") return send(200, clipAdd(j));
       const job = CLIPS.jobs.find(x => x.id === +j.id); if (!job) return send(404, { error: "Not found" });
       if (p === "/clip-cancel") { job.cancel = true; if (job.ff) try { job.ff.kill(); } catch {} if (job.state === "queued" || job.state === "waiting") job.state = "cancelled"; return send(200, { ok: true }); }
@@ -1145,13 +1146,35 @@ async function clipPump() {
 }
 function clipAdd(o) {
   const src = String(o.src || ""); if (!src || !fs.existsSync(src)) return { error: "The recording file wasn't found. Clips are cut from the recording made with the built-in recorder." };
-  const dur = Math.max(5, Math.min(300, +o.dur || 45)), start = Math.max(0, +o.start || 0);
+  const dur = Math.max(5, Math.min(3600, +o.dur || 45)), start = Math.max(0, +o.start || 0);
   const name = String(o.name || "Clip").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 60) || "Clip";
   const caps = (Array.isArray(o.caps) ? o.caps : []).slice(0, 2000).map(c => ({ s: +c.s || 0, e: +c.e || 0, t: String(c.t || "").slice(0, 300) }));
   const track = (Array.isArray(o.track) ? o.track : []).slice(0, 4000).map(q => [+q[0], +q[1]]).filter(q => isFinite(q[0]) && isFinite(q[1]));
   const job = { track, id: ++CLIPS.seq, src, start, dur, name, state: "queued", pct: 0, vertical: o.vertical !== false, captions: o.captions !== false, title: String(o.title || "").slice(0, 80), ref: String(o.ref || "").slice(0, 80), enc: o.enc === "hardware" ? "hardware" : "software", caps, at: Date.now() };
   CLIPS.jobs.push(job); if (CLIPS.jobs.length > 60) CLIPS.jobs = CLIPS.jobs.filter(j => j.state === "queued" || j.state === "waiting" || j.state === "cutting" || j === job).slice(-60);
   clipPump(); return { id: job.id };
+}
+/* mark a section while recording: the portion is copied (no re-encoding) into a "Sections" folder beside the recording */
+function sectionCut(o) {
+  return new Promise((resolve, reject) => {
+    const src = String(o.src || ""); if (!src || !fs.existsSync(src)) return resolve({ error: "The recording file wasn't found. Sections are cut from the recording made with the built-in recorder." });
+    const start = Math.max(0, +o.start || 0), dur = Math.max(1, Math.min(14400, +o.dur || 0));
+    const ext = path.extname(src) || ".mp4", dir = path.join(path.dirname(src), "Sections");
+    const base = String(o.name || "Section").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "Section";
+    try { fs.mkdirSync(dir, { recursive: true }); } catch (e) { return resolve({ error: "Couldn't make the Sections folder: " + e.message }); }
+    let out = path.join(dir, base + ext), n = 1; while (fs.existsSync(out)) out = path.join(dir, base + " (" + (++n) + ")" + ext);
+    const run = (args, last) => { let err = ""; let ff; try { ff = spawn(FFMPEG, args, { stdio: ["ignore", "ignore", "pipe"], ...NOWIN }); try { os.setPriority(ff.pid, os.constants.priority.PRIORITY_LOW); } catch {} } catch (e) { return reject(e); }
+      ff.stderr.on("data", c => { err += c; if (err.length > 4000) err = err.slice(-2000); }); ff.on("error", e => reject(e));
+      ff.on("close", async code => { if (code === 0 && fs.existsSync(out) && fs.statSync(out).size > 1000) {
+          if (last) return resolve({ ok: true, out, dir });
+          const got = await anaDuration(out);   // a straight copy starts at the keyframe before the mark: if that adds more than ~2.5 s, cut it exactly instead
+          if (!got || got <= dur + 2.5) return resolve({ ok: true, out, dir });
+        }
+        try { fs.unlinkSync(out); } catch {}
+        if (!last) return run(["-hide_banner", "-loglevel", "error", "-y", "-ss", String(start), "-i", src, "-t", String(dur), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", out], true);
+        resolve({ error: "Couldn't cut the section. " + err.split("\n").filter(Boolean).slice(-1)[0] }); }); };
+    run(["-hide_banner", "-loglevel", "error", "-y", "-ss", String(start), "-i", src, "-t", String(dur), "-c", "copy", "-avoid_negative_ts", "make_zero", out], false);
+  });
 }
 const clipView = () => CLIPS.jobs.map(j => ({ id: j.id, name: j.name, state: j.state, pct: j.pct, why: j.why || "", err: j.err || "", note: j.note || "", out: j.out || "", dur: j.dur, vertical: j.vertical, size: j.size || 0 }));
 

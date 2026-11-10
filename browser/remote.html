@@ -133,11 +133,12 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;user-
       <div class="row" style="flex:1"><button class="big cut" id="bCut" type="button">Cut</button></div>
     </div>
   </div>
-  <div class="row" style="margin-top:8px"><button class="big autob" id="bAuto" type="button">Auto</button><button class="big" id="bCong" type="button" title="Cut to the congregation camera for a few seconds, then back">👥 Congregation</button><button class="big" id="bClip" type="button" title="Save the last seconds as a vertical clip (cut in the background)">✂ Clip</button></div>
+  <div class="row" style="margin-top:8px"><button class="big autob" id="bAuto" type="button">Auto</button><button class="big" id="bCong" type="button" title="Cut to the congregation camera for a few seconds, then back">👥 Congregation</button><button class="big" id="bSec" type="button" title="Mark the start of a section in the recording, press again to end it. The name is asked on the computer.">⚑ Mark</button><button class="big" id="bClip" type="button" title="Save the last seconds as a vertical clip (cut in the background)">✂ Clip</button></div>
 
   <div class="sec">
     <div class="sech">Inputs <span class="sp"></span><button class="switch" id="direct" type="button" aria-pressed="false"><i></i>Tap cuts straight to program</button></div>
     <div class="inps" id="inps"></div>
+    <div class="row" id="rotRow" style="margin-top:8px;align-items:center;gap:6px" hidden><span style="color:var(--m);font-size:12px;flex:none">Rotate camera</span><select id="rotSel" style="flex:1;min-width:0;padding:10px;border-radius:10px;border:1px solid var(--l);background:var(--p);color:var(--t)" aria-label="Camera to rotate"></select><button class="big" id="rotCw" type="button" title="Turn the picture a quarter turn clockwise">⟳ 90°</button><button class="big" id="rotMir" type="button" title="Mirror: swap left and right">⇋ Mirror</button></div>
   </div>
 
   <div class="sec" data-tab="ov">
@@ -253,7 +254,8 @@ $$("#tabs button").forEach(b=>b.onclick=()=>{$$("#tabs button").forEach(x=>x.set
 let direct=store.get("direct",false);
 const setDirect=v=>{direct=v;$("#direct").setAttribute("aria-pressed",String(v));store.set("direct",v);};setDirect(direct);
 $("#direct").onclick=()=>setDirect(!direct);
-$("#bCut").onclick=()=>send("cut");$("#bCong").onclick=()=>send("congregation");$("#bClip").onclick=()=>send("clip");$("#bAuto").onclick=()=>send("auto");
+$("#rotCw").onclick=()=>{const id=+$("#rotSel").value;if(id)send("rotate",{id,m:"cw"});};$("#rotMir").onclick=()=>{const id=+$("#rotSel").value;if(id)send("rotate",{id,m:"mirror"});};
+$("#bCut").onclick=()=>send("cut");$("#bCong").onclick=()=>send("congregation");$("#bClip").onclick=()=>send("clip");$("#bSec").onclick=()=>send("section");$("#bAuto").onclick=()=>send("auto");
 $("#bFade").onclick=()=>send("fadeAll");$("#ptPrev").onclick=()=>send("ptPrev");$("#ptNext").onclick=()=>send("ptNext");
 $("#vPrev").onclick=()=>send("versePrev");$("#vNext").onclick=()=>send("verseNext");$("#vClear").onclick=()=>send("verseClear");$("#vFollow").onclick=()=>send("follow");
 $("#bListen").onclick=()=>send("listen");$("#bAutoShow").onclick=()=>send("autoShow",!S.autoShow);
@@ -292,6 +294,9 @@ function render(s){
   if(box.dataset.sig!==sig){box.dataset.sig=sig;box.innerHTML="";
     s.inputs.forEach(i=>{const b=document.createElement("button");b.type="button";b.className="inp-btn";b.dataset.id=i.id;b.innerHTML=`<small>${i.n}</small>${esc(i.name)}`;
       b.onclick=()=>send(direct?"take":"preview",i.id);box.appendChild(b);});}
+  {const cams=s.inputs.filter(i=>i.cam),sel=$("#rotSel"),sg=cams.map(i=>i.id+i.name+(i.o||"")).join("|");$("#rotRow").hidden=!cams.length;
+    if(sel.dataset.sig!==sg){const keep=sel.value;sel.dataset.sig=sg;sel.innerHTML=cams.map(i=>`<option value="${i.id}">${esc(i.name)}${i.o&&i.o!=="normal"?" ("+({rot90:"90°",rot180:"180°",rot270:"270°",mirror:"mirrored",flip:"upside down"})[i.o]+")":""}</option>`).join("");if(keep)sel.value=keep;}}
+  {const sb=$("#bSec");if(sb){sb.classList.toggle("on",!!s.sec);sb.textContent=s.sec?"⚑ End section":"⚑ Mark";}}
   $$("#inps .inp-btn").forEach(b=>{const id=+b.dataset.id;b.classList.toggle("pgm",id===s.pgm);b.classList.toggle("pvw",id===s.pvw&&id!==s.pgm);});
   // overlays
   const og=$("#ovGrid");if(!og.children.length){for(const k of ["lt","tp","pt","tk","ly"]){const b=document.createElement("button");b.type="button";b.className="tog";b.id="ov_"+k;b.onclick=()=>send("ov",k);og.appendChild(b);}}

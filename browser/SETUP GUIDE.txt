@@ -493,3 +493,23 @@ Clip menu (the arrow next to Clip) > "Review suggested clips".
    Clips cut from a file have no captions; the speaker is still followed.
  - The score is an estimate from signals the app can see. It is a ranking to help you choose, not a prediction of how a clip will perform.
 Third-party parts: face finder "face-api" (MIT licence, in vendor/faceapi), downloader "yt-dlp" (Unlicense, fetched on first use).
+
+
+NEW IN 1.31
+-----------
+ - DASHBOARD SWITCH: top bar layout button (or Settings > Display) switches Classic <-> Studio. Opens in Classic; remembered per computer.
+   Studio = Sources grid on the left, big Program + Preview, On Air strip, Service Timeline track. Listen panel is unchanged.
+ - Premium icon set across the dashboard. The top-bar Mute button was removed.
+ - MARK A SECTION while recording: button next to Highlight (or Alt+M, or the phone remote). Press to start, press again to end,
+   then name it. Saved separately in a "Sections" folder beside the recording; the main recording is untouched.
+ - Smart Clips can be any length (minimum 30 seconds, up to 60 minutes).
+ - IMAGE MOTION on every image input and folder slideshow (Picture dialog): presets, speed, strength, loop, light effects. Eco mode slows it.
+ - IMAGE LAYERS (Picture dialog > Make layers): a built-in offline cut-out model (U2-Net small, in vendor/u2net) finds people and objects,
+   edges are cleaned up, and text, logos and the background are separated too. You first see a PREVIEW: tick the parts you want, pick a type
+   (Automatic / Poster or flyer / Photo with people / Text only) and adjust Sensitivity and Edge softness, then press Create layers.
+   Still joined? Select the layer and use "Click to cut" (cuts an area by colour), "Box cut (smart)" (drag a box round a person or object)
+   or the Eraser; Undo reverses the last cut. Best results come from your original layered file: import a PSD or several PNGs.
+   Move, resize, merge, delete, and give each layer its own motion. Layers are remembered per input name in this browser.
+ - ROTATE A CAMERA (0/90/180/270 + mirror) from the picture menu or the phone remote; remembered per camera name.
+ - Phone camera: "Maximum" 1080p60 with adaptive quality and a Wi-Fi advice line.
+Third-party parts: face-api (MIT), cut-out model U2-Net small (Apache-2.0, in vendor/u2net), yt-dlp (Unlicense).

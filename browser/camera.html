@@ -20,24 +20,25 @@ button.stop{background:var(--bad);color:#fff}button:disabled{opacity:.5}
 <label for="nm">Camera name</label><input id="nm" maxlength="30" value="Phone camera" autocomplete="off">
 <label for="cd">Pairing code (shown in TRMWO → Remote)</label><input id="cd" maxlength="9" autocomplete="off" autocapitalize="characters" placeholder="ABCD-2345">
 <div class="row"><div><label for="fc">Camera</label><select id="fc"><option value="environment">Back</option><option value="user">Front</option></select></div>
-<div><label for="qq">Quality</label><select id="qq"><option value="720">720p · steady</option><option value="1080">1080p · sharper</option><option value="480">480p · weak Wi-Fi</option></select></div></div>
+<div><label for="qq">Quality</label><select id="qq"><option value="720">720p · steady</option><option value="1080">1080p · sharper</option><option value="max">1080p60 · Maximum (strong Wi-Fi)</option><option value="480">480p · weak Wi-Fi</option></select></div></div>
 <label><input type="checkbox" id="mic" style="width:auto;margin-right:8px">Also send this phone's microphone</label>
 <div class="vid" id="vb"><video id="pv" playsinline muted autoplay></video><span class="tag" id="tg">Preview</span></div>
 <button id="go">Start camera</button>
 <div class="st" id="st">Allow the camera when your phone asks.</div>
+<div class="hint" id="adv">For the sharpest picture: use 5 GHz Wi-Fi, stay close to the router, keep the computer on a network cable if you can, and pick <b>Maximum</b>. The app lowers the quality by itself if the Wi-Fi struggles and raises it again when it is steady.</div>
 <div class="hint">Keep this page open and the phone awake while it is on air. If the browser warns the connection isn't private, that is expected on your own network: choose Advanced → continue.</div>
 </main>
 <script>
 (()=>{
-const $=s=>document.querySelector(s);let ws=null,pc=null,stream=null,wake=null,myId="",stopped=true,retry=0,tm=0;
+const $=s=>document.querySelector(s);let cap=3.5e6,cur=3.5e6,calm=0,adT=0,ws=null,pc=null,stream=null,wake=null,myId="",stopped=true,retry=0,tm=0;
 const hash=decodeURIComponent((location.hash||"").slice(1));if(/^[A-Za-z0-9]{4}-?[A-Za-z0-9]{4}$/.test(hash))$("#cd").value=hash.toUpperCase();
 try{const s=JSON.parse(localStorage.getItem("trmwo-cam")||"{}");if(s.nm)$("#nm").value=s.nm;if(s.fc)$("#fc").value=s.fc;if(s.qq)$("#qq").value=s.qq;if(s.cd&&!$("#cd").value)$("#cd").value=s.cd;}catch{}
 const say=(t,bad)=>{$("#st").innerHTML=t;$("#st").style.color=bad?"var(--bad)":"";};
 function save(){try{localStorage.setItem("trmwo-cam",JSON.stringify({nm:$("#nm").value,fc:$("#fc").value,qq:$("#qq").value,cd:$("#cd").value}));}catch{}}
 async function media(){
-  const h=+$("#qq").value,w=Math.round(h*16/9);
+  const q=$("#qq").value,h=q==="max"?1080:+q,w=Math.round(h*16/9),fps=q==="max"?60:30;
   if(stream)stream.getTracks().forEach(t=>t.stop());
-  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:$("#fc").value},width:{ideal:w},height:{ideal:h},frameRate:{ideal:30}},audio:$("#mic").checked?{echoCancellation:true,noiseSuppression:true}:false});
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:$("#fc").value},width:{ideal:w},height:{ideal:h},frameRate:{ideal:fps,max:fps}},audio:$("#mic").checked?{echoCancellation:true,noiseSuppression:true}:false});
   $("#pv").srcObject=stream;
 }
 function connect(){
@@ -54,20 +55,28 @@ function connect(){
   ws.onerror=()=>{};
 }
 const sig=d=>{try{ws&&ws.readyState===1&&ws.send(JSON.stringify({type:"sig",data:d}));}catch{}};
+function adapt(){clearInterval(adT);adT=setInterval(async()=>{
+  if(!pc||pc.connectionState!=="connected")return;
+  try{const v=pc.getSenders().find(s=>s.track&&s.track.kind==="video");if(!v)return;const st=await pc.getStats(v.track);let loss=0,lim="";
+    st.forEach(r=>{if(r.type==="remote-inbound-rtp"&&r.kind==="video")loss=Math.max(loss,r.fractionLost||0);if(r.type==="outbound-rtp"&&r.kind==="video")lim=r.qualityLimitationReason||"";});
+    const p=v.getParameters();if(!p.encodings||!p.encodings.length)return;let n=cur;
+    if(loss>0.04||lim==="bandwidth"){n=Math.max(1.5e6,cur*0.75);calm=0;}else if(++calm>=3){n=Math.min(cap,cur*1.2);calm=0;}
+    if(Math.abs(n-cur)>1e4){cur=n;p.encodings[0].maxBitrate=n;await v.setParameters(p);if(pc.connectionState==="connected")say("<b>On the network.</b> Quality "+(cur<cap*0.9?"lowered a little for the Wi-Fi":"at its best")+" ("+(cur/1e6).toFixed(1)+" Mbit/s).");}
+  }catch{}},3000);}
 async function offer(){
   if(pc){try{pc.close();}catch{}}
   pc=new RTCPeerConnection({iceServers:[]});
   pc.onicecandidate=e=>{if(e.candidate)sig({ice:e.candidate});};
-  pc.onconnectionstatechange=()=>{const s=pc&&pc.connectionState;if(s==="connected"){ui(true);say("<b>On the network.</b> TRMWO can now use this camera.");}else if(s==="failed"||s==="disconnected"){say("Video link "+s+". Check that the phone and computer are on the same Wi-Fi.",true);}};
+  pc.onconnectionstatechange=()=>{const s=pc&&pc.connectionState;if(s==="connected"){ui(true);adapt();say("<b>On the network.</b> TRMWO can now use this camera.");}else if(s==="failed"||s==="disconnected"){say("Video link "+s+". Check that the phone and computer are on the same Wi-Fi.",true);}};
   for(const t of stream.getTracks())pc.addTrack(t,stream);
-  try{const v=pc.getSenders().find(s=>s.track&&s.track.kind==="video");if(v){const p=v.getParameters();p.encodings=p.encodings&&p.encodings.length?p.encodings:[{}];p.encodings[0].maxBitrate=({480:1.2e6,720:3.5e6,1080:7e6})[+$("#qq").value]||3.5e6;p.degradationPreference="maintain-framerate";await v.setParameters(p);}}catch{}
+  try{const v=pc.getSenders().find(s=>s.track&&s.track.kind==="video");if(v){const p=v.getParameters();p.encodings=p.encodings&&p.encodings.length?p.encodings:[{}];cap=({480:1.2e6,720:3.5e6,1080:7e6,max:14e6})[$("#qq").value]||3.5e6;cur=cap;p.encodings[0].maxBitrate=cap;p.degradationPreference="maintain-framerate";await v.setParameters(p);}}catch{}
   const o=await pc.createOffer();await pc.setLocalDescription(o);sig({sdp:pc.localDescription});
 }
 function ui(live,wait){$("#vb").classList.toggle("live",!!live);$("#tg").textContent=live?"ON AIR LINK":wait?"Reconnecting":"Preview";$("#go").textContent=stopped?"Start camera":"Stop camera";$("#go").classList.toggle("stop",!stopped);}
 async function wl(){try{if(navigator.wakeLock&&!stopped)wake=await navigator.wakeLock.request("screen");}catch{}}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!stopped)wl();});
 $("#go").onclick=async()=>{
-  if(!stopped){stopped=true;clearTimeout(tm);try{ws&&ws.close();}catch{}if(pc)try{pc.close();}catch{}pc=null;if(stream)stream.getTracks().forEach(t=>t.stop());$("#pv").srcObject=null;try{wake&&wake.release();}catch{}ui(false);say("Stopped.");return;}
+  if(!stopped){stopped=true;clearTimeout(tm);clearInterval(adT);try{ws&&ws.close();}catch{}if(pc)try{pc.close();}catch{}pc=null;if(stream)stream.getTracks().forEach(t=>t.stop());$("#pv").srcObject=null;try{wake&&wake.release();}catch{}ui(false);say("Stopped.");return;}
   if(!$("#cd").value.trim()){say("Type the pairing code first.",true);return;}
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){say("This page needs a secure connection. Open the https:// address and accept the warning.",true);return;}
   save();try{await media();}catch(e){say("Couldn't open the camera: "+(e.message||e.name)+". Allow camera access for this site.",true);return;}
