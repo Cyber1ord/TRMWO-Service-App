@@ -1342,7 +1342,8 @@ Finish what God started in you</textarea></div>
       <div class="hint">Ready-made animated scenes for the moments around the service. Pick one, change the words, theme, background and text effect, then show it on the program, full screen or as an overlay on the picture.</div>
       <div class="subtabs" id="prKinds" role="tablist" aria-label="Preset"></div>
       <canvas id="prPrev" width="480" height="270" style="width:100%;max-width:480px;border-radius:10px;border:1px solid var(--line-2)"></canvas>
-      <div class="line"><button class="btn primary" id="prShow" type="button">▶ Show on program</button><button class="btn" id="prHide" type="button" hidden>■ Hide</button><button class="btn sm" id="prReset" type="button">Reset this preset</button></div>
+      <div class="line"><button class="btn primary" id="prShow" type="button">▶ Show on program</button><button class="btn" id="prHide" type="button" hidden>■ Hide</button><button class="btn sm" id="prReset" type="button">Reset this preset</button><button class="btn sm" id="prAll" type="button" title="Give every preset this one's colours, background, lettering and text effect (the words stay as they are)">Use this look for all presets</button></div>
+      <div class="hint">Countdown before the service: use <b>Clock &amp; countdown</b> (it has the same looks). Offering and Social messages are in <b>Overlays</b>; announcements are the <b>Announcement slides</b> preset.</div>
       <label class="field"><span>Small heading above the title</span><input class="inp" id="prEyebrow" maxlength="40"></label>
       <label class="field" id="prRowTitle"><span>Title</span><input class="inp" id="prTitle" maxlength="80"></label>
       <label class="field"><span id="prSubLbl">Second line</span><textarea class="inp" id="prSub" rows="2" maxlength="700"></textarea></label>
@@ -1372,7 +1373,7 @@ Finish what God started in you</textarea></div>
   <section data-drawer="graphics" hidden>
     <div class="pb">
       <div class="hint">Up to 8 images you can put over the program: the church logo, a frame or theme graphic, a QR code for giving, a sponsor or event banner. PNG with a transparent background works best. Turn each one on or off from the On air card.</div>
-      <div class="annbox" id="annBox"><div class="ph" style="padding-left:0">Announcement slides</div>
+      <div class="annbox" id="annBox" hidden><div class="ph" style="padding-left:0">Announcement slides</div>
         <div class="hint">A slide with a title and text that animates over the program, then leaves by itself. Uses the church colours and logo from Overlays → Style.</div>
         <canvas id="annPrev" width="480" height="270" style="width:100%;max-width:480px;border-radius:10px;border:1px solid var(--line-2)"></canvas>
         <label class="field"><span>Template</span><select class="inp" id="annTpl"></select></label>
@@ -6982,7 +6983,7 @@ $("#annShow").onclick=annShow;$("#annHide").onclick=annHide;
   ctxPrev(x,c.width,c.height);Object.assign(ANN,sv);},60);}
 function ctxPrev(x,W,H){try{drawAnn(x,W,H,0);}catch(e){}}
 /* ---------- v1.32 Presets: ten animated scenes with colour themes, premium backgrounds and text effects, full screen or as an overlay ---------- */
-const PR_KINDS=[["start","Service about to start"],["welcome","Welcome"],["message","Today's message"],["offering","Offering"],["prayer","Prayer time"],["guest","Special guest"],["birthday","Birthdays and celebrations"],["break","Be right back"],["thanks","Thanks for watching"],["slides","Announcement slides"]];
+const PR_KINDS=[["welcome","Welcome"],["message","Today's message"],["prayer","Prayer time"],["guest","Special guest"],["birthday","Birthdays and celebrations"],["break","Be right back"],["thanks","Thanks for watching"],["slides","Announcement slides"]];
 const PR_THEMES={
   gold:{n:"Royal gold",c1:"#d9b45a",c2:"#070b18",c3:"#1d2f63"},
   crimson:{n:"Crimson glory",c1:"#e3b868",c2:"#14060a",c3:"#7a1a2e"},
@@ -7014,9 +7015,9 @@ const PR_DEF={
   thanks:prTh("ocean",{eyebrow:"SEE YOU SOON",title:"Thanks for watching",sub:"Like · Share · Subscribe",extra:"@yourchurch",bg:"silk",anim:"shine",tstyle:"white",font:"modern"}),
   slides:prTh("amethyst",{eyebrow:"ANNOUNCEMENTS",title:"",sub:"Sunday 9 AM | Main service for the whole family\nWednesday 6 PM | Midweek Bible study\nFriday 7 PM | Youth night",slideSec:8,bg:"bokeh",anim:"words",tstyle:"white",font:"classic"})};
 const PRS={cur:store.get("prCur","start"),cfg:{},media:null};
-if(!PR_DEF[PRS.cur])PRS.cur="start";
+if(!PR_KINDS.some(x=>x[0]===PRS.cur))PRS.cur="welcome";
 for(const [k] of PR_KINDS){let s={};try{s=store.get("pr2_"+k,{})||{};}catch{}PRS.cfg[k]=Object.assign({},PR_DEF[k],typeof s==="object"?s:{});}
-const PSHOW={on:false,kind:"start",start:0,until:0,out:0};
+const PSHOW={on:false,kind:"welcome",start:0,until:0,out:0};
 const prSave=()=>{for(const k in PRS.cfg)store.set("pr2_"+k,PRS.cfg[k]);store.set("prCur",PRS.cur);};
 function prRand(i){const x=Math.sin(i*127.1+311.7)*43758.5453;return x-Math.floor(x);}
 function prHex(h){h=String(h||"#000000").replace("#","");if(h.length===3)h=h.split("").map(c=>c+c).join("");const n=parseInt(h,16)||0;return [n>>16&255,n>>8&255,n&255];}
@@ -7248,6 +7249,7 @@ function prInit(){
     prMediaSet(f,f.type);if(PRS.media)PRS.media.name=f.name;const P=PRS.cfg[PRS.cur];P.bg="media";prSave();prUi();toast("Background ready.",1800);});
   $("#prMediaDel").onclick=async()=>{try{await idb.del("file:prbg");}catch{}prMediaSet(null);prUi();};
   prMediaLoad();
+  $("#prAll").onclick=()=>{const c=PRS.cfg[PRS.cur];if(!confirm("Give every preset the colours, background, lettering and text effect of this one? The words stay as they are."))return;for(const k in PRS.cfg){if(k===PRS.cur)continue;Object.assign(PRS.cfg[k],{theme:c.theme,c1:c.c1,c2:c.c2,c3:c.c3,bg:c.bg,font:c.font,tstyle:c.tstyle,anim:c.anim,fx:c.fx,frame:c.frame,logo:c.logo});}prSave();prUi();toast("All presets now use this look.",2500);};
   $("#prShow").onclick=()=>presetShow(PRS.cur);$("#prHide").onclick=presetHide;
   $("#prReset").onclick=()=>{if(!confirm("Put this preset back to its original wording and look?"))return;PRS.cfg[PRS.cur]=Object.assign({},PR_DEF[PRS.cur]);prSave();prUi();};
   let ps=0;setInterval(()=>{if($("#drawer").hidden||drawerKey!=="presets")return;const c=$("#prPrev"),x=c.getContext("2d"),P=PRS.cfg[PRS.cur];if(!ps)ps=now();let e=(now()-ps)/1000;
