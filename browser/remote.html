@@ -146,6 +146,8 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;user-
     <div class="grid2" id="ovGrid"></div>
     <div class="row" style="margin-top:8px"><button class="btn" id="ptPrev" type="button">◀ Point</button><button class="btn" id="ptNext" type="button">Point ▶</button></div>
     <div class="muted" id="ptInfo" style="margin-top:6px"></div>
+    <div class="sech" style="margin-top:12px">Presets <span class="sp"></span><button class="btn" id="bPreHide" type="button" style="min-height:34px;font-size:12.5px">Hide</button></div>
+    <div class="grid2" id="preGrid"></div>
     <div class="sech" style="margin-top:12px">Graphics</div>
     <div class="grid2" id="gfxGrid"></div>
     <div class="sech" style="margin-top:12px">Sounds</div>
@@ -256,7 +258,7 @@ const setDirect=v=>{direct=v;$("#direct").setAttribute("aria-pressed",String(v))
 $("#direct").onclick=()=>setDirect(!direct);
 $("#rotCw").onclick=()=>{const id=+$("#rotSel").value;if(id)send("rotate",{id,m:"cw"});};$("#rotMir").onclick=()=>{const id=+$("#rotSel").value;if(id)send("rotate",{id,m:"mirror"});};
 $("#bCut").onclick=()=>send("cut");$("#bCong").onclick=()=>send("congregation");$("#bClip").onclick=()=>send("clip");$("#bSec").onclick=()=>send("section");$("#bAuto").onclick=()=>send("auto");
-$("#bFade").onclick=()=>send("fadeAll");$("#ptPrev").onclick=()=>send("ptPrev");$("#ptNext").onclick=()=>send("ptNext");
+$("#bFade").onclick=()=>send("fadeAll");$("#bPreHide").onclick=()=>send("preset","hide");$("#ptPrev").onclick=()=>send("ptPrev");$("#ptNext").onclick=()=>send("ptNext");
 $("#vPrev").onclick=()=>send("versePrev");$("#vNext").onclick=()=>send("verseNext");$("#vClear").onclick=()=>send("verseClear");$("#vFollow").onclick=()=>send("follow");
 $("#bListen").onclick=()=>send("listen");$("#bAutoShow").onclick=()=>send("autoShow",!S.autoShow);
 $("#lyPrev").onclick=()=>send("lyPrev");$("#lyNext").onclick=()=>send("lyNext");$("#bLy").onclick=()=>send("ov","ly");
@@ -303,6 +305,8 @@ function render(s){
   const sub={lt:s.names.lt,tp:s.names.tp,pt:s.points.n?`${s.points.pos} of ${s.points.n}`:"No points",tk:s.names.tk,ly:s.lyrics?s.lyrics.title:"No song"};
   for(const k in OVN)tog($("#ov_"+k),s.ov[k],OVN[k],sub[k]);
   $("#ptInfo").textContent=s.points.n?`Point ${s.points.pos}: ${s.points.text}`:"";
+  {const pg=$("#preGrid"),ps=(s.presets||[]).map(x=>x.k).join("|");if(pg.dataset.sig!==ps){pg.dataset.sig=ps;pg.innerHTML="";(s.presets||[]).forEach(x=>{const bt=document.createElement("button");bt.type="button";bt.className="tog";bt.dataset.k=x.k;bt.onclick=()=>send("preset",x.k);pg.appendChild(bt);});}
+   (s.presets||[]).forEach(x=>{const bt=pg.querySelector(`[data-k="${x.k}"]`);bt&&tog(bt,x.on,x.name,null);});}
   const gg=$("#gfxGrid"),gsig=s.gfx.map(g=>g.i+g.name).join("|");
   if(gg.dataset.sig!==gsig){gg.dataset.sig=gsig;gg.innerHTML="";s.gfx.forEach(g=>{const b=document.createElement("button");b.type="button";b.className="tog";b.dataset.i=g.i;b.onclick=()=>send("gfx",g.i);gg.appendChild(b);});
     if(!s.gfx.length)gg.innerHTML='<div class="empty">No graphics set up in the app.</div>';}
