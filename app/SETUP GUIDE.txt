@@ -446,3 +446,9 @@ UNINSTALLING
 Windows Settings → Apps → TRMWO Service App → Uninstall.
 Your songs, templates and Bible stay in %LOCALAPPDATA%\TRMWO Service App,
 so a reinstall or a new version keeps them. Delete that folder to remove them.
+
+
+NEW IN 1.31.2
+-------------
+ - Stability: the image-layers / cut-out model feature was taken out completely (it will come back later as a separate feature). The app no longer ships or loads the cut-out model files.
+ - Removing the layers feature also removes the biggest change since 1.30 that could leave the dashboard not responding to clicks.

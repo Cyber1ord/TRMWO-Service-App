@@ -1896,26 +1896,6 @@ Finish what God started in you</textarea></div>
   </div>
 </dialog>
 <div id="smPop" hidden><div class="line" style="align-items:center"><b>Suggested clips</b><span class="hint" style="margin-left:8px">live</span><span class="spacer"></span><button class="btn sm" id="smPopClose" type="button">✕</button></div><div id="smPopList"></div><div class="line" style="justify-content:space-between"><span class="hint">Nothing is cut until you confirm.</span><button class="btn sm primary" id="smPopOpen" type="button">Open review</button></div></div>
-<dialog id="dlgLay" style="width:min(1120px,calc(100vw - 24px))"><div class="pb">
-  <div class="line" style="align-items:center;gap:8px;flex-wrap:wrap"><b id="lrTitle">Layers</b><span class="spacer"></span>
-    <button class="btn primary" id="lrAuto" type="button" title="Find the text, people and logos in this flat picture and put each on its own layer">Make layers (automatic)</button>
-    <button class="btn" id="lrImport" type="button" title="Use your original layered file: a Photoshop PSD, or several PNG pictures with see-through backgrounds">Import layered file…</button>
-    <button class="btn" id="lrFlat" type="button" title="Throw the layers away and go back to the flat picture">Back to flat picture</button>
-    <button class="btn" id="lrDone" type="button">Done</button></div>
-  <div class="hint" id="lrMsg"></div>
-  <div class="lygrid"><div><canvas id="lrView" width="960" height="540" aria-label="Layers preview"></canvas>
-    <div class="line" style="gap:8px;margin-top:6px"><button class="btn" id="lrPlay" type="button" aria-pressed="false">Preview the motion</button><button class="btn" id="lrStagger" type="button" title="Give each layer a start time a little after the one below it, so they come in one by one">Come in one by one</button><span class="hint">Drag a layer on the picture to move it, scroll to make it bigger or smaller.</span></div>
-    <div class="line" id="lrTools" style="gap:6px;margin-top:6px;flex-wrap:wrap"><b style="font-size:12px">Tools</b>
-      <button class="btn" type="button" data-tool="move" aria-pressed="true" title="Drag layers around">Move</button>
-      <button class="btn" type="button" data-tool="wand" aria-pressed="false" title="Click a part of a layer and it is cut out onto its own layer, by colour">Click to cut</button>
-      <button class="btn" type="button" data-tool="box" aria-pressed="false" title="Drag a box around a person or object; the cut-out model finds its outline and puts it on its own layer">Box cut (smart)</button>
-      <button class="btn" type="button" data-tool="erase" aria-pressed="false" title="Rub out parts of the selected layer">Eraser</button>
-      <button class="btn" type="button" id="lrUndo" title="Undo the last cut or erase">Undo</button>
-      <label class="hint" title="Click to cut: how different a colour can be and still be included">Tolerance <input type="range" id="lrTol" min="8" max="120" value="42" style="width:90px"></label>
-      <label class="hint">Brush <input type="range" id="lrBrush" min="4" max="160" value="34" style="width:90px"></label></div></div>
-    <div><div id="lrList" class="lylist"></div><div id="lrCtl" class="lyctl"></div></div></div>
-  <input type="file" id="lrFile" accept=".psd,image/png,image/webp,image/*" multiple hidden>
-</div></dialog>
 <dialog id="dlgSec" style="width:min(420px,calc(100vw - 32px))"><form method="dialog" id="secForm" class="pb">
   <h3 style="margin:0 0 4px">Name this section</h3>
   <div class="hint" id="secInfo"></div>
@@ -4322,9 +4302,7 @@ function drawInput(ctx,inp,w,h,t,fit,depth){
     case "status":drawStatus(ctx,w,h,t);break;
     case "scripture":drawScripture(ctx,w,h,t,true);break;
     case "black":break;
-    default:if(inp.type==="image"&&inp.layers===undefined){inp.layers=null;layLoad(inp);}
-      if(inp.layers&&inp.layers.items.length){layersRender(inp);if(inp._frame===undefined)inp._frame=frameOf(inp);drawFramed(ctx,inp,inp._lcv,w,h,fit);break;}
-      if(inp.el){if(inp._grade===undefined){inp._grade=gradeOf(inp);if(gradeActive(inp._grade))inp.el.style.filter=gradeCss(inp._grade);}
+    default:if(inp.el){if(inp._grade===undefined){inp._grade=gradeOf(inp);if(gradeActive(inp._grade))inp.el.style.filter=gradeCss(inp._grade);}
       drawFramed(ctx,inp,(inp._grade&&gradeFrame(inp,inp.el))||inp.el,w,h,fit);}
   }
 }
@@ -4507,7 +4485,6 @@ let POSCLIP=null;const POS_KEYS=["zoom","zx","zy","px","py","rot","cl","cr","ct"
 function srcSize(inp){const e=inp.el;const w=e&&(e.videoWidth||e.naturalWidth||(e.tagName==="CANVAS"?e.width:0)),h=e&&(e.videoHeight||e.naturalHeight||(e.tagName==="CANVAS"?e.height:0));return w&&h?[w,h]:[1920,1080];}
 function posPanel(inp,box){
   inp._frame=frameOf(inp);const [iw,ih]=srcSize(inp);
-  if(inp.type==="image"){const ls=document.createElement("div");ls.className="fxsec";ls.innerHTML='Layers <span class="spacer"></span>';const lb=document.createElement("button");lb.type="button";lb.className="btn sm primary";lb.textContent=inp.layers&&inp.layers.items.length?"Edit layers ("+inp.layers.items.length+")":"Make layers…";lb.title="Separate this flyer into text, people and logos, or import your original layered file, then move each part and give it its own motion";lb.onclick=()=>{$("#dlgGrade").close();layOpen(inp);};ls.appendChild(lb);box.appendChild(ls);}
   const sec=document.createElement("div");sec.className="fxsec";sec.innerHTML='Position <span class="spacer"></span>';box.appendChild(sec);
   const mk=(t,title,fn)=>{const b=document.createElement("button");b.type="button";b.className="btn sm";b.textContent=t;b.title=title;b.onclick=fn;sec.appendChild(b);return b;};
   mk("Copy","Copy this input's position and crop",()=>{const F=frameOf(inp);POSCLIP=Object.fromEntries(POS_KEYS.map(k=>[k,F[k]??FR_DEF[k]]));toast("Position copied. Open another input and press Paste.",2200);paste.disabled=false;});
@@ -10116,224 +10093,7 @@ $("#secDrop")?.addEventListener("click",()=>{SEC.pending=null;SEC.n=Math.max(0,S
 {const hb=$("#hlBtn");if(hb&&!$("#secBtn"))hb.insertAdjacentHTML("afterend",'<button class="btn hlb" id="secBtn" type="button"></button>');$("#secBtn").onclick=secToggle;secUi();}
 setInterval(()=>{if(SEC.s!=null){SEC.src=secBase()||SEC.src;if(!rec.mr)secEnd();else secUi();}else if(rec.mr)SEC.src=secBase()||SEC.src;},1000);
 addEventListener("keydown",e=>{if(e.altKey&&e.code==="KeyM"&&!e.ctrlKey&&!e.metaKey){e.preventDefault();secToggle();}});
-/* ---------- image layers: move, resize and rotate the parts of a flyer; each part can have its own motion ---------- */
-const LYR={db:null,sel:0,play:false,inp:null,raf:0,saveT:0,sepLoad:null,drag:null,rv:null,tool:"move",undo:[],box:null};
-const LY_MOTION={none:"No motion",float:"Float",drift:"Drift",pulse:"Pulse",sway:"Sway",glow:"Glow pulse",fade:"Fade in",slideL:"Slide in from the left",slideR:"Slide in from the right",slideU:"Slide in from the bottom",slideD:"Slide in from the top",pop:"Pop in (grow)"};
-function lyDb(){return LYR.db||(LYR.db=new Promise((res,rej)=>{try{const r=indexedDB.open("trmwo-layers",1);r.onupgradeneeded=()=>r.result.createObjectStore("l");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}catch(e){rej(e);}}));}
-const lyBlob=cv=>new Promise(r=>cv.toBlob(b=>r(b),"image/png"));
-const lyImg=b=>new Promise((res,rej)=>{const u=URL.createObjectURL(b),i=new Image();i.onload=()=>{const c=document.createElement("canvas");c.width=i.naturalWidth;c.height=i.naturalHeight;c.getContext("2d").drawImage(i,0,0);URL.revokeObjectURL(u);res(c);};i.onerror=()=>rej(new Error("bad picture"));i.src=u;});
-async function laySave(inp){
-  const L=inp.layers,key=orientKey(inp);const db=await lyDb();
-  if(!L||!L.items.length){await new Promise(r=>{const t=db.transaction("l","readwrite");t.objectStore("l").delete(key);t.oncomplete=r;t.onerror=r;});return;}
-  const rec={W:L.W,H:L.H,items:[]};for(const it of L.items)rec.items.push({name:it.name,kind:it.kind,blob:await lyBlob(it.cv),x:it.x,y:it.y,vis:it.vis!==false,dx:it.dx||0,dy:it.dy||0,sc:it.sc||1,rot:it.rot||0,opacity:it.opacity==null?1:it.opacity,mo:it.mo||{}});
-  await new Promise(r=>{const t=db.transaction("l","readwrite");t.objectStore("l").put(rec,key);t.oncomplete=r;t.onerror=r;});
-}
-function laySaveSoon(inp){clearTimeout(LYR.saveT);LYR.saveT=setTimeout(()=>laySave(inp).catch(()=>{}),700);}
-async function layLoad(inp){
-  try{const db=await lyDb(),rec=await new Promise(r=>{const q=db.transaction("l").objectStore("l").get(orientKey(inp));q.onsuccess=()=>r(q.result);q.onerror=()=>r(null);});
-    if(rec&&rec.items&&rec.items.length){const items=[];for(const it of rec.items)items.push({...it,cv:await lyImg(it.blob),blob:undefined});inp.layers={W:rec.W,H:rec.H,items};inp._frame=undefined;}
-  }catch{}
-}
-const lyEase=u=>{u=Math.max(0,Math.min(1,u));return 1-Math.pow(1-u,3);};
-function layersRender(inp,edit){
-  const L=inp.layers,cv=inp._lcv||(inp._lcv=document.createElement("canvas"));if(cv.width!==L.W||cv.height!==L.H){cv.width=L.W;cv.height=L.H;}
-  const x=cv.getContext("2d");x.clearRect(0,0,L.W,L.H);if(inp._lt0==null)inp._lt0=now();
-  const t=now()/1000,eco=(typeof ECO!=="undefined"&&ECO.on)?.5:1,run=!edit||LYR.play;
-  for(const it of L.items){
-    if(it.vis===false)continue;const m=run?(it.mo||{}):{},sp=(m.sp==null?50:m.sp)/50*eco,k=(m.st==null?50:m.st)/50,tt=(t-inp._lt0/1000)-(m.dl||0);
-    let tx=0,ty=0,sc=1,rot=0,al=it.opacity==null?1:it.opacity,br=1;
-    switch(m.t){
-      case "float":ty=Math.sin(t*1.2*sp)*.014*L.H*k;break;
-      case "drift":tx=Math.sin(t*.5*sp)*.02*L.W*k;ty=Math.cos(t*.4*sp)*.01*L.H*k;break;
-      case "pulse":sc=1+.05*k*Math.sin(t*2.2*sp);break;
-      case "sway":rot=3*k*Math.sin(t*1.3*sp);break;
-      case "glow":br=1+.3*k*(.5+.5*Math.sin(t*2*sp));break;
-      case "fade":{if(tt<0){al=0;break;}const e=lyEase(m.lp===0?tt*sp/1.2:((tt*sp)%7)/1.2);al*=e;break;}
-      case "slideL":case "slideR":case "slideU":case "slideD":{if(tt<0){al=0;break;}const e=lyEase(m.lp===0?tt*sp/1.4:((tt*sp)%7)/1.4),d=(1-e)*.4*k;al*=Math.min(1,e*1.6);
-        if(m.t==="slideL")tx=-d*L.W;else if(m.t==="slideR")tx=d*L.W;else if(m.t==="slideU")ty=d*L.H;else ty=-d*L.H;break;}
-      case "pop":{if(tt<0){al=0;break;}const e=lyEase(m.lp===0?tt*sp/1.1:((tt*sp)%7)/1.1);sc=.55+.45*e;al*=e;break;}
-    }
-    if(al<=0)continue;const w=it.cv.width,h=it.cv.height;
-    x.save();x.translate(it.x+w/2+(it.dx||0)+tx,it.y+h/2+(it.dy||0)+ty);const r=((it.rot||0)+rot)*Math.PI/180;if(r)x.rotate(r);const s=(it.sc||1)*sc;x.scale(s,s);x.globalAlpha=Math.min(1,al);
-    if(br!==1)x.filter="brightness("+br.toFixed(3)+")";x.drawImage(it.cv,-w/2,-h/2);x.restore();
-  }
-  return cv;
-}
-function layNew(W,H,items){return {W,H,items:items.map(i=>({name:i.name,kind:i.kind||"layer",cv:i.cv,x:i.x|0,y:i.y|0,vis:i.vis!==false,dx:0,dy:0,sc:1,rot:0,opacity:i.opacity==null?1:i.opacity,mo:{t:"none",sp:50,st:50,dl:0,lp:1}}))};}
-function lyScript(src){return new Promise((res,rej)=>{if(document.querySelector('script[data-lyr="'+src+'"]'))return res();const s=document.createElement("script");s.src=src;s.dataset.lyr=src;s.onload=res;s.onerror=()=>rej(new Error("Could not load "+src));document.head.appendChild(s);});}
-async function lyEngine(){await lyScript("layers-auto.js");return window.TRMWO_SEP;}
-function lyMsg(t,bad){const e=$("#lrMsg");if(e){e.textContent=t||"";e.style.color=bad?"var(--pgm)":"";}}
-function lyApply(inp,L,msg){inp.layers=L;inp._lt0=now();inp._frame=undefined;LYR.sel=Math.max(0,L.items.length-1);laySaveSoon(inp);lyRender();if(msg)lyMsg(msg);try{renderInputs();}catch{}}
-const RV_COL={person:"#f2b134",subject:"#4aa3ff",text:"#35d07f",shape:"#ff6b9a"};
-const RV_KIND={person:"person",subject:"object",text:"text",shape:"logo / graphic"};
-async function layAuto(inp,opt){
-  const img=inp.el;if(!img||!(img.naturalWidth||img.width)){lyMsg("This picture isn't loaded yet.",true);return;}
-  $("#lrAuto").disabled=true;
-  try{lyMsg("Loading the layer maker…");const E=await lyEngine(),keep=LYR.rv&&LYR.rv.inp===inp?LYR.rv:null;let faces=keep?keep.faces:[];
-    if(!keep)try{lyMsg("Looking for people…");await lyScript("vendor/faceapi/face-api.js");await faceapi.nets.tinyFaceDetector.loadFromUri("vendor/faceapi");
-      const iw=img.naturalWidth,ih=img.naturalHeight,s=Math.min(1,640/Math.max(iw,ih)),c=document.createElement("canvas");c.width=Math.round(iw*s);c.height=Math.round(ih*s);c.getContext("2d").drawImage(img,0,0,c.width,c.height);
-      const ds=await faceapi.detectAllFaces(c,new faceapi.TinyFaceDetectorOptions({inputSize:416,scoreThreshold:.35}));faces=ds.map(d=>({x:d.box.x/s,y:d.box.y/s,w:d.box.width/s,h:d.box.height/s}));}catch{}
-    await new Promise(r=>setTimeout(r,30));
-    const o=Object.assign({preset:"auto",sens:.75,soft:.35},keep?keep.o:{},opt||{});
-    const A=await E.analyse(img,{faces,onProgress:m=>lyMsg(m),preset:o.preset,sens:o.sens,soft:o.soft,P:keep&&keep.A.P?keep.A.P:undefined});
-    for(const c of A.cands)if(c.kind==="shape"&&!/^Logo/.test(c.name))c.on=false;   // plain graphics start unticked; the person decides
-    if(A.cands.length<1){lyMsg("I couldn't find separate parts in this picture. Try another preset, use Box cut after making layers, or import your original layered file (PSD).",true);return;}
-    LYR.rv={inp,A,faces,o,E,img};LYR.tool="move";lyTools();
-    lyMsg((A.model?"":"The cut-out model could not run ("+(A.modelError||"unknown")+"), so people were found with the older face-colour method. ")+"Tick the parts you want as layers (you can also click them on the picture), adjust if needed, then press Create layers.");
-    lyRender();
-  }catch(e){lyMsg("Couldn't make layers: "+(e&&e.message||e),true);}finally{$("#lrAuto").disabled=false;}
-}
-function rvOverlay(A,c){   // coloured copy of a part's mask, for the preview
-  if(c._ov&&c._ovKey===A.w+"x"+A.h)return c._ov;const cv=document.createElement("canvas");cv.width=A.w;cv.height=A.h;const x=cv.getContext("2d"),d=x.createImageData(A.w,A.h),col=RV_COL[c.kind]||"#fff",r=parseInt(col.slice(1,3),16),g=parseInt(col.slice(3,5),16),b=parseInt(col.slice(5,7),16);
-  for(let i=0;i<A.N;i++)if(c.mask[i]){d.data[i*4]=r;d.data[i*4+1]=g;d.data[i*4+2]=b;d.data[i*4+3]=255;}x.putImageData(d,0,0);c._ov=cv;c._ovKey=A.w+"x"+A.h;return cv;
-}
-function rvDraw(c,x){
-  const rv=LYR.rv,A=rv.A,s=Math.min(c.width/A.W,c.height/A.H),ox=(c.width-A.W*s)/2,oy=(c.height-A.H*s)/2;
-  x.drawImage(A.full,ox,oy,A.W*s,A.H*s);
-  for(const k of A.cands){if(!k.on)continue;x.globalAlpha=.6;x.drawImage(rvOverlay(A,k),ox,oy,A.W*s,A.H*s);}
-  x.globalAlpha=1;LYR.map={s,ox,oy};
-}
-function rvRender(){
-  const rv=LYR.rv,A=rv.A,list=$("#lrList"),ctl=$("#lrCtl");list.innerHTML="";ctl.innerHTML="";
-  A.cands.forEach(k=>{const r=document.createElement("label");r.className="lyrv";r.innerHTML='<input type="checkbox"><i></i><span class="nm"></span><small></small>';
-    r.querySelector("input").checked=!!k.on;r.querySelector("i").style.background=RV_COL[k.kind]||"#fff";r.querySelector(".nm").textContent=k.name;r.querySelector("small").textContent=RV_KIND[k.kind]||k.kind;
-    r.querySelector("input").onchange=e=>{k.on=e.target.checked;};list.appendChild(r);});
-  const mkRow=(label,min,max,step,val,fn)=>{const r=document.createElement("div");r.className="fxrow";r.innerHTML='<span class="k"></span><input type="range"><output></output>';r.querySelector(".k").textContent=label;const g=r.querySelector("input"),o=r.querySelector("output");g.min=min;g.max=max;g.step=step;g.value=val;o.textContent=Math.round(val*100)+"%";let t=0;g.oninput=()=>{o.textContent=Math.round(g.value*100)+"%";clearTimeout(t);t=setTimeout(()=>fn(+g.value),160);};ctl.appendChild(r);};
-  const pr=document.createElement("div");pr.className="fxrow";pr.innerHTML='<span class="k">Type</span><select class="inp" style="grid-column:2/4"><option value="auto">Automatic</option><option value="flyer">Poster / flyer (text, logos, people)</option><option value="photo">Photo with people (no text)</option><option value="text">Text only</option></select>';
-  const ps=pr.querySelector("select");ps.value=rv.o.preset;ps.onchange=()=>{rv.o.preset=ps.value;layAuto(rv.inp,{preset:ps.value});};ctl.appendChild(pr);
-  mkRow("Sensitivity",0,1,.05,rv.o.sens,v=>{rv.o.sens=v;rv.A.sens=v;if(rv.A.P){const old=new Map(rv.A.cands.filter(c=>c.kind==="person"||c.kind==="subject").map(c=>[c.name,c.on]));rv.E.subjects(rv.A);rv.A.cands.forEach(c=>{if(old.has(c.name))c.on=old.get(c.name);});rvRender();}});
-  mkRow("Edge softness",0,1,.05,rv.o.soft,v=>{rv.o.soft=v;rv.A.soft=v;if(rv.A.P){rv.E.subjects(rv.A);rvRender();}});
-  const h=document.createElement("div");h.className="hint";h.textContent="Sensitivity: higher takes in more of the person or object (hair, hands). Edge softness: higher gives a softer, more feathered outline.";ctl.appendChild(h);
-  const bl=document.createElement("div");bl.className="line";bl.style.cssText="gap:8px;margin-top:6px";bl.innerHTML='<button class="btn primary" type="button" id="rvGo">Create layers</button><button class="btn" type="button" id="rvNo">Cancel</button>';ctl.appendChild(bl);
-  $("#rvGo").onclick=async()=>{const n=A.cands.filter(c=>c.on).length;if(!n){lyMsg("Tick at least one part.",true);return;}$("#rvGo").disabled=true;
-    try{await new Promise(r=>setTimeout(r,20));const res=await rv.E.build(A,m=>lyMsg(m));LYR.rv=null;lyTools();lyApply(rv.inp,layNew(res.W,res.H,res.items),res.items.length-1+" layers made. Select one and use Click to cut or Box cut (smart) to split anything that is still joined. Delete or merge what you don't need.");}
-    catch(e){lyMsg("Couldn't make layers: "+(e&&e.message||e),true);$("#rvGo").disabled=false;}};
-  $("#rvNo").onclick=()=>{LYR.rv=null;lyMsg(rv.inp.layers?"":"This picture is flat. Make layers automatically, or import your original layered file.");if(rv.inp.layers)lyRender();else{$("#lrList").innerHTML="";$("#lrCtl").innerHTML="";}};
-}
-/* tools for the layer editor */
-function lyTools(){const t=LYR.tool||"move";$$("#lrTools [data-tool]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.tool===t)));const c=$("#lrView");if(c)c.style.cursor=t==="move"?"grab":"crosshair";}
-function lyLocal(it,px,py){const w=it.cv.width,h=it.cv.height,s=it.sc||1,cx=it.x+w/2+(it.dx||0),cy=it.y+h/2+(it.dy||0),r=-(it.rot||0)*Math.PI/180,dx=px-cx,dy=py-cy;return {x:(dx*Math.cos(r)-dy*Math.sin(r))/s+w/2,y:(dx*Math.sin(r)+dy*Math.cos(r))/s+h/2};}
-const lyMoved=it=>(it.sc&&it.sc!==1)||it.rot||it.dx||it.dy;
-async function lyCut(inp,idx,alpha,name){
-  const E=await lyEngine(),L=inp.layers,it=L.items[idx],w=it.cv.width,h=it.cv.height;
-  let x0=w,y0=h,x1=-1,y1=-1;for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(alpha[y*w+x]>.04){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}
-  if(x1<0){lyMsg("Nothing was selected there.",true);return;}
-  const cw=x1-x0+1,ch=y1-y0+1,src=it.cv.getContext("2d").getImageData(x0,y0,cw,ch),nc=document.createElement("canvas");nc.width=cw;nc.height=ch;const nx=nc.getContext("2d");
-  for(let y=0;y<ch;y++)for(let x=0;x<cw;x++){const a=alpha[(y+y0)*w+x+x0];src.data[(y*cw+x)*4+3]=Math.round(Math.min(a,src.data[(y*cw+x)*4+3]/255)*255);}
-  nx.putImageData(src,0,0);
-  const prev=document.createElement("canvas");prev.width=w;prev.height=h;prev.getContext("2d").drawImage(it.cv,0,0);
-  let opaque=it.kind==="background";
-  if(opaque)it.cv=E.inpaintCanvas(it.cv,alpha);
-  else{const x=it.cv.getContext("2d"),id=x.getImageData(0,0,w,h);for(let i=0;i<w*h;i++)id.data[i*4+3]=Math.round(id.data[i*4+3]*(1-Math.min(1,alpha[i]*1.15)));x.putImageData(id,0,0);}
-  const nl={name:name||"Cut-out",kind:"person",cv:nc,x:it.x+x0,y:it.y+y0,vis:true,dx:0,dy:0,sc:1,rot:0,opacity:1,mo:{t:"none",sp:50,st:50,dl:0,lp:1}};
-  L.items.splice(idx+1,0,nl);LYR.sel=idx+1;
-  LYR.undo.push(()=>{L.items.splice(idx+1,1);it.cv=prev;LYR.sel=idx;});
-  inp._frame=undefined;laySaveSoon(inp);lyRender();lyMsg("Cut onto a new layer. Rename it by double-clicking its name. Undo if it isn't right.");
-}
-async function layImport(inp,files){
-  try{files=[...files];if(!files.length)return;lyMsg("Reading "+files.length+" file"+(files.length>1?"s":"")+"…");
-    const psd=files.find(f=>/\.psd$/i.test(f.name));let L;
-    if(psd){const E=await lyEngine(),r=E.readPsd(await psd.arrayBuffer());L=layNew(r.W,r.H,r.items);}
-    else{files.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));const cvs=[];for(const f of files)cvs.push({name:f.name.replace(/\.[^.]+$/,""),cv:await lyImg(f)});
-      const W=Math.max(...cvs.map(c=>c.cv.width)),H=Math.max(...cvs.map(c=>c.cv.height));L=layNew(W,H,cvs.map(c=>({...c,x:Math.round((W-c.cv.width)/2),y:Math.round((H-c.cv.height)/2)})));}
-    if(!L.items.length)throw new Error("no layers found in that file");
-    lyApply(inp,L,L.items.length+" layers imported.");
-  }catch(e){lyMsg("Couldn't open it: "+(e&&e.message||e),true);}
-}
-/* the editor */
-function lyHit(inp,px,py){   // px,py in picture pixels
-  const L=inp.layers;for(let i=L.items.length-1;i>=0;i--){const it=L.items[i];if(it.vis===false)continue;const w=it.cv.width,h=it.cv.height,s=it.sc||1,cx=it.x+w/2+(it.dx||0),cy=it.y+h/2+(it.dy||0),r=-(it.rot||0)*Math.PI/180;
-    let dx=px-cx,dy=py-cy;const rx=dx*Math.cos(r)-dy*Math.sin(r),ry=dx*Math.sin(r)+dy*Math.cos(r),lx=Math.floor(rx/s+w/2),ly=Math.floor(ry/s+h/2);
-    if(lx<0||ly<0||lx>=w||ly>=h)continue;try{if(it.kind==="background"||it.cv.getContext("2d").getImageData(lx,ly,1,1).data[3]>12)return i;}catch{return i;}}
-  return -1;
-}
-function lyRender(){
-  if(LYR.rv){rvRender();return;}
-  const inp=LYR.inp;if(!inp||!inp.layers)return;const L=inp.layers,list=$("#lrList");
-  list.innerHTML="";
-  L.items.map((it,i)=>i).reverse().forEach(i=>{const it=L.items[i],row=document.createElement("div");row.className="lylr"+(i===LYR.sel?" sel":"");
-    row.innerHTML='<input type="checkbox" aria-label="Show this layer"><canvas width="68" height="44"></canvas><span class="nm"></span><button class="btn" data-a="up" title="Bring forward">▲</button><button class="btn" data-a="dn" title="Send back">▼</button><button class="btn" data-a="mg" title="Merge into the layer below">Merge</button><button class="btn" data-a="rm" title="Delete this layer">✕</button>';
-    const th=row.querySelector("canvas"),tx=th.getContext("2d"),s=Math.min(68/it.cv.width,44/it.cv.height);tx.drawImage(it.cv,0,0,it.cv.width*s,it.cv.height*s);
-    row.querySelector(".nm").textContent=it.name;row.querySelector("input").checked=it.vis!==false;row.querySelector("input").onchange=e=>{it.vis=e.target.checked;laySaveSoon(inp);};
-    row.onclick=e=>{if(e.target.closest("input,button"))return;LYR.sel=i;lyRender();};
-    row.querySelector(".nm").ondblclick=()=>{const n=prompt("Layer name",it.name);if(n){it.name=n.slice(0,40);laySaveSoon(inp);lyRender();}};
-    row.querySelectorAll("button").forEach(b=>b.onclick=ev=>{ev.stopPropagation();const a=b.dataset.a;
-      if(a==="up"&&i<L.items.length-1){[L.items[i],L.items[i+1]]=[L.items[i+1],L.items[i]];LYR.sel=i+1;}
-      else if(a==="dn"&&i>0){[L.items[i],L.items[i-1]]=[L.items[i-1],L.items[i]];LYR.sel=i-1;}
-      else if(a==="rm"){if(L.items.length<=1)return;L.items.splice(i,1);LYR.sel=Math.max(0,Math.min(LYR.sel,L.items.length-1));}
-      else if(a==="mg"&&i>0){const lo=L.items[i-1],c=document.createElement("canvas");c.width=L.W;c.height=L.H;const x=c.getContext("2d");
-        for(const q of [lo,it]){x.save();x.translate(q.x+q.cv.width/2+(q.dx||0),q.y+q.cv.height/2+(q.dy||0));x.rotate((q.rot||0)*Math.PI/180);x.scale(q.sc||1,q.sc||1);x.globalAlpha=q.opacity==null?1:q.opacity;x.drawImage(q.cv,-q.cv.width/2,-q.cv.height/2);x.restore();}
-        L.items.splice(i-1,2,{...lo,cv:c,x:0,y:0,dx:0,dy:0,sc:1,rot:0,opacity:1,name:lo.name+" + "+it.name});LYR.sel=i-1;}
-      laySaveSoon(inp);lyRender();});
-    list.appendChild(row);});
-  const it=L.items[LYR.sel],ctl=$("#lrCtl");ctl.innerHTML="";if(!it)return;
-  const row=(label,min,max,step,val,fmt,fn)=>{const r=document.createElement("div");r.className="fxrow";r.innerHTML='<span class="k"></span><input type="range"><output></output>';r.querySelector(".k").textContent=label;const g=r.querySelector("input"),o=r.querySelector("output");g.min=min;g.max=max;g.step=step;g.value=val;o.textContent=fmt(val);g.oninput=()=>{o.textContent=fmt(+g.value);fn(+g.value);laySaveSoon(inp);};ctl.appendChild(r);return g;};
-  row("Size",10,300,1,Math.round((it.sc||1)*100),v=>v+"%",v=>{it.sc=v/100;});
-  row("Turn",-180,180,1,Math.round(it.rot||0),v=>v+"°",v=>{it.rot=v;});
-  row("See-through",0,100,1,Math.round((it.opacity==null?1:it.opacity)*100),v=>v+"%",v=>{it.opacity=v/100;});
-  const m=it.mo=it.mo||{t:"none",sp:50,st:50,dl:0,lp:1},mr=document.createElement("div");mr.className="fxrow";mr.innerHTML='<span class="k">Motion</span><select class="inp" style="grid-column:2/4"></select>';
-  const sel=mr.querySelector("select");sel.innerHTML=Object.entries(LY_MOTION).map(([k,v])=>`<option value="${k}">${v}</option>`).join("");sel.value=m.t||"none";sel.onchange=()=>{m.t=sel.value;LYR.play=true;$("#lrPlay").setAttribute("aria-pressed","true");inp._lt0=now();laySaveSoon(inp);};ctl.appendChild(mr);
-  row("Speed",10,100,1,m.sp==null?50:m.sp,v=>v,v=>{m.sp=v;});row("Strength",10,100,1,m.st==null?50:m.st,v=>v,v=>{m.st=v;});row("Starts after",0,10,.1,m.dl||0,v=>(+v).toFixed(1)+" s",v=>{m.dl=v;});
-  const lp=document.createElement("label");lp.className="check";lp.innerHTML='<input type="checkbox"> <span>Keep repeating</span>';lp.firstChild.checked=m.lp!==0;lp.firstChild.onchange=e=>{m.lp=e.target.checked?1:0;inp._lt0=now();laySaveSoon(inp);};ctl.appendChild(lp);
-  const rs=document.createElement("button");rs.className="btn sm";rs.type="button";rs.textContent="Put this layer back where it was";rs.onclick=()=>{it.dx=0;it.dy=0;it.sc=1;it.rot=0;laySaveSoon(inp);lyRender();};ctl.appendChild(rs);
-}
-function lyLoop(){
-  cancelAnimationFrame(LYR.raf);const inp=LYR.inp,dlg=$("#dlgLay");if(!inp||!dlg.open)return;
-  const c=$("#lrView"),x=c.getContext("2d");x.clearRect(0,0,c.width,c.height);
-  if(LYR.rv){rvDraw(c,x);LYR.raf=requestAnimationFrame(lyLoop);return;}
-  if(inp.layers){const cv=layersRender(inp,true),s=Math.min(c.width/cv.width,c.height/cv.height),ox=(c.width-cv.width*s)/2,oy=(c.height-cv.height*s)/2;x.drawImage(cv,ox,oy,cv.width*s,cv.height*s);
-    const it=inp.layers.items[LYR.sel];if(it&&!LYR.play){const w=it.cv.width*(it.sc||1),h=it.cv.height*(it.sc||1),cx=it.x+it.cv.width/2+(it.dx||0),cy=it.y+it.cv.height/2+(it.dy||0);x.save();x.translate(ox+cx*s,oy+cy*s);x.rotate((it.rot||0)*Math.PI/180);x.strokeStyle="#f2b134";x.lineWidth=2;x.setLineDash([6,4]);x.strokeRect(-w*s/2,-h*s/2,w*s,h*s);x.restore();}
-    LYR.map={s,ox,oy};
-    if(LYR.box){const b=LYR.box;x.save();x.strokeStyle="#4aa3ff";x.lineWidth=2;x.setLineDash([5,4]);x.strokeRect(ox+Math.min(b.x0,b.x1)*s,oy+Math.min(b.y0,b.y1)*s,Math.abs(b.x1-b.x0)*s,Math.abs(b.y1-b.y0)*s);x.restore();}}
-  LYR.raf=requestAnimationFrame(lyLoop);
-}
-function layOpen(inp){
-  if(LYR.inp!==inp){LYR.rv=null;LYR.undo=[];}LYR.tool="move";LYR.box=null;lyTools();
-  LYR.inp=inp;LYR.play=false;$("#lrPlay").setAttribute("aria-pressed","false");$("#lrTitle").textContent=inp.name+": layers";
-  lyMsg(inp.layers?"":"This picture is flat. Make layers automatically, or import your original layered file.");
-  if(!$("#dlgLay").open)$("#dlgLay").showModal();
-  if(inp.layers){LYR.sel=Math.max(0,inp.layers.items.length-1);lyRender();}else{$("#lrList").innerHTML="";$("#lrCtl").innerHTML="";}
-  lyLoop();
-}
-$("#lrAuto").onclick=()=>LYR.inp&&layAuto(LYR.inp);
-$("#lrImport").onclick=()=>$("#lrFile").click();
-$("#lrFile").onchange=e=>{const f=[...e.target.files];e.target.value="";if(LYR.inp)layImport(LYR.inp,f);};
-$("#lrFlat").onclick=()=>{const inp=LYR.inp;if(!inp)return;LYR.rv=null;inp.layers=null;inp._lcv=null;LYR.play=false;laySave(inp).catch(()=>{});$("#lrList").innerHTML="";$("#lrCtl").innerHTML="";lyMsg("Back to the flat picture.");try{renderInputs();}catch{}};
-$("#lrDone").onclick=()=>{LYR.rv=null;const inp=LYR.inp;if(inp&&inp.layers)laySave(inp).catch(()=>{});$("#dlgLay").close();try{renderInputs();}catch{}};
-$("#dlgLay").addEventListener("close",()=>cancelAnimationFrame(LYR.raf));
-$("#lrPlay").onclick=()=>{LYR.play=!LYR.play;$("#lrPlay").setAttribute("aria-pressed",String(LYR.play));if(LYR.inp)LYR.inp._lt0=now();};
-$("#lrStagger").onclick=()=>{const inp=LYR.inp;if(!inp||!inp.layers)return;let n=0;for(const it of inp.layers.items){if(it.kind==="background")continue;it.mo=it.mo||{};if(!it.mo.t||it.mo.t==="none")it.mo.t="fade";it.mo.dl=+(.5*n++).toFixed(1);}LYR.play=true;$("#lrPlay").setAttribute("aria-pressed","true");inp._lt0=now();laySaveSoon(inp);lyRender();};
-{const c=$("#lrView"),pos=e=>{const r=c.getBoundingClientRect(),m=LYR.map;if(!m)return null;const k=c.width/r.width;return {x:((e.clientX-r.left)*k-m.ox)/m.s,y:((e.clientY-r.top)*k-m.oy)/m.s};};
-  $$("#lrTools [data-tool]").forEach(b=>b.onclick=()=>{LYR.tool=b.dataset.tool;LYR.box=null;lyTools();if(LYR.tool==="wand")lyMsg("Click a part of a layer: that area (by colour) is cut onto its own layer. Use the Tolerance slider to take in more or less.");else if(LYR.tool==="box")lyMsg("Drag a box around a person or object. The cut-out model finds its outline inside the box.");else if(LYR.tool==="erase")lyMsg("Rub out parts of the selected layer. Undo brings them back.");else lyMsg("");});
-  $("#lrUndo").onclick=()=>{const f=LYR.undo.pop();if(!f){lyMsg("Nothing to undo.");return;}f();const inp=LYR.inp;if(inp){inp._frame=undefined;laySaveSoon(inp);}lyRender();};
-  let er=null;const erase=(it,p)=>{const l=lyLocal(it,p.x,p.y),x=it.cv.getContext("2d"),r=(+$("#lrBrush").value)/2/(it.sc||1);x.save();x.globalCompositeOperation="destination-out";x.lineCap=x.lineJoin="round";x.lineWidth=r*2;x.beginPath();if(er){x.moveTo(er.x,er.y);x.lineTo(l.x,l.y);}else{x.moveTo(l.x,l.y);x.lineTo(l.x+.01,l.y);}x.stroke();x.restore();er={x:l.x,y:l.y};};
-  c.addEventListener("pointerdown",e=>{
-    if(LYR.rv){const p=pos(e),A=LYR.rv.A;if(!p)return;const px=Math.round(p.x*A.S),py=Math.round(p.y*A.S);if(px<0||py<0||px>=A.w||py>=A.h)return;
-      for(let i=A.cands.length-1;i>=0;i--){const k=A.cands[i];if(k.mask[py*A.w+px]){k.on=!k.on;rvRender();break;}}return;}
-    const inp=LYR.inp;if(!inp||!inp.layers||LYR.play)return;const p=pos(e);if(!p)return;
-    const tool=LYR.tool||"move";
-    if(tool!=="move"){
-      const i=lyHit(inp,p.x,p.y);if(i>=0&&(tool!=="erase"))LYR.sel=i;const it=inp.layers.items[LYR.sel];if(!it)return;
-      if(tool==="wand"){if(lyMoved(it)){lyMsg("Press “Put this layer back where it was” first, then cut.",true);return;}
-        lyEngine().then(E=>{const l=lyLocal(it,p.x,p.y),a=E.wandAlpha(it.cv,l.x,l.y,+$("#lrTol").value);if(!a){lyMsg("That spot is empty.",true);return;}return lyCut(inp,LYR.sel,a,"Cut "+(inp.layers.items.length));}).catch(err=>lyMsg("Couldn't cut: "+(err&&err.message||err),true));return;}
-      if(tool==="box"){if(lyMoved(it)){lyMsg("Press “Put this layer back where it was” first, then cut.",true);return;}LYR.box={x0:p.x,y0:p.y,x1:p.x,y1:p.y};c.setPointerCapture(e.pointerId);return;}
-      if(tool==="erase"){const snap=document.createElement("canvas");snap.width=it.cv.width;snap.height=it.cv.height;snap.getContext("2d").drawImage(it.cv,0,0);LYR.undo.push(()=>{it.cv.getContext("2d").clearRect(0,0,it.cv.width,it.cv.height);it.cv.getContext("2d").drawImage(snap,0,0);});er=null;LYR.erasing=it;erase(it,p);c.setPointerCapture(e.pointerId);inp._frame=undefined;return;}
-    }
-    const i=lyHit(inp,p.x,p.y);if(i<0)return;LYR.sel=i;const it=inp.layers.items[i];LYR.drag={x:p.x,y:p.y,dx:it.dx||0,dy:it.dy||0};c.setPointerCapture(e.pointerId);lyRender();});
-  c.addEventListener("pointermove",e=>{const inp=LYR.inp;if(!inp)return;
-    if(LYR.box){const p=pos(e);if(p){LYR.box.x1=p.x;LYR.box.y1=p.y;}return;}
-    if(LYR.erasing){const p=pos(e);if(p){erase(LYR.erasing,p);inp._frame=undefined;}return;}
-    const d=LYR.drag;if(!d)return;const p=pos(e),it=inp.layers.items[LYR.sel];it.dx=d.dx+(p.x-d.x);it.dy=d.dy+(p.y-d.y);});
-  c.addEventListener("pointerup",()=>{const inp=LYR.inp;
-    if(LYR.box){const b=LYR.box;LYR.box=null;const it=inp&&inp.layers&&inp.layers.items[LYR.sel];if(!it||Math.abs(b.x1-b.x0)<12||Math.abs(b.y1-b.y0)<12)return;
-      const a=lyLocal(it,Math.min(b.x0,b.x1),Math.min(b.y0,b.y1)),d=lyLocal(it,Math.max(b.x0,b.x1),Math.max(b.y0,b.y1)),idx=LYR.sel;lyMsg("Finding the outline…");
-      lyEngine().then(E=>E.boxAlpha(it.cv,{x0:a.x,y0:a.y,x1:d.x,y1:d.y},m=>lyMsg(m))).then(al=>{if(!al){lyMsg("I couldn't find an object in that box. Try a slightly bigger box.",true);return;}return lyCut(inp,idx,al,"Cut "+inp.layers.items.length);}).catch(err=>lyMsg("Couldn't cut: "+(err&&err.message||err),true));return;}
-    if(LYR.erasing){LYR.erasing=null;er=null;if(inp)laySaveSoon(inp);return;}
-    if(LYR.drag){LYR.drag=null;laySaveSoon(inp);}});
-  c.addEventListener("wheel",e=>{const inp=LYR.inp;if(!inp||!inp.layers||LYR.play||LYR.rv)return;e.preventDefault();const it=inp.layers.items[LYR.sel];if(!it)return;it.sc=Math.max(.1,Math.min(3,(it.sc||1)*(e.deltaY<0?1.05:.95)));laySaveSoon(inp);lyRender();},{passive:false});}
-window.TRMWO_DEBUG={rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get HL(){return HL;},get SM(){return SM;},get SEC(){return SEC;},get LYR(){return LYR;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,layOpen,layAuto,layImport,layersRender,secToggle,secEnd,smBuild,smAnalyse,smFaceTick,smAna,smOpenReview,smLive,hlAdd,hlKey,hlNow,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
-
-
+window.TRMWO_DEBUG={rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get HL(){return HL;},get SM(){return SM;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,smBuild,smAnalyse,smFaceTick,smAna,smOpenReview,smLive,hlAdd,hlKey,hlNow,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
 /* ---------- templates ---------- */
 let templates=store.get("templates",{});
 const validRef=r=>r&&Number.isInteger(r.bi)&&r.bi>=0&&r.bi<66&&r.c>0&&r.vs>0;
