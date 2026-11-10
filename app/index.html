@@ -1903,7 +1903,7 @@ Finish what God started in you</textarea></div>
   <div class="pb">
     <div class="vrhero">
       <div class="vrbig"><button class="btn primary" id="hlNow" type="button">⚡ Capture the last moment</button><button class="btn" id="hlMark" type="button">+ Mark</button></div>
-      <div class="vrlen"><span>Length</span><select class="inp" id="hlDur" aria-label="Length of a quick capture"><option value="30">30 s</option><option value="45" selected>45 s</option><option value="60">60 s</option><option value="90">90 s</option></select></div>
+      <div class="vrlen"><span>Length</span><input class="inp" id="hlDur" type="number" min="30" max="3600" step="5" value="45" list="hlDurL" aria-label="Length in seconds" style="width:86px"><datalist id="hlDurL"><option value="30"><option value="45"><option value="60"><option value="90"><option value="120"><option value="180"><option value="300"><option value="600"></datalist><span>seconds</span></div>
     </div>
     <div class="vrtabs" role="tablist"><button type="button" class="on" data-vt="a">Top picks</button><button type="button" data-vt="b">All moments</button><button type="button" data-vt="c">Ready to post</button><button type="button" data-vt="d">Settings</button></div>
     <div class="vrp" data-vp="a">
@@ -8813,6 +8813,7 @@ $("#hlMark").onclick=()=>{if(hlT()==null){toast("Start recording first.",3000);r
 $("#hlClearM").onclick=()=>{HL.moments=[];hlSave();hlUi();};
 $("#hlCut").onclick=async()=>{const dur=+$("#hlDur").value||45,sel=HL.moments.filter(m=>m.sel);if(!sel.length){toast("Tick the moments you want first.",2500);return;}
   let n=0;for(const m of sel){if(await hlCutOne(m,dur))n++;}if(n){toast(n+" video"+(n>1?"s":"")+" queued, made in the background.",3500);hlPoll(true);}};
+$("#hlDur").addEventListener("change",()=>{const e=$("#hlDur");e.value=String(Math.max(30,Math.min(3600,Math.round(+e.value)||45)));});
 for(const id of ["hlDur","hlShape","hlCap","hlTitle","hlRef","clEnc"]){const e=$("#"+id),v=store.get("hl_"+id,null);if(v!=null)e.value=v;e.addEventListener("change",()=>store.set("hl_"+id,e.value));}
 const HLK={verse:"verse",key:"key point",crowd:"crowd",mark:"mark"};
 function hlUi(){
