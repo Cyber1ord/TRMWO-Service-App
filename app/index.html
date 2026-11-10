@@ -1738,9 +1738,9 @@ Finish what God started in you</textarea></div>
         <div class="line">
           <button class="btn green" id="btnListen"><span class="listen-dot" id="listenDot"></span> Start listening</button>
           <select class="inp" id="lang" style="width:auto" aria-label="Speech language">
-            <option value="en-NG">English (Nigeria)</option><option value="en-GB">English (UK)</option><option value="en-US">English (US)</option><option value="en-GH">English (Ghana)</option><option value="en-KE">English (Kenya)</option><option value="en-ZA">English (South Africa)</option>
+            <option value="en-NG" title="English (Nigeria)">EN (NG)</option><option value="en-GB" title="English (UK)">EN (UK)</option><option value="en-US" title="English (US)">EN (US)</option><option value="en-GH" title="English (Ghana)">EN (GH)</option><option value="en-KE" title="English (Kenya)">EN (KE)</option><option value="en-ZA" title="English (South Africa)">EN (ZA)</option>
           </select>
-          <select class="inp" id="verSel" style="width:auto;max-width:200px" aria-label="Bible version shown on screen"></select>
+          <select class="inp" id="verSel" style="width:auto;max-width:96px" aria-label="Bible version shown on screen"></select>
           <select class="inp" id="lEngine" style="width:auto;max-width:190px" aria-label="Speech engine" title="Automatic listens on this computer and, when there is internet, also uses the online service to catch more references."><option value="auto">Speech: automatic (offline + online)</option><option value="offline">Speech: offline only</option><option value="accurate">Speech: offline, accurate (fast computers)</option><option value="online">Speech: online only</option><option value="whisper">Speech: Whisper (fast)</option><option value="whisperacc">Speech: Whisper (more accurate)</option><option value="whisperbest">Speech: Whisper (best · strong computers)</option><option value="whisperturbo">Speech: Whisper turbo (newest, most accurate · strong computers)</option><option value="everything">Speech: everything (Whisper + offline + online)</option></select>
           <select class="inp" id="lMic" style="width:auto;max-width:170px" aria-label="Listening microphone" title="Which microphone the verse detection listens to"><option value="prog">Mic: same as program</option><option value="default">Mic: computer default</option></select>
           <div class="lmeter" id="lMeter" role="status" aria-live="polite" title="Shows whether the listening microphone hears anything"><canvas id="lCanvas" width="240" height="36" aria-hidden="true"></canvas><span id="lState">Not listening</span><span class="lengine" id="lEngineBadge" hidden></span></div>
@@ -1801,7 +1801,7 @@ Finish what God started in you</textarea></div>
           <div class="list lvres" id="lvRes"></div>
         </div>
         <div class="line vc3">
-          <label class="check pill2"><input type="checkbox" id="optBar" checked> Program</label><select class="inp" id="verseMode" aria-label="How verses show on the program" style="width:auto;height:26px;padding:0 6px;font-size:12px"><option value="bar">Lower bar</option><option value="full">Full screen</option><option value="sbs">Side by side: camera left ⅓, verse ⅔</option><option value="sbsr">Side by side: verse ⅔, camera right ⅓</option></select>
+          <label class="check pill2"><input type="checkbox" id="optBar" checked> Program</label><select class="inp" id="verseMode" aria-label="How verses show on the program" style="width:auto;height:26px;padding:0 6px;font-size:12px"><option value="bar">Lower bar</option><option value="full">Full screen</option><option value="sbs">Side by side: camera left, verse right</option><option value="sbsr">Side by side: verse left, camera right</option></select>
           <label class="check pill2"><input type="checkbox" id="optProj" checked> Projector</label>
           <label class="check pill2" title="Heard and quoted verses appear on the Preview screen first; press Show on program when it is the right one"><input type="checkbox" id="optPvwVerse" checked> Preview first</label>
         </div>
@@ -1809,7 +1809,7 @@ Finish what God started in you</textarea></div>
         <div class="line vc4">
           <label class="check pill2"><input type="checkbox" id="optAuto" checked> Auto-show</label><label class="check pill2" title="When the speaker has finished reading the verse (Follow must be on), move to the next verse by itself"><input type="checkbox" id="folAuto" checked> Auto-next</label>
           <label class="check pill2" title="The lower bar fades out by itself after this many seconds. A new verse or slide brings it back."><input type="checkbox" id="optBarHide" checked> Hide after <input class="inp" type="number" id="barHideSec" min="3" max="300" value="10" style="width:50px;height:24px;padding:0 4px"> s</label>
-          <button class="btn sm" id="relToggle" type="button" aria-expanded="false" title="Related verses and the whole chapter">Related ▸</button>
+          <button class="btn sm" id="relToggle" type="button" aria-expanded="false" hidden>Related ▸</button>
         </div>
         <div class="relbox" hidden>
           <div class="reltabs" role="tablist"><button type="button" role="tab" data-rel="xref" aria-selected="true">Related verses</button><button type="button" role="tab" data-rel="chapter" aria-selected="false">Whole chapter</button><span class="relfor" id="relFor"></span><button class="btn sm relclr" type="button" id="relClear" title="Clear these results until the next verse">Clear</button></div>
@@ -4850,8 +4850,8 @@ function makeSlides(ref){
   if(loading)return [{label:Bible.label(bi,c,vs,ve),text:"",loading:true}];
   if(!verses.length)return [];
   const joined=verses.map(([v,t])=>(verses.length>1?v+" ":"")+t).join(" ");
-  if(joined.length<=380)return [{label:Bible.label(bi,c,vs,ve),text:joined}];
-  return verses.map(([v,t])=>({label:Bible.label(bi,c,v),text:t}));
+  if(joined.length<=380)return [{label:Bible.label(bi,c,vs,ve),text:joined,parts:verses}];
+  return verses.map(([v,t])=>({label:Bible.label(bi,c,v),text:t,parts:[[v,t]]}));
 }
 function rebuildLive(){
   if(!S.live)return;
@@ -5831,6 +5831,31 @@ setTimeout(()=>{NMS.list.forEach(nmImg);nmPanel();},50);
 
 /* the verse over the whole picture, or beside the camera */
 let vfTmp=null;
+/* verse beside the camera: left-aligned text with small raised verse numbers, the reference at the bottom right (like a broadcast lower panel) */
+function drawVerseSbs(ctx,w,h,t){
+  const sl=S.live&&S.slides[S.slide];if(!sl||!sl.text||sl.missing)return drawScripture(ctx,w,h,t,h/1080*.92);
+  const th=bgTheme(THEMES[S.theme]||THEMES.midnight,"bible");bg(ctx,w,h,th,"bible");
+  const k=h/1080,vm=txtM("v"),padX=w*.075,maxW=w-padX*2,a=Math.min(1,(now()-S.changedAt)/450),rise=(1-ease(a))*24*k;
+  const vf=ftpl("verse",th.font),parts=sl.parts&&sl.parts.length?sl.parts:[[S.live.vs||"",sl.text]];
+  const toks=[];parts.forEach(([v,tx],pi)=>{toks.push({n:String(v)});for(const wd of String(tx).split(/\s+/).filter(Boolean))toks.push({w:wd});});
+  const lay=size=>{ctx.font=vf.replace("{s}",size|0);const sp=ctx.measureText(" ").width,sup=Math.max(10,size*.52);const lines=[[]];let x=0;
+    for(const tk of toks){let wd,tw;if(tk.n!==undefined){ctx.font=vf.replace("{s}",sup|0);tw=ctx.measureText(tk.n).width+size*.1;ctx.font=vf.replace("{s}",size|0);wd=tk;}else{tw=ctx.measureText(tk.w).width;wd=tk;}
+      const cur=lines[lines.length-1];if(x>0&&x+tw>maxW&&tk.n===undefined){lines.push([]);x=0;}else if(x>0&&x+tw>maxW){lines.push([]);x=0;}
+      lines[lines.length-1].push({tk:wd,x,tw});x+=tw+(tk.n!==undefined?0:sp);}
+    return lines;};
+  let size=74*k*vm,maxH=h*(vm>1?.8:.7),lines=lay(size);const minS=30*k*Math.min(vm,1.6);
+  while(lines.length*size*1.3>maxH&&size>minS){size-=2;lines=lay(size);}
+  const lh=size*1.3,blockH=lines.length*lh,refS=Math.max(20*k,size*.42),top=(h-blockH-refS*2.2)/2;
+  ctx.globalAlpha=a;ctx.textBaseline="alphabetic";ctx.textAlign="left";
+  const folOn=typeof FOL!=="undefined"&&FOL&&FOL.on&&FOL.p>0&&FOL.toks.length;let gi=0;
+  lines.forEach((ln,i)=>{const y=top+lh*(i+.8)+rise;for(const it of ln){const tk=it.tk;
+    if(tk.n!==undefined){ctx.font=vf.replace("{s}",Math.max(10,size*.52)|0);ctx.fillStyle=th.ref;ctx.globalAlpha=a;ctx.fillText(tk.n,padX+it.x,y-size*.42);}
+    else{ctx.font=vf.replace("{s}",size|0);let al=a,col=th.fg;if(folOn){const read=gi<FOL.p-2,cur=!read&&gi<FOL.p;al=a*(read?.42:1);col=cur?th.ref:th.fg;}gi++;ctx.globalAlpha=al;ctx.fillStyle=col;ctx.fillText(tk.w,padX+it.x,y);}}});
+  ctx.globalAlpha=a*.9;ctx.fillStyle=th.fg;
+  try{ctx.font=`italic 600 ${refS|0}px ${(ftpl("verse",th.font).match(/px\s+(.*)$/)||[0,"Georgia, serif"])[1]}`;}catch{}
+  ctx.textAlign="right";ctx.fillText(sl.label+" ("+String(translation).toUpperCase()+")",w-padX,top+blockH+refS*1.5+rise);
+  ctx.textAlign="left";ctx.globalAlpha=1;
+}
 function drawVerseFrame(ctx,W,H,t,a){
   const L=OV.vf.last;if(!L)return;const keep={live:S.live,slides:S.slides,slide:S.slide,changedAt:S.changedAt};
   if(!S.live)Object.assign(S,L);                 // fading out after Clear: keep showing the last verse
@@ -5841,9 +5866,9 @@ function drawVerseFrame(ctx,W,H,t,a){
       if(!vfTmp)vfTmp=document.createElement("canvas");if(vfTmp.width!==W||vfTmp.height!==H){vfTmp.width=W;vfTmp.height=H;}
       vfTmp.getContext("2d").drawImage(ctx.canvas,0,0);       // the camera picture as it is now
       // the camera keeps one third of the screen (full height, the middle of its picture); the verse takes the other two thirds
-      const right=mode==="sbsr",camT=Math.round(W/3),vw=W-camT,cw=W-(W-camT)*q,cx=right?(W-cw):0;
+      const right=mode==="sbsr",camT=Math.round(W*.42),vw=W-camT,cw=W-(W-camT)*q,cx=right?(W-cw):0;
       ctx.save();ctx.fillStyle="#000";ctx.fillRect(0,0,W,H);ctx.drawImage(vfTmp,(W-cw)/2,0,cw,H,cx,0,cw,H);
-      const vx=right?-vw*(1-q):camT+vw*(1-q);ctx.globalAlpha=q;ctx.beginPath();ctx.rect(vx,0,vw,H);ctx.clip();ctx.translate(vx,0);drawScripture(ctx,vw,H,t,H/1080*.92);ctx.restore();
+      const vx=right?-vw*(1-q):camT+vw*(1-q);ctx.globalAlpha=q;ctx.beginPath();ctx.rect(vx,0,vw,H);ctx.clip();ctx.translate(vx,0);drawVerseSbs(ctx,vw,H,t);ctx.restore();
     }
   }finally{if(!keep.live)Object.assign(S,keep);}
 }
@@ -7516,7 +7541,7 @@ async function refreshTrans(){
 const VERNAMES=store.get("verNames",{});   // names of versions added from the online catalogue
 function renderVerSel(){
   const off=new Set(offlineKeys());if(Bible.code)off.add(Bible.code);if(!off.size)off.add("kjv");
-  const opt=(c,name)=>`<option value="${c}">${c.toUpperCase()} · ${name}</option>`;
+  const opt=(c,name)=>`<option value="${c}" title="${String(name).replace(/"/g,"&quot;")}">${c.toUpperCase()}</option>`;
   $("#verSel").innerHTML=`<optgroup label="Offline">${[...off].map(c=>opt(c,SOURCES[c]?.name||VERNAMES[c]||(c===Bible.code||!Bible.code?"Bible":"Imported"))).join("")}</optgroup><optgroup label="Online (fetched per chapter)">${Object.entries(ONLINE).filter(([c])=>!off.has(c)).map(([c,n])=>opt(c,n)).join("")}</optgroup>`;
   if(![...$("#verSel").options].some(o=>o.value===translation))translation=Bible.code||"kjv";
   $("#verSel").value=translation;
@@ -8559,7 +8584,7 @@ function loadXrefs(){
   return REL.xrLoading;
 }
 function parseX(x){const m=/^(\d+)\.(\d+)\.(\d+)(?:-(\d+))?$/.exec(x);return m?{bi:+m[1],c:+m[2],vs:+m[3],ve:m[4]?+m[4]:+m[3]}:null;}
-let relT=0;function renderRelatedSoon(){clearTimeout(relT);relT=setTimeout(renderRelated,60);}
+let relT=0;function renderRelatedSoon(){return;}   // the Related verses / Whole chapter panel was removed from the screen
 async function renderRelated(){
   const box=$("#relList");if(!box)return;const t=relTarget();
   $$(".reltabs [data-rel]").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.rel===REL.tab)));
@@ -10501,7 +10526,7 @@ $("#secDrop")?.addEventListener("click",()=>{SEC.pending=null;SEC.n=Math.max(0,S
 setInterval(()=>{if(SEC.s!=null){SEC.src=secBase()||SEC.src;if(!rec.mr)secEnd();else secUi();}else if(rec.mr)SEC.src=secBase()||SEC.src;},1000);
 addEventListener("keydown",e=>{if(e.altKey&&e.code==="KeyM"&&!e.ctrlKey&&!e.metaKey){e.preventDefault();secToggle();}});
 try{prInit();}catch(e){console.error("presets",e);}
-window.TRMWO_DEBUG={drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get HL(){return HL;},get SM(){return SM;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,smBuild,smAnalyse,smFaceTick,smAna,smOpenReview,smLive,hlAdd,hlKey,hlNow,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
+window.TRMWO_DEBUG={drawVerseSbs,drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get HL(){return HL;},get SM(){return SM;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,smBuild,smAnalyse,smFaceTick,smAna,smOpenReview,smLive,hlAdd,hlKey,hlNow,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
 /* ---------- templates ---------- */
 let templates=store.get("templates",{});
 const validRef=r=>r&&Number.isInteger(r.bi)&&r.bi>=0&&r.bi<66&&r.c>0&&r.vs>0;
