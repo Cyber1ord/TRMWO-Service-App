@@ -10185,7 +10185,7 @@ function rvOverlay(A,c){   // coloured copy of a part's mask, for the preview
 function rvDraw(c,x){
   const rv=LYR.rv,A=rv.A,s=Math.min(c.width/A.W,c.height/A.H),ox=(c.width-A.W*s)/2,oy=(c.height-A.H*s)/2;
   x.drawImage(A.full,ox,oy,A.W*s,A.H*s);
-  for(const k of A.cands){if(!k.on)continue;x.globalAlpha=.42;x.drawImage(rvOverlay(A,k),ox,oy,A.W*s,A.H*s);}
+  for(const k of A.cands){if(!k.on)continue;x.globalAlpha=.6;x.drawImage(rvOverlay(A,k),ox,oy,A.W*s,A.H*s);}
   x.globalAlpha=1;LYR.map={s,ox,oy};
 }
 function rvRender(){
