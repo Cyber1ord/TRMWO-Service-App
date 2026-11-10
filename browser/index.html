@@ -1196,7 +1196,7 @@ Finish what God started in you</textarea></div>
         <div class="pb" data-ovp="layout" hidden>
           <div class="hint">Every overlay starts in its usual place. Move it, change its size and opacity, or set how slowly it fades in and out. You can also press <b>Move &amp; resize</b> on the On air card and drag overlays straight on the program monitor.</div>
           <div class="laylist" id="layList"></div>
-          <div class="line"><button class="btn sm" id="layResetAll">Put everything back to default</button></div>
+          <div class="line"><button class="btn sm" id="layMove" type="button">✥ Move and resize on the program monitor</button><button class="btn sm" id="layResetAll">Put everything back to default</button></div>
         </div>
 
         <div class="pb" data-ovp="fonts" hidden>
@@ -1206,6 +1206,7 @@ Finish what God started in you</textarea></div>
           <span class="hint" id="fontMsg">Web fonts (Montserrat, Poppins…) download the first time they are used and then work offline.</span>
         </div>
         <div class="pb" data-ovp="style" hidden>
+          <div class="hint" style="margin-bottom:6px">Set your church colours and font here once. In <b>Presets</b> and the <b>Countdown</b>, choose the colours <b>My church colours</b> to use them there too.</div>
           <div class="stylegrp">
             <b>Preacher, topic &amp; points</b>
             <label class="sw"><input type="color" id="stBg" value="#0a0e14"><span>Background</span></label>
@@ -1372,7 +1373,7 @@ Finish what God started in you</textarea></div>
 
   <section data-drawer="graphics" hidden>
     <div class="pb">
-      <div class="hint">Up to 8 images you can put over the program: the church logo, a frame or theme graphic, a QR code for giving, a sponsor or event banner. PNG with a transparent background works best. Turn each one on or off from the On air card.</div>
+      <div class="hint">Your images only: up to 8 you can put over the program (the church logo, a frame or theme graphic, a QR code for giving, a sponsor or event banner). PNG with a transparent background works best. Turn each one on or off from the On air card. Scenes and announcements are in Presets; messages over the picture are in Overlays.</div>
       <div class="annbox" id="annBox" hidden><div class="ph" style="padding-left:0">Announcement slides</div>
         <div class="hint">A slide with a title and text that animates over the program, then leaves by itself. Uses the church colours and logo from Overlays → Style.</div>
         <canvas id="annPrev" width="480" height="270" style="width:100%;max-width:480px;border-radius:10px;border:1px solid var(--line-2)"></canvas>
@@ -1685,7 +1686,7 @@ Finish what God started in you</textarea></div>
     </section>
 
     <section class="panel">
-      <div class="ph" id="ocHead">On air <div class="grp"><button class="btn" id="btnPT" type="button" aria-pressed="false">Points <kbd>P</kbd></button><button class="btn sm" id="ptPrev" aria-label="Previous point">◀</button><span class="tm" id="ptPos"></span><button class="btn sm" id="ptNext" aria-label="Next point">▶</button></div><button class="btn" id="btnTK" type="button" aria-pressed="false">Ticker <kbd>T</kbd></button><button class="btn" id="btnClk" type="button" aria-pressed="false" title="Show the time of day on the program (stream, recording and screens)">Clock</button><button class="btn" id="btnTmO" type="button" aria-pressed="false" title="Show the service timer (time left in the current section) on the program">Timer on screen</button><button class="btn sm" id="clkMore" type="button" aria-label="Clock and countdown settings" title="Clock settings and Countdown to service">▾</button><span class="spacer"></span><button class="btn sm" id="btnOvPvw" type="button" aria-pressed="false" title="Preview first: overlay buttons put overlays on the Preview screen; Take sends them to the program">👁 Preview first</button><button class="btn sm" id="btnOvTake" type="button" hidden title="Send the overlays on Preview, with their new looks, to the program">Take ▶ Program</button><button class="btn sm" id="btnLayout" type="button" aria-pressed="false" title="Drag and resize overlays on the program monitor">✥ Move &amp; resize</button><button class="btn sm" id="btnFadeAll" type="button" title="Fade every overlay and graphic off the program">Fade all out</button><button class="btn sm" data-open="overlays" type="button">Edit overlays</button></div>
+      <div class="ph" id="ocHead">On air <div class="grp"><button class="btn" id="btnPT" type="button" aria-pressed="false">Points <kbd>P</kbd></button><button class="btn sm" id="ptPrev" aria-label="Previous point">◀</button><span class="tm" id="ptPos"></span><button class="btn sm" id="ptNext" aria-label="Next point">▶</button></div><button class="btn" id="btnTK" type="button" aria-pressed="false">Ticker <kbd>T</kbd></button><button class="btn" id="btnClk" type="button" aria-pressed="false" title="Show the time of day on the program (stream, recording and screens)">Clock</button><button class="btn" id="btnTmO" type="button" aria-pressed="false" title="Show the service timer (time left in the current section) on the program">Timer on screen</button><button class="btn sm" id="clkMore" type="button" aria-label="Clock and countdown settings" title="Clock settings and Countdown to service">▾</button><span class="spacer"></span><button class="btn sm" id="btnOvPvw" type="button" aria-pressed="false" title="Preview first: overlay buttons put overlays on the Preview screen; Take sends them to the program">👁 Preview first</button><button class="btn sm" id="btnOvTake" type="button" hidden title="Send the overlays on Preview, with their new looks, to the program">Take ▶ Program</button><button class="btn sm" id="btnLayout" type="button" aria-pressed="false" title="Drag and resize overlays on the program monitor">✥ Move &amp; resize</button><button class="btn sm" id="btnFadeAll" type="button" title="Fade every overlay and graphic off the program">Fade all out</button><button class="btn sm" data-open="overlays" type="button" hidden>Edit overlays</button></div>
       <div class="strip" style="display:none"><!-- Now ministering and Topic: use their chips in the On program row, or the L and O keys -->
         <button class="btn" id="btnLT" type="button" aria-pressed="false">Now ministering <kbd>L</kbd></button>
         <button class="btn" id="btnTP" type="button" aria-pressed="false">Topic <kbd>O</kbd></button>
@@ -7181,7 +7182,12 @@ function prRender(ctx,W,H,kind,P,e,ex){
   ctx.restore();
 }
 let PR_GRAIN=null;
+function prResolve(P){
+  if(P.theme!=="church")return P;
+  try{const st=sty(),bgc=$("#stBg").value,ac=$("#stAccent").value;return Object.assign({},P,{c1:ac,c2:prShade(bgc,-.45),c3:prMix(bgc,ac,.3)});}catch{return P;}
+}
 function prFrame(ctx,W,H,kind,P,e,ex,hasLogo){
+  P=prResolve(P);
   try{prFontsEnsure(P);}catch{}
   const fx=P.mode==="full"&&P.fx!==false;
   if(!fx){prRender(ctx,W,H,kind,P,e,ex);return;}
@@ -7232,7 +7238,7 @@ function prInit(){
   $("#prKinds").innerHTML=PR_KINDS.map(([k,n])=>`<button role="tab" type="button" data-k="${k}" aria-selected="false">${n}</button>`).join("");
   const opt=(a)=>a.map(([v,n])=>`<option value="${v}">${n}</option>`).join("");
   $("#prBg").innerHTML=opt(PR_BG);$("#prAnim").innerHTML=opt(PR_ANIM);
-  $("#prTheme").innerHTML=Object.entries(PR_THEMES).map(([v,t])=>`<option value="${v}">${t.n}</option>`).join("")+'<option value="custom">My own colours</option>';
+  $("#prTheme").innerHTML=Object.entries(PR_THEMES).map(([v,t])=>`<option value="${v}">${t.n}</option>`).join("")+'<option value="church">My church colours (Overlays → Style)</option><option value="custom">My own colours</option>';
   $("#prFont").innerHTML=Object.entries(PR_FONTS).map(([v,f])=>`<option value="${v}">${f.n}</option>`).join("");
   $("#prKinds").addEventListener("click",e=>{const b=e.target.closest("[data-k]");if(!b)return;PRS.cur=b.dataset.k;prSave();prUi();});
   const bind=(id,key,conv)=>{const el=$(id);const h=()=>{const P=PRS.cfg[PRS.cur];P[key]=conv?conv(el):(el.type==="checkbox"?el.checked:el.value);prSave();if(PSHOW.on&&PSHOW.kind===PRS.cur&&key==="dur")PSHOW.until=PSHOW.start+(+P.dur||0)*1000;};el.addEventListener("input",h);el.addEventListener("change",h);};
@@ -9312,9 +9318,9 @@ setInterval(()=>{if(CD.on&&$("#dlgClk").open)cdUi();},1000);
 function cdLookInit(){
   const opt=a=>a.map(([v,n])=>`<option value="${v}">${n}</option>`).join("");
   $("#cdLook").innerHTML=Object.entries(CD_LOOKS).map(([v,L])=>`<option value="${v}">${L.n}</option>`).join("");
-  $("#cdTheme").innerHTML=Object.entries(PR_THEMES).map(([v,t])=>`<option value="${v}">${t.n}</option>`).join("");
+  $("#cdTheme").innerHTML=Object.entries(PR_THEMES).map(([v,t])=>`<option value="${v}">${t.n}</option>`).join("")+'<option value="church">My church colours (Overlays → Style)</option>';
   $("#cdBg").innerHTML=opt(PR_BG);$("#cdAnim").innerHTML=opt(PR_ANIM);$("#cdFont").innerHTML=Object.entries(PR_FONTS).map(([v,f])=>`<option value="${v}">${f.n}</option>`).join("");
-  const ui=()=>{const sc=CD.sc;$("#cdLook").value=CD.look;$("#cdScn").hidden=CD.look==="classic";$("#cdTheme").value=PR_THEMES[sc.theme]?sc.theme:"gold";$("#cdBg").value=sc.bg;$("#cdAnim").value=sc.anim;$("#cdFont").value=sc.font;$("#cdTstyle").value=sc.tstyle;
+  const ui=()=>{const sc=CD.sc;$("#cdLook").value=CD.look;$("#cdScn").hidden=CD.look==="classic";$("#cdTheme").value=(PR_THEMES[sc.theme]||sc.theme==="church")?sc.theme:"gold";$("#cdBg").value=sc.bg;$("#cdAnim").value=sc.anim;$("#cdFont").value=sc.font;$("#cdTstyle").value=sc.tstyle;
     $("#cdFx").checked=sc.fx!==false;$("#cdFrame").checked=sc.frame!==false;$("#cdLogo").checked=sc.logo!==false;
     $("#cdMediaRow").hidden=sc.bg!=="media";$("#cdMediaName").textContent=CDM.media?(CDM.media.name||CDM.media.kind)+" ("+CDM.media.kind+")":"No file chosen yet";};
   window._cdLookUi=ui;
@@ -10052,6 +10058,7 @@ function setLayEdit(on){layEdit=on;const w=$("#pvwWrap");if(guide.parentElement!
   if(on){stageStart();for(const k of ["lt","tp","pt","tk","ly"])if(OV[k].on)PV.add(k);pvUi();toast("Arrange the overlays on the Preview screen. The program keeps its layout until you press Take ▶ Program.",4500);}$("#layTip").hidden=!on;const b=$("#btnLayout");b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on));if(!on){laySel=null;gctx.clearRect(0,0,guide.width,guide.height);}
   if(on)setTimeout(()=>{if(layEdit&&!layKeys().length)toast("Put an overlay on Preview (or on the program) first, then drag it on the Preview screen.",3500);},300);}
 $("#btnLayout").onclick=()=>setLayEdit(!layEdit);
+$("#layMove").onclick=()=>{closeDrawer();setLayEdit(true);};
 guide.addEventListener("pointerdown",e=>{if(!layEdit)return;const [x,y]=toPgm(e);const k=layHit(x,y);laySel=k;if(!k)return;
   guide.setPointerCapture(e.pointerId);const g=k[0]==="g"?gfx[+k[1]]:null;
   layDrag={k,x,y,dx:g?(g.dx||0):LAY[k].dx,dy:g?(g.dy||0):LAY[k].dy};e.preventDefault();});
