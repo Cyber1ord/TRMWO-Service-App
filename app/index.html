@@ -1029,6 +1029,10 @@ body.lay-studio .trline{height:30px}
 .lyctl{display:flex;flex-direction:column;gap:5px;margin-top:8px}.lyctl .fxrow{display:grid;grid-template-columns:78px 1fr 44px;gap:6px;align-items:center}.lyctl .fxrow .k{font-size:12px;color:var(--muted)}
 #lrTools .btn[aria-pressed=true]{border-color:var(--gold);background:#f2b13422}.lyrv{display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:6px;cursor:pointer}.lyrv i{width:12px;height:12px;border-radius:3px;flex:none}.lyrv .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;font-weight:600}.lyrv small{color:var(--muted);font-size:11px}
 @media (max-width:900px){.lygrid{grid-template-columns:1fr}}
+
+/* v1.31.0: the control column can never stretch the screens' row (the master meter's own canvas used to grow it on Retina Macs) */
+.tvu{contain:size}
+body:not(.lay-studio) .tbarcol{contain:size;min-height:176px}
 </style>
 </head>
 <body>
@@ -8998,13 +9002,14 @@ $("#rcvNo").onclick=()=>{$("#dlgRcv").close();store.set("rcvSave",null);};
 if(RCV.was){let n=0;const w=setInterval(()=>{const sp=document.querySelector("#splash");if(++n>80||!sp||getComputedStyle(sp).display==="none"){clearInterval(w);setTimeout(rcvAsk,800);}},500);}
 /* ---------- v1.28 the top bar always fits the window: what does not fit folds into "More" ---------- */
 (function(){
-  const ids=["btnSnap","themeBtn","pureBtn","btnInstall","diskPill","perfPill","sysPill","hpTop","netPill","rmPill","muteTop","sdTop","btnStandby","streamSrc","hlMore","hlBtn"];
+  const ids=["btnSnap","layBtn","themeBtn","pureBtn","btnInstall","diskPill","perfPill","sysPill","hpTop","netPill","rmPill","muteTop","sdTop","btnStandby","streamSrc","secBtn","hlMore","hlBtn"];
   const top=$(".top"),more=$("#topMoreBtn");if(!top||!more)return;
   const pop=document.createElement("div");pop.className="topmore";pop.id="topMore";pop.hidden=true;document.body.appendChild(pop);
-  const els=ids.map(id=>document.getElementById(id)).filter(Boolean);
-  for(const el of els){el._ph=document.createComment("");el.parentNode.insertBefore(el._ph,el);}
+  const sync=()=>{for(const id of ids){const el=document.getElementById(id);if(el&&!el._ph){el._ph=document.createComment("");el.parentNode.insertBefore(el._ph,el);}}return ids.map(id=>document.getElementById(id)).filter(Boolean);};
+  let els=sync();
   const over=()=>top.scrollWidth>top.clientWidth+1;
   function fit(){
+    els=sync();
     for(const el of els){if(el.parentNode===pop)el._ph.parentNode.insertBefore(el,el._ph.nextSibling);}
     top.classList.remove("tight");more.hidden=true;if(!over()){pop.hidden=true;return;}
     more.hidden=false;

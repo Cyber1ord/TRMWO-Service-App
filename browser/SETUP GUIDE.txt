@@ -513,3 +513,9 @@ NEW IN 1.31
  - ROTATE A CAMERA (0/90/180/270 + mirror) from the picture menu or the phone remote; remembered per camera name.
  - Phone camera: "Maximum" 1080p60 with adaptive quality and a Wi-Fi advice line.
 Third-party parts: face-api (MIT), cut-out model U2-Net small (Apache-2.0, in vendor/u2net), yt-dlp (Unlicense).
+
+
+NEW IN 1.31.1
+-------------
+ - The dashboard now fits any screen: on Retina Macs the Preview/Program area could stretch tall and push Inputs and On Air out of view. Fixed.
+ - The layout switch and the Mark button fold into the top bar's "More" menu when the window is narrow, instead of being cut off.
