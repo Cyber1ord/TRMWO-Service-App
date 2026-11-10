@@ -527,4 +527,8 @@ NEW IN 1.31.3
 
 NEW (not released yet): PRESETS
 ------------------------------
- - A new "Presets" button in the side panel: animated scenes for Service about to start (with countdown), Welcome to church, Thanks for watching and Announcement slides. Change the wording, colours, background (light streaks, aurora, golden dust, rays, plain) and text animation, then show it full screen or as an overlay on the picture. Also on the phone remote (On air tab). Cinematic look: slow camera push-in, widescreen bars and film grain; backgrounds "Cinematic light" and "Embers and smoke"; text effects "Rack focus", "Gold shine sweep" and "Reveal wipe"; and "My picture or video" to use your own footage as the background (kept in the app).
+ - A new "Presets" button in the side panel: ten animated scenes: Service about to start (with countdown and progress line), Welcome, Today's message, Offering, Prayer time, Special guest, Birthdays and celebrations, Be right back, Thanks for watching, and Announcement slides.
+ - Seven colour themes (royal gold, crimson, emerald, amethyst, ocean, sunrise, graphite) or your own colours; gold metallic or pearl white lettering; font pairings; an elegant frame and a cinematic finish (slow push-in, widescreen bars, film grain).
+ - Backgrounds: liquid gradient, silk waves, cinematic light, bokeh lights, starfield, embers, golden dust, plain colour, or your own picture or video.
+ - Title effects: rack focus, letters rise, word by word, gold shine sweep, reveal wipe, letter flip, typewriter, cinematic zoom, fade and rise, slide in.
+ - Show each full screen or as an overlay on the picture. Also on the phone remote (On air tab).
