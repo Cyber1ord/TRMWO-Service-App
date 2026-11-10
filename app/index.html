@@ -10169,7 +10169,7 @@ async function layAuto(inp,opt){
       const iw=img.naturalWidth,ih=img.naturalHeight,s=Math.min(1,640/Math.max(iw,ih)),c=document.createElement("canvas");c.width=Math.round(iw*s);c.height=Math.round(ih*s);c.getContext("2d").drawImage(img,0,0,c.width,c.height);
       const ds=await faceapi.detectAllFaces(c,new faceapi.TinyFaceDetectorOptions({inputSize:416,scoreThreshold:.35}));faces=ds.map(d=>({x:d.box.x/s,y:d.box.y/s,w:d.box.width/s,h:d.box.height/s}));}catch{}
     await new Promise(r=>setTimeout(r,30));
-    const o=Object.assign({preset:"auto",sens:.5,soft:.35},keep?keep.o:{},opt||{});
+    const o=Object.assign({preset:"auto",sens:.75,soft:.35},keep?keep.o:{},opt||{});
     const A=await E.analyse(img,{faces,onProgress:m=>lyMsg(m),preset:o.preset,sens:o.sens,soft:o.soft,P:keep&&keep.A.P?keep.A.P:undefined});
     for(const c of A.cands)if(c.kind==="shape"&&!/^Logo/.test(c.name))c.on=false;   // plain graphics start unticked; the person decides
     if(A.cands.length<1){lyMsg("I couldn't find separate parts in this picture. Try another preset, use Box cut after making layers, or import your original layered file (PSD).",true);return;}

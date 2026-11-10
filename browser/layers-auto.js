@@ -124,7 +124,7 @@ async function analyse(img,opts){
   const wk=mk(w,h),wx=wk.getContext("2d");wx.drawImage(full,0,0,w,h);const px=wx.getImageData(0,0,w,h).data;
   const N=w*h,rgb=new Float32Array(N*3),gray=new Float32Array(N);
   for(let i=0;i<N;i++){const r=px[i*4],g=px[i*4+1],b=px[i*4+2];rgb[i*3]=r;rgb[i*3+1]=g;rgb[i*3+2]=b;gray[i]=.299*r+.587*g+.114*b;}
-  const A={W,H,S,w,h,N,rgb,gray,full,cands:[],preset,sens:opts.sens==null?.5:opts.sens,soft:opts.soft==null?.35:opts.soft,model:false,faces:opts.faces||[]};
+  const A={W,H,S,w,h,N,rgb,gray,full,cands:[],preset,sens:opts.sens==null?.75:opts.sens,soft:opts.soft==null?.35:opts.soft,model:false,faces:opts.faces||[]};
   say("Finding edges…");
   const gb=boxBlurF(gray,w,h,1),mag=new Float32Array(N);let sum=0;
   for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x,gx=-gb[i-w-1]-2*gb[i-1]-gb[i+w-1]+gb[i-w+1]+2*gb[i+1]+gb[i+w+1],gy=-gb[i-w-1]-2*gb[i-w]-gb[i-w+1]+gb[i+w-1]+2*gb[i+w]+gb[i+w+1];const m=Math.hypot(gx,gy);mag[i]=m;sum+=m;}
@@ -168,7 +168,7 @@ async function analyse(img,opts){
   }
 
 
-  A.textTaken=taken.slice();
+  A.textTaken=taken.slice();A.textDil=dilate(taken,w,h,3,3);
 
   /* people and objects: the cut-out model (falls back to the face-colour method if it can't run) */
   let P=null;
@@ -251,7 +251,9 @@ function subjects(A,say){
   for(const c of keep){
     let nf=0;for(const f of faces){const ix=Math.round(f.x),iy=Math.round(f.y);if(ix>=0&&iy>=0&&ix<mw&&iy<mh&&cc.lab[iy*mw+ix]===c.id)nf++;}
     const mask=new Uint8Array(N);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const mx=Math.min(mw-1,Math.round((x+.5)/A.S*A.Sm)),my=Math.min(mh-1,Math.round((y+.5)/A.S*A.Sm));if(cc.lab[my*mw+mx]===c.id)mask[y*w+x]=1;}
-    out.push({id:"s"+c.id,kind:nf?"person":"subject",name:nf>1?"People "+(++pn):nf?"Person "+(++pn):"Object "+(++sn),comp:c.id,mask,on:true,faces:nf});
+    let area=0,inTxt=0;for(let i=0;i<N;i++)if(mask[i]){area++;if(A.textDil&&A.textDil[i])inTxt++;}
+    if(!nf&&area&&inTxt>area*.35)continue;   // this is just the lettering or logo again
+    out.push({id:"s"+c.id,kind:nf?"person":"subject",name:nf>1?"People "+(++pn):nf?"Person "+(++pn):"Object "+(++sn),comp:c.id,mask,on:nf>0||area>N*.04,faces:nf});
   }
   A.cands.unshift(...out);
 }
