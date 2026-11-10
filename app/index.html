@@ -921,7 +921,7 @@ dialog.addsel{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 40px)}
 .mkpop .rd b{font-size:19px;color:var(--gold)}
 .mkpop select.inp{min-width:140px}
 .tmcue{display:flex;gap:6px;align-items:center;margin:-2px 0 8px 22px;font-size:12px;color:var(--muted);flex-wrap:wrap}.tmcue .inp{height:28px;font-size:12px;flex:1;min-width:120px}
-.vrhero{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px;margin-bottom:10px;border-radius:10px;background:linear-gradient(135deg,#f2b03022,#e5484d18);border:1px solid #f2b03055}.vrbig{display:flex;gap:8px;flex:1;min-width:220px}.vrbig .primary{flex:1;min-height:44px;font-size:15px}.vrlen{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}.vrlen .inp{width:80px}
+.vrhero{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px;margin-bottom:10px;border-radius:10px;background:linear-gradient(135deg,#f2b03022,#e5484d18);border:1px solid #f2b03055}.vrbig{display:flex;gap:8px;flex-wrap:wrap;flex:1;min-width:220px}.vrbig .primary{flex:1;min-height:44px;font-size:15px}.vrlen{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}.vrlen .inp{width:80px}
 .vrtabs{display:flex;gap:4px;border-bottom:1px solid var(--line-2);margin-bottom:10px;overflow-x:auto}.vrtabs button{background:none;border:0;color:var(--muted);padding:8px 12px;font:600 13px system-ui,sans-serif;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}.vrtabs button.on{color:var(--gold);border-bottom-color:var(--gold)}.vrp[hidden]{display:none}
 .hlb{padding:0 8px}#hlBtn.hlwork{animation:hlp 1.6s ease-in-out infinite}@keyframes hlp{50%{opacity:.55}}#hlBtn{color:var(--gold);border-color:#f2b03066}#hlMore{padding:0 5px}
 .smring{width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none}.smring i{width:36px;height:36px;border-radius:50%;background:var(--panel);display:flex;align-items:center;justify-content:center;font:700 15px system-ui,sans-serif;font-style:normal}
@@ -1902,7 +1902,7 @@ Finish what God started in you</textarea></div>
   <div class="ph">⚡ Virality <span class="spacer"></span><span class="pill" id="hlRec">Not recording</span></div>
   <div class="pb">
     <div class="vrhero">
-      <div class="vrbig"><button class="btn primary" id="hlNow" type="button">⚡ Capture the last moment</button><button class="btn" id="hlMark" type="button">+ Mark</button></div>
+      <div class="vrbig"><button class="btn primary" id="hlNow" type="button">⚡ Capture the last moment</button><button class="btn" id="hlMark" type="button" title="First press: starts a moment a few seconds back. Second press: ends it here.">+ Mark</button><select class="inp" id="hlBack" aria-label="Mark steps back" title="How far back a Mark starts" style="width:104px"><option value="0">Back 0 s</option><option value="10" selected>Back 10 s</option><option value="15">Back 15 s</option><option value="20">Back 20 s</option><option value="30">Back 30 s</option></select></div>
       <div class="vrlen"><span>Length</span><input class="inp" id="hlDur" type="number" min="30" max="3600" step="5" value="45" list="hlDurL" aria-label="Length in seconds" style="width:86px"><datalist id="hlDurL"><option value="30"><option value="45"><option value="60"><option value="90"><option value="120"><option value="180"><option value="300"><option value="600"></datalist><span>seconds</span></div>
     </div>
     <div class="vrtabs" role="tablist"><button type="button" class="on" data-vt="a">Top picks</button><button type="button" data-vt="b">All moments</button><button type="button" data-vt="c">Ready to post</button><button type="button" data-vt="d">Settings</button></div>
@@ -8796,7 +8796,8 @@ const hlHelper=()=>helperHttp();
 async function hlPost(path,body){const r=await fetch(hlHelper()+path,{method:"POST",headers:{"content-type":"application/json","x-trmwo":"clip"},body:JSON.stringify(body||{})});return r.json();}
 async function hlCutOne(m,dur){
   const src=m.src||rec.hpath||HL.src;if(!src){toast("Videos are made from a recording made with the built-in recorder. Start it in Recording settings → Recorder.",5000);return false;}
-  const start=hlMomentWin(m,dur),verse=m.kind==="verse"&&$("#hlRef").value==="1";
+  if(m.s!=null&&m.e!=null){dur=Math.max(5,Math.round(m.e-m.s));}
+  const start=m.s!=null?m.s:hlMomentWin(m,dur),verse=m.kind==="verse"&&$("#hlRef").value==="1";
   const nm=(m.kind==="verse"?m.text:m.kind==="key"?m.text.replace(/[“”"]/g,"").split(/\s+/).slice(0,5).join(" "):m.kind==="crowd"?"Reaction":m.kind==="now"?"Viral":"Moment")+" "+hms(m.t).replace(/:/g,"-");
   try{const j=await hlPost("/clip",{src,start,dur,name:nm,vertical:$("#hlShape").value==="v",captions:$("#hlCap").value==="1",title:$("#hlTitle").value.trim(),ref:verse?m.text:"",enc:$("#clEnc").value,caps:hlCaps(start,start+dur)});
     if(j.error){toast(j.error,6000);return false;}return true;}
@@ -8809,12 +8810,18 @@ async function hlNow(){
 }
 $("#hlBtn").onclick=hlNow;$("#hlMore").onclick=()=>{$("#dlgHl").showModal();hlUi();hlPoll(true);};
 $("#hlNow").onclick=hlNow;
-$("#hlMark").onclick=()=>{if(hlT()==null){toast("Start recording first.",3000);return;}hlAdd("mark","Marked by operator",70);toast("Moment marked.",1500);};
+HL.ms=null;
+function hlMarkUi(){const b=$("#hlMark");if(!b)return;if(HL.ms!=null&&hlT()==null)HL.ms=null;b.textContent=HL.ms==null?"+ Mark":"■ End mark ("+hms(HL.ms)+")";b.classList.toggle("red",HL.ms!=null);}
+$("#hlMark").onclick=()=>{const t=hlT();if(t==null){toast("Start recording first.",3000);return;}
+  if(HL.ms==null){HL.ms=Math.max(0,t-(+$("#hlBack").value||0));toast("Mark started "+(+$("#hlBack").value||0)+" s back. Press again where it should end.",3500);}
+  else{const s0=HL.ms,e0=t;HL.ms=null;if(e0-s0<5){toast("Too short. A mark must be at least 5 seconds.",3000);}else{hlAdd("mark","Marked "+hms(s0)+" to "+hms(e0),70,{s:s0,e:e0,sel:true});toast("Moment saved ("+Math.round(e0-s0)+" s). Find it in All moments, then Make selected.",4500);}}
+  hlMarkUi();};
+setInterval(hlMarkUi,1000);
 $("#hlClearM").onclick=()=>{HL.moments=[];hlSave();hlUi();};
 $("#hlCut").onclick=async()=>{const dur=+$("#hlDur").value||45,sel=HL.moments.filter(m=>m.sel);if(!sel.length){toast("Tick the moments you want first.",2500);return;}
   let n=0;for(const m of sel){if(await hlCutOne(m,dur))n++;}if(n){toast(n+" video"+(n>1?"s":"")+" queued, made in the background.",3500);hlPoll(true);}};
 $("#hlDur").addEventListener("change",()=>{const e=$("#hlDur");e.value=String(Math.max(30,Math.min(3600,Math.round(+e.value)||45)));});
-for(const id of ["hlDur","hlShape","hlCap","hlTitle","hlRef","clEnc"]){const e=$("#"+id),v=store.get("hl_"+id,null);if(v!=null)e.value=v;e.addEventListener("change",()=>store.set("hl_"+id,e.value));}
+for(const id of ["hlDur","hlBack","hlShape","hlCap","hlTitle","hlRef","clEnc"]){const e=$("#"+id),v=store.get("hl_"+id,null);if(v!=null)e.value=v;e.addEventListener("change",()=>store.set("hl_"+id,e.value));}
 const HLK={verse:"verse",key:"key point",crowd:"crowd",mark:"mark"};
 function hlUi(){
   setTxt($("#hlRec"),hlT()==null?"Not recording":"Recording "+hms(hlT()));
@@ -8823,7 +8830,7 @@ function hlUi(){
   for(const m of HL.moments.slice().reverse()){const el=document.createElement("label");el.className="hlrow";
     el.innerHTML='<input type="checkbox"><span><b></b><div class="n"></div></span><span class="hlsc"></span>';
     const cb=el.querySelector("input");cb.checked=!!m.sel;cb.onchange=()=>{m.sel=cb.checked;hlSave();};
-    el.querySelector("b").textContent=m.text;el.querySelector(".n").textContent=hms(m.t)+" · "+(HLK[m.kind]||m.kind);el.querySelector(".hlsc").textContent=m.score?"score "+m.score:"mark";box.appendChild(el);}
+    el.querySelector("b").textContent=m.text;el.querySelector(".n").textContent=(m.s!=null?hms(m.s)+" to "+hms(m.e)+" ("+Math.round(m.e-m.s)+" s)":hms(m.t))+" · "+(HLK[m.kind]||m.kind);el.querySelector(".hlsc").textContent=m.score?"score "+m.score:"mark";box.appendChild(el);}
   hlJobsUi();vrTopUi();
   $("#hlHint").textContent=hlInfo.note||"";
 }
@@ -10427,7 +10434,7 @@ $("#secDrop")?.addEventListener("click",()=>{SEC.pending=null;SEC.n=Math.max(0,S
 setInterval(()=>{if(SEC.s!=null){SEC.src=secBase()||SEC.src;if(!rec.mr)secEnd();else secUi();}else if(rec.mr)SEC.src=secBase()||SEC.src;},1000);
 addEventListener("keydown",e=>{if(e.altKey&&e.code==="KeyM"&&!e.ctrlKey&&!e.metaKey){e.preventDefault();secToggle();}});
 try{prInit();}catch(e){console.error("presets",e);}
-window.TRMWO_DEBUG={prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get HL(){return HL;},get SM(){return SM;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,smBuild,smAnalyse,smFaceTick,smAna,smOpenReview,smLive,hlAdd,hlKey,hlNow,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
+window.TRMWO_DEBUG={HL,rec,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get HL(){return HL;},get SM(){return SM;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,smBuild,smAnalyse,smFaceTick,smAna,smOpenReview,smLive,hlAdd,hlKey,hlNow,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
 /* ---------- templates ---------- */
 let templates=store.get("templates",{});
 const validRef=r=>r&&Number.isInteger(r.bi)&&r.bi>=0&&r.bi<66&&r.c>0&&r.vs>0;
