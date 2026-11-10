@@ -24,8 +24,12 @@ const icon = () => { try { return nativeImage.createFromPath(path.join(APP_DIR, 
 
 function openWindow(url) {
   if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); return; }
+  // fit the screen: never bigger than the usable area (taskbar / dock / notch excluded), centred, and always possible to shrink
+  const wa = (screen.getPrimaryDisplay() || {}).workArea || { x: 0, y: 0, width: 1600, height: 900 };
+  const fw = Math.min(1600, wa.width), fh = Math.min(900, wa.height);
   win = new BrowserWindow({
-    width: 1600, height: 900, show: false, backgroundColor: "#0b0f15", title: "TRMWO Service App", icon: icon(), autoHideMenuBar: true,
+    x: wa.x + Math.round((wa.width - fw) / 2), y: wa.y + Math.round((wa.height - fh) / 2), width: fw, height: fh,
+    minWidth: Math.min(960, wa.width), minHeight: Math.min(560, wa.height), show: false, backgroundColor: "#0b0f15", title: "TRMWO Service App", icon: icon(), autoHideMenuBar: true,
     webPreferences: { backgroundThrottling: false, spellcheck: true }
   });
   win.removeMenu();

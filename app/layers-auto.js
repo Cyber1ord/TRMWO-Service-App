@@ -74,8 +74,16 @@ async function modelLoad(say){
     if(!window.faceapi||!window.faceapi.tf)await loadScript("vendor/faceapi/face-api.js");
     await loadScript("vendor/u2net/onnx-lite.js");
     const tf=window.faceapi.tf;await tf.ready();
-    const r=await fetch("vendor/u2net/u2netp.onnx");if(!r.ok)throw new Error("cut-out model file missing");
-    MD.net=window.OnnxLite.build(window.OnnxLite.parse(await r.arrayBuffer()),tf);MD.tf=tf;return MD.net;
+    // the strong model (U2-Net human, half-precision pack, 88 MB) when there is a graphics card; the small fast one otherwise or if it can't load
+    let net=null;
+    if(tf.getBackend()==="webgl"&&!MD.noBig){
+      try{if(say)say("Loading the cut-out model (88 MB, first time only)…");
+        const r=await fetch("vendor/u2net/u2net_human_fp16.bin");if(!r.ok)throw new Error("missing");
+        net=window.OnnxLite.build(window.OnnxLite.parsePacked(await r.arrayBuffer()),tf);MD.kind="strong";}catch(e){MD.noBig=true;net=null;}
+    }
+    if(!net){const r=await fetch("vendor/u2net/u2netp.onnx");if(!r.ok)throw new Error("cut-out model file missing");
+      net=window.OnnxLite.build(window.OnnxLite.parse(await r.arrayBuffer()),tf);MD.kind="small";}
+    MD.net=net;MD.tf=tf;return net;
   })().catch(e=>{MD.loading=null;throw e;});
 }
 async function modelProb(cv,say){   // 320x320 probability that each pixel belongs to the main subject(s)
@@ -423,5 +431,5 @@ function readPsd(buf){
   return {W,H,items:items.filter(i=>i.cv.width>0)};
 }
 
-window.TRMWO_SEP={separate,analyse,build,subjects,readPsd,modelProb,modelLoad,fillBackground,wandAlpha,boxAlpha,inpaintCanvas};
+window.TRMWO_SEP={get modelKind(){return MD.kind;},separate,analyse,build,subjects,readPsd,modelProb,modelLoad,fillBackground,wandAlpha,boxAlpha,inpaintCanvas};
 })();

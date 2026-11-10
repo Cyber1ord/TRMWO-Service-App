@@ -87,7 +87,7 @@
     const convW={};
     function cw(name){ if(convW[name]) return convW[name]; const w=W[name]; const [O,I,kh,kw]=w.dims; const a=new Float32Array(O*I*kh*kw);
       for(let o=0;o<O;o++)for(let i=0;i<I;i++)for(let y=0;y<kh;y++)for(let x=0;x<kw;x++) a[((y*kw+x)*I+i)*O+o]=w.data[((o*I+i)*kh+y)*kw+x];
-      return convW[name]=tf.keep(tf.tensor4d(a,[kh,kw,I,O])); }
+      const t=convW[name]=tf.keep(tf.tensor4d(a,[kh,kw,I,O]));w.data=null;return t; }
     const biasT={}; function bias(name){ return biasT[name]||(biasT[name]=tf.keep(tf.tensor1d(W[name].data))); }
     const sv=(env,name)=>{ if(name in env) return env[name]; const t=model.inits[name]; if(t&&t.data) return Array.from(t.data); throw new Error("missing "+name); };
     function run(inp){ // inp: tf NHWC tensor [1,H,W,3]
@@ -120,5 +120,21 @@
       return model.outputs.map(k=>env[k]);
     }
     return {run};
+  };
+})();
+
+/* packed model: [u32 header length][JSON header][float16 weights] (made from the .onnx by the project; half the size, same result) */
+(function(){
+  const G=typeof window!=="undefined"?window:globalThis;
+  function h2f(h){const s=(h&0x8000)?-1:1,e=(h>>10)&31,f=h&1023;if(e===0)return s*Math.pow(2,-14)*(f/1024);if(e===31)return f?NaN:s*Infinity;return s*Math.pow(2,e-15)*(1+f/1024);}
+  G.OnnxLite.parsePacked=function(buf){
+    const dv=new DataView(buf),hl=dv.getUint32(0,true),head=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,hl))),base=4+hl;
+    const lut=new Float32Array(65536);for(let i=0;i<65536;i++)lut[i]=h2f(i);
+    const inits={};
+    for(const k in head.inits){const t=head.inits[k];
+      if(t.o!==undefined){const h=new Uint16Array(buf.slice(base+t.o,base+t.o+t.n*2)),d=new Float32Array(t.n);for(let i=0;i<t.n;i++)d[i]=lut[h[i]];inits[k]={name:k,dims:t.d,dt:1,data:d};}
+      else inits[k]={name:k,dims:t.d,dt:t.dt,data:t.v};}
+    for(const n of head.nodes)for(const a in n.attr)if(n.attr[a].t){const t=n.attr[a].t;n.attr[a].t={name:"",dims:t.dims,dt:t.dt,data:t.dt===1?Float32Array.from(t.data):t.data};}
+    return {nodes:head.nodes,inits,inputs:head.inputs,outputs:head.outputs};
   };
 })();
