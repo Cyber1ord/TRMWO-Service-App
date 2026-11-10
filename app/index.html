@@ -6361,7 +6361,7 @@ function sysUi(){
     setTxt($("#sysAt"),SYS.ok?"Updated "+new Date().toLocaleTimeString([], {hour12:false}):"");}
 }
 $("#diskPill").onclick=()=>$("#sysPill").click();
-$("#ecoSel").value=ECO.mode;$("#ecoSel").onchange=e=>ecoSet(e.target.value);if(ECO.mode==="on")ecoApply(true);
+$("#ecoSel").value=ECO.mode;$("#ecoSel").onchange=e=>ecoSet(e.target.value);if(ECO.mode==="on")setTimeout(()=>{try{ecoApply(true);}catch(e){console.warn("eco",e);}},0);   /* after the whole page script has run: it uses parts defined further down */
 $("#sysPill").onclick=()=>{$("#dlgSys").showModal();sysUi();sysPoll();};
 $("#perfPill").style.cursor="pointer";$("#perfPill").onclick=()=>$("#sysPill").click();
 /* ---------- audio meters ---------- */
