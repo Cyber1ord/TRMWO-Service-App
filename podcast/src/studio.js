@@ -291,13 +291,19 @@
     for (const [k] of names) panes[k] = el("div", "stPane");
     [...right.children].forEach(ch => panes.bible.appendChild(ch));
     // lower thirds: the On air buttons (points, ticker, graphics, sounds) and the overlays panel
-    const oc = q("#ocHead"); if (oc) panes.lt.appendChild(oc.closest(".panel"));
+    const oc = q("#ocHead"); if (oc) { const ocp = oc.closest(".panel"); ocp.classList.add("stOcPanel"); panes.lt.appendChild(ocp); }
     const ov = q('section[data-drawer="overlays"]'); if (ov) { ov.hidden = false; panes.lt.appendChild(ov); }
     // virality: the review list, uploading a file or link, and the clip settings
     panes.vir.appendChild(el("div", "stVirIntro", "The virality check runs by itself when you stop recording. You can also check an uploaded video or a link (YouTube, Facebook)."));
     const sm = q("#dlgSm .pb"), hl = q("#dlgHl .pb");
     if (sm) { sm.dataset.moved = "1"; panes.vir.appendChild(sm); const d = q("#smSrc"); if (d) { d.open = true; const s = d.querySelector("summary"); if (s) s.textContent = "Upload a video or paste a link"; } }
-    if (hl) { hl.dataset.moved = "1"; panes.vir.appendChild(hl); }
+    if (hl) { hl.dataset.moved = "1"; panes.vir.appendChild(hl);
+      // the clip tools and settings fold away so the tab shows the scores first; finished clips stay in view
+      const note = hl.querySelector(".sysr"); if (note) note.remove();
+      const more = el("details", "stMore"); more.appendChild(el("summary", "", "Clip tools and settings"));
+      [...hl.children].forEach(ch => more.appendChild(ch));
+      hl.append(more);
+      const jobs = more.querySelector("#hlJobs"); if (jobs) { const h = jobs.previousElementSibling; if (h && h.classList.contains("sub")) hl.append(h); hl.append(jobs); } }
     panes.vir.querySelectorAll("[data-close]").forEach(b => b.remove());
     const pick = k => { for (const [n] of names) { panes[n].hidden = n !== k; } tabs.querySelectorAll("button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.k === k))); store.set("stTab", k); };
     for (const [k, label] of names) { const b = el("button", "", label); b.type = "button"; b.dataset.k = k; b.setAttribute("role", "tab"); b.onclick = () => pick(k); tabs.appendChild(b); }
@@ -310,6 +316,15 @@
     const od = openDrawer;
     openDrawer = function (key, o) { if (key === "overlays") { pick("lt"); return; } return od.call(this, key, o); };
     const rb = q('.rail [data-open="overlays"]'); if (rb) rb.onclick = e => { e.stopImmediatePropagation(); pick("lt"); };
-    window.TRMWO_STUDIO = { pick, drawTL, TL };
+    // simple view (the default): only what a podcast needs; Full view shows every control and status light
+    const sv = el("button", "btn stViewBtn"); sv.type = "button"; sv.id = "stView";
+    const setView = simple => { document.body.classList.toggle("stSimple", simple); sv.textContent = simple ? "Full view" : "Simple view";
+      sv.title = simple ? "Show every control and status light" : "Hide the extra controls"; store.set("stSimple", simple);
+      if (simple) { const on = q('[data-ov].on'); if (on && !/^(minister|topic|books)$/.test(on.dataset.ov)) { const m = q('[data-ov="minister"]'); if (m) m.click(); }
+        const g = q('[data-g].on'); if (g && g.dataset.g !== "0") { const g0 = q('[data-g="0"]'); if (g0) g0.click(); } } };
+    sv.onclick = () => setView(!document.body.classList.contains("stSimple"));
+    const tb = q("#topbar .recgrp"); if (tb) tb.before(sv);
+    setView(store.get("stSimple", true) !== false);
+    window.TRMWO_STUDIO = { pick, drawTL, TL, setView };
   });
 })();

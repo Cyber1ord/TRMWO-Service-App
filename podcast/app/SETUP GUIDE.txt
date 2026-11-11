@@ -51,14 +51,28 @@ The recording opens in the editor by itself:
   • Back to cameras: record the next take.
 
 
+SIMPLE VIEW
+-----------
+The app opens in Simple view: only what a podcast needs. Press "Full view" in the top bar to see every
+control and status light (FPS, processor, disk, network, points, ticker, graphics, sounds and styles).
+
 VIRALITY CHECK
 --------------
 It runs by itself when you stop recording (Virality tab). Each moment gets a score 0–100, a score for
 TikTok, Reels, Shorts and Facebook, the reasons (hook, quotable line, scripture, testimony, declaration,
 altar call, emotion, laughter, energy, pace, makes sense alone), tips, and a title, caption and hashtags to copy.
-  • Engine: "Offline only" (free, no internet) or "AI + offline" (most accurate). For AI, choose Claude or
-    OpenAI and paste your API key once; it is kept on this computer by the helper. About 10 moments are sent
-    per check (a few cents).
+  • Engine (the AI and the offline engine always work together; if the AI fails, the offline scores show):
+      Free AI (Gemini)   Free. Get a key at aistudio.google.com/apikey (a Google account, no card) and paste it.
+                         Add a free Cerebras key (cloud.cerebras.ai) as a backup for days Gemini's free quota runs
+                         out, and optionally an OpenRouter key (openrouter.ai/keys) as a third. Note: on the free
+                         tier Google may use what is sent to improve its products (about 10 short transcript
+                         moments per check, no video or audio).
+      AI on this computer  Free and private, works without internet. Install Ollama (ollama.com/download), then
+                         run   ollama pull qwen2.5:3b   once. Slower: a check can take several minutes on an
+                         older computer such as a 2017 MacBook Air.
+      Paid AI            Claude or OpenAI with your own key (a few cents per check).
+      Offline only       No internet, no key.
+    Press Test to check the engine. Keys are kept on this computer by the helper, never in the page.
   • Upload a video: choose a file or paste a link (YouTube, Facebook) to check a video you already have.
     Its words are written by the offline Whisper engine (desktop app) so it is scored in full.
   • Tick the moments you want and press Cut selected: vertical 9:16 clips with captions, cut in the background.

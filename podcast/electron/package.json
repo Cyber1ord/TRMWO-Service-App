@@ -1,7 +1,7 @@
 {
   "name": "trmwo-podcast-recorder",
   "productName": "TRMWO Podcast Recorder",
-  "version": "1.30.0",
+  "version": "1.0.1",
   "description": "Podcast recorder: cameras, sound, guest lower thirds, live Bible references and a virality check",
   "author": "Adeyemo Raphael <rooda43@gmail.com>",
   "main": "main.js",
@@ -18,6 +18,7 @@
     "productName": "TRMWO Podcast Recorder",
     "copyright": "The Revivalist Ministries World Outreach",
     "asar": false,
+    "compression": "maximum",
     "files": [
       "main.js",
       "package.json",

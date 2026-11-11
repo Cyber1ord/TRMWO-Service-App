@@ -127,3 +127,22 @@ body.studio .stMulti .inputs>.tile{width:auto!important;max-width:none!important
 .vrField{display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:6px;align-items:start;font-size:12px;margin-top:4px}.vrField span{color:var(--muted)}.vrField b{font-weight:500;white-space:pre-wrap;word-break:break-word}
 .vrActs{display:flex;flex-wrap:wrap;gap:4px}
 .vrRes{display:flex;gap:4px}.vrRes .inp{flex:1;min-width:0}
+.vrKeyHint{margin:-2px 0 4px 64px;font-size:11px}.vrKeyHint a{color:#a9c8ff}.vrKeyHint code{background:#17181b;padding:1px 4px;border-radius:3px}
+.vrSet{display:flex;flex-direction:column;gap:4px}.vrSet[hidden],.vrRow[hidden],.vrKeyHint[hidden]{display:none}
+.vrSave .spacer{flex:1}.vrSave .hint{font-size:11px}
+
+/* simple view */
+.stViewBtn{font-size:12px;padding:6px 10px}
+body.stSimple #themeBtn,body.stSimple #pureBtn,body.stSimple #perfPill,body.stSimple #diskPill,body.stSimple #netPill,body.stSimple #btnSnap,body.stSimple #clock{display:none!important}
+body.stSimple #sysPill:not(.bad){display:none!important}
+body.stSimple #onAir .oachip:not(.on):is([data-k="pt"],[data-k="tk"],[data-k="lso"],[data-k="lcap"]){display:none!important}
+.stMore{margin:6px 0 10px;border:1px solid #2a2c31;border-radius:8px;padding:6px 10px}
+.stMore>summary{cursor:pointer;font-weight:600;color:#c9ccd3}
+.stMore[open]>summary{margin-bottom:8px}
+#vrBox #vrMode{flex:1;min-width:0}
+body.stSimple .stCamHint{display:none}
+body.stSimple .stOcPanel,body.stSimple #btnTeach,body.stSimple #askLvl{display:none!important}
+body.stSimple [data-ov]:not([data-ov="minister"]):not([data-ov="topic"]):not([data-ov="books"]){display:none!important}
+body.stSimple button[data-g]{display:none!important}
+#vrBox select#vrMode{width:auto!important;flex:1 1 0;min-width:0}
+.vrCfg{margin:4px 0}.vrCfg[hidden]{display:none}

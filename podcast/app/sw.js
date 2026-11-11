@@ -1,7 +1,7 @@
 /* TRMWO Podcast Recorder – offline support.
  * The app always loads the newest version when online, and the saved copy when offline.
  * Fonts are kept after first use. The Bible and settings are stored by the app itself. */
-const CACHE = "trmwo-podcast-v1";
+const CACHE = "trmwo-podcast-v2";
 const CORE = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "logo.png"];
 
 self.addEventListener("install", e => {

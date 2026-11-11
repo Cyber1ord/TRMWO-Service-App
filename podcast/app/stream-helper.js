@@ -910,13 +910,22 @@ function editRoute(p, req, res) {
       return send(200, { ok: true }); }
     send(404, { error: "Not found" }); });
 }
-/* ---------------- AI judge for the virality check (optional; Claude or OpenAI) ----------------
- * The API key is kept here, in the helper's data folder, never in the page. /ai/config saves or reports it;
- * /ai/virality sends the best moments' transcripts and offline signals and returns scores, reasons, tips and titles. */
+/* ---------------- AI judge for the virality check ----------------
+ * Engines (keys are kept here, in the helper's data folder, never in the page):
+ *   free   Google Gemini (free tier), then Cerebras (free tier), then OpenRouter free models if a key is saved;
+ *          when one is out of its daily quota or unreachable, the next one answers.
+ *   local  Ollama on this computer (offline, private, unlimited; slower).
+ *   paid   Claude or OpenAI.
+ * Model names change often, so each service is asked which models it offers and the best one is picked. */
 const AI_FILE = path.join(DATA_DIR, "podcast-ai.json");
-const AI_DEFAULT = { claude: "claude-sonnet-5-5", openai: "gpt-4o-mini" };
-function aiLoad() { try { return JSON.parse(fs.readFileSync(AI_FILE, "utf8")); } catch { return { provider: "claude", model: "", key: "" }; } }
+const AI_PROVIDERS = ["gemini", "cerebras", "openrouter", "ollama", "claude", "openai"];
+function aiLoad() {
+  let c = {}; try { c = JSON.parse(fs.readFileSync(AI_FILE, "utf8")); } catch {}
+  if (c.key && !c.keys) c = { engine: "paid", paid: c.provider === "openai" ? "openai" : "claude", keys: { [c.provider === "openai" ? "openai" : "claude"]: c.key }, models: {} };   // the first version's file
+  return { engine: c.engine || "free", paid: c.paid || "claude", keys: c.keys || {}, models: c.models || {}, ollamaUrl: c.ollamaUrl || "http://127.0.0.1:11434" };
+}
 function aiSave(c) { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(AI_FILE, JSON.stringify(c), { mode: 0o600 }); }
+function aiPublic(c) { return { engine: c.engine, paid: c.paid, has: Object.fromEntries(AI_PROVIDERS.map(p => [p, !!c.keys[p]])), models: c.models, ollamaUrl: c.ollamaUrl }; }
 function aiPrompt(items, learned) {
   return `You judge which moments of a Christian podcast or sermon recording will do best as short vertical clips (TikTok, Instagram Reels, YouTube Shorts, Facebook).
 For each moment you get its transcript and signals measured offline (0-1). Judge like an experienced faith-content editor:
@@ -924,31 +933,93 @@ For each moment you get its transcript and signals measured offline (0-1). Judge
 - does it make sense on its own, without what came before?
 - is there a quotable line, a testimony, scripture, a declaration or an altar call that this audience shares and comments on?
 - emotion, humour, energy; a clear ending.
-Score each platform 0-100 (TikTok and Reels reward hooks, pace and emotion; Shorts rewards clear teaching; Facebook rewards testimony, scripture and longer moments).
+Score each platform 0-100 (TikTok and Reels reward hooks, pace and emotion; Shorts rewards clear teaching; Facebook rewards testimony, scripture and longer moments). Be strict: most moments are 40-75; keep 85+ for moments that would clearly spread.
 ${learned ? "What this ministry's own audience responded to so far: " + learned + "\n" : ""}Answer with JSON only, no other text:
 {"results":[{"id":"<id>","scores":{"tiktok":0,"reels":0,"shorts":0,"facebook":0},"hook":"<the opening line to use, max 90 chars>","reasons":["+ <why it works>","- <what holds it back>"],"tips":["<one concrete edit, e.g. start at the line ...>"],"title":"<max 60 chars>","caption":"<max 200 chars, no hashtags>","hashtags":{"tiktok":["..."],"reels":["..."],"shorts":["..."],"facebook":["..."]}}]}
 Use at most 4 reasons and 3 tips per moment, plain words, no emojis. Hashtags without the # sign, at most 8 (4 for Facebook).
 Moments:
 ${JSON.stringify(items)}`;
 }
-function aiCall(cfg, prompt) {
+// one HTTPS (or local HTTP) request with a JSON answer
+function aiReq(url, opt, body, timeout) {
   return new Promise((resolve, reject) => {
-    const claude = cfg.provider !== "openai", model = cfg.model || AI_DEFAULT[claude ? "claude" : "openai"];
-    const body = JSON.stringify(claude ? { model, max_tokens: 4096, messages: [{ role: "user", content: prompt }] }
-      : { model, response_format: { type: "json_object" }, messages: [{ role: "user", content: prompt }] });
-    const opt = claude ? { host: "api.anthropic.com", path: "/v1/messages", headers: { "x-api-key": cfg.key, "anthropic-version": "2023-06-01" } }
-      : { host: "api.openai.com", path: "/v1/chat/completions", headers: { authorization: "Bearer " + cfg.key } };
-    const rq = https.request({ ...opt, method: "POST", timeout: 120000, headers: { ...opt.headers, "content-type": "application/json", "content-length": Buffer.byteLength(body) } }, rs => {
-      let d = ""; rs.setEncoding("utf8"); rs.on("data", c => { if (d.length < 4e6) d += c; });
-      rs.on("end", () => { let j; try { j = JSON.parse(d); } catch { return reject(new Error("unreadable answer (" + rs.statusCode + ")")); }
-        if (rs.statusCode !== 200) return reject(new Error((j.error && (j.error.message || j.error.type)) || "HTTP " + rs.statusCode));
-        const text = claude ? (j.content || []).map(c => c.text || "").join("") : ((j.choices || [])[0] || {}).message?.content || "";
-        const m = text.indexOf("{"), n = text.lastIndexOf("}"); try { resolve(JSON.parse(text.slice(m, n + 1))); } catch { reject(new Error("the AI's answer wasn't valid JSON")); } });
+    const u = new URL(url), mod = u.protocol === "http:" ? http : https, data = body == null ? null : JSON.stringify(body);
+    const rq = mod.request(u, { method: data ? "POST" : "GET", timeout: timeout || 120000, headers: { ...(opt.headers || {}), ...(data ? { "content-type": "application/json", "content-length": Buffer.byteLength(data) } : {}) } }, rs => {
+      let d = ""; rs.setEncoding("utf8"); rs.on("data", c => { if (d.length < 8e6) d += c; });
+      rs.on("end", () => { let j = null; try { j = JSON.parse(d); } catch {}
+        if (rs.statusCode >= 200 && rs.statusCode < 300 && j) return resolve(j);
+        const msg = j && (j.error && (j.error.message || j.error.type || (typeof j.error === "string" && j.error)) || j.message) || "HTTP " + rs.statusCode;
+        const e = new Error(String(msg).slice(0, 200)); e.status = rs.statusCode; reject(e); });
     });
-    rq.on("error", e => reject(new Error(e.code === "ENOTFOUND" || e.code === "EAI_AGAIN" ? "no internet connection" : e.message)));
-    rq.on("timeout", () => rq.destroy(new Error("the AI took too long")));
-    rq.end(body);
+    rq.on("error", e => { const x = new Error(e.code === "ENOTFOUND" || e.code === "EAI_AGAIN" ? "no internet connection" : e.code === "ECONNREFUSED" ? "not running" : e.message); x.status = 0; reject(x); });
+    rq.on("timeout", () => rq.destroy(Object.assign(new Error("took too long"), { status: 0 })));
+    if (data) rq.write(data); rq.end();
   });
+}
+const aiJSON = text => { const s = String(text || ""), m = s.indexOf("{"), n = s.lastIndexOf("}"); try { return JSON.parse(s.slice(m, n + 1)); } catch { throw new Error("the answer wasn't valid JSON"); } };
+const AI_PICKED = {};   // provider -> model chosen this session
+const verNum = id => { const m = /(\d+(?:\.\d+)?)/.exec(id); return m ? +m[1] : 0; };
+async function aiPickGemini(key, lite) {
+  const k = "gemini" + (lite ? "-lite" : ""); if (AI_PICKED[k]) return AI_PICKED[k];
+  const j = await aiReq("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=" + encodeURIComponent(key), {}, null, 20000);
+  const ok = (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes("generateContent")).map(m => m.name.replace(/^models\//, ""))
+    .filter(n => /^gemini-[\d.]+-flash/.test(n) && !/image|tts|audio|live|embedding|thinking|exp/.test(n) && (lite ? /lite/.test(n) : !/lite/.test(n)));
+  ok.sort((a, b) => (verNum(b) - verNum(a)) || (/preview/.test(a) - /preview/.test(b)) || a.length - b.length);
+  if (!ok.length) throw new Error("no Flash model offered to this key");
+  return (AI_PICKED[k] = ok[0]);
+}
+async function aiGemini(c, prompt) {
+  const key = c.keys.gemini, ask = async model => { const j = await aiReq(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`, {},
+      { contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.4 } }, 120000);
+    return { data: aiJSON(((j.candidates || [])[0] || {}).content?.parts?.map(p => p.text || "").join("")), model }; };
+  const m1 = c.models.gemini || await aiPickGemini(key, false);
+  try { return await ask(m1); }
+  catch (e) { if (e.status === 429 || e.status === 404) return await ask(await aiPickGemini(key, true)); throw e; }   // Flash used up for today: Flash-Lite has a bigger free quota
+}
+async function aiOpenAICompat(base, key, model, prompt, extra) {
+  const j = await aiReq(base + "/chat/completions", { headers: { authorization: "Bearer " + key, ...(extra || {}) } }, { model, temperature: 0.4, messages: [{ role: "user", content: prompt }] }, 150000);
+  return aiJSON(((j.choices || [])[0] || {}).message?.content);
+}
+async function aiCerebras(c, prompt) {
+  const key = c.keys.cerebras; let model = c.models.cerebras || AI_PICKED.cerebras;
+  if (!model) { const j = await aiReq("https://api.cerebras.ai/v1/models", { headers: { authorization: "Bearer " + key } }, null, 20000); const ids = (j.data || []).map(m => m.id);
+    model = ["gpt-oss-120b", "qwen-3-235b-a22b-instruct-2507", "llama-3.3-70b", "llama3.3-70b", "qwen-3-32b"].find(x => ids.includes(x)) || ids.find(x => /70b|120b|235b/.test(x)) || ids[0];
+    if (!model) throw new Error("no model offered"); AI_PICKED.cerebras = model; }
+  return { data: await aiOpenAICompat("https://api.cerebras.ai/v1", key, model, prompt), model };
+}
+async function aiOpenRouter(c, prompt) {
+  const key = c.keys.openrouter; let model = c.models.openrouter || AI_PICKED.openrouter;
+  if (!model) { const j = await aiReq("https://openrouter.ai/api/v1/models", {}, null, 20000); const free = (j.data || []).map(m => m.id).filter(x => /:free$/.test(x));
+    model = ["deepseek", "llama-3.3-70b", "qwen3", "gpt-oss", "gemma"].map(p => free.find(x => x.includes(p))).find(Boolean) || free[0];
+    if (!model) throw new Error("no free model offered right now"); AI_PICKED.openrouter = model; }
+  return { data: await aiOpenAICompat("https://openrouter.ai/api/v1", key, model, prompt, { "x-title": "TRMWO Podcast Recorder" }), model };
+}
+async function aiOllama(c, prompt) {
+  const base = c.ollamaUrl.replace(/\/+$/, ""); let model = c.models.ollama;
+  if (!model) { let j; try { j = await aiReq(base + "/api/tags", {}, null, 5000); } catch (e) { throw new Error(e.message === "not running" ? "Ollama isn't running on this computer (install it from ollama.com and open it)" : e.message); }
+    const ids = (j.models || []).map(m => m.name); if (!ids.length) throw new Error("Ollama has no model yet: open a terminal and run  ollama pull qwen2.5:3b");
+    model = ["qwen3", "qwen2.5", "gemma3", "llama3.2", "llama3.1", "phi4", "mistral"].map(p => ids.find(x => x.startsWith(p))).find(Boolean) || ids[0]; }
+  const j = await aiReq(base + "/api/chat", {}, { model, stream: false, format: "json", options: { temperature: 0.4, num_ctx: 8192 }, messages: [{ role: "user", content: prompt }] }, 20 * 60000);
+  return { data: aiJSON(j.message && j.message.content), model };
+}
+async function aiPaid(c, prompt) {
+  const p = c.paid === "openai" ? "openai" : "claude", key = c.keys[p]; if (!key) throw new Error("no " + (p === "openai" ? "OpenAI" : "Claude") + " key saved");
+  if (p === "openai") { const model = c.models.openai || "gpt-4o-mini"; return { data: await aiOpenAICompat("https://api.openai.com/v1", key, model, prompt), model }; }
+  const model = c.models.claude || "claude-sonnet-5-5";
+  const j = await aiReq("https://api.anthropic.com/v1/messages", { headers: { "x-api-key": key, "anthropic-version": "2023-06-01" } }, { model, max_tokens: 4096, messages: [{ role: "user", content: prompt }] }, 150000);
+  return { data: aiJSON((j.content || []).map(x => x.text || "").join("")), model };
+}
+const AI_NAMES = { gemini: "Gemini", cerebras: "Cerebras", openrouter: "OpenRouter", ollama: "Ollama (this computer)", claude: "Claude", openai: "OpenAI" };
+async function aiJudge(c, items, learned) {
+  const chain = c.engine === "local" ? ["ollama"] : c.engine === "paid" ? [c.paid] : ["gemini", "cerebras", "openrouter"].filter(p => c.keys[p]);
+  if (!chain.length) throw new Error("no free AI key saved yet (Virality tab → Free AI → paste a Gemini or Cerebras key)");
+  const prompt = aiPrompt(c.engine === "local" ? items.slice(0, 6) : items, learned), tried = [];
+  for (const p of chain) {
+    try { const r = p === "gemini" ? await aiGemini(c, prompt) : p === "cerebras" ? await aiCerebras(c, prompt) : p === "openrouter" ? await aiOpenRouter(c, prompt) : p === "ollama" ? await aiOllama(c, prompt) : await aiPaid(c, prompt);
+      return { results: Array.isArray(r.data.results) ? r.data.results : [], engine: AI_NAMES[p] + " · " + r.model, tried }; }
+    catch (e) { log(`Virality AI: ${AI_NAMES[p]} failed (${e.message})`); tried.push(AI_NAMES[p] + ": " + e.message); if (e.status === 401 || e.status === 403) delete AI_PICKED[p]; }
+  }
+  throw new Error(tried.join("; "));
 }
 function aiRoute(p, req, res) {
   const o = req.headers.origin || "", okOrigin = !o || o === "null" || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(o);
@@ -957,19 +1028,26 @@ function aiRoute(p, req, res) {
   if (req.method === "OPTIONS") { res.writeHead(okOrigin ? 204 : 403, cors); return res.end(); }
   if (!okOrigin) return send(403, { error: "no" });
   const c = aiLoad();
-  if (p === "/ai/config" && req.method === "GET") return send(200, { provider: c.provider || "claude", model: c.model || "", hasKey: !!c.key, defaults: AI_DEFAULT });
+  if (p === "/ai/config" && req.method === "GET") return send(200, aiPublic(c));
   if (req.method !== "POST" || req.headers["x-trmwo"] !== "ai") return send(403, { error: "no" });
   let body = ""; req.on("data", d => { body += d; if (body.length > 2e6) req.destroy(); });
   req.on("end", async () => { let j = {}; try { j = JSON.parse(body || "{}"); } catch {}
-    if (p === "/ai/config") { const n = { provider: j.provider === "openai" ? "openai" : "claude", model: String(j.model || "").slice(0, 80), key: j.key ? String(j.key).trim().slice(0, 300) : c.key || "" };
-      if (n.provider !== (c.provider || "claude") && !j.key) n.key = "";   // a key belongs to one provider
-      try { aiSave(n); } catch (e) { return send(200, { error: e.message }); } log("Virality AI set to " + n.provider + (n.key ? " (key saved)" : " (no key)")); return send(200, { provider: n.provider, model: n.model, hasKey: !!n.key }); }
+    if (p === "/ai/config") {
+      if (["free", "local", "paid"].includes(j.engine)) c.engine = j.engine;
+      if (j.paid === "claude" || j.paid === "openai") c.paid = j.paid;
+      for (const k of AI_PROVIDERS) { if (j.keys && typeof j.keys[k] === "string") { const v = j.keys[k].trim().slice(0, 400); if (v === "-") delete c.keys[k]; else if (v) c.keys[k] = v; delete AI_PICKED[k]; }
+        if (j.models && typeof j.models[k] === "string") { const v = j.models[k].trim().slice(0, 100); if (v) c.models[k] = v; else delete c.models[k]; delete AI_PICKED[k]; } }
+      if (typeof j.ollamaUrl === "string" && /^https?:\/\/[\w.:-]+\/?$/.test(j.ollamaUrl.trim())) c.ollamaUrl = j.ollamaUrl.trim();
+      try { aiSave(c); } catch (e) { return send(200, { error: e.message }); }
+      log("Virality AI: engine " + c.engine + ", keys saved for " + (Object.keys(c.keys).join(", ") || "none")); return send(200, aiPublic(c)); }
+    if (p === "/ai/test") {
+      try { const r = await aiJudge({ ...c, engine: j.engine || c.engine }, [{ id: "t", start: 0, end: 30, transcript: "Faith is not a feeling, faith is a decision you make every morning.", offline: { score: 60 } }], ""); return send(200, { ok: true, engine: r.engine, tried: r.tried }); }
+      catch (e) { return send(200, { error: e.message }); } }
     if (p === "/ai/virality") {
       if (!ACTIVATED) return send(200, { error: "This computer isn't approved yet." });
-      if (!c.key) return send(200, { error: "no API key saved (Virality tab → AI → API key)" });
       const items = Array.isArray(j.items) ? j.items.slice(0, 12) : []; if (!items.length) return send(200, { error: "nothing to judge" });
-      try { const r = await aiCall(c, aiPrompt(items, String(j.learned || "").slice(0, 400))); return send(200, { results: Array.isArray(r.results) ? r.results : [] }); }
-      catch (e) { log("Virality AI failed: " + e.message); return send(200, { error: e.message }); }
+      try { return send(200, await aiJudge(c, items, String(j.learned || "").slice(0, 400))); }
+      catch (e) { return send(200, { error: e.message }); }
     }
     send(404, { error: "Not found" }); });
 }

@@ -15,7 +15,7 @@ on:
       version:
         description: "Version number, e.g. 1.0.0"
         required: true
-        default: "1.0.0"
+        default: "1.0.1"
 
 permissions:
   contents: read
@@ -32,7 +32,7 @@ jobs:
     timeout-minutes: 60
     name: podcast recorder (${{ matrix.name }})
     env:
-      VERSION: ${{ inputs.version || '1.0.0' }}
+      VERSION: ${{ inputs.version || '1.0.1' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -74,6 +74,13 @@ jobs:
           rm -rf electron/app && cp -R "build/app-x64" electron/app
           mkdir -p electron/build && cp mac/icon.icns electron/build/icon.icns
           cp "podcast/app/SETUP GUIDE.txt" "electron/app/SETUP GUIDE.txt"
+
+      - name: Leave out what the podcast recorder never uses (smaller download)
+        shell: bash
+        run: |
+          # the second ffmpeg is only for live streaming, and the start files are for the browser version
+          rm -rf electron/app/ffmpeg-lgpl electron/app/TRMWO.exe "electron/app/Start Podcast Recorder (Windows).bat" "electron/app/Start Podcast Recorder (Mac).command" electron/app/run-helper.bat
+          du -sh electron/app; du -sh electron/app/* | sort -h | tail -8
 
       - name: Seal the desktop program
         shell: bash

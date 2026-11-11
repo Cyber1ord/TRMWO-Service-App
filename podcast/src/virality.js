@@ -12,7 +12,7 @@
   const escH = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const PLATS = [["tiktok", "TikTok"], ["reels", "Reels"], ["shorts", "Shorts"], ["facebook", "Facebook"]];
-  const VR = { mode: store.get("vrMode", "offline"), learn: store.get("vrLearn", { results: [], w: null }), cands: [], busy: false, ai: { provider: "claude", model: "", hasKey: false } };
+  const VR = { mode: ({ ai: "free" })[store.get("vrMode", "free")] || store.get("vrMode", "free"), learn: store.get("vrLearn", { results: [], w: null }), cands: [], busy: false, ai: { provider: "claude", model: "", hasKey: false } };
 
   /* ---------- the signals ---------- */
   const RX = {
@@ -167,7 +167,7 @@
   }
 
   /* ---------- AI + offline ---------- */
-  async function aiCfgLoad() { try { const j = await (await fetch(helperHttp() + "/ai/config", { cache: "no-store" })).json(); VR.ai = { provider: j.provider || "claude", model: j.model || "", hasKey: !!j.hasKey }; } catch {} return VR.ai; }
+  async function aiCfgLoad() { try { VR.ai = await (await fetch(helperHttp() + "/ai/config", { cache: "no-store" })).json(); } catch { VR.ai = null; } return VR.ai; }
   async function analyseAI(cands) {
     const sents = sentences(), items = cands.slice(0, 10).map(c => ({ id: c.id, start: Math.round(c.s), end: Math.round(c.e),
       transcript: sents.filter(x => x.s >= c.s - .5 && x.s < c.e).map(x => x.x).join(" ").slice(0, 1800),
@@ -175,10 +175,11 @@
     if (!items.length) { toast("No transcript to send to the AI (start listening while recording). Offline scores are shown.", 6000); return cands; }
     const r = await fetch(helperHttp() + "/ai/virality", { method: "POST", headers: { "content-type": "application/json", "x-trmwo": "ai" }, body: JSON.stringify({ items, learned: learnSummary() }) });
     const j = await r.json(); if (j.error) throw new Error(j.error);
+    VR.engine = j.engine || "AI";
     const by = new Map((j.results || []).map(x => [String(x.id), x]));
     for (const c of cands) { const a = by.get(c.id); if (!a) continue;
       const ps = {}; for (const [p] of PLATS) { const av = +(a.scores && a.scores[p]); ps[p] = isFinite(av) ? clamp(Math.round(.6 * av + .4 * c.plat[p] + learnAdj(c.f) * .5), 5, 99) : c.plat[p]; }
-      c.plat = ps; c.score = overall(ps); c.src = "ai";
+      c.plat = ps; c.score = overall(ps); c.src = "ai"; c.engine = VR.engine;
       if (Array.isArray(a.reasons) && a.reasons.length) c.reasons = [...a.reasons.slice(0, 4).map(t => [/^[-−]/.test(t) ? "−" : "+", String(t).replace(/^[+\-−]\s*/, "")]), ...c.reasons.filter(x => x[0] === "−").slice(0, 1)];
       if (Array.isArray(a.tips) && a.tips.length) c.tips = a.tips.slice(0, 3).map(String);
       if (a.title) c.title = cut(a.title, 70); if (a.caption) c.caption = cut(a.caption, 220);
@@ -193,12 +194,12 @@
     try {
       learnFit();
       let c = analyseOffline();
-      if (VR.mode === "ai" && c.length) { status("Asking the AI to judge the best " + Math.min(10, c.length) + " moments…");
-        try { c = await analyseAI(c); } catch (e) { toast("AI check failed (" + e.message + "). Offline scores are shown.", 7000); } }
+      if (VR.mode !== "offline" && c.length) { status(VR.mode === "local" ? "The AI on this computer is judging the best moments… (this can take several minutes)" : "Asking the AI to judge the best " + Math.min(10, c.length) + " moments…");
+        try { c = await analyseAI(c); status("Judged by " + VR.engine + " + the offline engine."); } catch (e) { status(""); toast("AI check failed (" + e.message + "). Offline scores are shown.", 9000); } }
       const old = new Map(SM.cands.map(x => [x.id, x.sel]));
       c.forEach((x, i) => { x.sel = old.has(x.id) ? old.get(x.id) : i < 3 && x.score >= Math.min(SM.cfg.min, 60); });
       SM.cands = c.slice(0, Math.max(3, SM.cfg.n)); VR.cands = SM.cands;
-      status("");
+      if (VR.mode === "offline") status("");
       if (quiet && !rec.mr && SM.maxT >= 20) { try { window.TRMWO_STUDIO.pick("vir"); } catch {} }
       if (!quiet || SM.cands.length) toast(SM.cands.length ? `Virality check: ${SM.cands.length} moments scored (best ${SM.cands[0].score}).` : "Virality check: nothing long enough to score yet.", 4500);
     } finally { VR.busy = false; ui(); }
@@ -219,7 +220,7 @@
       const rs = c.reasons.map(([s, t]) => `<li class="${s === "+" ? "up" : "dn"}">${s === "+" ? "✓" : "✗"} ${escH(t)}</li>`).join("");
       const tips = c.tips.length ? `<div class="vrTips"><b>Tips</b>${c.tips.map(t => `<div>• ${escH(t)}</div>`).join("")}</div>` : "";
       card.innerHTML = `<div class="vrTop">${ring(c.score)}<div class="vrMain"><div class="vrQ">“${escH(c.text || c.title)}”</div>
-        <div class="vrT">${hms(c.s)} → ${hms(c.e)} · ${Math.round(c.e - c.s)} s${c.src === "ai" ? ' · <span class="vrAi">AI + offline</span>' : " · offline"}</div><div class="vrPls">${plat}</div></div>
+        <div class="vrT">${hms(c.s)} → ${hms(c.e)} · ${Math.round(c.e - c.s)} s${c.src === "ai" ? ' · <span class="vrAi">' + escH((c.engine || "AI").split(" · ")[0]) + ' + offline</span>' : " · offline"}</div><div class="vrPls">${plat}</div></div>
         <label class="vrSel"><input type="checkbox"${c.sel ? " checked" : ""}> Cut</label></div>
         <ul class="vrWhy">${rs}</ul>${tips}
         <details class="vrMeta"><summary>Title, caption and hashtags</summary>
@@ -255,20 +256,40 @@
   function settingsUi() {
     const list = q("#smList"); if (!list || q("#vrBox")) return;
     const b = el("div", "vrBox"); b.id = "vrBox";
-    b.innerHTML = `<div class="vrRow"><label>Engine</label><select class="inp" id="vrMode"><option value="ai">AI + offline (most accurate)</option><option value="offline">Offline only (free, no internet)</option></select><button class="btn primary" type="button" id="vrRun">Run the check</button></div>
-      <div class="vrAiSet" id="vrAiSet"><div class="vrRow"><label>AI</label><select class="inp" id="vrProv"><option value="claude">Claude (Anthropic)</option><option value="openai">OpenAI</option></select><input class="inp" id="vrModel" placeholder="Model (blank = default)"></div>
-        <div class="vrRow"><label>API key</label><input class="inp" id="vrKey" type="password" autocomplete="off" placeholder="Paste your API key once"><button class="btn" type="button" id="vrSave">Save</button></div>
-        <div class="hint" id="vrAiNote">The key stays on this computer (in the helper), never in the page. About 10 moments are sent per check: a few cents.</div></div>
+    const keyRow = (k, label, link, hint) => `<div class="vrRow"><label>${label}</label><input class="inp" data-key="${k}" type="password" autocomplete="off"><button class="btn sm" type="button" data-clear="${k}" title="Remove this key">✕</button></div><div class="hint vrKeyHint"><a href="${link}" target="_blank" rel="noopener">Get a free ${label} key</a> · ${hint}</div>`;
+    b.innerHTML = `<div class="vrRow"><label>Engine</label><select class="inp" id="vrMode">
+        <option value="free">Free AI</option><option value="local">Local AI</option>
+        <option value="paid">Paid AI</option><option value="offline">Offline only</option></select><button class="btn primary" type="button" id="vrRun">Run the check</button></div>
+      <details class="stMore vrCfg" id="vrCfg"><summary>Engine settings and keys</summary><div class="vrSet" data-for="free">${keyRow("gemini", "Gemini", "https://aistudio.google.com/apikey", "best free quality; Google may use free-tier prompts to improve its products")}
+        ${keyRow("cerebras", "Cerebras", "https://cloud.cerebras.ai", "used when Gemini's free quota for the day runs out")}
+        ${keyRow("openrouter", "OpenRouter", "https://openrouter.ai/keys", "optional third backup, 50 free checks a day")}</div>
+      <div class="vrSet" data-for="local"><div class="vrRow"><label>Model</label><input class="inp" data-model="ollama" placeholder="blank = the best one installed"></div>
+        <div class="hint vrKeyHint">Install <a href="https://ollama.com/download" target="_blank" rel="noopener">Ollama</a>, then in a terminal: <code>ollama pull qwen2.5:3b</code> (or a bigger model on a newer computer). Free, offline, nothing leaves this computer, but a check can take minutes.</div></div>
+      <div class="vrSet" data-for="paid"><div class="vrRow"><label>Service</label><select class="inp" id="vrPaid"><option value="claude">Claude (Anthropic)</option><option value="openai">OpenAI</option></select></div>
+        ${keyRow("claude", "Claude", "https://console.anthropic.com/settings/keys", "paid per use, a few cents per check")}${keyRow("openai", "OpenAI", "https://platform.openai.com/api-keys", "paid per use, a few cents per check")}</div>
+      <div class="vrRow vrSave"><span class="hint">Keys stay on this computer, in the helper, never in the page.</span><span class="spacer"></span><button class="btn sm" type="button" id="vrTest">Test</button><button class="btn sm primary" type="button" id="vrSave">Save</button></div></details>
       <div class="hint" id="vrStatus"></div><div class="hint vrLearnTxt" id="vrLearn"></div>`;
     list.before(b);
     const mode = q("#vrMode"); mode.value = VR.mode;
-    const sync = () => { q("#vrAiSet").hidden = mode.value !== "ai"; };
-    mode.onchange = () => { VR.mode = mode.value; store.set("vrMode", VR.mode); sync(); }; sync();
-    q("#vrRun").onclick = () => run(false);
-    aiCfgLoad().then(a => { q("#vrProv").value = a.provider; q("#vrModel").value = a.model; q("#vrKey").placeholder = a.hasKey ? "Key saved ✓ (paste a new one to change it)" : "Paste your API key once"; });
-    q("#vrSave").onclick = async () => { const body = { provider: q("#vrProv").value, model: q("#vrModel").value.trim(), key: q("#vrKey").value.trim() };
+    const sync = () => { b.querySelectorAll(".vrSet").forEach(x => x.hidden = x.dataset.for !== mode.value); q("#vrCfg").hidden = mode.value === "offline";
+      b.querySelectorAll('[data-key="claude"],[data-key="openai"]').forEach(x => { const r = x.closest(".vrRow"), h = r.nextElementSibling, on = x.dataset.key === q("#vrPaid").value; r.hidden = !on; h.hidden = !on; }); };
+    mode.onchange = () => { VR.mode = mode.value; store.set("vrMode", VR.mode); sync(); save(true).then(() => aiCfgLoad()).then(a => { if (a) fill(a); }); }; q("#vrPaid").onchange = sync;
+    const fill = a => { if (!a) { status("The helper isn't running, so AI engines can't be set up yet."); return; }
+      b.querySelectorAll("[data-key]").forEach(x => { x.value = ""; x.placeholder = a.has && a.has[x.dataset.key] ? "Key saved ✓ (paste a new one to change it)" : "Paste the key here"; });
+      const om = b.querySelector('[data-model="ollama"]'); om.value = (a.models && a.models.ollama) || ""; q("#vrPaid").value = a.paid || "claude"; sync();
+      const h = a.has || {}; q("#vrCfg").open = (VR.mode === "free" && !h.gemini && !h.cerebras && !h.openrouter) || (VR.mode === "paid" && !h[a.paid || "claude"]); };
+    async function save(quiet) {
+      const body = { engine: VR.mode === "offline" ? undefined : VR.mode, paid: q("#vrPaid").value, keys: {}, models: { ollama: b.querySelector('[data-model="ollama"]').value } };
+      b.querySelectorAll("[data-key]").forEach(x => { if (x.value.trim()) body.keys[x.dataset.key] = x.value.trim(); });
       try { const j = await (await fetch(helperHttp() + "/ai/config", { method: "POST", headers: { "content-type": "application/json", "x-trmwo": "ai" }, body: JSON.stringify(body) })).json();
-        if (j.error) throw new Error(j.error); q("#vrKey").value = ""; q("#vrKey").placeholder = j.hasKey ? "Key saved ✓ (paste a new one to change it)" : "Paste your API key once"; toast("AI settings saved.", 2000); } catch (e) { toast("Couldn't save: " + e.message, 5000); } };
+        if (j.error) throw new Error(j.error); fill(j); if (!quiet) toast("Saved.", 1500); return true; } catch (e) { if (!quiet) toast("Couldn't save: " + e.message, 5000); return false; } }
+    b.querySelectorAll("[data-clear]").forEach(x => x.onclick = async () => { await fetch(helperHttp() + "/ai/config", { method: "POST", headers: { "content-type": "application/json", "x-trmwo": "ai" }, body: JSON.stringify({ keys: { [x.dataset.clear]: "-" } }) }).catch(() => {}); fill(await aiCfgLoad()); });
+    q("#vrSave").onclick = () => save(false);
+    q("#vrTest").onclick = async () => { if (!await save(true)) return; status("Testing…");
+      try { const j = await (await fetch(helperHttp() + "/ai/test", { method: "POST", headers: { "content-type": "application/json", "x-trmwo": "ai" }, body: JSON.stringify({ engine: VR.mode }) })).json();
+        status(j.ok ? "✓ Working: " + j.engine + (j.tried && j.tried.length ? " (skipped: " + j.tried.join("; ") + ")" : "") : "✗ " + j.error); } catch (e) { status("✗ " + e.message); } };
+    q("#vrRun").onclick = () => run(false);
+    aiCfgLoad().then(fill);
     const oldBtn = q("#smAnalyse"); if (oldBtn) oldBtn.hidden = true;
     learnUi();
   }
