@@ -1355,6 +1355,29 @@ Finish what God started in you</textarea></div>
         <div class="line wrap" style="gap:8px"><label class="btn sm" style="cursor:pointer">Side picture…<input type="file" id="prImgSide" accept="image/*" hidden></label><button class="btn sm" id="prDelSide" type="button">Remove</button><span class="hint" id="prNmSide" style="margin:0"></span></div>
         <div class="line wrap" style="gap:8px"><label class="btn sm" style="cursor:pointer">Bank logo…<input type="file" id="prImgBank" accept="image/*" hidden></label><button class="btn sm" id="prDelBank" type="button">Remove</button><span class="hint" id="prNmBank" style="margin:0"></span></div>
         <div class="hint">Camera frame: the live picture shrinks into the window and the red panels animate in. Small heading = header text (when there is no header picture), Title = the big words, Second line = account name, Extra line = account number. Use a PNG with a transparent background for the pictures. Colours: choose Bright red or your own.</div>
+        <div class="hint"><b>Accounts</b>: the fields above are account 1. Add more here.</div>
+        <div class="line wrap" style="gap:8px"><label class="field" style="flex:1"><span>Accounts shown</span><select class="inp" id="prAcN"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label>
+          <label class="field" style="flex:1"><span>When more than one</span><select class="inp" id="prAcMode"><option value="rotate">Take turns</option><option value="side">Side by side</option></select></label>
+          <label class="field" style="width:90px"><span>Seconds each</span><input class="inp" id="prAcSec" type="number" min="3" max="60"></label></div>
+        <div id="prAc2" hidden><div class="line wrap" style="gap:8px"><label class="field" style="flex:1"><span>Account 2: bank</span><input class="inp" id="prBank2" maxlength="40"></label><label class="field" style="flex:1"><span>Account name</span><input class="inp" id="prName2" maxlength="60"></label><label class="field" style="flex:1"><span>Number</span><input class="inp" id="prNum2" maxlength="30"></label></div>
+          <div class="line wrap" style="gap:8px"><label class="btn sm" style="cursor:pointer">Bank 2 logo…<input type="file" id="prImgBank2" accept="image/*" hidden></label><button class="btn sm" id="prDelBank2" type="button">Remove</button><span class="hint" id="prNmBank2" style="margin:0"></span></div></div>
+        <div id="prAc3" hidden><div class="line wrap" style="gap:8px"><label class="field" style="flex:1"><span>Account 3: bank</span><input class="inp" id="prBank3" maxlength="40"></label><label class="field" style="flex:1"><span>Account name</span><input class="inp" id="prName3" maxlength="60"></label><label class="field" style="flex:1"><span>Number</span><input class="inp" id="prNum3" maxlength="30"></label></div>
+          <div class="line wrap" style="gap:8px"><label class="btn sm" style="cursor:pointer">Bank 3 logo…<input type="file" id="prImgBank3" accept="image/*" hidden></label><button class="btn sm" id="prDelBank3" type="button">Remove</button><span class="hint" id="prNmBank3" style="margin:0"></span></div></div>
+        <div class="hint"><b>Layout</b></div>
+        <div class="line wrap" style="gap:8px"><label class="field" style="flex:1"><span>Column on the</span><select class="inp" id="prFside"><option value="left">Left</option><option value="right">Right</option></select></label>
+          <label class="field" style="flex:1"><span>Bar at the</span><select class="inp" id="prFbar"><option value="bottom">Bottom</option><option value="top">Top</option></select></label></div>
+        <label class="field"><span>Column width</span><input type="range" id="prFw" min="18" max="38" step=".5"></label>
+        <label class="field"><span>Bar height</span><input type="range" id="prFh" min="18" max="36" step=".5"></label>
+        <label class="field"><span>Gap around the camera window</span><input type="range" id="prFgap" min="0" max="40" step="1"></label>
+        <label class="field"><span>Rounded corners</span><input type="range" id="prFrad" min="0" max="60" step="1"></label>
+        <div class="hint"><b>Style</b></div>
+        <div class="line wrap" style="gap:8px"><label class="field" style="flex:1"><span>Panel texture</span><select class="inp" id="prFpanel"><option value="silk">Silk (moving streaks)</option><option value="glass">Dark glass</option><option value="solid">Solid</option><option value="media">My picture or video</option></select></label></div>
+        <div class="line wrap" style="gap:14px"><label class="check"><input type="checkbox" id="prGlass"> Glass shine and depth</label><label class="check"><input type="checkbox" id="prPhone"> Phone mockup</label></div>
+        <div class="line wrap" style="gap:8px"><label class="field"><span>Title colour</span><input type="color" id="prCTitle"></label><label class="field"><span>Account name</span><input type="color" id="prCName"></label><label class="field"><span>Number</span><input type="color" id="prCNum"></label><button class="btn sm" id="prCAuto" type="button">Auto colours</button></div>
+        <label class="field"><span>Title size</span><input type="range" id="prSTitle" min="60" max="140" step="2"></label>
+        <label class="field"><span>Account text size</span><input type="range" id="prSNum" min="60" max="140" step="2"></label>
+        <div class="hint"><b>Saved looks</b> (wording, accounts, layout and style; pictures stay as they are)</div>
+        <div class="line wrap" style="gap:8px"><select class="inp" id="prLookSel" style="flex:1"></select><button class="btn sm" id="prLookApply" type="button">Use</button><button class="btn sm" id="prLookSave" type="button">Save current as…</button><button class="btn sm" id="prLookDel" type="button">Delete</button></div>
       </div>
       <div id="prRowCount" hidden>
         <div class="line"><label class="field" style="flex:1"><span>Countdown</span><select class="inp" id="prCount"><option value="min">Minutes from when I show it</option><option value="clock">Until a time of day</option></select></label>
@@ -7022,7 +7045,7 @@ const PR_DEF={
   birthday:prTh("sunrise",{eyebrow:"CELEBRATING YOU",title:"Happy Birthday",sub:"Names, one per line",bg:"bokeh",anim:"letters",tstyle:"gold",font:"script"}),
   break:prTh("graphite",{eyebrow:"PLEASE STAND BY",title:"We'll be right back",sub:"The service will continue shortly.",bg:"mesh",anim:"type",tstyle:"white",font:"modern"}),
   thanks:prTh("ocean",{eyebrow:"SEE YOU SOON",title:"Thanks for watching",sub:"Like · Share · Subscribe",extra:"@yourchurch",bg:"silk",anim:"shine",tstyle:"white",font:"modern"}),
-  frame:prTh("fire",{eyebrow:"THE REVIVALISTS MEDIA",title:"Offering and Tithe",sub:"Account Name Here",extra:"0123456789",bank:"BANK NAME",anim:"words",tstyle:"white",font:"bold",bg:"silk"}),
+  frame:prTh("fire",{eyebrow:"THE REVIVALISTS MEDIA",title:"Offering and Tithe",sub:"Account Name Here",extra:"0123456789",bank:"BANK NAME",anim:"words",tstyle:"white",font:"bold",bg:"silk",fside:"left",fbar:"bottom",fw:25.6,fh:26,fgap:10,frad:18,fpanel:"silk",glass:true,phone:true,sTitle:100,sNum:100,cTitle:"",cName:"",cNum:"",acN:1,acMode:"rotate",acSec:6,bank2:"BANK TWO",name2:"Second Account Name",num2:"0123456789",bank3:"BANK THREE",name3:"Third Account Name",num3:"0123456789"}),
   slides:prTh("amethyst",{eyebrow:"ANNOUNCEMENTS",title:"",sub:"Sunday 9 AM | Main service for the whole family\nWednesday 6 PM | Midweek Bible study\nFriday 7 PM | Youth night",slideSec:8,bg:"bokeh",anim:"words",tstyle:"white",font:"classic"})};
 const PRS={cur:store.get("prCur","start"),cfg:{},media:null};
 if(!PR_KINDS.some(x=>x[0]===PRS.cur))PRS.cur="welcome";
@@ -7107,58 +7130,117 @@ function prFill(ctx,P,y,size,col){
   else{g.addColorStop(0,"#ffffff");g.addColorStop(1,"#d8deec");}
   return g;}
 /* ---- Camera frame: an L-shaped animated frame with a window for the live camera ---- */
-let PR_CAM=null;const PRI={head:null,side:null,bank:null};
+let PR_CAM=null;const PRI={head:null,side:null,bank:null,bank2:null,bank3:null};
 const priMake=blob=>{const url=URL.createObjectURL(blob),im=new Image();im.src=url;return {el:im,url,name:blob.name||""};};
 async function priLoad(){for(const k in PRI){try{const r=await idb.get("file:pri_"+k);if(r&&r.blob){PRI[k]=priMake(r.blob);PRI[k].name=r.name||"";}}catch{}}try{prUi();}catch{}}
 function priFit(ctx,it,x,y,w,h){const im=it&&it.el;if(!im||!im.complete||!im.naturalWidth)return null;const sc=Math.min(w/im.naturalWidth,h/im.naturalHeight),dw=im.naturalWidth*sc,dh=im.naturalHeight*sc;ctx.drawImage(im,x+(w-dw)/2,y+(h-dh)/2,dw,dh);return [dw,dh];}
-function prPanel(ctx,P,x,y,w,h,e,seed){
-  ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
-  const g=ctx.createLinearGradient(x,y,x+w*.6,y+h);g.addColorStop(0,prShade(P.c3,.2));g.addColorStop(.55,P.c3);g.addColorStop(1,prShade(P.c3,-.5));ctx.fillStyle=g;ctx.fillRect(x,y,w,h);
-  for(let i=0;i<14;i++){const ph=((i/14)+e*.018+seed)%1,px=x+ph*(w+h*.4)-h*.2;ctx.fillStyle="rgba(255,255,255,"+(.04+.03*Math.sin(e*.8+i*1.7))+")";ctx.beginPath();ctx.moveTo(px,y);ctx.lineTo(px+w*.05,y);ctx.lineTo(px+w*.05-h*.4,y+h);ctx.lineTo(px-h*.4,y+h);ctx.fill();}
+function prPanel(ctx,P,x,y,w,h,e,seed,rad){
+  ctx.save();ctx.beginPath();if(rad)ctx.roundRect(x,y,w,h,rad);else ctx.rect(x,y,w,h);ctx.clip();
+  const pn=P.fpanel||"silk",M=PRS.media;
+  if(pn==="solid"){const g=ctx.createLinearGradient(x,y,x,y+h);g.addColorStop(0,prShade(P.c3,.08));g.addColorStop(1,prShade(P.c3,-.28));ctx.fillStyle=g;ctx.fillRect(x,y,w,h);}
+  else if(pn==="glass"){const g=ctx.createLinearGradient(x,y,x+w,y+h);g.addColorStop(0,prShade(P.c3,-.15));g.addColorStop(1,prShade(P.c3,-.62));ctx.fillStyle=g;ctx.fillRect(x,y,w,h);
+    for(let i=0;i<3;i++){const a=e*(.1+.04*i)+seed*6+i*2.1,cx=x+w*(.5+.4*Math.sin(a)),cy=y+h*(.5+.4*Math.cos(a*1.2)),r=Math.max(w,h)*.55,rg=ctx.createRadialGradient(cx,cy,0,cx,cy,r);rg.addColorStop(0,hexA(i===1?P.c1:P.c3,.3));rg.addColorStop(1,hexA(P.c3,0));ctx.fillStyle=rg;ctx.fillRect(x,y,w,h);}}
+  else if(pn==="media"&&M&&M.el&&((M.kind==="image"&&M.el.complete&&M.el.naturalWidth)||(M.kind==="video"&&M.el.readyState>1))){
+    try{if(M.kind==="video"&&M.el.paused)M.el.play().catch(()=>{});}catch{}
+    const iw=M.kind==="video"?M.el.videoWidth:M.el.naturalWidth,ih=M.kind==="video"?M.el.videoHeight:M.el.naturalHeight,sc=Math.max(w/iw,h/ih);ctx.drawImage(M.el,x+(w-iw*sc)/2,y+(h-ih*sc)/2,iw*sc,ih*sc);
+    ctx.fillStyle=hexA(P.c3,.28);ctx.fillRect(x,y,w,h);}
+  else{
+    const g=ctx.createLinearGradient(x,y,x+w*.6,y+h);g.addColorStop(0,prShade(P.c3,.2));g.addColorStop(.55,P.c3);g.addColorStop(1,prShade(P.c3,-.5));ctx.fillStyle=g;ctx.fillRect(x,y,w,h);
+    for(let i=0;i<14;i++){const ph=((i/14)+e*.018+seed)%1,px=x+ph*(w+h*.4)-h*.2;ctx.fillStyle="rgba(255,255,255,"+(.04+.03*Math.sin(e*.8+i*1.7))+")";ctx.beginPath();ctx.moveTo(px,y);ctx.lineTo(px+w*.05,y);ctx.lineTo(px+w*.05-h*.4,y+h);ctx.lineTo(px-h*.4,y+h);ctx.fill();}}
   const v=ctx.createRadialGradient(x+w/2,y+h/2,Math.min(w,h)*.2,x+w/2,y+h/2,Math.max(w,h)*.75);v.addColorStop(0,"rgba(0,0,0,0)");v.addColorStop(1,"rgba(0,0,0,.4)");ctx.fillStyle=v;ctx.fillRect(x,y,w,h);
+  if(P.glass!==false){ // glass: light from above, soft inner edge
+    const hl=ctx.createLinearGradient(x,y,x,y+h*.45);hl.addColorStop(0,"rgba(255,255,255,.16)");hl.addColorStop(1,"rgba(255,255,255,0)");ctx.fillStyle=hl;ctx.fillRect(x,y,w,h*.45);
+    const sw=((e*.16+seed)%1.6)-.3,sg=ctx.createLinearGradient(x+w*(sw-.12),y,x+w*(sw+.12),y+h);sg.addColorStop(0,"rgba(255,255,255,0)");sg.addColorStop(.5,"rgba(255,255,255,.07)");sg.addColorStop(1,"rgba(255,255,255,0)");ctx.fillStyle=sg;ctx.fillRect(x,y,w,h);
+    ctx.lineWidth=Math.max(2,Math.min(w,h)*.02);ctx.strokeStyle="rgba(0,0,0,.35)";ctx.strokeRect(x,y,w,h);ctx.lineWidth=1;ctx.strokeStyle="rgba(255,255,255,.22)";ctx.strokeRect(x+.5,y+.5,w-1,h-1);}
+  if(P.fx!==false){ // slow floating sparkles
+    for(let i=0;i<16;i++){const u=(i*.6180339+seed)%1,sp=.025+.02*((i*7)%5)/5,py=y+h-(((e*sp)+u*3.7)%1)*h,px=x+((u*9.3+Math.sin(e*.4+i)*.03)%1)*w,a=.55*Math.sin(Math.PI*clamp01((y+h-py)/h))*(.5+.5*Math.sin(e*1.6+i*2)),r=Math.max(1.2,Math.min(w,h)*.006)*(1+(i%3)*.5);ctx.fillStyle="rgba(255,236,190,"+Math.max(0,a*.7).toFixed(3)+")";ctx.beginPath();ctx.arc(px,py,r,0,7);ctx.fill();}}
+  ctx.restore();}
+/* one account: bank mark, account name, number in a card. d = seconds since it started appearing */
+function prAcct(ctx,P,a,x,y,w,h,d,e,al,k){
+  if(al<=0||w<20)return;const fH=prFam(P,"h"),fB=prFam(P,"b"),hw=(PR_FONTS[P.font]||PR_FONTS.bold).hw,sN=(+P.sNum||100)/100;
+  const name=String(a.name||"").split("\n")[0].toUpperCase(),num=String(a.num||""),it=a.logo,hasImg=it&&it.el&&it.el.complete&&it.el.naturalWidth,bank=String(a.bank||"");
+  let nS=Math.round(h*.4*sN),aS=Math.round(h*.14*sN),lg=Math.round(h*.56);
+  const measure=()=>{prSet(ctx,hw,nS,fH,.06*nS);const wn=ctx.measureText(num).width;prSet(ctx,700,aS,fB,.04*aS);const wa=ctx.measureText(name).width;return Math.max(wn+nS*.6,wa);};
+  let tw=measure(),bw=0;
+  if(hasImg)bw=lg*Math.min(1.6,it.el.naturalWidth/it.el.naturalHeight);else if(bank){prSet(ctx,700,Math.round(h*.12),fB,.04*h*.12);bw=Math.max(lg,ctx.measureText(bank).width+h*.2);}
+  const gap=Math.round(h*.14);let tot=(bw?bw+gap:0)+tw;
+  if(tot>w*.94){const f=w*.94/tot;nS=Math.round(nS*f);aS=Math.round(aS*f);lg=Math.round(lg*f);bw*=f;tot=w*.94;tw=measure();}
+  let x0=x+(w-((bw?bw+gap:0)+tw))/2;const cy=y+h/2;
+  ctx.save();ctx.globalAlpha*=al;
+  if(bw){const p=prBack(clamp01((d-1.0)/.6));ctx.save();ctx.globalAlpha*=clamp01((d-1.0)/.3);ctx.translate(x0+bw/2,cy);ctx.scale(p,p);
+    if(P.glass!==false){ctx.shadowColor="rgba(0,0,0,.45)";ctx.shadowBlur=14*k;ctx.shadowOffsetY=4*k;}
+    if(hasImg)priFit(ctx,it,-bw/2,-lg/2,bw,lg);
+    else{ctx.fillStyle="#ffffff";ctx.beginPath();ctx.roundRect(-bw/2,-lg/2,bw,lg,lg*.16);ctx.fill();ctx.shadowColor="transparent";ctx.fillStyle="#a01018";prSet(ctx,700,Math.round(h*.12),fB,.04*h*.12);ctx.textAlign="left";ctx.textBaseline="middle";ctx.fillText(bank,-bw/2+h*.1,0);}
+    ctx.restore();x0+=bw+gap;}
+  ctx.textBaseline="middle";ctx.textAlign="left";
+  const pn=eo((d-1.2)/.6),nameY=cy-nS*.72,numY=cy+nS*.2;
+  ctx.save();ctx.globalAlpha*=pn;prSet(ctx,700,aS,fB,.04*aS);ctx.fillStyle=P.cName||"#ffffff";ctx.shadowColor="rgba(0,0,0,.45)";ctx.shadowBlur=8*k;ctx.fillText(name,x0+nS*.3-(1-pn)*h*.4,nameY);ctx.restore();
+  // number card
+  const cp=eo((d-1.25)/.6),cx0=x0,cw=tw,ch=nS*1.18,cyy=numY-ch*.5;
+  ctx.save();ctx.globalAlpha*=cp;ctx.beginPath();ctx.roundRect(cx0,cyy,cw,ch,ch*.2);
+  const cg=ctx.createLinearGradient(0,cyy,0,cyy+ch);cg.addColorStop(0,"rgba(255,255,255,.16)");cg.addColorStop(1,"rgba(0,0,0,.28)");ctx.fillStyle=cg;ctx.fill();ctx.lineWidth=Math.max(1,1.6*k);ctx.strokeStyle=hexA(P.c1,.55);ctx.stroke();ctx.restore();
+  const ul=eo((d-1.9)/.7);if(ul>0){ctx.save();ctx.shadowColor=P.c1;ctx.shadowBlur=12*k;ctx.fillStyle=P.c1;const uw=cw*.84*ul;ctx.fillRect(cx0+(cw-uw)/2,cyy+ch-Math.max(2,3*k),uw,Math.max(2,3*k));ctx.restore();}
+  prSet(ctx,hw,nS,fH,.06*nS);let xx=cx0+nS*.3;const fillN=P.cNum||"#ffffff";
+  for(let i=0;i<num.length;i++){const ch2=num[i],cw2=ctx.measureText(ch2).width,p2=eo((d-1.4-i*.06)/.5);if(p2>0){ctx.save();ctx.globalAlpha*=p2;ctx.fillStyle=fillN;ctx.shadowColor="rgba(0,0,0,.5)";ctx.shadowBlur=10*k;ctx.fillText(ch2,xx,numY+(1-p2)*nS*.5);ctx.restore();}xx+=cw2;}
+  if(d>2.6&&P.fx!==false){const wN=xx-(cx0+nS*.3),pos=((e*.5)%3)-.7,sg=ctx.createLinearGradient(cx0,0,cx0+cw,0),a1=clamp01(pos-.15),b1=clamp01(pos),c1=clamp01(pos+.15);sg.addColorStop(0,"rgba(255,255,255,0)");sg.addColorStop(a1,"rgba(255,255,255,0)");sg.addColorStop(b1,hexA(P.c1,.95));sg.addColorStop(c1,"rgba(255,255,255,0)");sg.addColorStop(1,"rgba(255,255,255,0)");
+    ctx.save();ctx.fillStyle=sg;ctx.fillText(num,cx0+nS*.3,numY);ctx.restore();void wN;}
+  ctx.restore();}
+function prAccts(P){const n=Math.max(1,Math.min(3,+P.acN||1)),out=[{bank:P.bank,name:P.sub,num:P.extra,logo:PRI.bank}];if(n>1)out.push({bank:P.bank2,name:P.name2,num:P.num2,logo:PRI.bank2});if(n>2)out.push({bank:P.bank3,name:P.name3,num:P.num3,logo:PRI.bank3});return out;}
+function prPhone(ctx,P,x,y,w,h,e,k,p){
+  const r=w*.16,bz=w*.045;ctx.save();ctx.translate(x+w/2,y+h/2);ctx.scale(p,p);ctx.translate(-w/2,-h/2);
+  ctx.shadowColor=hexA(P.c1,.55);ctx.shadowBlur=26*k;ctx.fillStyle="#0c0d12";ctx.beginPath();ctx.roundRect(0,0,w,h,r);ctx.fill();ctx.shadowColor="transparent";
+  const bg=ctx.createLinearGradient(0,0,w,h);bg.addColorStop(0,"#3a3d4a");bg.addColorStop(.5,"#14151b");bg.addColorStop(1,"#2c2f3a");ctx.lineWidth=Math.max(1.5,w*.014);ctx.strokeStyle=bg;ctx.stroke();
+  const sx=bz,sy=bz,sw=w-bz*2,sh=h-bz*2,sr=r-bz*.6;ctx.save();ctx.beginPath();ctx.roundRect(sx,sy,sw,sh,sr);ctx.clip();
+  const it=PRI.side,im=it&&it.el;
+  if(im&&im.complete&&im.naturalWidth){const sc=Math.max(sw/im.naturalWidth,sh/im.naturalHeight);ctx.drawImage(im,sx+(sw-im.naturalWidth*sc)/2,sy+(sh-im.naturalHeight*sc)/2,im.naturalWidth*sc,im.naturalHeight*sc);}
+  else{const g=ctx.createLinearGradient(sx,sy,sx+sw,sy+sh);g.addColorStop(0,prShade(P.c3,.1));g.addColorStop(1,prShade(P.c2,-.2));ctx.fillStyle=g;ctx.fillRect(sx,sy,sw,sh);ctx.fillStyle="rgba(255,255,255,.85)";ctx.font="700 "+Math.round(sw*.13)+"px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("YOUR",sx+sw/2,sy+sh*.45);ctx.fillText("PICTURE",sx+sw/2,sy+sh*.45+sw*.17);}
+  const gl=ctx.createLinearGradient(sx,sy,sx+sw*.9,sy+sh*.6);gl.addColorStop(0,"rgba(255,255,255,.16)");gl.addColorStop(.35,"rgba(255,255,255,0)");ctx.fillStyle=gl;ctx.fillRect(sx,sy,sw,sh);
+  ctx.restore();ctx.fillStyle="#000";ctx.beginPath();ctx.roundRect(w*.5-w*.17,bz*1.35,w*.34,bz*1.05,bz*.55);ctx.fill();
   ctx.restore();}
 function prRenderL(ctx,W,H,P,e,ex,cam){
-  const k=W/1920,fH=prFam(P,"h"),fB=prFam(P,"b"),hw=(PR_FONTS[P.font]||PR_FONTS.bold).hw;
-  const lw=Math.round(W*.256),bh=Math.round(H*.26),holeW=W-lw,holeH=H-bh;
+  const k=W/1920,fH=prFam(P,"h"),fB=prFam(P,"b"),hw=(PR_FONTS[P.font]||PR_FONTS.bold).hw,left=P.fside!=="right",bot=P.fbar!=="top";
+  const lw=Math.round(W*(+P.fw||25.6)/100),bh=Math.round(H*(+P.fh||26)/100),gap=Math.round(Math.max(0,+P.fgap||0)*k),rad=Math.round(Math.max(0,+P.frad||0)*k);
+  const hx=left?lw:0,hy=bot?0:bh,hW=W-lw,hH=H-bh,al=Math.min(1,ex*1.6);
   const q=Math.min(eo(e/1.1),ex),pb=Math.min(eo((e-.1)/.8),ex),pc=Math.min(eo((e-.35)/.9),ex);
   ctx.save();ctx.fillStyle=P.c2;ctx.fillRect(0,0,W,H);
-  const rx=lw*q,rw=W-(W-holeW)*q,rh=H-(H-holeH)*q;
-  if(cam)ctx.drawImage(cam,0,0,cam.width,cam.height,rx,0,rw,rh);
-  else{const g=ctx.createLinearGradient(rx,0,rx+rw,rh);g.addColorStop(0,"#3b4660");g.addColorStop(1,"#1a2130");ctx.fillStyle=g;ctx.fillRect(rx,0,rw,rh);ctx.fillStyle="rgba(255,255,255,.35)";ctx.font="600 "+(40*k|0)+"px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("CAMERA",rx+rw/2,rh/2);}
-  const barW=W-lw,bx=lw-(1-pb)*barW,by=H-bh,cy0=-(1-pc)*H;
-  prPanel(ctx,P,bx,by,barW,bh,e,.3);
-  prPanel(ctx,P,0,cy0,lw,H,e,.7);
-  ctx.save();ctx.shadowColor=P.c1;ctx.shadowBlur=14*k;ctx.fillStyle=hexA(P.c1,.9*Math.min(1,ex));
-  ctx.fillRect(lw-2*k,Math.max(0,cy0),4*k,Math.max(0,cy0+H-bh-Math.max(0,cy0)));ctx.fillRect(Math.max(lw,bx),by-2*k,W-Math.max(lw,bx),4*k);ctx.restore();
-  // left column
-  ctx.save();ctx.translate(0,cy0);ctx.globalAlpha=ex;
-  const hd=eo((e-.8)/.6);
-  if(PRI.head&&PRI.head.el.complete&&PRI.head.el.naturalWidth){ctx.save();ctx.globalAlpha=ex*hd;priFit(ctx,PRI.head,lw*.04,H*.012,lw*.92,H*.2);ctx.restore();}
-  else if(P.eyebrow)prSmall(ctx,P,String(P.eyebrow).toUpperCase(),lw/2,H*.06,Math.round(22*k),700,fB,.12,"#ffffff",e-.8,k,"track");
-  const L=prFit(ctx,String(P.title||"").toUpperCase(),hw,Math.round(86*k),fH,.02,lw*.9,3);
-  prTitle(ctx,P,L,lw/2,H*.31,k,e-1.0,e,W);
-  const sp=prBack(clamp01((e-1.3)/.9));
-  if(PRI.side&&PRI.side.el.complete&&PRI.side.el.naturalWidth){ctx.save();ctx.globalAlpha=ex*clamp01((e-1.3)/.5);priFit(ctx,PRI.side,lw*.06,H*.44+(1-sp)*H*.25,lw*.88,H*.53);ctx.restore();}
+  // panel texture behind everything, so rounded corners and gaps look finished
+  prPanel(ctx,P,0,0,W,H,e,.15,0);
+  // camera window: grows from full screen into its place
+  const tx=hx+gap,ty=hy+gap,tw=hW-gap*2,th=hH-gap*2,rx=0+(tx-0)*q,ry=0+(ty-0)*q,rw=W+(tw-W)*q,rh=H+(th-H)*q,rr=rad*q;
+  if(P.glass!==false&&q>.02){ctx.save();ctx.shadowColor="rgba(0,0,0,.6)";ctx.shadowBlur=36*k;ctx.shadowOffsetY=8*k;ctx.fillStyle="#000";ctx.beginPath();ctx.roundRect(rx,ry,rw,rh,rr);ctx.fill();ctx.restore();}
+  ctx.save();ctx.beginPath();ctx.roundRect(rx,ry,rw,rh,rr);ctx.clip();
+  if(cam)ctx.drawImage(cam,0,0,cam.width,cam.height,rx,ry,rw,rh);
+  else{const g=ctx.createLinearGradient(rx,ry,rx+rw,ry+rh);g.addColorStop(0,"#3b4660");g.addColorStop(1,"#1a2130");ctx.fillStyle=g;ctx.fillRect(rx,ry,rw,rh);ctx.fillStyle="rgba(255,255,255,.35)";ctx.font="600 "+(40*k|0)+"px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("CAMERA",rx+rw/2,ry+rh/2);}
   ctx.restore();
-  // bottom bar: bank mark, account name, big account number
-  ctx.save();ctx.globalAlpha=ex;
-  const name=String(P.sub||"").split("\n")[0].toUpperCase(),num=String(P.extra||""),nS=Math.round(bh*.46),aS=Math.round(bh*.15),lg=Math.round(bh*.58),gap=Math.round(bh*.14);
-  prSet(ctx,hw,nS,fH,.01*nS);const wNum=ctx.measureText(num).width;prSet(ctx,700,aS,fB,.04*aS);const wName=ctx.measureText(name).width;
-  let bankTxtW=0;if(!(PRI.bank&&PRI.bank.el.complete&&PRI.bank.el.naturalWidth)&&P.bank){prSet(ctx,700,Math.round(bh*.13),fB,.04*bh*.13);bankTxtW=ctx.measureText(String(P.bank)).width+bh*.2;}
-  const hasBank=(PRI.bank&&PRI.bank.el.naturalWidth)||bankTxtW,logoW=PRI.bank&&PRI.bank.el.naturalWidth?lg*Math.min(1.6,PRI.bank.el.naturalWidth/PRI.bank.el.naturalHeight):Math.max(lg,bankTxtW);
-  const textW=Math.max(wNum,wName),total=(hasBank?logoW+gap:0)+textW;let x0=bx+(barW-total)/2;const cyb=by+bh/2;
-  if(hasBank){const p=prBack(clamp01((e-1.0)/.6));ctx.save();ctx.globalAlpha=ex*clamp01((e-1.0)/.3);ctx.translate(x0+logoW/2,cyb);ctx.scale(p,p);
-    if(PRI.bank&&PRI.bank.el.naturalWidth){priFit(ctx,PRI.bank,-logoW/2,-lg/2,logoW,lg);}
-    else{ctx.fillStyle="#ffffff";ctx.beginPath();ctx.roundRect(-logoW/2,-lg/2,logoW,lg,lg*.14);ctx.fill();ctx.fillStyle="#a01018";prSet(ctx,700,Math.round(bh*.13),fB,.04*bh*.13);ctx.textAlign="left";ctx.textBaseline="middle";ctx.fillText(String(P.bank),-logoW/2+bh*.1,0);}
-    ctx.restore();x0+=logoW+gap;}
-  ctx.textBaseline="middle";ctx.textAlign="left";
-  const pn=eo((e-1.2)/.6);ctx.save();ctx.globalAlpha=ex*pn;prSet(ctx,700,aS,fB,.04*aS);ctx.fillStyle="#ffffff";ctx.shadowColor="rgba(0,0,0,.45)";ctx.shadowBlur=8*k;ctx.fillText(name,x0-(1-pn)*bh*.4,cyb-nS*.62);ctx.restore();
-  prSet(ctx,hw,nS,fH,.01*nS);let xx=x0;
-  for(let i=0;i<num.length;i++){const ch=num[i],cw=ctx.measureText(ch).width,pc2=eo((e-1.4-i*.06)/.5);if(pc2>0){ctx.save();ctx.globalAlpha=ex*pc2;ctx.fillStyle="#ffffff";ctx.shadowColor="rgba(0,0,0,.5)";ctx.shadowBlur=10*k;ctx.fillText(ch,xx,cyb+nS*.22+(1-pc2)*nS*.5);ctx.restore();}xx+=cw;}
-  const pos=((e*.5)%3)-.7;if(e>2.6){
-    const sg=ctx.createLinearGradient(x0,0,x0+wNum,0),a=clamp01(pos-.15),b=clamp01(pos),c=clamp01(pos+.15);sg.addColorStop(0,"rgba(255,255,255,0)");sg.addColorStop(a,"rgba(255,255,255,0)");sg.addColorStop(b,hexA(P.c1,.95));sg.addColorStop(c,"rgba(255,255,255,0)");sg.addColorStop(1,"rgba(255,255,255,0)");
-    ctx.save();ctx.globalAlpha=ex;ctx.fillStyle=sg;ctx.fillText(num,x0,cyb+nS*.22);ctx.restore();}
-  ctx.restore();ctx.restore();
+  // bevel around the camera window
+  if(q>.5){ctx.save();ctx.globalAlpha=al*clamp01((q-.5)*2);ctx.shadowColor=P.c1;ctx.shadowBlur=16*k;ctx.lineWidth=Math.max(2,3.2*k);ctx.strokeStyle=P.c1;ctx.beginPath();ctx.roundRect(rx,ry,rw,rh,rr);ctx.stroke();ctx.shadowBlur=0;ctx.lineWidth=Math.max(1,1.2*k);ctx.strokeStyle="rgba(255,255,255,.55)";ctx.beginPath();ctx.roundRect(rx+3*k,ry+3*k,rw-6*k,rh-6*k,Math.max(0,rr-3*k));ctx.stroke();ctx.restore();}
+  // bar and column
+  const barW=hW,dir=left?-1:1,bx=hx+dir*(1-pb)*barW,by=bot?H-bh:0,cx0=left?0:W-lw,cy0=-(1-pc)*H;
+  ctx.save();ctx.globalAlpha=al;
+  ctx.save();ctx.beginPath();ctx.rect(hx,by,barW,bh);ctx.clip();prPanel(ctx,P,bx,by,barW,bh,e,.3,0);ctx.restore();
+  prPanel(ctx,P,cx0,cy0,lw,H,e,.7,0);
+  ctx.save();ctx.shadowColor=P.c1;ctx.shadowBlur=14*k;ctx.fillStyle=hexA(P.c1,.9);
+  const ex0=left?lw-2*k:cx0-2*k;ctx.fillRect(ex0,Math.max(0,cy0),4*k,Math.max(0,H+Math.min(0,cy0)));
+  const lnA=Math.max(hx,bx),lnB=Math.min(hx+barW,bx+barW);ctx.fillRect(lnA,(bot?by:by+bh)-2*k,Math.max(0,lnB-lnA),4*k);ctx.restore();
+  // column
+  ctx.save();ctx.translate(cx0,cy0);
+  const hd=eo((e-.8)/.6),sT=(+P.sTitle||100)/100;
+  if(PRI.head&&PRI.head.el.complete&&PRI.head.el.naturalWidth){ctx.save();ctx.globalAlpha*=hd;priFit(ctx,PRI.head,lw*.04,H*.012,lw*.92,H*.2);ctx.restore();}
+  else if(P.eyebrow)prSmall(ctx,P,String(P.eyebrow).toUpperCase(),lw/2,H*.06,Math.round(22*k),700,fB,.12,"#ffffff",e-.8,k,"track");
+  const L=prFit(ctx,String(P.title||"").toUpperCase(),hw,Math.round(86*k*sT),fH,.02,lw*.9,3);
+  prTitle(ctx,P,L,lw/2,H*.31,k,e-1.0,e,W);
+  const sp=prBack(clamp01((e-1.3)/.9)),ph=H*.53,pw=Math.min(lw*.62,ph*.49);
+  if(P.phone!==false){const py=H*.44+(1-sp)*H*.25;ctx.save();ctx.globalAlpha*=clamp01((e-1.3)/.5);prPhone(ctx,P,(lw-pw)/2,py,pw,Math.min(ph,pw/.49),e,k,.92+.08*sp);ctx.restore();}
+  else if(PRI.side&&PRI.side.el.complete&&PRI.side.el.naturalWidth){ctx.save();ctx.globalAlpha*=clamp01((e-1.3)/.5);priFit(ctx,PRI.side,lw*.06,H*.44+(1-sp)*H*.25,lw*.88,H*.53);ctx.restore();}
+  ctx.restore();
+  // accounts in the bar
+  const A=prAccts(P),n=A.length,sec=Math.max(3,+P.acSec||6);
+  ctx.save();ctx.beginPath();ctx.rect(hx,by,barW,bh);ctx.clip();ctx.translate(bx-hx,0);
+  if(n>1&&P.acMode==="side"){const cw=barW/n;for(let i=0;i<n;i++){prAcct(ctx,P,A[i],hx+i*cw,by,cw,bh,e+i*.15,e,1,k);if(i){ctx.fillStyle=hexA(P.c1,.5);ctx.fillRect(hx+i*cw-1*k,by+bh*.2,2*k,bh*.6);}}}
+  else if(n>1){const idx=Math.floor(e/sec)%n,le=e%sec,d=e<sec?e:le+1.0,a2=le>sec-.45?clamp01((sec-le)/.45):1;prAcct(ctx,P,A[idx],hx,by,barW,bh,d,e,a2,k);
+    const dw=10*k,gp=12*k,tw2=n*dw+(n-1)*gp;for(let i=0;i<n;i++){ctx.fillStyle=hexA(P.c1,i===idx?1:.3);ctx.beginPath();ctx.arc(hx+barW-tw2-24*k+i*(dw+gp)+dw/2,by+bh-18*k,dw/2,0,7);ctx.fill();}}
+  else prAcct(ctx,P,A[0],hx,by,barW,bh,e,e,1,k);
+  ctx.restore();ctx.restore();ctx.restore();
 }
 /* draws the title block with the chosen effect; d = seconds since it started to appear, e = seconds since the preset started */
 function prTitle(ctx,P,L,cx,cy,k,d,e,W){
@@ -7167,7 +7249,7 @@ function prTitle(ctx,P,L,cx,cy,k,d,e,W){
   lines.forEach((ln,li)=>{
     const y=cy+(li-(n-1)/2)*lh+fl;ctx.save();ctx.textBaseline="middle";ctx.textAlign="left";
     ctx.shadowColor=P.tstyle==="gold"?hexA(P.c1,.35):"rgba(0,0,0,.55)";ctx.shadowBlur=(P.tstyle==="gold"?26:18)*k;ctx.shadowOffsetY=P.tstyle==="gold"?0:4*k;
-    const fill=prFill(ctx,P,y,sz);ctx.fillStyle=fill;
+    const fill=prFill(ctx,P,y,sz,P.cTitle||null);ctx.fillStyle=fill;
     prSet(ctx,w,sz,fam,ls0);const wl=ctx.measureText(ln).width-ls0,left=cx-wl/2,dl=d-li*.18;
     const glyphs=()=>{const xs=[];for(let i=0;i<ln.length;i++)xs.push(left+ctx.measureText(ln.slice(0,i)).width);return xs;};
     if(anim==="focus"){const p=eo(dl/1.9);ctx.globalAlpha*=clamp01(dl/.8);const ls=(lsEm+(1-p)*.26)*sz;prSet(ctx,w,sz,fam,ls);const ww=ctx.measureText(ln).width-ls;
@@ -7296,7 +7378,12 @@ function prUi(){
   set("#prEyebrow",P.eyebrow);set("#prTitle",P.title);set("#prSub",P.sub);set("#prExtra",P.extra||"");set("#prTheme",P.theme||"custom");set("#prFont",P.font);set("#prTstyle",P.tstyle);set("#prBg",P.bg);set("#prC1",P.c1);set("#prC2",P.c2);set("#prC3",P.c3);set("#prAnim",P.anim);set("#prMode",P.mode);set("#prDur",P.dur);set("#prLogo",P.logo);
   set("#prCount",P.count||"min");set("#prMins",P.mins);set("#prClock",P.clock);set("#prSlideSec",P.slideSec||8);set("#prFx",P.fx!==false);set("#prFrame",P.frame!==false);
   $("#prRowMedia").hidden=P.bg!=="media";$("#prMediaName").textContent=PRS.media?(PRS.media.name||(PRS.media.kind==="video"?"video":"picture"))+" ("+PRS.media.kind+")":"No file chosen yet";
-  $("#prRowCount").hidden=PRS.cur!=="start";$("#prRowFrame").hidden=PRS.cur!=="frame";set("#prBank",P.bank);for(const [k,id] of [["head","Head"],["side","Side"],["bank","Bank"]])$("#prNm"+id).textContent=PRI[k]?PRI[k].name||"picture ready":"No picture yet";$("#prRowSlides").hidden=PRS.cur!=="slides";
+  $("#prRowCount").hidden=PRS.cur!=="start";$("#prRowFrame").hidden=PRS.cur!=="frame";set("#prBank",P.bank);
+  if(PRS.cur==="frame"){for(const [id,key,d] of [["#prFside","fside","left"],["#prFbar","fbar","bottom"],["#prFw","fw",25.6],["#prFh","fh",26],["#prFgap","fgap",10],["#prFrad","frad",18],["#prFpanel","fpanel","silk"],["#prSTitle","sTitle",100],["#prSNum","sNum",100],["#prAcN","acN",1],["#prAcMode","acMode","rotate"],["#prAcSec","acSec",6],["#prBank2","bank2",""],["#prName2","name2",""],["#prNum2","num2",""],["#prBank3","bank3",""],["#prName3","name3",""],["#prNum3","num3",""]])set(id,P[key]==null?d:P[key]);
+    set("#prGlass",P.glass!==false);set("#prPhone",P.phone!==false);set("#prCTitle",P.cTitle||"#ffffff");set("#prCName",P.cName||"#ffffff");set("#prCNum",P.cNum||"#ffffff");
+    const an=+P.acN||1;$("#prAc2").hidden=an<2;$("#prAc3").hidden=an<3;$("#prAcMode").disabled=an<2;$("#prAcSec").disabled=an<2||P.acMode==="side";prLookList();}
+  $("#prRowMedia").hidden=!(P.bg==="media"||(PRS.cur==="frame"&&P.fpanel==="media"));
+  for(const [k,id] of [["head","Head"],["side","Side"],["bank","Bank"],["bank2","Bank2"],["bank3","Bank3"]])$("#prNm"+id).textContent=PRI[k]?PRI[k].name||"picture ready":"No picture yet";$("#prRowSlides").hidden=PRS.cur!=="slides";
   const S=PRS.cur==="slides";$("#prSubLbl").textContent=S?"Slides, one per line: Headline | text":"Second line (shown under the title)";$("#prSub").rows=S?5:2;$("#prRowTitle").hidden=S;
   $("#prShow").hidden=PSHOW.on&&PSHOW.kind===PRS.cur;$("#prHide").hidden=!(PSHOW.on&&PSHOW.kind===PRS.cur);
 }
@@ -7310,6 +7397,17 @@ function prInit(){
   const bind=(id,key,conv)=>{const el=$(id);const h=()=>{const P=PRS.cfg[PRS.cur];P[key]=conv?conv(el):(el.type==="checkbox"?el.checked:el.value);prSave();if(PSHOW.on&&PSHOW.kind===PRS.cur&&key==="dur")PSHOW.until=PSHOW.start+(+P.dur||0)*1000;};el.addEventListener("input",h);el.addEventListener("change",h);};
   bind("#prEyebrow","eyebrow");bind("#prBank","bank");bind("#prTitle","title");bind("#prSub","sub");bind("#prExtra","extra");bind("#prFont","font");bind("#prTstyle","tstyle");bind("#prBg","bg");bind("#prAnim","anim");bind("#prMode","mode");
   bind("#prDur","dur",e=>Math.max(0,+e.value||0));bind("#prLogo","logo");bind("#prCount","count");bind("#prMins","mins",e=>Math.max(0,+e.value||0));bind("#prClock","clock");bind("#prSlideSec","slideSec",e=>Math.max(3,+e.value||8));bind("#prFx","fx");bind("#prFrame","frame");
+  for(const [id,key] of [["#prFside","fside"],["#prFbar","fbar"],["#prFpanel","fpanel"],["#prAcMode","acMode"],["#prBank2","bank2"],["#prName2","name2"],["#prNum2","num2"],["#prBank3","bank3"],["#prName3","name3"],["#prNum3","num3"],["#prGlass","glass"],["#prPhone","phone"]])bind(id,key);
+  for(const [id,key] of [["#prFw","fw"],["#prFh","fh"],["#prFgap","fgap"],["#prFrad","frad"],["#prSTitle","sTitle"],["#prSNum","sNum"]])bind(id,key,e=>+e.value||0);
+  bind("#prAcN","acN",e=>+e.value||1);bind("#prAcSec","acSec",e=>Math.max(3,+e.value||6));
+  for(const id of ["#prAcN","#prAcMode","#prFpanel"])$(id).addEventListener("change",prUi);
+  for(const [id,key] of [["#prCTitle","cTitle"],["#prCName","cName"],["#prCNum","cNum"]])$(id).addEventListener("input",()=>{PRS.cfg[PRS.cur][key]=$(id).value;prSave();});
+  $("#prCAuto").onclick=()=>{const P=PRS.cfg[PRS.cur];P.cTitle=P.cName=P.cNum="";prSave();prUi();};
+  const looks=()=>{try{return store.get("prLooks",{})||{};}catch{return {};}};
+  window.prLookList=()=>{const sel=$("#prLookSel");if(!sel)return;const cur=sel.value,L=looks();sel.innerHTML=Object.keys(L).length?Object.keys(L).map(n=>`<option>${n.replace(/</g,"&lt;")}</option>`).join(""):"<option value=''>No saved looks yet</option>";if(cur&&L[cur])sel.value=cur;};
+  $("#prLookSave").onclick=()=>{const n=(prompt("Name this look (for example Offering, Tithe, Building project):","")||"").trim().slice(0,40);if(!n)return;const L=looks();L[n]=JSON.parse(JSON.stringify(PRS.cfg.frame));store.set("prLooks",L);prLookList();$("#prLookSel").value=n;toast("Look saved: "+n,2200);};
+  $("#prLookApply").onclick=()=>{const L=looks(),n=$("#prLookSel").value;if(!L[n])return;PRS.cfg.frame=Object.assign({},PR_DEF.frame,JSON.parse(JSON.stringify(L[n])));prSave();prUi();toast("Look applied: "+n,2000);};
+  $("#prLookDel").onclick=()=>{const L=looks(),n=$("#prLookSel").value;if(!L[n]||!confirm("Delete the saved look \""+n+"\"?"))return;delete L[n];store.set("prLooks",L);prLookList();};
   for(const [id,key] of [["#prC1","c1"],["#prC2","c2"],["#prC3","c3"]])$(id).addEventListener("input",()=>{const P=PRS.cfg[PRS.cur];P[key]=$(id).value;P.theme="custom";prSave();set2("#prTheme","custom");});
   const set2=(id,v)=>{const el=$(id);if(el)el.value=v;};
   $("#prTheme").addEventListener("change",()=>{const v=$("#prTheme").value,P=PRS.cfg[PRS.cur],T=PR_THEMES[v];P.theme=v;if(T){P.c1=T.c1;P.c2=T.c2;P.c3=T.c3;}prSave();prUi();});
@@ -7318,10 +7416,10 @@ function prInit(){
     if(!/^(image|video)\//.test(f.type)){toast("Please choose a picture or a video file.",3000);return;}
     if(f.size>400e6){toast("That file is over 400 MB. Please use a shorter or smaller one.",4000);return;}
     try{await idb.put("file:prbg",{blob:f,type:f.type,name:f.name});}catch(er){toast("Couldn't save that file in the app: "+(er.message||er),4000);}
-    prMediaSet(f,f.type);if(PRS.media)PRS.media.name=f.name;const P=PRS.cfg[PRS.cur];P.bg="media";prSave();prUi();toast("Background ready.",1800);});
+    prMediaSet(f,f.type);if(PRS.media)PRS.media.name=f.name;const P=PRS.cfg[PRS.cur];if(PRS.cur==="frame")P.fpanel="media";else P.bg="media";prSave();prUi();toast("Background ready.",1800);});
   $("#prMediaDel").onclick=async()=>{try{await idb.del("file:prbg");}catch{}prMediaSet(null);prUi();};
   prMediaLoad();priLoad();
-  for(const [k,id] of [["head","Head"],["side","Side"],["bank","Bank"]]){
+  for(const [k,id] of [["head","Head"],["side","Side"],["bank","Bank"],["bank2","Bank2"],["bank3","Bank3"]]){
     $("#prImg"+id).addEventListener("change",async e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;if(!/^image\//.test(f.type)){toast("Please choose a picture.",3000);return;}
       try{await idb.put("file:pri_"+k,{blob:f,type:f.type,name:f.name});}catch(er){toast("Couldn't save that picture: "+(er.message||er),4000);}
       try{if(PRI[k])URL.revokeObjectURL(PRI[k].url);}catch{}PRI[k]=priMake(f);PRI[k].name=f.name;prUi();});
