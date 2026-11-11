@@ -1349,6 +1349,13 @@ Finish what God started in you</textarea></div>
       <label class="field" id="prRowTitle"><span>Title</span><input class="inp" id="prTitle" maxlength="80"></label>
       <label class="field"><span id="prSubLbl">Second line</span><textarea class="inp" id="prSub" rows="2" maxlength="700"></textarea></label>
       <label class="field"><span>Extra line (social handle, Bible reference, giving details)</span><input class="inp" id="prExtra" maxlength="80"></label>
+      <div id="prRowFrame" hidden>
+        <label class="field"><span>Bank name (shown if you do not add a bank logo)</span><input class="inp" id="prBank" maxlength="40"></label>
+        <div class="line wrap" style="gap:8px"><label class="btn sm" style="cursor:pointer">Header picture…<input type="file" id="prImgHead" accept="image/*" hidden></label><button class="btn sm" id="prDelHead" type="button">Remove</button><span class="hint" id="prNmHead" style="margin:0"></span></div>
+        <div class="line wrap" style="gap:8px"><label class="btn sm" style="cursor:pointer">Side picture…<input type="file" id="prImgSide" accept="image/*" hidden></label><button class="btn sm" id="prDelSide" type="button">Remove</button><span class="hint" id="prNmSide" style="margin:0"></span></div>
+        <div class="line wrap" style="gap:8px"><label class="btn sm" style="cursor:pointer">Bank logo…<input type="file" id="prImgBank" accept="image/*" hidden></label><button class="btn sm" id="prDelBank" type="button">Remove</button><span class="hint" id="prNmBank" style="margin:0"></span></div>
+        <div class="hint">Camera frame: the live picture shrinks into the window and the red panels animate in. Small heading = header text (when there is no header picture), Title = the big words, Second line = account name, Extra line = account number. Use a PNG with a transparent background for the pictures. Colours: choose Bright red or your own.</div>
+      </div>
       <div id="prRowCount" hidden>
         <div class="line"><label class="field" style="flex:1"><span>Countdown</span><select class="inp" id="prCount"><option value="min">Minutes from when I show it</option><option value="clock">Until a time of day</option></select></label>
         <label class="field" style="width:90px"><span>Minutes</span><input class="inp" id="prMins" type="number" min="0" max="180"></label>
@@ -6984,9 +6991,10 @@ $("#annShow").onclick=annShow;$("#annHide").onclick=annHide;
   ctxPrev(x,c.width,c.height);Object.assign(ANN,sv);},60);}
 function ctxPrev(x,W,H){try{drawAnn(x,W,H,0);}catch(e){}}
 /* ---------- v1.32 Presets: ten animated scenes with colour themes, premium backgrounds and text effects, full screen or as an overlay ---------- */
-const PR_KINDS=[["welcome","Welcome"],["message","Today's message"],["prayer","Prayer time"],["guest","Special guest"],["birthday","Birthdays and celebrations"],["break","Be right back"],["thanks","Thanks for watching"],["slides","Announcement slides"]];
+const PR_KINDS=[["welcome","Welcome"],["message","Today's message"],["prayer","Prayer time"],["guest","Special guest"],["birthday","Birthdays and celebrations"],["break","Be right back"],["thanks","Thanks for watching"],["slides","Announcement slides"],["frame","Camera frame (giving)"]];
 const PR_THEMES={
   gold:{n:"Royal gold",c1:"#d9b45a",c2:"#070b18",c3:"#1d2f63"},
+  fire:{n:"Bright red",c1:"#ffd24a",c2:"#3a0407",c3:"#c9151c"},
   crimson:{n:"Crimson glory",c1:"#e3b868",c2:"#14060a",c3:"#7a1a2e"},
   emerald:{n:"Emerald grace",c1:"#d6c27a",c2:"#03130f",c3:"#0f6a4f"},
   amethyst:{n:"Amethyst night",c1:"#ecd2a4",c2:"#0c0720",c3:"#5b34ad"},
@@ -7014,6 +7022,7 @@ const PR_DEF={
   birthday:prTh("sunrise",{eyebrow:"CELEBRATING YOU",title:"Happy Birthday",sub:"Names, one per line",bg:"bokeh",anim:"letters",tstyle:"gold",font:"script"}),
   break:prTh("graphite",{eyebrow:"PLEASE STAND BY",title:"We'll be right back",sub:"The service will continue shortly.",bg:"mesh",anim:"type",tstyle:"white",font:"modern"}),
   thanks:prTh("ocean",{eyebrow:"SEE YOU SOON",title:"Thanks for watching",sub:"Like · Share · Subscribe",extra:"@yourchurch",bg:"silk",anim:"shine",tstyle:"white",font:"modern"}),
+  frame:prTh("fire",{eyebrow:"THE REVIVALISTS MEDIA",title:"Offering and Tithe",sub:"Account Name Here",extra:"0123456789",bank:"BANK NAME",anim:"words",tstyle:"white",font:"bold",bg:"silk"}),
   slides:prTh("amethyst",{eyebrow:"ANNOUNCEMENTS",title:"",sub:"Sunday 9 AM | Main service for the whole family\nWednesday 6 PM | Midweek Bible study\nFriday 7 PM | Youth night",slideSec:8,bg:"bokeh",anim:"words",tstyle:"white",font:"classic"})};
 const PRS={cur:store.get("prCur","start"),cfg:{},media:null};
 if(!PR_KINDS.some(x=>x[0]===PRS.cur))PRS.cur="welcome";
@@ -7097,6 +7106,60 @@ function prFill(ctx,P,y,size,col){
   if(P.tstyle==="gold"){g.addColorStop(0,prShade(P.c1,.62));g.addColorStop(.46,P.c1);g.addColorStop(.54,prShade(P.c1,-.14));g.addColorStop(1,prShade(P.c1,-.42));}
   else{g.addColorStop(0,"#ffffff");g.addColorStop(1,"#d8deec");}
   return g;}
+/* ---- Camera frame: an L-shaped animated frame with a window for the live camera ---- */
+let PR_CAM=null;const PRI={head:null,side:null,bank:null};
+const priMake=blob=>{const url=URL.createObjectURL(blob),im=new Image();im.src=url;return {el:im,url,name:blob.name||""};};
+async function priLoad(){for(const k in PRI){try{const r=await idb.get("file:pri_"+k);if(r&&r.blob){PRI[k]=priMake(r.blob);PRI[k].name=r.name||"";}}catch{}}try{prUi();}catch{}}
+function priFit(ctx,it,x,y,w,h){const im=it&&it.el;if(!im||!im.complete||!im.naturalWidth)return null;const sc=Math.min(w/im.naturalWidth,h/im.naturalHeight),dw=im.naturalWidth*sc,dh=im.naturalHeight*sc;ctx.drawImage(im,x+(w-dw)/2,y+(h-dh)/2,dw,dh);return [dw,dh];}
+function prPanel(ctx,P,x,y,w,h,e,seed){
+  ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
+  const g=ctx.createLinearGradient(x,y,x+w*.6,y+h);g.addColorStop(0,prShade(P.c3,.2));g.addColorStop(.55,P.c3);g.addColorStop(1,prShade(P.c3,-.5));ctx.fillStyle=g;ctx.fillRect(x,y,w,h);
+  for(let i=0;i<14;i++){const ph=((i/14)+e*.018+seed)%1,px=x+ph*(w+h*.4)-h*.2;ctx.fillStyle="rgba(255,255,255,"+(.04+.03*Math.sin(e*.8+i*1.7))+")";ctx.beginPath();ctx.moveTo(px,y);ctx.lineTo(px+w*.05,y);ctx.lineTo(px+w*.05-h*.4,y+h);ctx.lineTo(px-h*.4,y+h);ctx.fill();}
+  const v=ctx.createRadialGradient(x+w/2,y+h/2,Math.min(w,h)*.2,x+w/2,y+h/2,Math.max(w,h)*.75);v.addColorStop(0,"rgba(0,0,0,0)");v.addColorStop(1,"rgba(0,0,0,.4)");ctx.fillStyle=v;ctx.fillRect(x,y,w,h);
+  ctx.restore();}
+function prRenderL(ctx,W,H,P,e,ex,cam){
+  const k=W/1920,fH=prFam(P,"h"),fB=prFam(P,"b"),hw=(PR_FONTS[P.font]||PR_FONTS.bold).hw;
+  const lw=Math.round(W*.256),bh=Math.round(H*.26),holeW=W-lw,holeH=H-bh;
+  const q=Math.min(eo(e/1.1),ex),pb=Math.min(eo((e-.1)/.8),ex),pc=Math.min(eo((e-.35)/.9),ex);
+  ctx.save();ctx.fillStyle=P.c2;ctx.fillRect(0,0,W,H);
+  const rx=lw*q,rw=W-(W-holeW)*q,rh=H-(H-holeH)*q;
+  if(cam)ctx.drawImage(cam,0,0,cam.width,cam.height,rx,0,rw,rh);
+  else{const g=ctx.createLinearGradient(rx,0,rx+rw,rh);g.addColorStop(0,"#3b4660");g.addColorStop(1,"#1a2130");ctx.fillStyle=g;ctx.fillRect(rx,0,rw,rh);ctx.fillStyle="rgba(255,255,255,.35)";ctx.font="600 "+(40*k|0)+"px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("CAMERA",rx+rw/2,rh/2);}
+  const barW=W-lw,bx=lw-(1-pb)*barW,by=H-bh,cy0=-(1-pc)*H;
+  prPanel(ctx,P,bx,by,barW,bh,e,.3);
+  prPanel(ctx,P,0,cy0,lw,H,e,.7);
+  ctx.save();ctx.shadowColor=P.c1;ctx.shadowBlur=14*k;ctx.fillStyle=hexA(P.c1,.9*Math.min(1,ex));
+  ctx.fillRect(lw-2*k,Math.max(0,cy0),4*k,Math.max(0,cy0+H-bh-Math.max(0,cy0)));ctx.fillRect(Math.max(lw,bx),by-2*k,W-Math.max(lw,bx),4*k);ctx.restore();
+  // left column
+  ctx.save();ctx.translate(0,cy0);ctx.globalAlpha=ex;
+  const hd=eo((e-.8)/.6);
+  if(PRI.head&&PRI.head.el.complete&&PRI.head.el.naturalWidth){ctx.save();ctx.globalAlpha=ex*hd;priFit(ctx,PRI.head,lw*.04,H*.012,lw*.92,H*.2);ctx.restore();}
+  else if(P.eyebrow)prSmall(ctx,P,String(P.eyebrow).toUpperCase(),lw/2,H*.06,Math.round(22*k),700,fB,.12,"#ffffff",e-.8,k,"track");
+  const L=prFit(ctx,String(P.title||"").toUpperCase(),hw,Math.round(86*k),fH,.02,lw*.9,3);
+  prTitle(ctx,P,L,lw/2,H*.31,k,e-1.0,e,W);
+  const sp=prBack(clamp01((e-1.3)/.9));
+  if(PRI.side&&PRI.side.el.complete&&PRI.side.el.naturalWidth){ctx.save();ctx.globalAlpha=ex*clamp01((e-1.3)/.5);priFit(ctx,PRI.side,lw*.06,H*.44+(1-sp)*H*.25,lw*.88,H*.53);ctx.restore();}
+  ctx.restore();
+  // bottom bar: bank mark, account name, big account number
+  ctx.save();ctx.globalAlpha=ex;
+  const name=String(P.sub||"").split("\n")[0].toUpperCase(),num=String(P.extra||""),nS=Math.round(bh*.46),aS=Math.round(bh*.15),lg=Math.round(bh*.58),gap=Math.round(bh*.14);
+  prSet(ctx,hw,nS,fH,.01*nS);const wNum=ctx.measureText(num).width;prSet(ctx,700,aS,fB,.04*aS);const wName=ctx.measureText(name).width;
+  let bankTxtW=0;if(!(PRI.bank&&PRI.bank.el.complete&&PRI.bank.el.naturalWidth)&&P.bank){prSet(ctx,700,Math.round(bh*.13),fB,.04*bh*.13);bankTxtW=ctx.measureText(String(P.bank)).width+bh*.2;}
+  const hasBank=(PRI.bank&&PRI.bank.el.naturalWidth)||bankTxtW,logoW=PRI.bank&&PRI.bank.el.naturalWidth?lg*Math.min(1.6,PRI.bank.el.naturalWidth/PRI.bank.el.naturalHeight):Math.max(lg,bankTxtW);
+  const textW=Math.max(wNum,wName),total=(hasBank?logoW+gap:0)+textW;let x0=bx+(barW-total)/2;const cyb=by+bh/2;
+  if(hasBank){const p=prBack(clamp01((e-1.0)/.6));ctx.save();ctx.globalAlpha=ex*clamp01((e-1.0)/.3);ctx.translate(x0+logoW/2,cyb);ctx.scale(p,p);
+    if(PRI.bank&&PRI.bank.el.naturalWidth){priFit(ctx,PRI.bank,-logoW/2,-lg/2,logoW,lg);}
+    else{ctx.fillStyle="#ffffff";ctx.beginPath();ctx.roundRect(-logoW/2,-lg/2,logoW,lg,lg*.14);ctx.fill();ctx.fillStyle="#a01018";prSet(ctx,700,Math.round(bh*.13),fB,.04*bh*.13);ctx.textAlign="left";ctx.textBaseline="middle";ctx.fillText(String(P.bank),-logoW/2+bh*.1,0);}
+    ctx.restore();x0+=logoW+gap;}
+  ctx.textBaseline="middle";ctx.textAlign="left";
+  const pn=eo((e-1.2)/.6);ctx.save();ctx.globalAlpha=ex*pn;prSet(ctx,700,aS,fB,.04*aS);ctx.fillStyle="#ffffff";ctx.shadowColor="rgba(0,0,0,.45)";ctx.shadowBlur=8*k;ctx.fillText(name,x0-(1-pn)*bh*.4,cyb-nS*.62);ctx.restore();
+  prSet(ctx,hw,nS,fH,.01*nS);let xx=x0;
+  for(let i=0;i<num.length;i++){const ch=num[i],cw=ctx.measureText(ch).width,pc2=eo((e-1.4-i*.06)/.5);if(pc2>0){ctx.save();ctx.globalAlpha=ex*pc2;ctx.fillStyle="#ffffff";ctx.shadowColor="rgba(0,0,0,.5)";ctx.shadowBlur=10*k;ctx.fillText(ch,xx,cyb+nS*.22+(1-pc2)*nS*.5);ctx.restore();}xx+=cw;}
+  const pos=((e*.5)%3)-.7;if(e>2.6){
+    const sg=ctx.createLinearGradient(x0,0,x0+wNum,0),a=clamp01(pos-.15),b=clamp01(pos),c=clamp01(pos+.15);sg.addColorStop(0,"rgba(255,255,255,0)");sg.addColorStop(a,"rgba(255,255,255,0)");sg.addColorStop(b,hexA(P.c1,.95));sg.addColorStop(c,"rgba(255,255,255,0)");sg.addColorStop(1,"rgba(255,255,255,0)");
+    ctx.save();ctx.globalAlpha=ex;ctx.fillStyle=sg;ctx.fillText(num,x0,cyb+nS*.22);ctx.restore();}
+  ctx.restore();ctx.restore();
+}
 /* draws the title block with the chosen effect; d = seconds since it started to appear, e = seconds since the preset started */
 function prTitle(ctx,P,L,cx,cy,k,d,e,W){
   if(d<=0||!L.lines.length)return;const {lines,sz,w,fam,lsEm}=L,lh=sz*1.14,n=lines.length,anim=P.anim,ls0=lsEm*sz;
@@ -7188,6 +7251,7 @@ function prResolve(P){
 }
 function prFrame(ctx,W,H,kind,P,e,ex,hasLogo){
   P=prResolve(P);
+  if(kind==="frame"){try{prFontsEnsure(P);}catch{}prRenderL(ctx,W,H,P,e,ex,PR_CAM);return;}
   try{prFontsEnsure(P);}catch{}
   const fx=P.mode==="full"&&P.fx!==false;
   if(!fx){prRender(ctx,W,H,kind,P,e,ex);return;}
@@ -7206,8 +7270,10 @@ function drawPreset(ctx,W,H,t){
   if(PSHOW.on&&P.dur>0&&n>PSHOW.until){PSHOW.on=false;PSHOW.out=n;}
   const e=((PSHOW.on?n:PSHOW.out||n)-PSHOW.start)/1000,ex=PSHOW.on?clamp01((n-PSHOW.start)/500):1-clamp01((n-PSHOW.out)/600);
   if(ex<=0){PSHOW.out=0;try{const M=PRS.media;if(M&&M.kind==="video"&&!M.el.paused)M.el.pause();}catch{}return;}
-  prFrame(ctx,W,H,PSHOW.kind,P,Math.max(0,e),ex,true);
+  if(PSHOW.kind==="frame"){if(!PR_CAMC)PR_CAMC=document.createElement("canvas");if(PR_CAMC.width!==W||PR_CAMC.height!==H){PR_CAMC.width=W;PR_CAMC.height=H;}PR_CAMC.getContext("2d").drawImage(ctx.canvas,0,0,W,H);PR_CAM=PR_CAMC;}
+  try{prFrame(ctx,W,H,PSHOW.kind,P,Math.max(0,e),ex,true);}finally{PR_CAM=null;}
 }
+let PR_CAMC=null;
 function presetShow(kind){if(kind)PRS.cur=kind;PSHOW.kind=PRS.cur;PSHOW.out=0;PSHOW.on=true;PSHOW.start=now();PSHOW.until=PSHOW.start+(+PRS.cfg[PSHOW.kind].dur||0)*1000;prUi();}
 function presetHide(){if(PSHOW.on){PSHOW.on=false;PSHOW.out=now();}prUi();}
 function presetToggle(kind){if(PSHOW.on&&PSHOW.kind===kind)presetHide();else presetShow(kind);}
@@ -7230,7 +7296,7 @@ function prUi(){
   set("#prEyebrow",P.eyebrow);set("#prTitle",P.title);set("#prSub",P.sub);set("#prExtra",P.extra||"");set("#prTheme",P.theme||"custom");set("#prFont",P.font);set("#prTstyle",P.tstyle);set("#prBg",P.bg);set("#prC1",P.c1);set("#prC2",P.c2);set("#prC3",P.c3);set("#prAnim",P.anim);set("#prMode",P.mode);set("#prDur",P.dur);set("#prLogo",P.logo);
   set("#prCount",P.count||"min");set("#prMins",P.mins);set("#prClock",P.clock);set("#prSlideSec",P.slideSec||8);set("#prFx",P.fx!==false);set("#prFrame",P.frame!==false);
   $("#prRowMedia").hidden=P.bg!=="media";$("#prMediaName").textContent=PRS.media?(PRS.media.name||(PRS.media.kind==="video"?"video":"picture"))+" ("+PRS.media.kind+")":"No file chosen yet";
-  $("#prRowCount").hidden=PRS.cur!=="start";$("#prRowSlides").hidden=PRS.cur!=="slides";
+  $("#prRowCount").hidden=PRS.cur!=="start";$("#prRowFrame").hidden=PRS.cur!=="frame";set("#prBank",P.bank);for(const [k,id] of [["head","Head"],["side","Side"],["bank","Bank"]])$("#prNm"+id).textContent=PRI[k]?PRI[k].name||"picture ready":"No picture yet";$("#prRowSlides").hidden=PRS.cur!=="slides";
   const S=PRS.cur==="slides";$("#prSubLbl").textContent=S?"Slides, one per line: Headline | text":"Second line (shown under the title)";$("#prSub").rows=S?5:2;$("#prRowTitle").hidden=S;
   $("#prShow").hidden=PSHOW.on&&PSHOW.kind===PRS.cur;$("#prHide").hidden=!(PSHOW.on&&PSHOW.kind===PRS.cur);
 }
@@ -7242,7 +7308,7 @@ function prInit(){
   $("#prFont").innerHTML=Object.entries(PR_FONTS).map(([v,f])=>`<option value="${v}">${f.n}</option>`).join("");
   $("#prKinds").addEventListener("click",e=>{const b=e.target.closest("[data-k]");if(!b)return;PRS.cur=b.dataset.k;prSave();prUi();});
   const bind=(id,key,conv)=>{const el=$(id);const h=()=>{const P=PRS.cfg[PRS.cur];P[key]=conv?conv(el):(el.type==="checkbox"?el.checked:el.value);prSave();if(PSHOW.on&&PSHOW.kind===PRS.cur&&key==="dur")PSHOW.until=PSHOW.start+(+P.dur||0)*1000;};el.addEventListener("input",h);el.addEventListener("change",h);};
-  bind("#prEyebrow","eyebrow");bind("#prTitle","title");bind("#prSub","sub");bind("#prExtra","extra");bind("#prFont","font");bind("#prTstyle","tstyle");bind("#prBg","bg");bind("#prAnim","anim");bind("#prMode","mode");
+  bind("#prEyebrow","eyebrow");bind("#prBank","bank");bind("#prTitle","title");bind("#prSub","sub");bind("#prExtra","extra");bind("#prFont","font");bind("#prTstyle","tstyle");bind("#prBg","bg");bind("#prAnim","anim");bind("#prMode","mode");
   bind("#prDur","dur",e=>Math.max(0,+e.value||0));bind("#prLogo","logo");bind("#prCount","count");bind("#prMins","mins",e=>Math.max(0,+e.value||0));bind("#prClock","clock");bind("#prSlideSec","slideSec",e=>Math.max(3,+e.value||8));bind("#prFx","fx");bind("#prFrame","frame");
   for(const [id,key] of [["#prC1","c1"],["#prC2","c2"],["#prC3","c3"]])$(id).addEventListener("input",()=>{const P=PRS.cfg[PRS.cur];P[key]=$(id).value;P.theme="custom";prSave();set2("#prTheme","custom");});
   const set2=(id,v)=>{const el=$(id);if(el)el.value=v;};
@@ -7254,7 +7320,12 @@ function prInit(){
     try{await idb.put("file:prbg",{blob:f,type:f.type,name:f.name});}catch(er){toast("Couldn't save that file in the app: "+(er.message||er),4000);}
     prMediaSet(f,f.type);if(PRS.media)PRS.media.name=f.name;const P=PRS.cfg[PRS.cur];P.bg="media";prSave();prUi();toast("Background ready.",1800);});
   $("#prMediaDel").onclick=async()=>{try{await idb.del("file:prbg");}catch{}prMediaSet(null);prUi();};
-  prMediaLoad();
+  prMediaLoad();priLoad();
+  for(const [k,id] of [["head","Head"],["side","Side"],["bank","Bank"]]){
+    $("#prImg"+id).addEventListener("change",async e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;if(!/^image\//.test(f.type)){toast("Please choose a picture.",3000);return;}
+      try{await idb.put("file:pri_"+k,{blob:f,type:f.type,name:f.name});}catch(er){toast("Couldn't save that picture: "+(er.message||er),4000);}
+      try{if(PRI[k])URL.revokeObjectURL(PRI[k].url);}catch{}PRI[k]=priMake(f);PRI[k].name=f.name;prUi();});
+    $("#prDel"+id).onclick=async()=>{try{await idb.del("file:pri_"+k);}catch{}try{if(PRI[k])URL.revokeObjectURL(PRI[k].url);}catch{}PRI[k]=null;prUi();};}
   $("#prAll").onclick=()=>{const c=PRS.cfg[PRS.cur];if(!confirm("Give every preset the colours, background, lettering and text effect of this one? The words stay as they are."))return;for(const k in PRS.cfg){if(k===PRS.cur)continue;Object.assign(PRS.cfg[k],{theme:c.theme,c1:c.c1,c2:c.c2,c3:c.c3,bg:c.bg,font:c.font,tstyle:c.tstyle,anim:c.anim,fx:c.fx,frame:c.frame,logo:c.logo});}prSave();prUi();toast("All presets now use this look.",2500);};
   $("#prShow").onclick=()=>presetShow(PRS.cur);$("#prHide").onclick=presetHide;
   $("#prReset").onclick=()=>{if(!confirm("Put this preset back to its original wording and look?"))return;PRS.cfg[PRS.cur]=Object.assign({},PR_DEF[PRS.cur]);prSave();prUi();};
