@@ -1,7 +1,8 @@
 name: Publish podcast recorder release
 
 # Puts the finished downloads on a release page (direct download links, no zip artifacts):
-#   the Windows installer, the Mac Intel .dmg and the Podcast Remote APK, taken from the builds named below.
+#   the Windows installer and the Mac Intel .dmg, taken from the build named below
+#   (the Podcast Remote APK stays on the podcast-v1.0.0 release).
 # It never marks the release as "latest", so nothing that looks for the newest Service App release sees it.
 on:
   push:
@@ -14,9 +15,8 @@ permissions:
   actions: read
 
 env:
-  TAG: podcast-v1.0.0
-  DESKTOP_RUN: "42688132460"
-  APK_RUN: "42681723268"
+  TAG: podcast-v1.0.1
+  DESKTOP_RUN: "42928810303"
 
 jobs:
   release:
@@ -28,31 +28,27 @@ jobs:
           run-id: ${{ env.DESKTOP_RUN }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: dl
-      - uses: actions/download-artifact@v4
-        with:
-          run-id: ${{ env.APK_RUN }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: dl
       - name: Create the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           find dl -type f -printf "%f  %s bytes\n"
-          mkdir up && find dl -type f \( -name "*.exe" -o -name "*.dmg" -o -name "*.apk" \) -exec cp {} up/ \;
+          mkdir up && find dl -type f \( -name "*.exe" -o -name "*.dmg" \) -exec cp {} up/ \;
           cat > notes.md <<'EOF'
-          **TRMWO Podcast Recorder 1.0.0**: cameras, sound sources, guest lower thirds, live Bible listening, recording, an editor, and a virality check for short clips.
+          **TRMWO Podcast Recorder 1.0.1**: cameras, sound sources, guest lower thirds, live Bible listening, recording, an editor, and a virality check for short clips.
+
+          New in 1.0.1: free AI engines for the virality check (Gemini, with Cerebras and OpenRouter as backups, or Ollama on this computer), a Simple view, and a smaller download.
 
           | Download | For |
           |---|---|
-          | `TRMWO-Podcast-Recorder-Setup-1.0.0.exe` | Windows 10 / 11 (64-bit) |
-          | `TRMWO-Podcast-Recorder-1.0.0-mac-x64.dmg` | Mac with an Intel processor (macOS 11 or newer) |
-          | `TRMWO-Podcast-Remote-1.0.0.apk` | Android phone remote |
+          | `TRMWO-Podcast-Recorder-Setup-1.0.1.exe` | Windows 10 / 11 (64-bit) |
+          | `TRMWO-Podcast-Recorder-1.0.1-mac-x64.dmg` | Mac with an Intel processor (macOS 11 or newer) |
 
           **Windows:** run the installer. If Windows says it protected your PC, click *More info* → *Run anyway*.
           **Mac:** open the .dmg, drag the app to Applications, then right-click it → *Open* the first time.
-          **Android:** open the APK on the phone and allow installing from this source.
+          **Android phone remote:** use the APK from the 1.0.0 release; it works with 1.0.1.
 
           It installs next to TRMWO Service App (its own name, port 8190) and uses the same activation.
           EOF
           gh release delete "$TAG" --repo "${{ github.repository }}" --yes --cleanup-tag 2>/dev/null || true
-          gh release create "$TAG" up/* --repo "${{ github.repository }}" --target podcast-recorder --title "TRMWO Podcast Recorder 1.0.0" --notes-file notes.md --latest=false
+          gh release create "$TAG" up/* --repo "${{ github.repository }}" --target podcast-recorder --title "TRMWO Podcast Recorder 1.0.1" --notes-file notes.md --latest=false
