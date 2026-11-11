@@ -1344,7 +1344,7 @@ Finish what God started in you</textarea></div>
       <div class="subtabs" id="prKinds" role="tablist" aria-label="Preset"></div>
       <canvas id="prPrev" width="480" height="270" style="width:100%;max-width:480px;border-radius:10px;border:1px solid var(--line-2)"></canvas>
       <div class="line"><button class="btn primary" id="prShow" type="button">▶ Show on program</button><button class="btn" id="prHide" type="button" hidden>■ Hide</button><button class="btn sm" id="prReset" type="button">Reset this preset</button><button class="btn sm" id="prAll" type="button" title="Give every preset this one's colours, background, lettering and text effect (the words stay as they are)">Use this look for all presets</button></div>
-      <div class="hint">Countdown before the service: use <b>Clock &amp; countdown</b> (it has the same looks). Offering and Social messages are in <b>Overlays</b>; announcements are the <b>Announcement slides</b> preset.</div>
+      <div class="hint">Countdown before the service: use <b>Clock &amp; countdown</b> (it has the same looks). Social messages are in <b>Overlays</b>; giving details are the <b>Camera frame</b> preset; announcements are the <b>Announcement slides</b> preset.</div>
       <label class="field"><span>Small heading above the title</span><input class="inp" id="prEyebrow" maxlength="40"></label>
       <label class="field" id="prRowTitle"><span>Title</span><input class="inp" id="prTitle" maxlength="80"></label>
       <label class="field"><span id="prSubLbl">Second line</span><textarea class="inp" id="prSub" rows="2" maxlength="700"></textarea></label>
@@ -5502,7 +5502,7 @@ function onAirList(){
   out.push({k:"vs",t:"Verse"+(L?": "+Bible.label(L.bi,L.c,L.vs,L.ve):""),on:!!L,f:()=>{if(S.live)clearLive();else toast("Pick or say a verse to put it on screen.",2500);}});
   if(LTX){const so=LTX.SO.items[LTX.SO.idx];
     out.push({k:"lso",t:"Social",on:LTX.SO.on,f:()=>$("#btnSO").click()});
-    out.push({k:"lof",t:"Offering",on:LTX.OF.on,f:()=>$("#btnOF").click()});
+    out.push({k:"lfr",t:"Camera frame",on:!!(PSHOW.on&&PSHOW.kind==="frame"),f:()=>presetToggle("frame")});
     out.push({k:"lbk",t:"Books",on:LTX.BK.on,f:()=>$("#btnBK").click()});
     out.push({k:"lcap",t:"Captions",on:LTX.CAP.on,f:()=>$("#btnCAP").click()});}
   try{gfx.forEach((g,i)=>{if(!g.has)return;const on=!!gfxRt[i].on,key="g"+i;
@@ -6255,7 +6255,7 @@ const PANELS=`<div class="pb" data-ovp="social" hidden>
 <label class="field" style="width:260px"><span>Hide after silence (seconds, 0 = stay on)</span><input class="inp" type="number" min="0" max="60" data-c="hold"></label>
 <label class="check"><input type="checkbox" data-c="interim"> Show the words as they are spoken (before the sentence ends)</label>
 <div class="line"><button class="btn primary" type="button" data-ca="go">Show captions</button></div></div>`;
-const tabs=`<button role="tab" aria-selected="false" data-ov="social">Social</button><button role="tab" aria-selected="false" data-ov="offering">Offering</button><button role="tab" aria-selected="false" data-ov="books">Books</button><button role="tab" aria-selected="false" data-ov="captions">Captions</button>`;
+const tabs=`<button role="tab" aria-selected="false" data-ov="social">Social</button><button role="tab" aria-selected="false" data-ov="books">Books</button><button role="tab" aria-selected="false" data-ov="captions">Captions</button>`;
 document.querySelector('.subtabs[aria-label="Overlay type"] [data-ov="style"]').insertAdjacentHTML("beforebegin",tabs);
 document.querySelector('[data-ovp="ticker"]').insertAdjacentHTML("afterend",PANELS);
 document.body.insertAdjacentHTML("beforeend",'<div id="ltBtns" hidden><button class="btn" id="btnSO" type="button" aria-pressed="false" title="Social media lower third">Social</button><button class="btn" id="btnOF" type="button" aria-pressed="false" title="Offering account lower third">Offering</button><button class="btn" id="btnBK" type="button" aria-pressed="false" title="Books lower third">Books</button><button class="btn" id="btnCAP" type="button" aria-pressed="false" title="Live captions on the screen">Captions</button></div>');
@@ -6263,7 +6263,7 @@ document.body.insertAdjacentHTML("beforeend",'<div id="ltBtns" hidden><button cl
 function sync(){
   for(const [R,btn,tab] of [[SO,"#btnSO","social"],[OF,"#btnOF","offering"],[BK,"#btnBK","books"]]){
     const b=$(btn);b.classList.toggle("onair",R.on);b.setAttribute("aria-pressed",String(R.on));
-    const t=$(`.subtabs [data-ov="${tab}"]`);t.querySelector(".dot")?.remove();if(R.on)t.insertAdjacentHTML("beforeend",'<span class="dot" aria-label="on air"></span>');
+    const t=$(`.subtabs [data-ov="${tab}"]`);if(t){t.querySelector(".dot")?.remove();if(R.on)t.insertAdjacentHTML("beforeend",'<span class="dot" aria-label="on air"></span>');}
     const p=$(`[data-ovp="${tab}"]`);const g=p.querySelector('[data-a="go"]');g.textContent=R.on?"■ Hide":(R.cfg.mode==="cycle"?"▶ Start":"▶ Show");g.classList.toggle("primary",!R.on);
   }
   {const b=$("#btnCAP");b.classList.toggle("onair",CAP.on);b.setAttribute("aria-pressed",String(CAP.on));const t=$('.subtabs [data-ov="captions"]');t.querySelector(".dot")?.remove();if(CAP.on)t.insertAdjacentHTML("beforeend",'<span class="dot" aria-label="on air"></span>');
