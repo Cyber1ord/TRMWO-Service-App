@@ -1943,7 +1943,7 @@ Finish what God started in you</textarea></div>
     <div class="vrtabs" role="tablist"><button type="button" class="on" data-vt="a">Top picks</button><button type="button" data-vt="b">All moments</button><button type="button" data-vt="c">Ready to post</button><button type="button" data-vt="d">Settings</button></div>
     <div class="vrp" data-vp="a">
       <div id="vrTop"></div>
-      <div class="line wrap" style="align-items:center;gap:8px"><button class="btn primary" id="smOpen" type="button">★ Find viral moments</button><span class="hint">Scores every moment 0 to 100. You review and confirm; nothing is cut or posted by itself.</span></div>
+      <div class="line wrap" style="align-items:center;gap:8px"><button class="btn primary" id="smOpen" type="button">★ Find viral moments</button><button class="btn primary" id="smOpenVid" type="button">🎞 Analyse a video…</button><span class="hint">Scores every moment 0 to 100. You review and confirm; nothing is cut or posted by itself.</span></div>
     </div>
     <div class="vrp" data-vp="b" hidden>
       <div id="hlMoments"></div>
@@ -1988,12 +1988,17 @@ Finish what God started in you</textarea></div>
   <div class="ph">Virality review <span class="spacer"></span><span class="pill" id="smInfo"></span></div>
   <div class="pb">
     <div class="line wrap" style="align-items:center;gap:8px"><button class="btn primary" id="smAnalyse" type="button">Analyse service</button><span class="hint">Length: minimum <b>30 s</b>, any length above that. Type the length on a clip (Edit) or use the buttons.</span><span style="margin-left:auto" class="hint">Default length</span><span style="display:inline-flex;align-items:center;gap:4px"><input class="inp" id="smLen" type="number" min="30" max="3600" step="5" value="45" style="width:78px" aria-label="Default clip length in seconds"><span class="hint" style="margin:0">s</span></span></div>
-    <details id="smSrc" style="margin-top:8px"><summary style="cursor:pointer">Analyse a video file or a link</summary>
-      <div class="line wrap" style="margin-top:6px"><input class="inp" id="smPath" placeholder="Video file on this computer" style="flex:1;min-width:200px"><button class="btn" id="smPick" type="button">Choose file…</button><button class="btn primary" id="smGoFile" type="button">Analyse file</button></div>
-      <div class="line wrap" style="margin-top:6px"><input class="inp" id="smUrl" placeholder="Paste a link (YouTube, Facebook, or a direct video link)" style="flex:1;min-width:200px"><button class="btn primary" id="smGoUrl" type="button">Download &amp; analyse</button></div>
-      <div class="hint">Use only videos you own or have permission to use. Links are downloaded first (a free download tool is fetched once), then analysed here on this computer. Some sites refuse downloads.</div>
-      <div class="line" style="align-items:center;gap:8px"><span class="hint" id="smProg"></span><button class="btn sm" id="smCancelAna" type="button" hidden>Cancel</button><button class="btn sm" id="smBack" type="button" hidden>Back to this recording</button></div>
-    </details>
+    <div id="smSrc" style="margin:0 0 10px;padding:10px 12px;border:1px solid var(--line,#2a3440);border-radius:10px;background:rgba(255,255,255,.03)">
+      <div style="font-weight:600">🎞 Analyse a video</div>
+      <div class="hint" style="margin:2px 0 6px">Choose a service video from this computer. The app listens to it, finds the strongest moments (preaching points, scripture, worship, testimonies) and lines them up for you to cut.</div>
+      <div class="line wrap" style="gap:8px"><button class="btn primary" id="smPick" type="button">Choose video…</button><input class="inp" id="smPath" placeholder="or paste the file location" style="flex:1;min-width:200px"><button class="btn primary" id="smGoFile" type="button">Analyse</button></div>
+      <details style="margin-top:6px"><summary style="cursor:pointer" class="hint">Use a link instead</summary>
+        <div class="line wrap" style="margin-top:6px"><input class="inp" id="smUrl" placeholder="Paste a link (YouTube, Facebook, or a direct video link)" style="flex:1;min-width:200px"><button class="btn primary" id="smGoUrl" type="button">Download &amp; analyse</button></div>
+        <div class="hint">Use only videos you own or have permission to use. Links are downloaded first (a free download tool is fetched once). Some sites refuse downloads.</div>
+      </details>
+      <label class="line" style="gap:6px;margin-top:6px;align-items:center"><input type="checkbox" id="smWords" checked> <span>Read the words with Whisper <span class="hint" style="margin:0">(best picks, slower: a 2-hour service can take 10 to 25 minutes; you can keep working)</span></span></label>
+      <div class="line" style="align-items:center;gap:8px;margin-top:4px"><span class="hint" id="smProg"></span><button class="btn sm" id="smCancelAna" type="button" hidden>Cancel</button><button class="btn sm" id="smBack" type="button" hidden>Back to this recording</button></div>
+    </div>
     <div id="smList" style="margin-top:8px"></div>
     <div class="hint" id="smHint"></div>
     <div class="line" style="justify-content:flex-end;gap:8px"><button class="btn primary" id="smCut" type="button">Make selected</button><button class="btn" data-close>Close</button></div>
@@ -9169,7 +9174,7 @@ const SM={lvl:[],pos:[],sug:[],dis:new Set(),cands:[],src:"",maxT:0,fa:null,faBu
   cfg:{live:store.get("smLive","1"),scan:store.get("smScan","1"),min:+store.get("smMin",65),n:+store.get("smN",8),len:+store.get("smLen",45),follow:store.get("smFollow","1")}};
 const smClampLen=v=>Math.max(30,Math.min(3600,v|0||45));
 SM.file=null;SM.useFile=false;
-const smCtx=()=>SM.file&&SM.useFile?{lvl:SM.file.lvl,pos:SM.file.pos,ms:[],sents:[],T:SM.file.dur,file:true}:{lvl:SM.lvl,pos:SM.pos,ms:smMoments(),sents:smSents(),T:SM.maxT};
+const smCtx=()=>SM.file&&SM.useFile?{lvl:SM.file.lvl,pos:SM.file.pos,ms:SM.file.ms||[],sents:SM.file.sents||[],T:SM.file.dur,file:true}:{lvl:SM.lvl,pos:SM.pos,ms:smMoments(),sents:smSents(),T:SM.maxT};
 function smSents(){const L=(TR.lines||[]).filter(l=>l.k==="speech"&&l.r!=null),out=[];
   for(let i=0;i<L.length;i++){const s=L[i].r,nx=L[i+1]?L[i+1].r:s+6;out.push({s,e:Math.min(nx,s+9),x:String(L[i].x||"")});}return out;}
 function smMoments(){return HL.moments.filter(m=>!HL.src||!m.src||m.src===HL.src);}
@@ -9182,6 +9187,9 @@ function smScore(a,b,ms,sents){
   if(key.length){sc+=Math.round((Math.max(...key.map(m=>m.score))-40)*.6)+(key.length>1?4:0);why.push("key sentence");}
   if(crowd.length){sc+=26+(crowd.length>1?5:0);why.push("crowd response");}
   if(mark.length){sc+=18;why.push("marked by you");}
+  const tes=inW.filter(m=>m.kind==="testimony"),wor=inW.filter(m=>m.kind==="worship");
+  if(tes.length){sc+=26+(tes.length>1?4:0);why.push("testimony");}
+  if(wor.length){sc+=22;why.push("worship");}
   const lv=smLv(a,b);if(lv){const d=lv.mean-smMed();if(d>=1.5){sc+=Math.min(24,Math.round(d*4));why.push("energy peak");}}
   const ss=sents.filter(x=>x.s>=a-1&&x.s<=b),words=ss.reduce((n,x)=>n+x.x.split(/\s+/).filter(Boolean).length,0),wps=words/Math.max(1,b-a);
   if(sents.length){if(wps<.6)sc-=15;else if(wps>=2.6){sc+=5;why.push("passionate delivery");}}
@@ -9198,10 +9206,10 @@ function smBuild(){
   sm.sort((a,b)=>b.v-a.v);for(const p of sm){if(anch.filter(a=>a.k==="energy").length>=4)break;if(!anch.some(a=>a.k==="energy"&&Math.abs(a.t-p.t)<60))anch.push({t:p.t,k:"energy"});}
   const out=[];
   for(const a of anch){
-    let s0=a.k==="verse"?a.t-8:a.k==="key"?a.t-12:a.k==="crowd"?a.t-len*.7:a.k==="mark"?a.t-len*.8:a.t-len/2;
+    let s0=a.k==="verse"?a.t-8:a.k==="key"?a.t-12:a.k==="crowd"?a.t-len*.7:a.k==="testimony"?a.t-8:a.k==="worship"?a.t-3:a.k==="mark"?a.t-len*.8:a.t-len/2;
     s0=Math.max(0,s0);let s=s0;
     if(sents.length){const c=sents.filter(x=>x.s<=s0+1);if(c.length)s=c[c.length-1].s;}
-    let e=s+len;if(sents.length){const c=sents.find(x=>x.e>=e);if(c)e=c.e;}
+    let e=s+len;if(sents.length){const c=sents.find(x=>x.e>=e);if(c&&c.e-e<=20)e=c.e;}
     if(!sents.length){s=smSnap(s,X);e=smSnap(e,X);}
     if(e>T){e=T;s=Math.max(0,e-len);}
     if(e-s<30){e=Math.min(T,s+30);s=Math.max(0,e-30);}if(e-s<30)continue;
@@ -9244,6 +9252,45 @@ function smAnalyse(){
   for(const x of SM.sug)if(!SM.cands.some(c=>c.id===x.id)&&!SM.cands.some(c=>Math.min(c.e,x.e)-Math.max(c.s,x.s)>.3*(x.e-x.s)))SM.cands.push(x);
   SM.cands.sort((a,b)=>b.score-a.score);
 }
+/* the words of an uploaded video (from Whisper) become sentences and moments, so the picks are judged by what was said */
+const SMW={
+  tst:/\b(testimon(?:y|ies)|testify|god (?:healed|delivered|did it|came through|saved|set me free|provided|restored|turned)|i was (?:healed|delivered|sick|diagnosed|bound|lost)|the doctors? (?:said|told|confirmed)|cancer|barren|born again|my life (?:changed|was changed)|thank (?:you )?(?:jesus|god|lord) for|he (?:healed|delivered|saved|restored) me|today i stand)\b/i,
+  amen:/^\W*(amen|hallelujah|praise (?:god|the lord)|thank you,? jesus|glory to god|yes,? lord|come on|oh yes|say amen)\W*$/i,
+  strong:/\b(i declare|i decree|god is|jesus is|the bible says|it is written|you are (?:not|more|loved|called|chosen|healed|free|an? )|nobody|no one|never|always|every(?:one|thing)?|don'?t give up|faith|grace|breakthrough|victory|healing|miracle|forgive|surrender|purpose|promise)\b/gi
+};
+function smWords(segs){
+  const sents=[],ms=[];let lastKey=-99;
+  const L=(segs||[]).filter(g=>g&&g.e>g.s);
+  for(const g of L)if(g.x)sents.push({s:g.s,e:Math.min(g.e,g.s+14),x:g.x});
+  // scripture: the same reference finder the app uses while listening
+  for(const g of sents){let n=0;try{n=detectRefs(g.x,{final:true}).length;}catch{}if(n)ms.push({t:g.s,kind:"verse",text:g.x.slice(0,120),score:78});}
+  // strong preaching points: a complete thought, 8 to 28 words, with conviction in it; the best one in each 25 s
+  const cand=[];
+  for(let i=0;i<sents.length;i++){
+    let x=sents[i].x;const w0=x.split(/\s+/).length;if(w0<5&&sents[i+1]&&sents[i].e+1>=sents[i+1].s&&!/[.!?]$/.test(x))x+=" "+sents[i+1].x;
+    const w=x.split(/\s+/).filter(Boolean);if(w.length<8||w.length>30)continue;
+    SMW.strong.lastIndex=0;const cues=new Set((x.match(SMW.strong)||[]).map(c=>c.toLowerCase())).size;if(!cues)continue;
+    const sc=Math.min(97,50+cues*10+(/[.!?]["”]?$/.test(x)?6:0)+(w.length>=10&&w.length<=22?8:0)+(/\b(you|we|your|our)\b/i.test(x)?4:0));
+    if(sc>=66)cand.push({t:sents[i].s,sc,x});
+  }
+  cand.sort((a,b)=>b.sc-a.sc);
+  for(const c of cand){if(ms.some(m=>m.kind==="key"&&Math.abs(m.t-c.t)<25))continue;ms.push({t:c.t,kind:"key",text:"“"+c.x.slice(0,140)+"”",score:c.sc});}
+  // crowd response: applause or "amen" called out, twice or more close together
+  const rs=L.filter(g=>g.k==="applause"||(g.x&&g.x.split(/\s+/).length<=5&&SMW.amen.test(g.x)));
+  for(let i=0;i<rs.length;i++){const near=rs.filter(r=>Math.abs(r.s-rs[i].s)<=12).length;if(near>=2||rs[i].k==="applause"){if(!ms.some(m=>m.kind==="crowd"&&Math.abs(m.t-rs[i].s)<25))ms.push({t:rs[i].s,kind:"crowd",text:"Crowd response",score:80});}}
+  // testimonies: a stretch where the words tell what God did
+  for(let i=0;i<sents.length;i++){
+    if(!SMW.tst.test(sents[i].x))continue;
+    const hits=sents.filter(g=>g.s>=sents[i].s-10&&g.s<=sents[i].s+30&&SMW.tst.test(g.x)).length;
+    if(hits>=2||/testimon|testify/i.test(sents[i].x)){if(!ms.some(m=>m.kind==="testimony"&&Math.abs(m.t-sents[i].s)<60))ms.push({t:sents[i].s,kind:"testimony",text:sents[i].x.slice(0,120),score:76});}
+  }
+  // worship: a minute where most of the time is music or singing
+  const mu=L.filter(g=>g.k==="music");
+  for(const m0 of mu){const win=mu.filter(g=>g.s>=m0.s&&g.s<=m0.s+75).reduce((n,g)=>n+(g.e-g.s),0);
+    if(win>=40&&!ms.some(m=>m.kind==="worship"&&Math.abs(m.t-m0.s)<150))ms.push({t:m0.s,kind:"worship",text:"Worship",score:72});}
+  ms.sort((a,b)=>a.t-b.t);
+  return {sents,ms};
+}
 const smMax=()=>Math.max(smCtx().T,30);
 function smUi(){
   const box=$("#smList");box.innerHTML="";
@@ -9261,7 +9308,7 @@ function smUi(){
       for(const b of ed.querySelectorAll("[data-a]"))b.onclick=()=>smNudge(c,b.dataset.a,draw,el);};
     eb.onclick=()=>{ed.hidden=!ed.hidden;if(!ed.hidden)draw();};box.appendChild(el);}
   $("#smLen").value=String(SM.cfg.len);
-  $("#smHint").textContent=SM.file&&SM.useFile?"Videos from a video file have no captions (captions come from the live transcript). The speaker is still followed.":!HL.src?"Clips are cut from the recording made with the built-in recorder (Recording settings → Recorder).":"";
+  $("#smHint").textContent=SM.file&&SM.useFile?(SM.file.sents&&SM.file.sents.length?"The words were read, so picks follow what was said and videos get captions. The speaker is followed too.":"Only the sound was analysed, so picks are rougher and videos have no captions. Analyse again with “Read the words with Whisper” ticked for better picks."):!HL.src?"Clips are cut from the recording made with the built-in recorder (Recording settings → Recorder).":"";
 }
 function smNudge(c,a,draw,el){
   const k=a[0],d=+a.slice(1);let s=c.s,e=c.e;
@@ -9279,7 +9326,7 @@ $("#smCut").onclick=async()=>{
   const sel=SM.cands.filter(c=>c.sel);if(!sel.length){toast("Tick the moments you want first.",2500);return;}
   const isF=!!(SM.file&&SM.useFile),src=isF?SM.file.path:(HL.src||rec.hpath);if(!src){toast("Videos are made from a recording made with the built-in recorder. Start it in Recording settings → Recorder.",5000);return;}
   let n=0;for(const c of sel){
-    try{const j=await hlPost("/clip",{src,start:c.s,dur:c.e-c.s,name:"Viral "+hms(c.s).replace(/:/g,"-")+" score "+c.score,vertical:$("#hlShape").value==="v",captions:!isF&&$("#hlCap").value==="1",title:$("#hlTitle").value.trim(),ref:"",enc:$("#clEnc").value,caps:isF?[]:hlCaps(c.s,c.e),track:smTrack(c.s,c.e)||undefined});
+    try{const j=await hlPost("/clip",{src,start:c.s,dur:c.e-c.s,name:"Viral "+hms(c.s).replace(/:/g,"-")+" score "+c.score,vertical:$("#hlShape").value==="v",captions:(!isF||!!(SM.file&&SM.file.sents&&SM.file.sents.length))&&$("#hlCap").value==="1",title:$("#hlTitle").value.trim(),ref:"",enc:$("#clEnc").value,caps:isF?(SM.file.sents||[]).filter(g=>g.e>=c.s-1&&g.s<=c.e+1).map(g=>({s:Math.max(0,g.s-.3),e:g.e,t:g.x})):hlCaps(c.s,c.e),track:smTrack(c.s,c.e)||undefined});
       if(j.error){toast(j.error,6000);break;}n++;}catch{toast("The video maker needs the app's helper (desktop app or the helper running).",5000);break;}}
   if(n){toast(n+" video"+(n>1?"s":"")+" queued, made in the background at low priority.",4000);hlPoll(true);}
 };
@@ -9333,13 +9380,16 @@ const smPost=async(path,body)=>{const r=await fetch(hlHelper()+path,{method:"POS
 const smGet=async path=>{const r=await fetch(hlHelper()+path,{headers:{"x-trmwo":"analyse"},cache:"no-store"});return r.json();};
 async function smAna(body,kind){
   if(SM.fileBusy)return;SM.fileBusy=true;const prog=$("#smProg"),cx=$("#smCancelAna");
+  body.words=!!$("#smWords").checked;body.lang="en";
   try{
     const r=await smPost(kind==="url"?"/ana-url":"/ana-file",body);if(r.error){setTxt(prog,r.error);toast(r.error,5000);return;}
     SM.job=r.id;cx.hidden=false;let st;
     for(;;){await new Promise(z=>setTimeout(z,1000));st=await smGet("/ana-state?id="+r.id);if(st.error){setTxt(prog,"The helper lost this job.");return;}
       setTxt(prog,st.stage+(st.state==="working"&&st.pct?" "+st.pct+"%":""));if(st.state==="ready")break;if(st.state==="failed"||st.state==="cancelled"){setTxt(prog,st.state==="failed"?st.err:"Cancelled.");if(st.state==="failed")toast(st.err,6000);return;}}
     const full=await smGet("/ana-state?id="+r.id+"&levels=1");
-    SM.file={path:full.path,name:full.name,dur:full.dur,lvl:full.levels||[],pos:[]};SM.useFile=true;SM.cands=[];smAnalyse();smUi();
+    SM.file={path:full.path,name:full.name,dur:full.dur,lvl:full.levels||[],pos:[],sents:[],ms:[],words:!!full.words};
+    if(full.segs&&full.segs.length){const w=smWords(full.segs);SM.file.sents=w.sents;SM.file.ms=w.ms;}
+    SM.useFile=true;SM.cands=[];smAnalyse();smUi();
     setTxt(prog,SM.cands.length+" moments found in "+full.name+". Finding the speaker…");
     if(SM.cfg.follow==="1"&&SM.cands.length){smFaceInit();for(let i=0;i<60&&!SM.fa&&!SM.faFail;i++)await new Promise(z=>setTimeout(z,500));
       if(SM.fa){let k=0;for(const c of SM.cands){k++;setTxt(prog,"Finding the speaker in moment "+k+" of "+SM.cands.length+"…");await smFileTrack(c);}}}
@@ -9355,6 +9405,7 @@ async function smFileTrack(c){
   }catch{}
 }
 $("#smPick").onclick=async()=>{try{const r=await smPost("/ana-pick",{});if(r.path)$("#smPath").value=r.path;}catch{toast("The file chooser needs the helper.",3000);}};
+$("#smOpenVid").onclick=()=>{$("#dlgHl").close();smOpenReview(false);setTimeout(()=>{try{$("#smSrc").scrollIntoView({block:"start"});}catch{}},50);};
 $("#smGoFile").onclick=()=>{const v=$("#smPath").value.trim();if(!v){toast("Choose a video file first.",2500);return;}smAna({path:v},"file");};
 $("#smGoUrl").onclick=()=>{const v=$("#smUrl").value.trim();if(!v){toast("Paste the link first.",2500);return;}smAna({url:v},"url");};
 $("#smCancelAna").onclick=()=>{if(SM.job)smPost("/ana-cancel",{id:SM.job});};
@@ -10774,7 +10825,7 @@ $("#secDrop")?.addEventListener("click",()=>{SEC.pending=null;SEC.n=Math.max(0,S
 setInterval(()=>{if(SEC.s!=null){SEC.src=secBase()||SEC.src;if(!rec.mr)secEnd();else secUi();}else if(rec.mr)SEC.src=secBase()||SEC.src;},1000);
 addEventListener("keydown",e=>{if(e.altKey&&e.code==="KeyM"&&!e.ctrlKey&&!e.metaKey){e.preventDefault();secToggle();}});
 try{prInit();}catch(e){console.error("presets",e);}
-window.TRMWO_DEBUG={whFeed,WHS,WHSET,drawVerseSbs,drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get HL(){return HL;},get SM(){return SM;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,smBuild,smAnalyse,smFaceTick,smAna,smOpenReview,smLive,hlAdd,hlKey,hlNow,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
+window.TRMWO_DEBUG={smWords,SM,smAnalyse,smUi,smOpenReview,whFeed,WHS,WHSET,drawVerseSbs,drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get HL(){return HL;},get SM(){return SM;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,smBuild,smAnalyse,smFaceTick,smAna,smOpenReview,smLive,hlAdd,hlKey,hlNow,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
 /* ---------- templates ---------- */
 let templates=store.get("templates",{});
 const validRef=r=>r&&Number.isInteger(r.bi)&&r.bi>=0&&r.bi<66&&r.c>0&&r.vs>0;

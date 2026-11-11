@@ -1246,15 +1246,97 @@ async function anaDownload(job, url) {
       rej(new Error((err.split(/\n/).filter(Boolean).pop() || "The download failed.").replace(/^ERROR:\s*/, "").slice(0, 200))); });
   });
 }
-async function anaRun(job, url) {
+async function anaRun(job, url, words, lang) {
   try {
     if (url) { job.path = await anaDownload(job, url); job.pct = 0; }
     job.stage = "Listening to the sound…"; job.state = "working"; job.dur = await anaDuration(job.path);
     if (!job.dur) throw new Error("This file couldn't be read as a video.");
     if (!await anaLevels(job)) throw new Error("This file has no sound track to analyse.");
-    job.dur = Math.max(job.dur, job.levels.length); job.state = "ready"; job.pct = 100; job.stage = "Ready";
+    job.dur = Math.max(job.dur, job.levels.length);
+    if (words) { job.state = "working"; await anaWords(job, lang); }
+    job.state = "ready"; job.pct = 100; job.stage = "Ready";
   } catch (e) { job.state = job.cancel ? "cancelled" : "failed"; job.err = String(e.message || e); }
 }
+// ---- reading the words of an uploaded video (Whisper on this computer) ----
+function anaPcm(file, s, t) {   // one stretch of the file as 16 kHz mono WAV, for Whisper
+  return new Promise(res => {
+    let ff; try { ff = spawn(FFMPEG, ["-hide_banner", "-loglevel", "error", "-ss", String(s), "-t", String(t), "-i", file, "-vn", "-ac", "1", "-ar", "16000", "-f", "wav", "pipe:1"], { stdio: ["ignore", "pipe", "ignore"], ...NOWIN }); } catch { return res(null); }
+    try { os.setPriority(ff.pid, os.constants.priority.PRIORITY_LOW); } catch {}
+    const bufs = []; ff.stdout.on("data", c => bufs.push(c)); ff.on("error", () => res(null));
+    ff.on("close", () => { const b = Buffer.concat(bufs); res(b.length > 4000 ? b : null); });
+    res.ff = ff; });
+}
+function anaInfer(wav, prompt, lang) {   // the engine, asked for timed sentences
+  return new Promise(resolve => {
+    if (!WH.proc || WH.proc.exitCode != null) return resolve({ ok: false, error: "not-running" });
+    const b = "----trmwo" + Date.now().toString(16), parts = [];
+    const field = (k, v) => parts.push(Buffer.from(`--${b}\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}\r\n`));
+    parts.push(Buffer.from(`--${b}\r\nContent-Disposition: form-data; name="file"; filename="a.wav"\r\nContent-Type: audio/wav\r\n\r\n`), wav, Buffer.from("\r\n"));
+    field("response_format", "verbose_json"); field("temperature", "0.0"); field("temperature_inc", "0.2"); field("suppress_non_speech", "false"); if (prompt) field("prompt", prompt);
+    parts.push(Buffer.from(`--${b}--\r\n`));
+    const body = Buffer.concat(parts);
+    const q = http.request({ host: "127.0.0.1", port: WH.port, path: "/inference", method: "POST", headers: { "content-type": "multipart/form-data; boundary=" + b, "content-length": body.length }, timeout: 600000 }, rs => {
+      let d = ""; rs.setEncoding("utf8"); rs.on("data", c => d += c);
+      rs.on("end", () => { let j = null; try { j = JSON.parse(d); } catch {} resolve(j && Array.isArray(j.segments) ? { ok: true, segs: j.segments } : j && typeof j.text === "string" ? { ok: true, segs: [{ start: 0, end: 0, text: j.text }] } : { ok: false, error: "no answer" }); }); });
+    q.on("timeout", () => q.destroy(new Error("timeout"))); q.on("error", e => resolve({ ok: false, error: e.message }));
+    q.end(body);
+  });
+}
+const ANA_JUNK = /^(thank you\.?|thanks for watching\.?|you|bye\.?|\.+|please subscribe\.?)$/i;
+function anaClean(raw, off, out) {
+  for (const g of raw) {
+    let x = String(g.text || "").replace(/\s+/g, " ").trim(); if (!x) continue;
+    let kind = ""; const low = x.toLowerCase();
+    if (/^[\[(*♪\s]*(music|singing|instrumental|song|humming)[\])*♪\s.]*$/.test(low) || /^[♪♫\s]+$/.test(x) || /^[♪♫]/.test(x)) kind = "music";
+    else if (/^[\[(*\s]*(applause|clapping|cheering|laughter|audience)[\])*\s.]*$/.test(low)) kind = "applause";
+    else if (/^[\[(*].*[\])*]$/.test(x) && x.length < 40) continue;      // other sound notes: skip
+    if (!kind && ANA_JUNK.test(x)) continue;
+    const s0 = off + (+g.start || 0), e0 = off + (+g.end || 0);
+    const prev = out[out.length - 1];
+    if (!kind && prev && !prev.k && prev.x === x && x.length > 14) continue;               // the same line twice in a row is a stutter of the engine
+    out.push({ s: Math.round(s0 * 10) / 10, e: Math.round(Math.max(e0, s0 + 0.5) * 10) / 10, x: kind ? "" : x, k: kind || undefined });
+  }
+}
+async function anaWords(job, lang) {
+  job.stage = "Preparing Whisper…"; job.pct = 0;
+  const st = whisperState();
+  if (!st.available) throw new Error("The Whisper engine isn't part of this installation, so the words can't be read. Untick “Read the words” to use the sound only.");
+  let ownEngine = false;
+  if (!(WH.proc && WH.proc.exitCode == null)) {
+    const pref = ["small.en-q5_1", "small.en", "small-q5_1", "small", "base.en-q5_1", "base.en", "base-q5_1", "base", "medium.en-q5_0", "medium-q5_0", "medium.en", "medium", "large-v3-turbo-q5_0"];
+    let m = pref.find(x => st.models[x] && st.models[x].have);
+    if (!m) {
+      m = "small.en-q5_1"; job.stage = "Getting the Whisper model (once, about 180 MB)…";
+      whisperDownload(m);
+      while (WH.dl && WH.dl.m === m && !WH.dl.done && !WH.dl.error) { if (job.cancel) throw new Error("Cancelled"); job.pct = WH.dl.pct; await new Promise(r => setTimeout(r, 500)); }
+      if (!whisperState().models[m].have) throw new Error("Couldn't get the Whisper model" + (WH.dl && WH.dl.error ? " (" + WH.dl.error + ")" : "") + ". It needs internet once; or copy a model into the Whisper folder.");
+    }
+    job.stage = "Starting Whisper…"; job.pct = 0;
+    const r = await whisperStart(m, lang || "en", false);
+    if (!r.ok) throw new Error("Whisper didn't start: " + r.error);
+    ownEngine = true;
+  }
+  try {
+    const lv = job.levels || [], total = Math.floor(job.dur), segs = [], CH = 120;
+    let pos = 0, n = 0; const t0 = Date.now();
+    while (pos < total - 1) {
+      if (job.cancel) throw new Error("Cancelled");
+      let end = Math.min(total, pos + CH);                                  // cut at the quietest second near the end of the piece
+      if (end < total - 20 && lv.length > end + 20) { let best = end, bv = 1e9; for (let i = end - 20; i <= end + 20; i++) if (lv[i] != null && lv[i] < bv) { bv = lv[i]; best = i; } end = best; }
+      if (end - pos < 5) end = Math.min(total, pos + CH);
+      job.stage = "Reading the words… " + hmsShort(pos) + " of " + hmsShort(total) + (n >= 1 ? " · about " + Math.max(1, Math.round((Date.now() - t0) / 60000 * (total - pos) / Math.max(pos, 1))) + " min left" : "");
+      job.pct = Math.min(99, Math.round(100 * pos / total));
+      const pend = anaPcm(job.path, pos, end - pos); const wav = await pend; if (!wav) { pos = end; n++; continue; }
+      const prompt = segs.slice(-3).map(x => x.x).filter(Boolean).join(" ").slice(-400) || "A church service: a sermon with scripture, worship and testimonies.";
+      let r = await anaInfer(wav, prompt, lang);
+      if (!r.ok && WH.want == null && (!WH.proc || WH.proc.exitCode != null)) throw new Error("Whisper stopped while reading the words.");
+      if (!r.ok) { log("Analysis: a stretch couldn't be read (" + r.error + ")"); } else anaClean(r.segs, pos, segs);
+      pos = end; n++;
+    }
+    job.segs = segs;
+  } finally { if (ownEngine && !WH.want) whisperStop(); }
+}
+function hmsShort(t) { t = Math.max(0, Math.round(t)); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60); return h ? h + ":" + String(m).padStart(2, "0") + " h" : m + " min"; }
 function anaFrames(src, s, e) {   // stills for the face finder: one every 1.5 s of the chosen stretch, small
   return new Promise(res => {
     const id = "f" + (++ANA.seq) + "-" + Date.now().toString(36), dir = path.join(DATA_DIR, "frames", id); try { fs.mkdirSync(dir, { recursive: true }); } catch { return res(null); }
@@ -1278,7 +1360,7 @@ function anaRoute(p, req, res) {
   if (!okOrigin || req.headers["x-trmwo"] !== "analyse") return send(403, { error: "no" });
   if (!ACTIVATED) return send(403, { error: "This computer isn't approved yet." });
   const q = new URL(req.url, "http://x").searchParams;
-  if (p === "/ana-state") { const j = ANA.jobs.get(q.get("id")); if (!j) return send(404, { error: "Not found" }); return send(200, { state: j.state, pct: j.pct || 0, stage: j.stage || "", err: j.err || "", dur: j.dur || 0, path: j.path || "", name: j.path ? path.basename(j.path) : "", levels: j.state === "ready" && q.get("levels") === "1" ? j.levels : undefined }); }
+  if (p === "/ana-state") { const j = ANA.jobs.get(q.get("id")); if (!j) return send(404, { error: "Not found" }); return send(200, { state: j.state, pct: j.pct || 0, stage: j.stage || "", err: j.err || "", dur: j.dur || 0, path: j.path || "", name: j.path ? path.basename(j.path) : "", levels: j.state === "ready" && q.get("levels") === "1" ? j.levels : undefined, segs: j.state === "ready" && q.get("levels") === "1" ? j.segs : undefined, words: !!j.segs }); }
   if (p === "/ana-frame") { const f = ANA_FR.get(q.get("id")); const i = Math.max(1, +q.get("i") || 1); if (!f) { res.writeHead(404, cors); return res.end(); }
     const file = path.join(f.dir, "f" + String(i).padStart(4, "0") + ".jpg"); fs.readFile(file, (e, b) => { if (e) { res.writeHead(404, cors); return res.end(); } res.writeHead(200, { "content-type": "image/jpeg", "cache-control": "no-store", ...cors }); res.end(b); }); return; }
   if (req.method !== "POST") return send(403, { error: "no" });
@@ -1286,9 +1368,9 @@ function anaRoute(p, req, res) {
   req.on("end", async () => { let j = {}; try { j = JSON.parse(body || "{}"); } catch {}
     if (p === "/ana-pick") return send(200, { path: await pickVideoFile() });
     if (p === "/ana-file") { const f = String(j.path || "").trim().replace(/^["']|["']$/g, ""); if (!f || !fs.existsSync(f) || !fs.statSync(f).isFile()) return send(200, { error: "That file wasn't found." });
-      const job = { id: "a" + (++ANA.seq), state: "working", pct: 0, stage: "Starting…", path: f }; ANA.jobs.set(job.id, job); anaRun(job, null); return send(200, { id: job.id }); }
+      const job = { id: "a" + (++ANA.seq), state: "working", pct: 0, stage: "Starting…", path: f }; ANA.jobs.set(job.id, job); anaRun(job, null, !!j.words, String(j.lang || "en").slice(0, 8)); return send(200, { id: job.id }); }
     if (p === "/ana-url") { const u = String(j.url || "").trim(); if (!/^https?:\/\/[^\s]+$/i.test(u)) return send(200, { error: "Paste a full link that starts with http." });
-      const job = { id: "a" + (++ANA.seq), state: "working", pct: 0, stage: "Starting…", path: "" }; ANA.jobs.set(job.id, job); anaRun(job, u); return send(200, { id: job.id }); }
+      const job = { id: "a" + (++ANA.seq), state: "working", pct: 0, stage: "Starting…", path: "" }; ANA.jobs.set(job.id, job); anaRun(job, u, !!j.words, String(j.lang || "en").slice(0, 8)); return send(200, { id: job.id }); }
     if (p === "/ana-cancel") { const job = ANA.jobs.get(String(j.id)); if (job) { job.cancel = true; if (job.ff) try { job.ff.kill(); } catch {} } return send(200, { ok: true }); }
     if (p === "/ana-frames") { const src = String(j.src || ""); if (!src || !fs.existsSync(src)) return send(200, { error: "no file" });
       const r = await anaFrames(src, +j.s || 0, +j.e || 0); if (!r) return send(200, { error: "frames failed" }); ANA_FR.set(r.id, r); if (ANA_FR.size > 24) { const k = ANA_FR.keys().next().value; const old = ANA_FR.get(k); try { fs.rmSync(old.dir, { recursive: true, force: true }); } catch {} ANA_FR.delete(k); }
