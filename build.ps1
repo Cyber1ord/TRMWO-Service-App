@@ -203,7 +203,7 @@ try {
   else { git clone -q --depth 1 --branch "v$WVer" https://github.com/ggml-org/whisper.cpp $wSrc; if ($LASTEXITCODE -ne 0) { throw "couldn't download whisper.cpp" } }
   $wB = Join-Path $wSrc "build"
   # GGML_NATIVE=OFF: built for any processor with AVX2 (2013 and newer), not only the build computer's
-  cmake -S $wSrc -B $wB -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=ON -DWHISPER_SDL2=OFF -DWHISPER_CURL=OFF -DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON | Out-Null
+  cmake -S $wSrc -B $wB -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=ON -DWHISPER_SDL2=OFF -DWHISPER_CURL=OFF -DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_OPENMP=OFF -DCMAKE_POLICY_DEFAULT_CMP0091=NEW -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded | Out-Null
   if ($LASTEXITCODE -ne 0) { throw "cmake configure failed" }
   cmake --build $wB --config Release --target whisper-server -j 4 | Out-Null
   if ($LASTEXITCODE -ne 0) { throw "cmake build failed" }
