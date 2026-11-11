@@ -136,7 +136,7 @@ button{cursor:pointer}
 .line>.grow{flex:1;min-width:120px}
 .meter{height:10px;border-radius:3px;background:var(--panel-2);border:1px solid var(--line-2);overflow:hidden;flex:1;min-width:80px}
 .meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--pvw) 0 70%,var(--gold) 70% 88%,var(--pgm) 88%)}
-.sdgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:6px 0}.sdk{background:var(--panel-2,#1b222b);border:2px solid transparent;border-radius:10px;padding:4px;text-align:left;color:var(--fg);cursor:pointer}.sdk canvas{width:100%;display:block;border-radius:6px;aspect-ratio:16/9}.sdk span{display:block;font:600 12px var(--cond);letter-spacing:.06em;text-transform:uppercase;padding:4px 2px 0}.sdk[aria-selected="true"]{border-color:var(--gold)}.sdk.live{box-shadow:0 0 0 2px #e23b3b}.sdk.big{width:100%;padding:8px 10px;font:700 13px var(--cond);letter-spacing:.08em;text-transform:uppercase}
+.addslides{display:flex;flex-direction:column;gap:4px;max-height:210px;overflow:auto;padding:2px}.addslides .btn{text-align:left}.sdgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:6px 0}.sdk{background:var(--panel-2,#1b222b);border:2px solid transparent;border-radius:10px;padding:4px;text-align:left;color:var(--fg);cursor:pointer}.sdk canvas{width:100%;display:block;border-radius:6px;aspect-ratio:16/9}.sdk span{display:block;font:600 12px var(--cond);letter-spacing:.06em;text-transform:uppercase;padding:4px 2px 0}.sdk[aria-selected="true"]{border-color:var(--gold)}.sdk.live{box-shadow:0 0 0 2px #e23b3b}.sdk.big{width:100%;padding:8px 10px;font:700 13px var(--cond);letter-spacing:.08em;text-transform:uppercase}
 .subtabs{display:flex;flex-wrap:wrap;gap:2px;padding:6px 8px 0;border-bottom:1px solid var(--line)}
 .subtabs button{background:none;border:0;border-bottom:2px solid transparent;padding:6px 10px;font:600 12.5px var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .subtabs button[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--gold)}
@@ -1344,7 +1344,7 @@ Finish what God started in you</textarea></div>
       <div class="hint">Ready-made slides for around the service: pick a design, change the words, photo, colours and fonts, then show it on the program. The Camera frame (giving details) is at the top.</div>
       <div class="sdwrap" id="prKinds"></div>
       <canvas id="prPrev" width="480" height="270" style="width:100%;max-width:480px;border-radius:10px;border:1px solid var(--line-2)"></canvas>
-      <div class="line"><button class="btn primary" id="prShow" type="button">▶ Show on program</button><button class="btn" id="prHide" type="button" hidden>■ Hide</button><button class="btn sm" id="prReset" type="button">Reset this preset</button><button class="btn sm" id="prAll" hidden type="button" title="Give every preset this one's colours, background, lettering and text effect (the words stay as they are)">Use this look for all presets</button></div>
+      <div class="line"><button class="btn primary" id="sdAdd" type="button" hidden>＋ Add as input</button><button class="btn primary" id="prShow" type="button">▶ Show on program</button><button class="btn" id="prHide" type="button" hidden>■ Hide</button><button class="btn sm" id="prReset" type="button">Reset this preset</button><button class="btn sm" id="prAll" hidden type="button" title="Give every preset this one's colours, background, lettering and text effect (the words stay as they are)">Use this look for all presets</button></div>
             <div id="prSdBox" hidden>
         <div class="line wrap" style="gap:8px"><label class="field" style="flex:1"><span>Small heading</span><input class="inp" id="sdEyebrow" maxlength="60"></label><label class="field" style="flex:1" id="sdRowScript"><span>Script word</span><input class="inp" id="sdScript" maxlength="30"></label></div>
         <label class="field"><span>Big title (Enter starts a new line)</span><textarea class="inp" id="sdTitle" rows="2" maxlength="80"></textarea></label>
@@ -1353,8 +1353,9 @@ Finish what God started in you</textarea></div>
         <div class="line wrap" style="gap:8px" id="sdImgRow"><label class="btn sm" style="cursor:pointer"><span id="sdImgTxt">Photo…</span><input type="file" id="sdImg" accept="image/*" hidden></label><button class="btn sm" id="sdImgDel" type="button">Remove</button><span class="hint" id="sdImgNm" style="flex:1;margin:0"></span></div>
         <div class="line wrap" style="gap:8px"><label class="field" style="flex:1"><span>Colour style</span><select class="inp" id="sdPal"></select></label><label class="field" style="flex:1"><span>Title font</span><select class="inp" id="sdFont"></select></label></div>
         <div class="line wrap" style="gap:10px"><label class="field"><span>Background</span><input type="color" id="sdCBg"></label><label class="field"><span>Background 2</span><input type="color" id="sdCBg2"></label><label class="field"><span>Text</span><input type="color" id="sdCInk"></label><label class="field"><span>Accent</span><input type="color" id="sdCAc"></label></div>
+        <div class="line wrap" style="gap:8px"><label class="field" style="flex:1"><span>Photo look</span><select class="inp" id="sdPtreat"><option value="dark">Darkened</option><option value="duotone">Tinted to the colour style</option><option value="none">As it is</option></select></label><label class="check" style="align-self:flex-end"><input type="checkbox" id="sdFx"> Film grain, light and vignette</label></div>
         <label class="field"><span>Title size</span><input type="range" id="sdSize" min="50" max="140" step="2"></label>
-        <div class="line wrap" style="gap:8px"><label class="field" style="width:170px"><span>Hide after (seconds, 0 = stay)</span><input class="inp" id="sdDur" type="number" min="0" max="3600"></label><button class="btn sm" id="sdAll" type="button">Use this colour style on every slide</button></div>
+        <div class="line wrap" style="gap:8px"><button class="btn sm" id="sdAll" type="button">Use this colour style on every slide</button></div>
       </div>
       <div id="prGen1"><label class="field"><span>Small heading above the title</span><input class="inp" id="prEyebrow" maxlength="40"></label>
       <label class="field" id="prRowTitle"><span>Title</span><input class="inp" id="prTitle" maxlength="80"></label>
@@ -1714,6 +1715,7 @@ Finish what God started in you</textarea></div>
             <button class="btn sm" id="addScripture" data-builtin="scripture">Scripture (full screen)</button>
             <button class="btn sm" id="addBlack" data-builtin="black">Black</button>
             <button class="btn sm" id="addStatus" data-builtin="status">System status board</button>
+            <span class="popsep" id="addSlideSep">Slides</span><div class="addslides" id="addSlides"></div>
           </div>
         </div>
       </div>
@@ -3702,9 +3704,9 @@ function removeInput(id){
   inputs=inputs.filter(i=>i.id!==id);
   if(programId===id)programId=null;                       // the program goes to black rather than jumping to another source
   if(previewId===id)previewId=inputs.find(i=>i.id!==programId)?.id??null;
-  if(BUILTINS[inp.type])saveBuiltins();
+  if(BUILTINS[inp.type])saveBuiltins();if(inp.type==="slide")saveSlides();
   renderInputs();updateAudioRouting();
-  toast(`Closed “${inp.name}”.`+(BUILTINS[inp.type]?" Add it back any time from Add input.":""),2400);
+  toast(`Closed “${inp.name}”.`+((BUILTINS[inp.type]||inp.type==="slide")?" Add it back any time from Add input.":""),2400);
 }
 const byId=id=>inputs.find(i=>i.id===id);
 const DRAGIN={id:null};
@@ -3745,13 +3747,14 @@ function renderInputs(){
       const so=tile.querySelector(".so");if(so){so.dataset.k=inp.akey;so.onclick=e=>{e.stopPropagation();soloToggle(inp.akey);};}
       const cg=tile.querySelector(".cg");if(cg){cg.onclick=()=>openGrade(inp);cg.classList.toggle("on",!!(gradeActive(gradeOf(inp))||frameActive(frameOf(inp))));}
       tile.querySelector(".fold").onclick=e=>{e.stopPropagation();inFold[inp.name]=!tileMini(inp);store.set("inFold",inFold);renderInputs();};
-      const cfg=tile.querySelector(".cfg");if(cfg)cfg.onclick=()=>inp.type==="multi"?openMulti(inp):inp.type==="camera"?openCamCfg(inp):openOrient(inp);
+      const cfg=tile.querySelector(".cfg");if(cfg)cfg.onclick=()=>inp.type==="slide"?editSlide(inp):inp.type==="multi"?openMulti(inp):inp.type==="camera"?openCamCfg(inp):openOrient(inp);
       const pl=tile.querySelector(".pl");if(pl)pl.onclick=()=>{const m=inp.el||inp.media;if(m.paused){inp.userPaused=false;m.play();pl.innerHTML=ICO.pause;pl.title="Pause";}else{inp.userPaused=true;m.pause();pl.innerHTML=ICO.play;pl.title="Play";}};
     }
     tile.querySelector(".num").textContent=idx+1;
     {const mini=tileMini(inp);tile.classList.toggle("mini",mini);tile.querySelector(".mnum").textContent=idx+1;const f=tile.querySelector(".fold");f.innerHTML=mini?ICO.chevR:ICO.chevD;f.title=mini?"Open this input":"Collapse this input";f.setAttribute("aria-expanded",String(!mini));tile.title=mini?inp.name:"";}
     const cfg=tile.querySelector(".cfg");
-    if(cfg){if(inp.type==="multi"){cfg.innerHTML=ICO.gear;cfg.title="Change the layout and which inputs it shows";}
+    if(cfg){if(inp.type==="slide"){cfg.innerHTML=ICO.gear;cfg.title="Edit this slide: words, photo, colours and fonts";}
+      else if(inp.type==="multi"){cfg.innerHTML=ICO.gear;cfg.title="Change the layout and which inputs it shows";}
       else if(inp.type==="camera"){const o=inp.orient||"normal";cfg.innerHTML=ICO.gear;cfg.classList.toggle("on",o!=="normal");cfg.title="Camera settings: camera, resolution, frame rate, picture, audio device";}
       else{const o=inp.orient||"normal";cfg.innerHTML=ICO.flip;cfg.classList.toggle("on",o!=="normal");cfg.title=`Picture: ${ORIENTS[o][0]}. Click for direct, mirror or upside down`;}
       cfg.setAttribute("aria-label",cfg.title);}
@@ -3765,6 +3768,7 @@ function renderInputs(){
     box.appendChild(tile);
   });
   let anyB=false;$$("[data-builtin]").forEach(b=>{const has=inputs.some(i=>i.type===b.dataset.builtin);b.hidden=has;if(!has)anyB=true;});$("#addBuiltinSep").hidden=!anyB;
+  try{const L=$("#addSlides");if(L){const have=new Set(inputs.filter(i=>i.type==="slide").map(i=>i.sd));L.innerHTML=SD_LIST.filter(t=>!have.has(t[0])).map(t=>`<button class="btn sm" type="button" data-slide="${t[0]}">${t[1]}</button>`).join("");$("#addSlideSep").hidden=!L.children.length;}}catch{}
   foldUi();
   $("#pvwName").textContent=byId(previewId)?.name||"";
   $("#pgmName").textContent=byId(programId)?.name||"";
@@ -3882,6 +3886,7 @@ $("#fileVideo").onchange=e=>{const f=e.target.files[0];if(!f)return;const url=UR
 $("#addImage").onclick=()=>$("#fileImage").click();
 $("#fileImage").onchange=e=>{const f=e.target.files[0];if(!f)return;const url=URL.createObjectURL(f);const im=new Image();im.src=url;addInput({type:"image",name:f.name.replace(/\.[^.]+$/,"").slice(0,28),el:im,url});e.target.value="";};
 $("#addColor").onclick=()=>$("#dlgColor").showModal();
+$("#addSlides").onclick=e=>{const b=e.target.closest("[data-slide]");if(!b)return;const inp=addSlideInput(b.dataset.slide);if(inp){setPreview(inp.id);$("#addPop").hidden=true;toast("Slide added to Inputs and put in Preview. Press Cut to send it to the program.",3200);}};
 $$("[data-builtin]").forEach(b=>b.onclick=()=>{const inp=addBuiltin(b.dataset.builtin);if(inp)setPreview(inp.id);});
 $("#colOk").onclick=()=>{addInput({type:"color",name:$("#colName").value||"Colour",color:$("#colVal").value});$("#dlgColor").close();};
 
@@ -4423,6 +4428,21 @@ function drawPattern(ctx,w,h,t){
   ctx.fillStyle="#fff";ctx.font=`600 ${h*0.07}px JetBrains Mono, monospace`;ctx.textAlign="right";ctx.textBaseline="middle";
   ctx.fillText(new Date().toLocaleTimeString([], {hour12:false}),w*0.96,h*0.84);ctx.textAlign="left";
 }
+/* slides are inputs: they play from the start each time they go to preview or to the program, and follow the wording you set in Presets */
+function drawSlideInput(ctx,inp,w,h){
+  const P=PRS.cfg[inp.sd];if(!P||!SDT[inp.sd])return;const n=now();
+  const onAir=programId===inp.id||(tx.active&&tx.to===inp.id),pv=!onAir&&previewId===inp.id;
+  if(onAir&&!inp._air)inp._t0=n;inp._air=onAir;if(pv&&!inp._pv)inp._p0=n;inp._pv=pv;
+  const e=onAir?(n-(inp._t0||n))/1000:pv?((n-(inp._p0||n))/1000)%11:3.4;
+  try{sdFonts(P);}catch{}sdRender(ctx,w,h,inp.sd,P,Math.max(0,e),1);
+}
+function addSlideInput(kind){
+  let inp=inputs.find(i=>i.type==="slide"&&i.sd===kind);if(inp)return inp;
+  const T=SDT[kind];if(!T)return null;
+  inp=addInput({type:"slide",name:T.n,fixed:true});inp.sd=kind;saveSlides();return inp;
+}
+function saveSlides(){store.set("sdInputs",inputs.filter(i=>i.type==="slide").map(i=>i.sd));}
+function editSlide(inp){try{PRS.cur=inp.sd;prSave();openDrawer("presets");prUi();}catch{}}
 function drawInput(ctx,inp,w,h,t,fit,depth){
   ctx.fillStyle="#000";ctx.fillRect(0,0,w,h);
   if(!inp)return;
@@ -4435,6 +4455,7 @@ function drawInput(ctx,inp,w,h,t,fit,depth){
     case "pattern":drawPattern(ctx,w,h,t);break;
     case "status":drawStatus(ctx,w,h,t);break;
     case "scripture":drawScripture(ctx,w,h,t,true);break;
+    case "slide":drawSlideInput(ctx,inp,w,h);break;
     case "black":break;
     default:if(inp.el){if(inp._grade===undefined){inp._grade=gradeOf(inp);if(gradeActive(inp._grade))inp.el.style.filter=gradeCss(inp._grade);}
       drawFramed(ctx,inp,(inp._grade&&gradeFrame(inp,inp.el))||inp.el,w,h,fit);}
@@ -6443,7 +6464,7 @@ function render(){
   // input thumbnails: moving pictures about 15 times a second, still ones 5 times; folded or hidden tiles are skipped
   lap("Timer / stage / sources");
   {const live=frame%(2*ECO_N())===0,still=frame%(6*ECO_N())===0;if(live||still)inputs.forEach(i=>{const th=i.thumb;if(!th||!th.isConnected||!th.offsetParent)return;
-    const moving=!!i.el||i.type==="multi"||i.type==="scripture"||i.type==="pattern"||i.type==="status";if(!(moving?live:still))return;
+    const moving=!!i.el||i.type==="multi"||i.type==="scripture"||i.type==="pattern"||i.type==="status"||(i.type==="slide"&&(i.id===programId||i.id===previewId));if(!(moving?live:still))return;
     if((i.type==="color"||i.type==="black")&&i._drawn)return;drawInput(th._c||(th._c=th.getContext("2d",{alpha:false})),i,320,180,t);i._drawn=1;});}
   lap("Input thumbnails");
   if(frame%(2*ECO_N())===0)updateMeters();
@@ -7083,8 +7104,16 @@ const SD_PAL={
   redDark:{n:"Red on black",bg:"#120d0d",bg2:"#3d0c0c",ink:"#ffffff",ac:"#e8261f"},
   redLight:{n:"Red on white",bg:"#f4f4f4",bg2:"#ffffff",ink:"#e11d1d",ac:"#e11d1d"},
   navy:{n:"Deep blue",bg:"#030b2e",bg2:"#2f55d4",ink:"#ffffff",ac:"#9db9ff"},
-  teal:{n:"Teal dusk",bg:"#0c2230",bg2:"#22645f",ink:"#ffffff",ac:"#c4f6df"}};
-const SD_FONTS=[["Anton","Anton (tall and bold)"],["Bebas Neue","Bebas Neue"],["Oswald","Oswald"],["Montserrat","Montserrat"],["Playfair Display","Playfair Display"],["Great Vibes","Great Vibes (script)"]];
+  teal:{n:"Teal dusk",bg:"#0c2230",bg2:"#22645f",ink:"#ffffff",ac:"#c4f6df"},
+  gold:{n:"Black and gold",bg:"#0b0906",bg2:"#4a3410",ink:"#f6e7bd",ac:"#d9b45a"},
+  royal:{n:"Royal purple",bg:"#10061f",bg2:"#5a2bb0",ink:"#ffffff",ac:"#f1cf7a"},
+  emerald:{n:"Emerald",bg:"#03130f",bg2:"#0f7a5a",ink:"#ffffff",ac:"#e3d28a"},
+  rose:{n:"Rose dusk",bg:"#1a0a14",bg2:"#d0526f",ink:"#fff4ee",ac:"#ffd2a8"},
+  midnight:{n:"Midnight",bg:"#05070f",bg2:"#1a2a55",ink:"#ffffff",ac:"#7fd1ff"},
+  sunset:{n:"Sunset",bg:"#1a0720",bg2:"#ff6a3d",ink:"#ffffff",ac:"#ffd166"},
+  pearl:{n:"Pearl and gold",bg:"#f7f3ec",bg2:"#ffffff",ink:"#1b1710",ac:"#b8913a"}};
+const SD_FONTS=[["Anton","Anton (tall and bold)"],["Bebas Neue","Bebas Neue"],["Barlow Condensed","Barlow Condensed"],["Oswald","Oswald"],["Montserrat","Montserrat"],["Poppins","Poppins"],["Playfair Display","Playfair Display (serif)"],["Cormorant Garamond","Cormorant Garamond (fine serif)"],["Great Vibes","Great Vibes (script)"],["Dancing Script","Dancing Script"]];
+const sdWt=f=>({"Anton":400,"Bebas Neue":400,"Great Vibes":400,"Dancing Script":700,"Playfair Display":700,"Cormorant Garamond":600,"Barlow Condensed":700,"Oswald":600,"Poppins":700,"Montserrat":800})[f]||700;
 // [id, name, layout, pal, title font, fields]
 const SD_LIST=[
   ["welcome-home","Welcome home","stripe","blue","Anton",{eyebrow:"",title:"WELCOME\nHOME!",sub:"A place to find Christ, community and calling.",extra:""}],
@@ -7104,7 +7133,7 @@ const SD_LIST=[
   ["scan-qr","Scan the QR code","qr","orange","Montserrat",{eyebrow:"CONNECT WITH OUR COMMUNITY",script:"",title:"YOU BELONG\nHERE!",sub:"Scan to begin your journey",extra:"LIVE · 7 PM"}],
   ["good-bye","Good bye","block","redLight","Anton",{eyebrow:"",title:"GOOD BYE",sub:"HAVE A GREAT WEEK!",extra:""}]];
 const SDT={};for(const t of SD_LIST)SDT[t[0]]={id:t[0],n:t[1],lay:t[2]};
-const SD_DEF={};for(const [id,n,lay,pal,tf,f] of SD_LIST)SD_DEF[id]=Object.assign({pal,tfont:tf,tsz:100,dur:0,eyebrow:"",script:"",title:"",sub:"",extra:"",sstyle:"rows"},f);
+const SD_DEF={};for(const [id,n,lay,pal,tf,f] of SD_LIST)SD_DEF[id]=Object.assign({pal,tfont:tf,tsz:100,dur:0,eyebrow:"",script:"",title:"",sub:"",extra:"",sstyle:"rows",ptreat:"dark",fx:true},f);
 const PR_KINDS=[...SD_LIST.map(t=>[t[0],t[1]]),["frame","Camera frame (giving)"]];
 const SDPH={};
 const sdImg=k=>{const it=SDPH[k],im=it&&it.el;return im&&im.complete&&im.naturalWidth?im:null;};
@@ -7112,8 +7141,18 @@ async function sdLoad(){for(const t of SD_LIST){try{const r=await idb.get("file:
 function sdCover(ctx,im,x,y,w,h,z){const s=Math.max(w/im.naturalWidth,h/im.naturalHeight)*(z||1),dw=im.naturalWidth*s,dh=im.naturalHeight*s;ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();ctx.drawImage(im,x+(w-dw)/2,y+(h-dh)/2,dw,dh);ctx.restore();}
 const sdRR=(ctx,x,y,w,h,r)=>{ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x,y,w,h,r);else ctx.rect(x,y,w,h);};
 const sdP=(e,t0,d)=>eo((e-t0)/(d||.7));
+const P_dark=c=>{const [r,g,b]=prHex(c);return (r*299+g*587+b*114)/1000<150;};
+// a photo with a slow drift, and the treatment you chose: darkened, tinted to the colour style (duotone) or untouched
+function sdPhoto(ctx,im,x,y,w,h,C,P,e,dim){
+  const z=1.05+.05*clamp01(e/16),dx=Math.sin(e*.15)*14;
+  ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();sdCover(ctx,im,x-24+dx,y,w+48,h,z);
+  const t=P.ptreat||"dark";
+  if(t==="duotone"){ctx.globalCompositeOperation="color";const g=ctx.createLinearGradient(x,y,x+w,y+h);g.addColorStop(0,C.bg2);g.addColorStop(1,C.ac);ctx.fillStyle=g;ctx.fillRect(x,y,w,h);ctx.globalCompositeOperation="multiply";ctx.fillStyle=hexA(C.bg,.3);ctx.fillRect(x,y,w,h);}
+  else if(t==="dark"){ctx.fillStyle=hexA(C.bg,dim==null?.45:dim);ctx.fillRect(x,y,w,h);}
+  ctx.restore();
+}
 function sdWrap(ctx,para,maxW){const out=[];let line="";for(const w of para.split(/\s+/).filter(Boolean)){const t=line?line+" "+w:w;if(line&&ctx.measureText(t).width>maxW){out.push(line);line=w;}else line=t;}if(line)out.push(line);return out.length?out:[""];}
-// draws (or only measures, with o.dry) a block of lines; every line rises in one after the other
+// draws (or only measures, with o.dry) a block of lines. Titles use a mask reveal (each line rises out of a slot), an optional metal-like gradient, depth shadow and one light sweep
 function sdText(ctx,s,x,y,size,font,wt,col,al,e,t0,o){
   o=o||{};s=String(s==null?"":s);if(!s.trim())return 0;
   const maxW=o.maxW||1600,lh=o.lh||1.1,ls=o.ls||0;let sz=size;
@@ -7123,74 +7162,113 @@ function sdText(ctx,s,x,y,size,font,wt,col,al,e,t0,o){
   else{lines=s.split("\n");for(let i=0;i<24;i++){set();if(Math.max(...lines.map(l=>ctx.measureText(l).width))<=maxW)break;sz*=.94;}}
   set();const h=lines.length*sz*lh;if(o.dry){try{ctx.letterSpacing="0px";}catch{}return h;}
   const ga=ctx.globalAlpha;ctx.textAlign=al;ctx.textBaseline="middle";
-  lines.forEach((l,i)=>{const p=sdP(e,t0+i*.1,.7);if(p<=0)return;ctx.globalAlpha=ga*p;const ty=y+(i+.5)*sz*lh+(1-p)*(o.rise==null?38:o.rise);
-    ctx.save();if(o.glow){ctx.shadowColor=o.glow;ctx.shadowBlur=40;}
+  lines.forEach((l,i)=>{const p=sdP(e,t0+i*.12,o.mask?.9:.7);if(p<=0)return;const cy=y+(i+.5)*sz*lh;
+    ctx.save();
+    if(o.mask){ctx.beginPath();ctx.rect(0,cy-sz*lh*.62-sz*.15,1920,sz*lh*1.24+sz*.3);ctx.clip();}
+    ctx.globalAlpha=ga*(o.mask?clamp01(p*2):p);const ty=cy+(1-p)*(o.mask?sz*.95:(o.rise==null?38:o.rise));
+    if(o.glow){ctx.shadowColor=o.glow;ctx.shadowBlur=40;}else if(o.drop){ctx.shadowColor="rgba(0,0,0,.45)";ctx.shadowBlur=26;ctx.shadowOffsetY=9;}
     if(o.outline){ctx.strokeStyle=o.outline;ctx.lineWidth=o.ow||3;ctx.lineJoin="round";ctx.strokeText(l,x,ty);}
-    if(!o.noFill){ctx.fillStyle=col;ctx.fillText(l,x,ty);}ctx.restore();});
+    if(!o.noFill){let f=col;if(o.grad){const g=ctx.createLinearGradient(0,ty-sz*.5,0,ty+sz*.5);g.addColorStop(0,o.grad[0]);g.addColorStop(1,o.grad[1]);f=g;}ctx.fillStyle=f;ctx.fillText(l,x,ty);}
+    if(o.shine&&p>=1){const q=(e-(t0+i*.12)-.9)/1.5;if(q>0&&q<1){ctx.shadowColor="transparent";const wd=ctx.measureText(l).width,x0=al==="center"?x-wd/2:al==="right"?x-wd:x,sx=x0-160+(wd+320)*q;const g=ctx.createLinearGradient(sx-110,ty-sz*.5,sx+110,ty+sz*.5);g.addColorStop(0,"rgba(255,255,255,0)");g.addColorStop(.5,"rgba(255,255,255,.85)");g.addColorStop(1,"rgba(255,255,255,0)");ctx.fillStyle=g;ctx.fillText(l,x,ty);}}
+    ctx.restore();});
   ctx.globalAlpha=ga;try{ctx.letterSpacing="0px";}catch{}return h;
 }
+// small heading with thin rules that draw themselves
+function sdEyebrow(ctx,txt,x,y,al,col,e,t0,size,maxW){
+  txt=String(txt||"").toUpperCase();if(!txt.trim())return;const p=sdP(e,t0,.8);if(p<=0)return;size=size||32;
+  ctx.save();ctx.globalAlpha*=p;ctx.font="700 "+size+'px "Montserrat",sans-serif';try{ctx.letterSpacing=(size*.3).toFixed(1)+"px";}catch{}
+  const w=Math.min(ctx.measureText(txt).width,maxW||1500),ry=y+size*.5;ctx.textBaseline="middle";ctx.fillStyle=col;ctx.strokeStyle=col;ctx.lineWidth=3;
+  if(al==="center"){ctx.textAlign="center";ctx.fillText(txt,x,ry,maxW||1500);const L=90*p;ctx.globalAlpha*=.7;ctx.beginPath();ctx.moveTo(x-w/2-30,ry);ctx.lineTo(x-w/2-30-L,ry);ctx.moveTo(x+w/2+30,ry);ctx.lineTo(x+w/2+30+L,ry);ctx.stroke();}
+  else{ctx.textAlign="left";ctx.fillText(txt,x+90,ry,maxW||1500);ctx.globalAlpha*=.7;ctx.beginPath();ctx.moveTo(x,ry);ctx.lineTo(x+70*p,ry);ctx.stroke();}
+  try{ctx.letterSpacing="0px";}catch{}ctx.restore();
+}
 function sdPill(ctx,txt,x,y,h,size,col,fill,al,e,t0,font){
-  if(!String(txt||"").trim())return;const p=sdP(e,t0,.6);if(p<=0)return;ctx.save();ctx.globalAlpha*=p;
+  if(!String(txt||"").trim())return;const p=sdP(e,t0,.6);if(p<=0)return;ctx.save();ctx.globalAlpha*=p;ctx.translate(0,(1-p)*24);
   ctx.font="700 "+size+'px "'+(font||"Montserrat")+'", sans-serif';try{ctx.letterSpacing=(size*.12).toFixed(1)+"px";}catch{}
   const tw=ctx.measureText(txt).width,w=tw+h*1.3,x0=al==="center"?x-w/2:x;
-  sdRR(ctx,x0,y,w,h,h/2);if(fill){ctx.fillStyle=fill;ctx.fill();}else{ctx.strokeStyle=col;ctx.lineWidth=4;ctx.stroke();}
+  sdRR(ctx,x0,y,w,h,h/2);
+  if(fill){const g=ctx.createLinearGradient(0,y,0,y+h);g.addColorStop(0,prShade(fill,.18));g.addColorStop(1,fill);ctx.shadowColor=hexA(fill,.55);ctx.shadowBlur=30;ctx.fillStyle=g;ctx.fill();ctx.shadowBlur=0;ctx.strokeStyle="rgba(255,255,255,.35)";ctx.lineWidth=2;ctx.stroke();}
+  else{ctx.strokeStyle=col;ctx.lineWidth=4;ctx.stroke();}
   ctx.fillStyle=fill?(P_dark(fill)?"#fff":"#111"):col;ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(txt,x0+w/2,y+h/2+2);
   try{ctx.letterSpacing="0px";}catch{}ctx.restore();
 }
-const P_dark=c=>{const [r,g,b]=prHex(c);return (r*299+g*587+b*114)/1000<150;};
 function sdHatch(ctx,x,y,w,h,col,a,sp,p){ctx.save();ctx.beginPath();ctx.rect(x,y,w*p,h);ctx.clip();ctx.strokeStyle=col;ctx.globalAlpha*=a;ctx.lineWidth=6;ctx.beginPath();for(let i=-h;i<w;i+=sp){ctx.moveTo(x+i,y+h);ctx.lineTo(x+i+h,y);}ctx.stroke();ctx.restore();}
+let SD_NOISE=null;
+function sdGrain(ctx,e,a){
+  try{if(!SD_NOISE){const c=document.createElement("canvas");c.width=c.height=256;const x=c.getContext("2d"),d=x.createImageData(256,256);for(let i=0;i<d.data.length;i+=4){const v=Math.random()*255;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=255;}x.putImageData(d,0,0);SD_NOISE=ctx.createPattern(c,"repeat");}
+    const k=Math.floor(e*18);ctx.save();ctx.globalAlpha*=a;ctx.globalCompositeOperation="overlay";ctx.translate((k*97)%256,(k*61)%256);ctx.fillStyle=SD_NOISE;ctx.fillRect(-256,-256,1920+512,1080+512);ctx.restore();}catch{}
+}
+// the last layer on every slide: soft vignette, one light sweep, and fine film grain
+function sdFinish(ctx,C,P,e){
+  if(P.fx===false)return;const dark=P_dark(C.bg);
+  const v=ctx.createRadialGradient(960,540,540,960,540,1320);v.addColorStop(0,"rgba(0,0,0,0)");v.addColorStop(1,dark?"rgba(0,0,0,.5)":"rgba(0,0,0,.14)");ctx.fillStyle=v;ctx.fillRect(0,0,1920,1080);
+  if(dark){const q=(e*.11)%1.6,sx=-600+q*(1920+1200);ctx.save();ctx.globalCompositeOperation="lighter";ctx.translate(sx,0);ctx.transform(1,0,-.45,1,0,0);const g=ctx.createLinearGradient(-220,0,220,0);g.addColorStop(0,"rgba(255,255,255,0)");g.addColorStop(.5,"rgba(255,255,255,.07)");g.addColorStop(1,"rgba(255,255,255,0)");ctx.fillStyle=g;ctx.fillRect(-220,0,440,1200);ctx.restore();}
+  sdGrain(ctx,e,dark?.075:.05);
+}
 function sdGlowBg(ctx,C,e,cx,cy){
-  ctx.fillStyle=C.bg;ctx.fillRect(0,0,1920,1080);
-  const g=ctx.createRadialGradient(cx||1450,cy||260,40,(cx||1450)-200,(cy||260)+160,1500);g.addColorStop(0,C.bg2);g.addColorStop(.5,prMix(C.bg2,C.bg,.6));g.addColorStop(1,C.bg);ctx.fillStyle=g;ctx.fillRect(0,0,1920,1080);
-  for(let i=0;i<4;i++){ctx.save();ctx.translate(260+i*480+Math.sin(e*.22+i*1.7)*70,-60);ctx.transform(1,0,-.5,1,0,0);const lg=ctx.createLinearGradient(-60,0,60,0);lg.addColorStop(0,"rgba(255,255,255,0)");lg.addColorStop(.5,"rgba(255,255,255,"+(.07+.04*Math.sin(e*.5+i))+")");lg.addColorStop(1,"rgba(255,255,255,0)");ctx.fillStyle=lg;ctx.fillRect(-60,0,120,1300);ctx.restore();}
-  for(let i=0;i<14;i++){const r=prRand(i+7),x=(r*1920+e*(6+i))%1920,y=((prRand(i+31)*1080)-e*(10+i%5)+2160)%1080,s=14+prRand(i+55)*46;ctx.fillStyle=hexA(C.ac,.05+.07*prRand(i+90));ctx.beginPath();ctx.arc(x,y,s,0,7);ctx.fill();}
-  const v=ctx.createRadialGradient(960,540,520,960,540,1250);v.addColorStop(0,"rgba(0,0,0,0)");v.addColorStop(1,"rgba(0,0,0,.55)");ctx.fillStyle=v;ctx.fillRect(0,0,1920,1080);
+  cx=cx||1450;cy=cy||260;ctx.fillStyle=C.bg;ctx.fillRect(0,0,1920,1080);
+  const g=ctx.createRadialGradient(cx,cy,40,cx-200,cy+160,1500);g.addColorStop(0,C.bg2);g.addColorStop(.5,prMix(C.bg2,C.bg,.6));g.addColorStop(1,C.bg);ctx.fillStyle=g;ctx.fillRect(0,0,1920,1080);
+  // a second, slowly moving glow for depth
+  const mx=cx-Math.cos(e*.18)*260,my=cy+420+Math.sin(e*.22)*120,g2=ctx.createRadialGradient(mx,my,10,mx,my,620);g2.addColorStop(0,hexA(C.ac,.16));g2.addColorStop(1,hexA(C.ac,0));ctx.fillStyle=g2;ctx.fillRect(0,0,1920,1080);
+  for(let i=0;i<4;i++){ctx.save();ctx.translate(260+i*480+Math.sin(e*.22+i*1.7)*70,-60);ctx.transform(1,0,-.5,1,0,0);const lg=ctx.createLinearGradient(-60,0,60,0);lg.addColorStop(0,"rgba(255,255,255,0)");lg.addColorStop(.5,"rgba(255,255,255,"+(.06+.04*Math.sin(e*.5+i))+")");lg.addColorStop(1,"rgba(255,255,255,0)");ctx.fillStyle=lg;ctx.fillRect(-60,0,120,1300);ctx.restore();}
+  // bokeh discs, some as rings, drifting upward
+  for(let i=0;i<16;i++){const r=prRand(i+7),x=(r*1920+e*(6+i))%1920,y=((prRand(i+31)*1080)-e*(10+i%5)+2160)%1080,s=14+prRand(i+55)*50;
+    if(i%3===0){ctx.strokeStyle=hexA(C.ac,.14);ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,y,s,0,7);ctx.stroke();}else{ctx.fillStyle=hexA(C.ac,.05+.07*prRand(i+90));ctx.beginPath();ctx.arc(x,y,s,0,7);ctx.fill();}}
+  // a thin horizontal flare
+  const fy=cy+130,fg=ctx.createLinearGradient(0,0,1920,0);fg.addColorStop(0,hexA(C.ac,0));fg.addColorStop(.5,hexA(C.ac,.16+.05*Math.sin(e*.7)));fg.addColorStop(1,hexA(C.ac,0));ctx.fillStyle=fg;ctx.fillRect(0,fy,1920,2);
 }
 function sdStack(items,mid){const tot=items.reduce((n,i)=>n+i.h+(i.gap||0),0)-(items.length?(items[items.length-1].gap||0):0);let y=mid-tot/2;for(const it of items){it.draw(y);y+=it.h+(it.gap||0);}}
 const sdF=(P,mult)=>Math.round(1*mult*(+P.tsz||100)/100);
+const sdGrad=(C)=>P_dark(C.bg)?[C.ink,prMix(C.ink,C.ac,.4)]:null;
+function sdTitleO(C,extra){return Object.assign({mask:true,shine:true,drop:P_dark(C.bg),grad:sdGrad(C)},extra||{});}
 /* layouts, drawn on a 1920 x 1080 sheet */
 function sdStripe(ctx,P,C,e,k,im){
   ctx.fillStyle=C.bg;ctx.fillRect(0,0,1920,1080);
   const dark=P_dark(C.bg);
-  if(im){sdCover(ctx,im,0,0,1920,1080,1+.03*clamp01(e/12));ctx.fillStyle=hexA(C.bg,dark?.62:.2);ctx.fillRect(0,0,1920,1080);}
-  else if(dark){const g=ctx.createLinearGradient(0,0,1920,1080);g.addColorStop(0,C.bg);g.addColorStop(1,C.bg2);ctx.fillStyle=g;ctx.fillRect(0,0,1920,1080);}
+  if(im){sdPhoto(ctx,im,0,0,1920,1080,C,P,e,dark?.55:.18);}
+  else{const g=ctx.createLinearGradient(0,0,1920,1080);g.addColorStop(0,prShade(C.bg,dark?.06:.0));g.addColorStop(1,dark?C.bg2:prShade(C.bg,-.05));ctx.fillStyle=g;ctx.fillRect(0,0,1920,1080);
+    // soft rings and a diagonal block drift behind the words
+    ctx.save();ctx.globalAlpha*=dark?.10:.07;ctx.strokeStyle=C.ac;ctx.lineWidth=3;for(let i=0;i<3;i++){ctx.beginPath();ctx.arc(1500+Math.sin(e*.2+i)*30,300+i*40,260+i*150,0,7);ctx.stroke();}ctx.restore();
+    ctx.save();ctx.globalAlpha*=dark?.05:.06;ctx.fillStyle=C.ac;ctx.beginPath();ctx.moveTo(1180+Math.sin(e*.25)*30,0);ctx.lineTo(1920,0);ctx.lineTo(1920,1080);ctx.lineTo(1500+Math.sin(e*.25)*30,1080);ctx.closePath();ctx.fill();ctx.restore();}
   const hp=sdP(e,.1,.9);sdHatch(ctx,0,0,560,170,C.ac,.9,26,hp);sdHatch(ctx,1360,910,560,170,C.ac,.9,26,hp);
-  const tf=P.tfont||"Anton",big=sdF(P,280),W=1560,it=[];
-  if(P.eyebrow)it.push({h:44,gap:26,draw:y=>sdText(ctx,P.eyebrow.toUpperCase(),960,y,34,"Montserrat",700,C.ac,"center",e,.35,{ls:.28,maxW:1500})});
-  const th=sdText(ctx,P.title,960,0,big,tf,400,C.ink,"center",e,.5,{maxW:W,lh:1.02,dry:true});
-  if(th)it.push({h:th,gap:34,draw:y=>sdText(ctx,P.title,960,y,big,tf,400,C.ink,"center",e,.5,{maxW:W,lh:1.02})});
+  const tf=P.tfont||"Anton",big=sdF(P,280),W=1560,it=[],tw=sdWt(tf);
+  if(P.eyebrow)it.push({h:44,gap:30,draw:y=>sdEyebrow(ctx,P.eyebrow,960,y,"center",C.ac,e,.3,32,1300)});
+  const th=sdText(ctx,P.title,960,0,big,tf,tw,C.ink,"center",e,.5,{maxW:W,lh:1.02,dry:true});
+  if(th)it.push({h:th,gap:36,draw:y=>sdText(ctx,P.title,960,y,big,tf,tw,C.ink,"center",e,.5,sdTitleO(C,{maxW:W,lh:1.02}))});
   const sh=sdText(ctx,P.sub,960,0,46,"Montserrat",600,C.ink,"center",e,0,{maxW:1250,wrap:true,lh:1.3,dry:true});
-  if(sh)it.push({h:sh,gap:40,draw:y=>sdText(ctx,P.sub,960,y,46,"Montserrat",600,C.ink,"center",e,1.0,{maxW:1250,wrap:true,lh:1.3})});
+  if(sh)it.push({h:sh,gap:42,draw:y=>sdText(ctx,P.sub,960,y,46,"Montserrat",600,C.ink,"center",e,1.0,{maxW:1250,wrap:true,lh:1.3})});
   if(P.extra)it.push({h:82,gap:0,draw:y=>sdPill(ctx,P.extra.toUpperCase(),960,y,82,32,C.ac,null,"center",e,1.3)});
   sdStack(it,540);
 }
 function sdGlow(ctx,P,C,e,k,im){
   sdGlowBg(ctx,C,e);
   const left=!!im,x=left?130:960,al=left?"left":"center",maxW=left?900:1500;
-  if(im){const p=sdP(e,.2,1);ctx.save();ctx.globalAlpha*=p;sdCover(ctx,im,1000,0,920,1080,1+.04*clamp01(e/12));const g=ctx.createLinearGradient(1000,0,1450,0);g.addColorStop(0,C.bg);g.addColorStop(1,hexA(C.bg,0));ctx.fillStyle=g;ctx.fillRect(1000,0,450,1080);ctx.restore();}
-  const sf=sdF(P,200),tf=P.tfont||"Montserrat",bf=sdF(P,P.script?150:190),it=[];
-  const bold=tf==="Great Vibes"||tf==="Playfair Display"?400:(tf==="Anton"||tf==="Bebas Neue"?400:800);
-  if(P.eyebrow)it.push({h:40,gap:24,draw:y=>sdText(ctx,P.eyebrow.toUpperCase(),x,y,32,"Montserrat",700,C.ac,al,e,.3,{ls:.3,maxW})});
+  if(im){const p=sdP(e,.2,1);ctx.save();ctx.globalAlpha*=p;ctx.translate((1-p)*60,0);sdPhoto(ctx,im,1000,0,920,1080,C,P,e,.3);const g=ctx.createLinearGradient(1000,0,1480,0);g.addColorStop(0,C.bg);g.addColorStop(1,hexA(C.bg,0));ctx.fillStyle=g;ctx.fillRect(1000,0,480,1080);ctx.restore();}
+  const sf=sdF(P,200),tf=P.tfont||"Montserrat",bf=sdF(P,P.script?150:190),it=[],bold=sdWt(tf);
+  if(P.eyebrow)it.push({h:44,gap:26,draw:y=>sdEyebrow(ctx,P.eyebrow,x,y,left?"left":"center",C.ac,e,.3,30,maxW)});
   const sh=P.script?sdText(ctx,P.script,x,0,sf,"Great Vibes",400,C.ink,al,e,0,{maxW,lh:.95,dry:true}):0;
-  if(sh)it.push({h:sh,gap:-sh*.22,draw:y=>sdText(ctx,P.script,x,y,sf,"Great Vibes",400,C.ink,al,e,.4,{maxW,lh:.95,glow:hexA(C.ac,.5)})});
+  if(sh)it.push({h:sh,gap:-sh*.22,draw:y=>sdText(ctx,P.script,x,y,sf,"Great Vibes",400,C.ink,al,e,.4,{maxW,lh:.95,glow:hexA(C.ac,.5),mask:true})});
   const th=sdText(ctx,P.title,x,0,bf,tf,bold,C.ink,al,e,0,{maxW,lh:1.02,dry:true});
-  if(th)it.push({h:th,gap:34,draw:y=>sdText(ctx,P.title,x,y,bf,tf,bold,C.ink,al,e,.6,{maxW,lh:1.02,glow:hexA(C.ac,.35)})});
+  if(th)it.push({h:th,gap:36,draw:y=>sdText(ctx,P.title,x,y,bf,tf,bold,C.ink,al,e,.6,sdTitleO(C,{maxW,lh:1.02,drop:false,glow:hexA(C.ac,.3)}))});
   const sb=sdText(ctx,P.sub,x,0,44,"Montserrat",500,C.ink,al,e,0,{maxW:left?820:1200,wrap:true,lh:1.3,dry:true});
-  if(sb)it.push({h:sb,gap:40,draw:y=>sdText(ctx,P.sub,x,y,44,"Montserrat",500,C.ink,al,e,1.1,{maxW:left?820:1200,wrap:true,lh:1.3})});
+  if(sb)it.push({h:sb,gap:42,draw:y=>sdText(ctx,P.sub,x,y,44,"Montserrat",500,C.ink,al,e,1.1,{maxW:left?820:1200,wrap:true,lh:1.3})});
   if(P.extra)it.push({h:80,draw:y=>sdPill(ctx,P.extra.toUpperCase(),x,y,80,30,C.bg,C.ac,al,e,1.4)});
   sdStack(it,540);
 }
 function sdBlock(ctx,P,C,e,k,im){
   const dark=P_dark(C.bg);ctx.fillStyle=C.bg;ctx.fillRect(0,0,1920,1080);
-  if(im){sdCover(ctx,im,0,0,1920,1080,1+.03*clamp01(e/12));const g=ctx.createLinearGradient(0,0,1920,0);g.addColorStop(0,hexA(C.bg,.92));g.addColorStop(.7,hexA(C.bg,.55));g.addColorStop(1,hexA(C.bg,.2));ctx.fillStyle=g;ctx.fillRect(0,0,1920,1080);}
-  else if(dark){const g=ctx.createLinearGradient(0,0,1920,1080);g.addColorStop(0,C.bg);g.addColorStop(1,C.bg2);ctx.fillStyle=g;ctx.fillRect(0,0,1920,1080);}
-  const tf=P.tfont||"Anton",big=sdF(P,250),maxW=1500,x=150,it=[];
-  if(P.eyebrow)it.push({h:44,gap:22,draw:y=>sdText(ctx,P.eyebrow.toUpperCase(),x,y,34,"Montserrat",700,C.ac,"left",e,.3,{ls:.28,maxW})});
-  const th=sdText(ctx,P.title,x,0,big,tf,400,C.ink,"left",e,0,{maxW,lh:1.0,dry:true});
-  if(th)it.push({h:th,gap:30,draw:y=>sdText(ctx,P.title,x,y,big,tf,400,C.ink,"left",e,.5,{maxW,lh:1.0})});
-  it.push({h:24,gap:36,draw:y=>{const p=sdP(e,.9,.7);ctx.save();ctx.fillStyle=dark&&P.pal!=="redSolid"?C.ac:C.ink;ctx.fillRect(x,y,980*p,22);ctx.fillStyle=hexA(C.ink,.35);ctx.fillRect(x+980*p+14,y,150*p,22);ctx.restore();}});
+  if(im){sdPhoto(ctx,im,0,0,1920,1080,C,P,e,0);const g=ctx.createLinearGradient(0,0,1920,0);g.addColorStop(0,hexA(C.bg,.93));g.addColorStop(.65,hexA(C.bg,.58));g.addColorStop(1,hexA(C.bg,.2));ctx.fillStyle=g;ctx.fillRect(0,0,1920,1080);}
+  else{const g=ctx.createLinearGradient(0,0,1920,1080);g.addColorStop(0,dark?C.bg:prShade(C.bg,.0));g.addColorStop(1,dark?C.bg2:prShade(C.bg,-.04));ctx.fillStyle=g;ctx.fillRect(0,0,1920,1080);
+    // two slanted panels that drift slowly, and a bar of light at the edge
+    ctx.save();ctx.fillStyle=dark?"rgba(255,255,255,.05)":hexA(C.ac,.06);ctx.beginPath();ctx.moveTo(1180+Math.sin(e*.22)*40,0);ctx.lineTo(1920,0);ctx.lineTo(1920,1080);ctx.lineTo(1480+Math.sin(e*.22)*40,1080);ctx.closePath();ctx.fill();
+    ctx.fillStyle=dark?"rgba(255,255,255,.04)":hexA(C.ac,.04);ctx.beginPath();ctx.moveTo(1560-Math.sin(e*.2)*40,0);ctx.lineTo(1920,0);ctx.lineTo(1920,1080);ctx.lineTo(1760-Math.sin(e*.2)*40,1080);ctx.closePath();ctx.fill();ctx.restore();}
+  const tf=P.tfont||"Anton",big=sdF(P,250),maxW=1500,x=150,it=[],tw=sdWt(tf);
+  if(P.eyebrow)it.push({h:44,gap:24,draw:y=>sdEyebrow(ctx,P.eyebrow,x,y,"left",C.ac,e,.3,32,maxW)});
+  const th=sdText(ctx,P.title,x,0,big,tf,tw,C.ink,"left",e,0,{maxW,lh:1.0,dry:true});
+  if(th)it.push({h:th,gap:32,draw:y=>sdText(ctx,P.title,x,y,big,tf,tw,C.ink,"left",e,.5,sdTitleO(C,{maxW,lh:1.0}))});
+  it.push({h:24,gap:38,draw:y=>{const p=sdP(e,.9,.7);ctx.save();ctx.fillStyle=dark&&P.pal!=="redSolid"?C.ac:C.ink;ctx.fillRect(x,y,980*p,22);ctx.fillStyle=hexA(C.ink,.35);ctx.fillRect(x+980*p+14,y,150*p,22);ctx.restore();}});
   const sh=sdText(ctx,P.sub,x,0,46,"Montserrat",600,C.ink,"left",e,0,{maxW:1150,wrap:true,lh:1.3,dry:true});
-  if(sh)it.push({h:sh,gap:40,draw:y=>sdText(ctx,P.sub,x,y,46,"Montserrat",600,C.ink,"left",e,1.1,{maxW:1150,wrap:true,lh:1.3})});
+  if(sh)it.push({h:sh,gap:42,draw:y=>sdText(ctx,P.sub,x,y,46,"Montserrat",600,C.ink,"left",e,1.1,{maxW:1150,wrap:true,lh:1.3})});
   if(P.extra)it.push({h:78,draw:y=>sdPill(ctx,P.extra,x,y,78,30,C.ink,null,"left",e,1.4)});
   sdStack(it,540);
 }
@@ -7209,13 +7287,13 @@ function sdSocial(ctx,P,C,e,k,im){
   const light=!P_dark(C.bg),icons=P.sstyle==="icons";
   if(light){ctx.fillStyle=C.bg;ctx.fillRect(0,0,1920,1080);sdHatch(ctx,0,0,560,150,C.ac,.9,26,sdP(e,.1,.9));sdHatch(ctx,1360,930,560,150,C.ac,.9,26,sdP(e,.1,.9));}
   else{sdGlowBg(ctx,C,e,1200,200);}
-  const tf=P.tfont||"Montserrat",wt=(tf==="Anton"||tf==="Bebas Neue")?400:800;let y0=icons?170:150;
-  if(P.eyebrow){sdText(ctx,P.eyebrow.toUpperCase(),960,y0,30,"Montserrat",700,C.ac,"center",e,.3,{ls:.25,maxW:1500});y0+=60;}
+  const tf=P.tfont||"Montserrat",wt=sdWt(tf);let y0=icons?170:150;
+  if(P.eyebrow){sdEyebrow(ctx,P.eyebrow,960,y0,"center",C.ac,e,.3,30,1300);y0+=64;}
   const tsz=sdF(P,icons?230:170);let tw=tsz;
   if(P.script){const sz=Math.round(tsz*.95);ctx.save();ctx.font="400 "+sz+'px "Great Vibes",cursive';const ws=ctx.measureText(P.script).width;ctx.font=wt+" "+tsz+'px "'+tf+'",sans-serif';const wtt=ctx.measureText(P.title).width;ctx.restore();
     const tot=ws+80+wtt,x0=960-tot/2,cyT=y0+tsz*.55;
     sdText(ctx,P.script,x0,cyT-sz*.55,sz,"Great Vibes",400,C.ink,"left",e,.3,{maxW:ws+40,lh:1,rise:20,glow:hexA(C.ac,.3)});
-    sdText(ctx,P.title,x0+ws+80,cyT-tsz*.55,tsz,tf,wt,C.ac,"left",e,.5,{maxW:wtt+40,lh:1});
+    sdText(ctx,P.title,x0+ws+80,cyT-tsz*.55,tsz,tf,wt,C.ac,"left",e,.5,{maxW:wtt+40,lh:1,mask:true,shine:true});
     const p=sdP(e,1.0,1.1);ctx.save();ctx.strokeStyle=C.ink;ctx.lineWidth=5;ctx.lineCap="round";ctx.setLineDash([3200]);ctx.lineDashOffset=3200*(1-p);ctx.beginPath();ctx.ellipse(x0+ws+80+wtt/2,cyT,wtt/2+70,tsz*.72,-.04,0,Math.PI*2);ctx.stroke();ctx.restore();tw=tsz*1.1;}
   else{tw=sdText(ctx,P.title,960,y0,tsz,tf,wt,C.ink,"center",e,.5,{maxW:1500,lh:1,dry:true});sdText(ctx,P.title,960,y0,tsz,tf,wt,C.ink,"center",e,.5,{maxW:1500,lh:1});}
   let ry=y0+tw+(P.script?90:60);
@@ -7230,10 +7308,10 @@ function sdSocial(ctx,P,C,e,k,im){
 function sdQr(ctx,P,C,e,k,im){
   sdGlowBg(ctx,C,e,1300,300);
   const x=130,it=[];
-  if(P.eyebrow)it.push({h:40,gap:26,draw:y=>sdText(ctx,P.eyebrow.toUpperCase(),x,y,30,"Montserrat",700,C.ac,"left",e,.3,{ls:.25,maxW:900})});
-  const bf=sdF(P,150),tf=P.tfont||"Montserrat",bold=(tf==="Anton"||tf==="Bebas Neue")?400:800;
+  if(P.eyebrow)it.push({h:40,gap:28,draw:y=>sdEyebrow(ctx,P.eyebrow,x,y,"left",C.ac,e,.3,28,900)});
+  const bf=sdF(P,150),tf=P.tfont||"Montserrat",bold=sdWt(tf);
   const th=sdText(ctx,P.title,x,0,bf,tf,bold,C.ink,"left",e,0,{maxW:900,lh:1.02,dry:true});
-  if(th)it.push({h:th,gap:34,draw:y=>sdText(ctx,P.title,x,y,bf,tf,bold,C.ink,"left",e,.5,{maxW:900,lh:1.02,glow:hexA(C.ac,.35)})});
+  if(th)it.push({h:th,gap:34,draw:y=>sdText(ctx,P.title,x,y,bf,tf,bold,C.ink,"left",e,.5,sdTitleO(C,{maxW:900,lh:1.02,drop:false,glow:hexA(C.ac,.35)}))});
   const sb=sdText(ctx,P.sub,x,0,44,"Montserrat",500,C.ink,"left",e,0,{maxW:820,wrap:true,lh:1.3,dry:true});
   if(sb)it.push({h:sb,gap:40,draw:y=>sdText(ctx,P.sub,x,y,44,"Montserrat",500,C.ink,"left",e,1.0,{maxW:820,wrap:true,lh:1.3})});
   if(P.extra)it.push({h:80,draw:y=>sdPill(ctx,P.extra.toUpperCase(),x,y,80,30,C.bg,C.ac,"left",e,1.3)});
@@ -7250,9 +7328,9 @@ function sdPhone(ctx,P,C,e,k,im){
   sdGlowBg(ctx,{bg:C.bg,bg2:C.bg2,ac:C.ac},e,1400,540);
   const g=ctx.createRadialGradient(1300,540,40,1300,540,700);g.addColorStop(0,hexA(C.ac,.55));g.addColorStop(1,hexA(C.ac,0));ctx.fillStyle=g;ctx.fillRect(0,0,1920,1080);
   const tf=P.tfont||"Anton",x=140,it=[];
-  if(P.eyebrow)it.push({h:40,gap:20,draw:y=>sdText(ctx,P.eyebrow.toUpperCase(),x,y,30,"Montserrat",700,C.ac,"left",e,.3,{ls:.25,maxW:900})});
-  const bf=sdF(P,230),th=sdText(ctx,P.title,x,0,bf,tf,400,C.ink,"left",e,0,{maxW:980,lh:1,dry:true});
-  if(th)it.push({h:th,gap:26,draw:y=>sdText(ctx,P.title,x,y,bf,tf,400,C.ink,"left",e,.4,{maxW:980,lh:1})});
+  if(P.eyebrow)it.push({h:40,gap:22,draw:y=>sdEyebrow(ctx,P.eyebrow,x,y,"left",C.ac,e,.3,28,900)});
+  const bf=sdF(P,230),th=sdText(ctx,P.title,x,0,bf,tf,sdWt(tf),C.ink,"left",e,0,{maxW:980,lh:1,dry:true});
+  if(th)it.push({h:th,gap:26,draw:y=>sdText(ctx,P.title,x,y,bf,tf,sdWt(tf),C.ink,"left",e,.4,sdTitleO(C,{maxW:980,lh:1}))});
   const sh=sdText(ctx,P.sub,x,0,56,"Montserrat",700,C.ink,"left",e,0,{maxW:980,wrap:true,lh:1.2,dry:true});
   if(sh)it.push({h:sh,gap:28,draw:y=>sdText(ctx,P.sub,x,y,56,"Montserrat",700,C.ink,"left",e,1.0,{maxW:980,wrap:true,lh:1.2,ls:.05})});
   if(P.extra)it.push({h:50,draw:y=>sdText(ctx,P.extra,x,y,34,"Montserrat",600,C.ink,"left",e,1.3,{maxW:900,wrap:true})});
@@ -7270,9 +7348,10 @@ function sdColors(P){const pal=SD_PAL[P.pal]||SD_PAL.blue;return {bg:P.cBg||pal.
 function sdRender(ctx,W,H,kind,P,e,ex){
   const T=SDT[kind];if(!T)return;const C=sdColors(P);
   ctx.save();ctx.globalAlpha=ex;ctx.scale(W/1920,H/1080);
-  try{SD_LAY[T.lay](ctx,P,C,e,kind,sdImg(kind));}finally{ctx.restore();}
+  try{ctx.save();const z=1+.022*clamp01(e/16);ctx.translate(960,540);ctx.scale(z,z);ctx.translate(-960+Math.sin(e*.17)*5,-540+Math.cos(e*.13)*4);
+    SD_LAY[T.lay](ctx,P,C,e,kind,sdImg(kind));ctx.restore();sdFinish(ctx,C,P,e);}finally{ctx.restore();}
 }
-function sdFonts(P){for(const [f,w] of [[P.tfont||"Anton",400],["Montserrat",600],["Montserrat",800],["Great Vibes",400]]){const key=f+w;if(PR_FLOADED[key])continue;PR_FLOADED[key]=1;try{document.fonts.load(w+' 40px "'+f+'"').then(()=>{SDTH.dirty=true;}).catch(()=>{});}catch{}}}
+function sdFonts(P){const fs=[[P.tfont||"Anton",[400,600,700,800]],["Montserrat",[500,600,700,800]],["Great Vibes",[400]]];for(const [f,ws] of fs)for(const w of ws){const key=f+w;if(PR_FLOADED[key])continue;PR_FLOADED[key]=1;try{document.fonts.load(w+' 40px "'+f+'"').then(()=>{SDTH.dirty=true;}).catch(()=>{});}catch{}}}
 const SDTH={dirty:true};
 const PR_DEF={
   frame:prTh("fire",{eyebrow:"THE REVIVALISTS MEDIA",title:"Offering and Tithe",sub:"Account Name Here",extra:"0123456789",bank:"BANK NAME",anim:"words",tstyle:"white",font:"bold",bg:"silk",fside:"left",fbar:"bottom",fw:25.6,fh:26,fgap:10,frad:18,fpanel:"silk",glass:true,phone:true,sTitle:100,sNum:100,cTitle:"",cName:"",cNum:"",acN:1,acMode:"rotate",acSec:6,bank2:"BANK TWO",name2:"Second Account Name",num2:"0123456789",bank3:"BANK THREE",name3:"Third Account Name",num3:"0123456789"}),
@@ -7575,11 +7654,12 @@ function prUi(){
   $("#prRowMedia").hidden=!(P.bg==="media"||(PRS.cur==="frame"&&P.fpanel==="media"));
   for(const [k,id] of [["head","Head"],["side","Side"],["bank","Bank"],["bank2","Bank2"],["bank3","Bank3"]])$("#prNm"+id).textContent=PRI[k]?PRI[k].name||"picture ready":"No picture yet";
   const isF=PRS.cur==="frame";$("#prGen1").hidden=!isF;$("#prGen2").hidden=!isF;$("#prSdBox").hidden=isF;if(!isF)sdUi(P);
-  $("#prShow").hidden=PSHOW.on&&PSHOW.kind===PRS.cur;$("#prHide").hidden=!(PSHOW.on&&PSHOW.kind===PRS.cur);
+  $("#prShow").hidden=!isF||(PSHOW.on&&PSHOW.kind===PRS.cur);$("#prHide").hidden=!isF||!(PSHOW.on&&PSHOW.kind===PRS.cur);
+  {const b=$("#sdAdd");b.hidden=isF;if(!isF){const has=inputs.some(i=>i.type==="slide"&&i.sd===PRS.cur);b.textContent=has?"In Inputs: send to Preview":"＋ Add as input";}}
 }
 function sdUi(P){
   const T=SDT[PRS.cur];if(!T)return;const set=(id,v)=>{const el=$(id);if(el&&document.activeElement!==el)el.value=v==null?"":v;};
-  set("#sdEyebrow",P.eyebrow);set("#sdScript",P.script);set("#sdTitle",P.title);set("#sdSub",P.sub);set("#sdExtra",P.extra);set("#sdPal",P.pal);set("#sdFont",P.tfont);set("#sdSize",P.tsz||100);set("#sdDur",P.dur||0);
+  set("#sdEyebrow",P.eyebrow);set("#sdScript",P.script);set("#sdTitle",P.title);set("#sdSub",P.sub);set("#sdExtra",P.extra);set("#sdPal",P.pal);set("#sdFont",P.tfont);set("#sdSize",P.tsz||100);set("#sdPtreat",P.ptreat||"dark");{const f=$("#sdFx");if(f)f.checked=P.fx!==false;}
   const C=sdColors(P);set("#sdCBg",C.bg);set("#sdCBg2",C.bg2);set("#sdCInk",C.ink);set("#sdCAc",C.ac);
   const soc=T.lay==="social";$("#sdRowScript").hidden=!(T.lay==="glow"||soc);
   $("#sdSubLbl").textContent=soc?"Accounts, one per line, like  ig | @yourchurch  (ig, fb, yt, x, tt, wa)":"Text";
@@ -7628,7 +7708,7 @@ function prInit(){
     $("#prDel"+id).onclick=async()=>{try{await idb.del("file:pri_"+k);}catch{}try{if(PRI[k])URL.revokeObjectURL(PRI[k].url);}catch{}PRI[k]=null;prUi();};}
   const sdb=(id,key,conv)=>{const el=$(id),h=()=>{const P=PRS.cfg[PRS.cur];P[key]=conv?conv(el):el.value;prSave();if(PSHOW.on&&PSHOW.kind===PRS.cur&&key==="dur")PSHOW.until=PSHOW.start+(+P.dur||0)*1000;};el.addEventListener("input",h);el.addEventListener("change",h);};
   for(const [id,key] of [["#sdEyebrow","eyebrow"],["#sdScript","script"],["#sdTitle","title"],["#sdSub","sub"],["#sdExtra","extra"],["#sdCBg","cBg"],["#sdCBg2","cBg2"],["#sdCInk","cInk"],["#sdCAc","cAc"]])sdb(id,key);
-  sdb("#sdSize","tsz",e=>+e.value||100);sdb("#sdDur","dur",e=>Math.max(0,+e.value||0));sdb("#sdFont","tfont");
+  sdb("#sdSize","tsz",e=>+e.value||100);sdb("#sdFont","tfont");sdb("#sdPtreat","ptreat");sdb("#sdFx","fx",e=>e.checked);
   $("#sdPal").addEventListener("change",()=>{const P=PRS.cfg[PRS.cur];P.pal=$("#sdPal").value;delete P.cBg;delete P.cBg2;delete P.cInk;delete P.cAc;prSave();prUi();});
   $("#sdImg").addEventListener("change",async e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;if(!/^image\//.test(f.type)){toast("Please choose a picture.",3000);return;}
     const k=PRS.cur;try{await idb.put("file:sd_"+k,{blob:f,type:f.type,name:f.name});}catch(er){toast("Couldn't save that picture: "+(er.message||er),4000);}
@@ -7637,6 +7717,7 @@ function prInit(){
   $("#sdAll").onclick=()=>{const c=PRS.cfg[PRS.cur];if(!confirm("Give every slide the colour style of this one? The words and photos stay as they are."))return;for(const t of SD_LIST){if(t[0]===PRS.cur)continue;const P=PRS.cfg[t[0]];P.pal=c.pal;for(const q of ["cBg","cBg2","cInk","cAc"]){if(c[q])P[q]=c[q];else delete P[q];}P.tfont=c.tfont;}prSave();prUi();toast("Colour style applied to every slide.",2200);};
   sdLoad();
   $("#prAll").onclick=()=>{const c=PRS.cfg[PRS.cur];if(!confirm("Give every preset the colours, background, lettering and text effect of this one? The words stay as they are."))return;for(const k in PRS.cfg){if(k===PRS.cur)continue;Object.assign(PRS.cfg[k],{theme:c.theme,c1:c.c1,c2:c.c2,c3:c.c3,bg:c.bg,font:c.font,tstyle:c.tstyle,anim:c.anim,fx:c.fx,frame:c.frame,logo:c.logo});}prSave();prUi();toast("All presets now use this look.",2500);};
+  $("#sdAdd").onclick=()=>{const had=inputs.some(i=>i.type==="slide"&&i.sd===PRS.cur),inp=addSlideInput(PRS.cur);if(!inp)return;setPreview(inp.id);prUi();toast(had?"“"+inp.name+"” is in Preview. Press Cut to send it to the program.":"“"+inp.name+"” added to Inputs and put in Preview. Press Cut to send it to the program.",3400);};
   $("#prShow").onclick=()=>presetShow(PRS.cur);$("#prHide").onclick=presetHide;
   $("#prReset").onclick=()=>{if(!confirm("Put this preset back to its original wording and look?"))return;PRS.cfg[PRS.cur]=Object.assign({},PR_DEF[PRS.cur]);prSave();prUi();};
   let ps=0,thT=0;setInterval(()=>{if($("#drawer").hidden||drawerKey!=="presets")return;if(SDTH.dirty&&now()-thT>700){thT=now();SDTH.dirty=false;sdThumbs();}const c=$("#prPrev"),x=c.getContext("2d"),P=PRS.cfg[PRS.cur];if(!ps)ps=now();let e=(now()-ps)/1000;
@@ -10736,7 +10817,7 @@ function rmState(){
     inputs:inputs.map((i,n)=>({id:i.id,n:n+1,name:i.name,type:i.type,cam:i.type==="camera",o:i.orient||"normal"})),pgm:programId,pvw:previewId,sec:SEC.s!=null,tx:tx.active,
     ov:{lt:OV.lt.on,tp:OV.tp.on,pt:OV.pt.on,tk:OV.tk.on,ly:OV.ly.on},names:{lt:(nmById(NM.drawId)&&OV.lt.on?nmById(NM.drawId).name:NMS.list[NM.ptr]?.name)||"",tp:$("#tpText").value,tk:$("#tkText").value},
     gfx:gfx.map((g,i)=>({i,name:g.name||"Graphic "+(i+1),on:gfxRt[i].on,ok:!!(g.has&&gfxRt[i].img)})).filter(g=>g.ok),
-    presets:PR_KINDS.map(([k,n])=>({k,name:n,on:!!(PSHOW.on&&PSHOW.kind===k)})),
+    presets:PR_KINDS.filter(x=>x[0]==="frame").map(([k,n])=>({k,name:n,on:!!(PSHOW.on&&PSHOW.kind===k)})),
     verse:sl?{label:sl.label,text:sl.text||"",ver:translation.toUpperCase(),slide:S.slide+1,slides:S.slides.length}:null,
     detected:detected.map((r,k)=>({k,r})).filter(x=>x.r.kind!=="story"&&x.r.kind!=="topic").slice(0,6).map(({k,r})=>({k,label:Bible.label(r.bi,r.c,r.vs,r.ve)})),
     queue:queue.slice(0,12).map((r,k)=>({k,label:Bible.label(r.bi,r.c,r.vs,r.ve)})),
@@ -10787,7 +10868,7 @@ function rmCommand(a,arg){
     case "preview":if(byId(id))setPreview(id);break;
     case "take":if(byId(id))cutTo(id);break;
     case "ov":if(arg==="lt")nmToggle();else if(["tp","pt","tk","ly"].includes(arg))toggleOv(arg);break;
-    case "preset":if(PR_KINDS.some(x=>x[0]===arg))presetToggle(arg);else if(arg==="hide")presetHide();break;
+    case "preset":if(SDT[arg]){const si=addSlideInput(arg);if(si)setPreview(si.id);}else if(PR_KINDS.some(x=>x[0]===arg))presetToggle(arg);else if(arg==="hide")presetHide();break;
     case "nmNext":nmStep(1);break;
     case "nmPrev":nmStep(-1);break;
     case "fadeAll":$("#btnFadeAll").click();break;
@@ -11034,6 +11115,7 @@ async function inputsSnapshot(){
   for(const i of inputs){let r=null;const base={name:i.name,type:i.type,orient:i.orient||"normal"};
     try{switch(i.type){
       case "pattern":case "scripture":case "black":case "status":r={...base,fixed:true};break;
+      case "slide":r={...base,sd:i.sd};break;
       case "color":r={...base,color:i.color};break;
       case "title":r={...base,tt:JSON.parse(JSON.stringify(i.tt||{}))};break;
       case "camera":r={...base,deviceId:i.deviceId||"",label:i.stream?.getVideoTracks()[0]?.label||i.name};break;
@@ -11061,6 +11143,7 @@ async function inputsRestore(list){
   for(const r of list){let inp=null;
     try{switch(r.type){
       case "pattern":case "scripture":case "black":case "status":inp=addInput({type:r.type,name:BUILTINS[r.type]||r.name,fixed:true});break;
+      case "slide":inp=addSlideInput(r.sd);break;
       case "color":inp=addInput({type:"color",name:r.name,color:r.color});break;
       case "title":inp=addTitle(r.tt||{});inp.name=r.name;break;
       case "multi":inp=addInput({type:"multi",name:r.name});inp.mv=r.mv;inp._slotIdx=true;break;
@@ -11562,6 +11645,7 @@ window.addEventListener("beforeunload",e=>{if(live.state==="live"||rec.mr){e.pre
 /* ---------- start ---------- */
 {const keep=store.get("builtins",["pattern","scripture","black"]);
   for(const k of Object.keys(BUILTINS))if(keep.includes(k))addInput({type:k,name:BUILTINS[k],fixed:true});
+  try{for(const k of store.get("sdInputs",[]))addSlideInput(k);}catch{}
   programId=inputs[0]?.id??null;previewId=(inputs.find(i=>i.type==="scripture")||inputs[1]||inputs[0])?.id??null;renderInputs();}
 initPersist();ovButtons();tmRender();renderTmList();
 { // the left menu hides itself; the mouse at the left edge brings it back
