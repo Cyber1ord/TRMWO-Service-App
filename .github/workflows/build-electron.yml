@@ -63,6 +63,18 @@ jobs:
         if: steps.want.outputs.go == '1'
         run: npm install --no-save --no-package-lock javascript-obfuscator@4
 
+      - name: Vulkan SDK (for the optional graphics-card Whisper engine)
+        if: steps.want.outputs.go == '1' && runner.os == 'Windows'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $exe = Join-Path $env:RUNNER_TEMP "vulkan-sdk.exe"
+          Invoke-WebRequest "https://sdk.lunarg.com/sdk/download/latest/windows/vulkan-sdk.exe" -OutFile $exe
+          Start-Process $exe -ArgumentList "--accept-licenses --default-answer --confirm-command install" -Wait
+          $sdk = Get-ChildItem "C:\VulkanSDK" -Directory | Sort-Object Name -Descending | Select-Object -First 1
+          if ($sdk) { "VULKAN_SDK=$($sdk.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8; "$($sdk.FullName)\Bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8 }
+
       - name: Prepare the app files (Windows)
         if: steps.want.outputs.go == '1' && runner.os == 'Windows'
         shell: pwsh

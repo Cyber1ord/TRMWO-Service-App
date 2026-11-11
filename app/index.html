@@ -1774,6 +1774,7 @@ Finish what God started in you</textarea></div>
           </select>
           <select class="inp" id="verSel" style="width:auto;max-width:96px" aria-label="Bible version shown on screen"></select>
           <select class="inp" id="lEngine" style="width:auto;max-width:190px" aria-label="Speech engine" title="Automatic listens on this computer and, when there is internet, also uses the online service to catch more references."><option value="auto">Speech: automatic (offline + online)</option><option value="offline">Speech: offline only</option><option value="accurate">Speech: offline, accurate (fast computers)</option><option value="online">Speech: online only</option><option value="whisper">Speech: Whisper (fast)</option><option value="whisperacc">Speech: Whisper (more accurate)</option><option value="whisperbest">Speech: Whisper (best · strong computers)</option><option value="whisperturbo">Speech: Whisper turbo (newest, most accurate · strong computers)</option><option value="everything">Speech: everything (Whisper + offline + online)</option></select>
+          <button class="btn sm" id="btnWh" type="button" title="Whisper settings: names to recognise, live words, graphics card">Whisper…</button>
           <select class="inp" id="lMic" style="width:auto;max-width:170px" aria-label="Listening microphone" title="Which microphone the verse detection listens to"><option value="prog">Mic: same as program</option><option value="default">Mic: computer default</option></select>
           <div class="lmeter" id="lMeter" role="status" aria-live="polite" title="Shows whether the listening microphone hears anything"><canvas id="lCanvas" width="240" height="36" aria-hidden="true"></canvas><span id="lState">Not listening</span><span class="lengine" id="lEngineBadge" hidden></span></div>
         </div>
@@ -2220,6 +2221,19 @@ Finish what God started in you</textarea></div>
     <label class="check"><input type="checkbox" id="tplAuto"> Open the last loaded or saved template when the app starts</label>
     <div class="line"><button class="btn sm" id="tplExport">Export all to a file</button><button class="btn sm" id="tplImport">Import from a file…</button><input type="file" id="tplFile" accept=".json,application/json" hidden></div>
     <div class="line" style="justify-content:flex-end"><button class="btn" data-close>Close</button></div>
+  </div>
+</dialog>
+
+<dialog id="dlgWh">
+  <div class="ph">Whisper settings <span class="spacer"></span><button class="btn sm" data-close type="button">Close ✕</button></div>
+  <div class="pb">
+    <div class="hint"><b>Names and terms Whisper should know.</b> Pastors, church and place names, and words you use often, separated by commas. Whisper is told these before it listens, so it spells them right.</div>
+    <textarea class="inp" id="whVocab" rows="4" maxlength="400" placeholder="e.g. Raphael Adeyemo, Revivalist, Pentecostal, Ibadan, Ogbomosho" style="width:100%;resize:vertical"></textarea>
+    <label class="check"><input type="checkbox" id="whLive"> Show words while he is still speaking (they are corrected when the sentence ends)</label>
+    <label class="check"><input type="checkbox" id="whBeam"> Careful search: more accurate, a little slower</label>
+    <label class="check"><input type="checkbox" id="whGpu"> Use the graphics card (experimental)</label>
+    <div class="hint" id="whGpuHint"></div>
+    <div class="hint">Changes apply the next time you press Start listening.</div>
   </div>
 </dialog>
 
@@ -8476,7 +8490,8 @@ function stopEngine(){
 }
 /* ---------- Whisper: the helper runs whisper.cpp on this computer. The mic is cut into pieces at the speaker's pauses
    (or every 10 s at most); each piece is written out as text. Slower to appear than the other engines, but more accurate. ---------- */
-const WHS={on:false,node:null,src:null,sink:null,buf:[],len:0,talk:0,quiet:0,floor:.004,queue:[],busy:false,rate:48000,gen:0};
+const WHSET={get vocab(){return String(store.get("whVocab","")||"");},get live(){return store.get("whLive",true)!==false;},get beam(){return store.get("whBeam",true)!==false;},get gpu(){return store.get("whGpu",false)===true;}};
+const WHS={on:false,seg:0,pt:0,pbusy:false,gpuOn:false,node:null,src:null,sink:null,buf:[],len:0,talk:0,quiet:0,floor:.004,queue:[],busy:false,rate:48000,gen:0};
 // the compressed ("q5") models are a third of the size and quicker; a bigger copy downloaded before is used if it is already there
 const WH_PICK={base:{en:["base.en-q5_1","base.en"],xx:["base-q5_1","base"]},small:{en:["small.en-q5_1","small.en"],xx:["small-q5_1","small"]},medium:{en:["medium.en-q5_0","medium.en"],xx:["medium-q5_0","medium"]},turbo:{en:["large-v3-turbo-q5_0"],xx:["large-v3-turbo-q5_0"]}};
 const whModel=(size,st)=>{const L=WH_PICK[size][String(lang.value||"en").startsWith("en")?"en":"xx"];if(st&&st.models){const have=L.find(m=>st.models[m]&&st.models[m].have);if(have)return have;}return L[0];};
@@ -8491,8 +8506,9 @@ async function whStart(size){
       setTxt($("#lEngineBadge"),"Whisper "+(d?d.pct:0)+"%");$("#lEngineBadge").hidden=false;
       if(d&&d.error)throw new Error("the model download failed: "+d.error);if(s2.models[m]?.have)break;}}
   setTxt($("#lEngineBadge"),"Whisper: starting…");
-  const r=await whApi("/whisper/start?m="+m+"&lang="+encodeURIComponent(String(lang.value||"en").slice(0,2)));
+  const r=await whApi("/whisper/start?m="+m+"&lang="+encodeURIComponent(String(lang.value||"en").slice(0,2))+(WHSET.gpu&&st.gpu?"&gpu=1":""));
   if(!r.ok)throw new Error(r.error||"unknown problem");
+  WHS.gpuOn=!!r.gpu;WHS.model=m;if(WHSET.gpu&&st.gpu&&!r.gpu&&r.gpuFailed)toast("The graphics-card engine couldn't start ("+r.gpuFailed+"). Whisper runs on the processor instead.",9000);
   if(!listen.on)return;
   const ctx=ensureAudio();if(ctx.state==="suspended")await ctx.resume().catch(()=>{});if(!LM.stream)throw new Error("no microphone");
   whStop(true);WHS.on=true;WHS.gen++;WHS.rate=ctx.sampleRate;WHS.buf=[];WHS.len=0;WHS.talk=0;WHS.quiet=0;
@@ -8503,6 +8519,12 @@ async function whStart(size){
 }
 function whStop(keepServer){WHS.on=false;try{WHS.node&&WHS.node.disconnect();}catch{}try{WHS.sink&&WHS.sink.disconnect();}catch{}if(WHS.src&&WHS.src!==LM.boost)try{WHS.src.disconnect();}catch{}
   WHS.node=WHS.src=WHS.sink=null;WHS.buf=[];WHS.len=0;WHS.queue=[];if(!keepServer&&WHS.gen)fetch(helperHttp()+"/whisper/stop",{method:"POST",headers:{"x-trmwo":"whisper"}}).catch(()=>{});}
+$("#btnWh").onclick=async()=>{$("#whVocab").value=WHSET.vocab;$("#whLive").checked=WHSET.live;$("#whBeam").checked=WHSET.beam;$("#whGpu").checked=WHSET.gpu;
+  let st=null;try{st=await (await fetch(helperHttp()+"/whisper/state",{cache:"no-store"})).json();}catch{}
+  const g=st&&st.gpu;$("#whGpu").disabled=!g;$("#whGpuHint").textContent=g?"Runs Whisper on the NVIDIA, AMD or Intel graphics card. If it can't start, the normal engine is used automatically.":"This installation doesn't include the graphics-card engine yet.";
+  $("#dlgWh").showModal();};
+$("#whVocab").addEventListener("input",()=>store.set("whVocab",$("#whVocab").value));
+for(const [id,k] of [["#whLive","whLive"],["#whBeam","whBeam"],["#whGpu","whGpu"]])$(id).addEventListener("change",()=>store.set(k,$(id).checked));
 // a simple voice detector: louder than the room for a moment = talking; 0.7 s quieter = a pause, so the piece is sent
 function whFeed(x){
   if(!WHS.on)return;let s=0;for(let i=0;i<x.length;i++)s+=x[i]*x[i];const rms=Math.sqrt(s/x.length),dt=x.length/WHS.rate;
@@ -8510,8 +8532,9 @@ function whFeed(x){
   if(loud){WHS.talk+=dt;WHS.quiet=0;}else WHS.quiet+=dt;
   if(WHS.talk>0){WHS.buf.push(new Float32Array(x));WHS.len+=x.length;}
   const secs=WHS.len/WHS.rate;
-  if(WHS.talk>0&&((WHS.quiet>.7&&secs>1.2)||secs>10)){const pcm=whJoin();WHS.buf=[];WHS.len=0;WHS.talk=0;WHS.quiet=0;if(pcm)whSend(pcm);}
-  else if(WHS.talk>0&&WHS.quiet>1.5&&secs<=1.2){WHS.buf=[];WHS.len=0;WHS.talk=0;}   // a cough or a click
+  if(WHS.talk>0&&((WHS.quiet>.5&&secs>.9)||secs>8)){const pcm=whJoin();WHS.buf=[];WHS.len=0;WHS.talk=0;WHS.quiet=0;WHS.seg++;WHS.pt=0;if(pcm)whSend(pcm);}
+  else if(WHS.talk>0&&WHS.quiet>1.2&&secs<=.9){WHS.buf=[];WHS.len=0;WHS.talk=0;WHS.pt=0;}   // a cough or a click
+  else if(WHS.talk>0&&WHSET.live&&!OFF.fast&&!WHS.pbusy&&!WHS.busy&&secs>=1.6&&secs-WHS.pt>=1.3&&WHS.quiet<.3){WHS.pt=secs;whPartial(whJoin());}
 }
 function whJoin(){const out=new Float32Array(WHS.len);let o=0;for(const b of WHS.buf){out.set(b,o);o+=b.length;}
   // to 16 kHz mono, 16-bit WAV
@@ -8530,13 +8553,24 @@ function whStepDown(why){const m=engineMode(),next={whisperturbo:"whisperbest",w
 setInterval(()=>{if(!listen.on||!WHS.on)return;const cpu=SYS.ok&&SYS.j&&SYS.j.cpu,fps=PERF.fps||0;
   WHP.busy=(cpu>93||(fps&&fps<targetFps*.6))?WHP.busy+1:0;if(WHP.busy>=6){WHP.busy=0;whStepDown("The computer is very busy");}},5000);
 // a hint for Whisper: the words that came just before, and Bible book names, so names and references are spelt right
-const WH_HINT="Genesis, Exodus, Leviticus, Deuteronomy, Psalms, Proverbs, Isaiah, Jeremiah, Ezekiel, Habakkuk, Matthew, Luke, John, Romans, Corinthians, Galatians, Ephesians, Philippians, Colossians, Thessalonians, Hebrews, Revelation. Chapter 3 verse 16.";
+const WH_HINT0="Genesis, Exodus, Leviticus, Deuteronomy, Psalms, Proverbs, Isaiah, Jeremiah, Ezekiel, Habakkuk, Matthew, Luke, John, Romans, Corinthians, Galatians, Ephesians, Philippians, Colossians, Thessalonians, Hebrews, Revelation. Chapter 3 verse 16.";
+const whHint=prev=>((WHSET.vocab.replace(/\s+/g," ").trim().slice(0,300)+". "+WH_HINT0+" "+(prev||"")).slice(-900));
+const whBeamN=()=>!WHSET.beam?0:WHS.gpuOn?5:/small|base/.test(WHS.model||"")?4:3;
+// words while he is still speaking: the piece so far is sent again every second or two; the text is shown as a draft and replaced when the sentence ends
+async function whPartial(wav){
+  if(!wav)return;const gen=WHS.gen,seg=WHS.seg;WHS.pbusy=true;
+  try{const prev=listen.finals.slice(-2).join(" ").slice(-200);let j=null;
+    try{j=await (await fetch(helperHttp()+"/whisper/transcribe?beam=0&prompt="+encodeURIComponent(whHint(prev)),{method:"POST",headers:{"x-trmwo":"whisper","content-type":"audio/wav"},body:wav})).json();}catch{}
+    if(!WHS.on||WHS.gen!==gen||WHS.seg!==seg)return;
+    if(j&&j.ok){const t=String(j.text||"").trim();if(t&&!/^(?:you|thank you\.?|thanks for watching!?|\.+)$/i.test(t))onSpeech(t,false);}}
+  finally{WHS.pbusy=false;}
+}
 async function whSend(wav){
   WHS.queue.push(wav);if(WHS.queue.length>3)WHS.queue.splice(0,WHS.queue.length-3);   // fall behind no more than a few pieces
   if(WHS.busy)return;WHS.busy=true;const gen=WHS.gen;
   try{while(WHS.queue.length&&WHS.on&&WHS.gen===gen){const b=WHS.queue.shift();if(!listen.interim&&!OFF.fast)onSpeech("…",false);
       const prev=listen.finals.slice(-2).join(" ").slice(-200);
-      let j=null;try{j=await (await fetch(helperHttp()+"/whisper/transcribe?prompt="+encodeURIComponent((WH_HINT+" "+prev).slice(-600)),{method:"POST",headers:{"x-trmwo":"whisper","content-type":"audio/wav"},body:b})).json();}catch{}
+      let j=null;try{j=await (await fetch(helperHttp()+"/whisper/transcribe?beam="+whBeamN()+"&prompt="+encodeURIComponent(whHint(prev)),{method:"POST",headers:{"x-trmwo":"whisper","content-type":"audio/wav"},body:b})).json();}catch{}
       if(!WHS.on||WHS.gen!==gen)break;
       if(j&&j.ok){whPace(b.size,j.ms);const t=String(j.text||"").trim();const keep=listen.interim;
         if(t&&!/^(?:you|thank you\.?|thanks for watching!?|\.+)$/i.test(t)){onSpeech(t,true);if(OFF.fast&&keep){listen.interim=keep;renderTranscript();}}else if(!OFF.fast)onSpeech("",false);}
@@ -10704,7 +10738,7 @@ $("#secDrop")?.addEventListener("click",()=>{SEC.pending=null;SEC.n=Math.max(0,S
 setInterval(()=>{if(SEC.s!=null){SEC.src=secBase()||SEC.src;if(!rec.mr)secEnd();else secUi();}else if(rec.mr)SEC.src=secBase()||SEC.src;},1000);
 addEventListener("keydown",e=>{if(e.altKey&&e.code==="KeyM"&&!e.ctrlKey&&!e.metaKey){e.preventDefault();secToggle();}});
 try{prInit();}catch(e){console.error("presets",e);}
-window.TRMWO_DEBUG={drawVerseSbs,drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get HL(){return HL;},get SM(){return SM;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,smBuild,smAnalyse,smFaceTick,smAna,smOpenReview,smLive,hlAdd,hlKey,hlNow,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
+window.TRMWO_DEBUG={whFeed,WHS,WHSET,drawVerseSbs,drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get HL(){return HL;},get SM(){return SM;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,smBuild,smAnalyse,smFaceTick,smAna,smOpenReview,smLive,hlAdd,hlKey,hlNow,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
 /* ---------- templates ---------- */
 let templates=store.get("templates",{});
 const validRef=r=>r&&Number.isInteger(r.bi)&&r.bi>=0&&r.bi<66&&r.c>0&&r.vs>0;

@@ -432,11 +432,11 @@ const server = http.createServer((req, res) => {
     if (req.headers["x-trmwo"] !== "whisper") return send(403, { error: "forbidden" });
     const qs = new URL(req.url, "http://x").searchParams, m = String(qs.get("m") || "base.en");
     if (p === "/whisper/download") { if (!WHISPER_MODELS[m]) return send(400, { error: "model" }); whisperDownload(m); return send(200, whisperState()); }
-    if (p === "/whisper/start") { if (!WHISPER_MODELS[m]) return send(400, { error: "model" }); whisperStart(m, String(qs.get("lang") || "en").slice(0, 5)).then(r => send(r.ok ? 200 : 500, r)); return; }
+    if (p === "/whisper/start") { if (!WHISPER_MODELS[m]) return send(400, { error: "model" }); whisperStart(m, String(qs.get("lang") || "en").slice(0, 5), qs.get("gpu") === "1").then(r => send(r.ok ? 200 : 500, r)); return; }
     if (p === "/whisper/stop") { whisperStop(); return send(200, { ok: true }); }
     if (p === "/whisper/transcribe") {
       const chunks = []; let n = 0; req.on("data", c => { n += c.length; if (n > 8e6) req.destroy(); else chunks.push(c); });
-      req.on("end", () => whisperTranscribe(Buffer.concat(chunks), String(qs.get("prompt") || "").slice(0, 600)).then(r => send(r.ok ? 200 : 500, r)));
+      req.on("end", () => whisperTranscribe(Buffer.concat(chunks), String(qs.get("prompt") || "").slice(0, 900), parseInt(qs.get("beam"), 10) || 0).then(r => send(r.ok ? 200 : 500, r)));
       return;
     }
     return send(404, { error: "unknown" });
@@ -1836,12 +1836,12 @@ const WHISPER_BIN = (() => { const p = path.join(ROOT, "whisper", process.platfo
 // large-v3-turbo is the newest and most accurate Whisper that is still fast (best on a strong computer).
 const WHISPER_MODELS = { "base.en-q5_1": 57, "base-q5_1": 57, "small.en-q5_1": 181, "medium.en-q5_0": 514, "small-q5_1": 181, "medium-q5_0": 514, "large-v3-turbo-q5_0": 574,
   "base.en": 148, "small.en": 488, "medium.en": 1533, "base": 148, "small": 488, "medium": 1533 };
-const WH = { proc: null, model: "", port: 8092, dl: null, busy: false, want: null, restarting: null, rs: [] };
+const WH = { proc: null, model: "", gpu: false, started: null, port: 8092, dl: null, busy: false, want: null, restarting: null, rs: [] };
 const whisperDir = () => path.join(DATA_DIR, "whisper-models");
 const whisperFile = m => path.join(whisperDir(), "ggml-" + m + ".bin");
 function whisperState() {
   const models = {}; for (const [m, mb] of Object.entries(WHISPER_MODELS)) { let have = false; try { have = fs.statSync(whisperFile(m)).size > 1e5; } catch {} models[m] = { have, mb }; }
-  return { available: !!WHISPER_BIN, models, running: !!(WH.proc && WH.proc.exitCode == null), model: WH.model, download: WH.dl ? { m: WH.dl.m, pct: WH.dl.pct, error: WH.dl.error || "" } : null };
+  return { available: !!WHISPER_BIN, gpu: !!WHISPER_GPU_BIN, gpuOn: !!(WH.gpu && WH.proc && WH.proc.exitCode == null), models, running: !!(WH.proc && WH.proc.exitCode == null), model: WH.model, download: WH.dl ? { m: WH.dl.m, pct: WH.dl.pct, error: WH.dl.error || "" } : null };
 }
 function whisperDownload(m) {
   if (WH.dl && !WH.dl.done && !WH.dl.error) return;
@@ -1861,24 +1861,40 @@ function whisperDownload(m) {
   get("https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-" + m + ".bin", 0);
 }
 function whisperStop(keep) { if (!keep) WH.want = null; const p = WH.proc; WH.proc = null; WH.model = ""; if (p) try { p.kill(); } catch {} }
-async function whisperStart(m, lang) {
+// Optional second engine built for the graphics card (Vulkan: NVIDIA, AMD and Intel). It is only used when the operator turns it on, and
+// if it can't start the normal engine takes over, so a graphics-card problem never leaves the app without Whisper.
+const WHISPER_GPU_BIN = (() => { const p = path.join(ROOT, "whisper-gpu", process.platform === "win32" ? "whisper-server.exe" : "whisper-server"); return fs.existsSync(p) ? p : null; })();
+async function whisperStart(m, lang, gpu) {
   if (!WHISPER_BIN) return { ok: false, error: "The Whisper engine isn't part of this installation." };
   if (!whisperState().models[m].have) return { ok: false, error: "need-model" };
-  if (WH.proc && WH.proc.exitCode == null && WH.model === m) return { ok: true, running: true };
+  const wantGpu = !!(gpu && WHISPER_GPU_BIN);
+  if (WH.proc && WH.proc.exitCode == null && WH.model === m && !!WH.gpu === wantGpu) return { ok: true, running: true, gpu: WH.gpu };
   // a model copied by hand can be cut short by an interrupted download: say so instead of waiting for a crash
   try { const sz = fs.statSync(whisperFile(m)).size, want = WHISPER_MODELS[m] * 1e6;
     if (sz < want * 0.8) { const e = "The model file " + path.basename(whisperFile(m)) + " is incomplete (" + Math.round(sz / 1e6) + " MB, it should be about " + WHISPER_MODELS[m] + " MB). Download it again."; log("Whisper: " + e); return { ok: false, error: e }; } } catch {}
-  whisperStop(true); WH.want = { m, lang };
+  whisperStop(true); WH.want = { m, lang, gpu: !!gpu };
+  const tries = []; if (wantGpu) tries.push({ bin: WHISPER_GPU_BIN, fa: false, gpu: true }); tries.push({ bin: WHISPER_BIN, fa: true, gpu: false }, { bin: WHISPER_BIN, fa: false, gpu: false });
+  let gpuFailed = "", r = null;
+  for (let i = 0; i < tries.length; i++) {
+    const t = tries[i]; r = await whisperSpawn(m, lang, t);
+    if (r.ok) return { ok: true, gpu: t.gpu, gpuFailed };
+    if (t.gpu) { gpuFailed = r.error; log("Whisper: the graphics-card engine didn't start, using the normal one. " + r.error); continue; }
+    if (r.timeout || r.spawnErr) break;                    // the same thing would happen again
+  }
+  return { ok: false, error: r.error, gpuFailed };
+}
+async function whisperSpawn(m, lang, t) {
   const threads = Math.max(2, Math.min(12, Math.floor((os.cpus() || []).length * 0.6)));   // strong computers get more threads; the app keeps the rest
   const args = ["-m", whisperFile(m), "--host", "127.0.0.1", "--port", String(WH.port), "-t", String(threads)];
+  if (t.fa) args.push("-fa");                              // flash attention: quicker on the processor (retried without if this engine refuses it)
   if (!/\.en(-q\d_\d)?$/.test(m)) args.push("-l", lang || "en");
-  log("Whisper: starting " + WHISPER_BIN + " with " + path.basename(whisperFile(m)));
-  let p; try { p = spawn(WHISPER_BIN, args, { stdio: ["ignore", "pipe", "pipe"], cwd: path.dirname(WHISPER_BIN), ...NOWIN }); } catch (e) { log("Whisper: couldn't start the engine: " + e.message); return { ok: false, error: "couldn't start the engine program: " + e.message }; }
-  WH.proc = p; WH.model = m; let errTail = "", spawnErr = "", code = null;
+  log("Whisper: starting " + (t.gpu ? "the graphics-card engine" : "the engine") + (t.fa ? " (fast attention)" : "") + " with " + path.basename(whisperFile(m)));
+  let p; try { p = spawn(t.bin, args, { stdio: ["ignore", "pipe", "pipe"], cwd: path.dirname(t.bin), ...NOWIN }); } catch (e) { log("Whisper: couldn't start the engine: " + e.message); return { ok: false, spawnErr: true, error: "couldn't start the engine program: " + e.message }; }
+  WH.proc = p; WH.model = m; WH.gpu = !!t.gpu; let errTail = "", spawnErr = "", code = null;
   const grab = d => { errTail = (errTail + d).slice(-1500); };
   p.stderr.on("data", grab); p.stdout.on("data", grab);
   p.on("error", e => { spawnErr = e.message; if (WH.proc === p) { WH.proc = null; WH.model = ""; } });
-  p.on("exit", c => { code = c; if (WH.proc === p) { WH.proc = null; WH.model = ""; log("Whisper engine stopped" + (c ? " (code " + c + "): " + errTail.split("\n").filter(Boolean).slice(-3).join(" ") : "")); whisperAutoRestart(); } });
+  p.on("exit", c => { code = c; if (WH.proc === p) { WH.proc = null; WH.model = ""; log("Whisper engine stopped" + (c ? " (code " + c + "): " + errTail.split("\n").filter(Boolean).slice(-3).join(" ") : "")); if (WH.started === p) whisperAutoRestart(); } });
   const why = () => {
     const tail = errTail.split("\n").map(x => x.trim()).filter(Boolean).slice(-2).join(" ").slice(0, 300);
     if (spawnErr) return "the engine program couldn't run (" + spawnErr + "). Antivirus may be blocking whisper-server.exe in the app folder";
@@ -1887,11 +1903,12 @@ async function whisperStart(m, lang) {
     return "the engine stopped while starting" + (code != null ? " (code " + code + ")" : "") + (tail ? ": " + tail : ". The model file may be damaged; download it again");
   };
   // ready when it answers (loading a model takes a few seconds; the biggest ones on a slow disk up to a minute or two)
-  for (let i = 0; i < 240; i++) { await new Promise(r => setTimeout(r, 500)); if (WH.proc !== p) { const e = why(); log("Whisper: " + e); return { ok: false, error: e }; }
+  for (let i = 0; i < 240; i++) { await new Promise(r => setTimeout(r, 500)); if (WH.proc !== p) { const e = why(); log("Whisper: " + e); return { ok: false, spawnErr: !!spawnErr, error: e }; }
     const up = await new Promise(r => { const q = http.get({ host: "127.0.0.1", port: WH.port, path: "/health", timeout: 800 }, rs => { rs.resume(); r(rs.statusCode === 200); }); q.on("error", () => r(false)); q.on("timeout", () => { q.destroy(); r(false); }); });
-    if (up) { log("Whisper engine ready (" + m + ", " + threads + " threads)"); return { ok: true }; } }
+    if (up) { WH.started = p; log("Whisper engine ready (" + m + ", " + threads + " threads" + (t.gpu ? ", graphics card" : "") + ")"); return { ok: true }; } }
   log("Whisper: no answer after 2 minutes. " + errTail.split("\n").filter(Boolean).slice(-2).join(" "));
-  return { ok: false, error: "the engine didn't answer within 2 minutes" + (errTail ? ": " + errTail.split("\n").filter(Boolean).slice(-1)[0].slice(0, 200) : "") };
+  try { p.kill(); } catch {}
+  return { ok: false, timeout: true, error: "the engine didn't answer within 2 minutes" + (errTail ? ": " + errTail.split("\n").filter(Boolean).slice(-1)[0].slice(0, 200) : "") };
 }
 // the engine stopped by itself (not because listening was stopped): start it again, up to 5 times in 5 minutes
 function whisperAutoRestart() {
@@ -1899,23 +1916,23 @@ function whisperAutoRestart() {
   const t = Date.now(); WH.rs = WH.rs.filter(x => t - x < 300000);
   if (WH.rs.length >= 5) { log("The Whisper engine keeps stopping; it is not restarted again for a while"); return; }
   WH.rs.push(t); const w = WH.want;
-  WH.restarting = whisperStart(w.m, w.lang).then(r => { log("Whisper engine restart: " + (r.ok ? "ok" : r.error)); return r; }).catch(() => ({ ok: false })).finally(() => { WH.restarting = null; });
+  WH.restarting = whisperStart(w.m, w.lang, w.gpu).then(r => { log("Whisper engine restart: " + (r.ok ? "ok" : r.error)); return r; }).catch(() => ({ ok: false })).finally(() => { WH.restarting = null; });
 }
-async function whisperTranscribe(wav, prompt) {
-  let r = await whisperTranscribeOnce(wav, prompt);
+async function whisperTranscribe(wav, prompt, beam) {
+  let r = await whisperTranscribeOnce(wav, prompt, beam);
   if (!r.ok && WH.want && (r.error === "not-running" || /ECONNREFUSED|ECONNRESET|socket hang up/i.test(String(r.error)))) {
     if (!WH.restarting) { WH.proc = null; whisperAutoRestart(); }
-    if (WH.restarting) { const rr = await WH.restarting; if (rr && rr.ok) r = await whisperTranscribeOnce(wav, prompt); }
+    if (WH.restarting) { const rr = await WH.restarting; if (rr && rr.ok) r = await whisperTranscribeOnce(wav, prompt, beam); }
   }
   return r;
 }
-function whisperTranscribeOnce(wav, prompt) {
+function whisperTranscribeOnce(wav, prompt, beam) {
   return new Promise(resolve => {
     if (!WH.proc || WH.proc.exitCode != null) return resolve({ ok: false, error: "not-running" });
     const b = "----trmwo" + Date.now().toString(16), parts = [];
     const field = (k, v) => parts.push(Buffer.from(`--${b}\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}\r\n`));
     parts.push(Buffer.from(`--${b}\r\nContent-Disposition: form-data; name="file"; filename="speech.wav"\r\nContent-Type: audio/wav\r\n\r\n`), wav, Buffer.from("\r\n"));
-    field("response_format", "json"); field("temperature", "0.0"); field("temperature_inc", "0.2"); field("suppress_non_speech", "true"); if (prompt) field("prompt", prompt);
+    field("response_format", "json"); field("temperature", "0.0"); field("temperature_inc", "0.2"); field("suppress_non_speech", "true"); if (beam >= 2 && beam <= 8) field("beam_size", String(beam)); if (prompt) field("prompt", prompt);
     parts.push(Buffer.from(`--${b}--\r\n`));
     const body = Buffer.concat(parts), t0 = Date.now();
     const q = http.request({ host: "127.0.0.1", port: WH.port, path: "/inference", method: "POST", headers: { "content-type": "multipart/form-data; boundary=" + b, "content-length": body.length }, timeout: 60000 }, rs => {

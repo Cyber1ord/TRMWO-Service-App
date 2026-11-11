@@ -218,6 +218,26 @@ try {
   Write-Host "    Whisper engine $WVer ready"
 } catch { Write-Warning "The Whisper engine couldn't be added ($($_.Exception.Message)); the app keeps its other speech engines"; Remove-Item (Join-Path $App "whisper") -Recurse -Force -ErrorAction SilentlyContinue }
 
+# ---------------------------------------------------------------- Whisper on the graphics card (optional)
+Step "Whisper graphics-card engine (Vulkan, optional)"
+try {
+  if (-not $env:VULKAN_SDK -or -not $wSrc -or -not (Test-Path (Join-Path $wSrc "CMakeLists.txt")) -or -not (Test-Path (Join-Path $App "whisper"))) { Write-Host "    skipped (the Vulkan SDK isn't on this computer, or the normal engine wasn't built)" }
+  else {
+    $gB = Join-Path $wSrc "build-gpu"
+    # same settings as the normal engine, plus Vulkan: runs on NVIDIA, AMD and Intel graphics cards through their normal drivers
+    cmake -S $wSrc -B $gB -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=ON -DWHISPER_SDL2=OFF -DWHISPER_CURL=OFF -DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_OPENMP=OFF -DGGML_VULKAN=ON -DCMAKE_POLICY_DEFAULT_CMP0091=NEW -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "cmake configure failed" }
+    cmake --build $gB --config Release --target whisper-server -j 4 | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "cmake build failed" }
+    $gExe = Get-ChildItem $gB -Recurse -Filter "whisper-server.exe" | Select-Object -First 1
+    if (-not $gExe) { throw "the graphics-card whisper-server.exe wasn't built" }
+    $gOut = Join-Path $App "whisper-gpu"; New-Item -ItemType Directory -Force $gOut | Out-Null
+    Copy-Item $gExe.FullName (Join-Path $gOut "whisper-server.exe")
+    Get-ChildItem $gExe.DirectoryName -Filter "*.dll" | ForEach-Object { Copy-Item $_.FullName $gOut }
+    Write-Host "    Whisper graphics-card engine ready"
+  }
+} catch { Write-Warning "The graphics-card Whisper engine couldn't be added ($($_.Exception.Message)); the normal engine is used"; Remove-Item (Join-Path $App "whisper-gpu") -Recurse -Force -ErrorAction SilentlyContinue }
+
 # ---------------------------------------------------------------- offline speech
 Step "Offline speech engine (Vosk: light and accurate English models)"
 $Sp = Join-Path $App "speech"; New-Item -ItemType Directory $Sp -Force | Out-Null
