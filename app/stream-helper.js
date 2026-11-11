@@ -800,6 +800,16 @@ function startEncoder(s) {
     if (s.source === "app") fan(s, pk);
   });
   let lastStats = 0, slow = 0;
+  // a plain-words health line in helper.log every 30 s while streaming, so a freeze explains itself afterwards
+  const P = streamPlan(s.o), hs = { fps: 0, speed: 0, kbps: 0, drop: 0, frame: 0 }; let cpuPrev = null, gapNoted = false;
+  const cpuNow = () => { const c = os.cpus() || [], t = c.reduce((a, x) => a + Object.values(x.times).reduce((m, v) => m + v, 0), 0), i = c.reduce((a, x) => a + x.times.idle, 0); const r = cpuPrev && t > cpuPrev.t ? Math.round(100 * (1 - (i - cpuPrev.i) / (t - cpuPrev.t))) : null; cpuPrev = { t, i }; return r; };
+  cpuNow();
+  const healthTimer = setInterval(() => {
+    const gap = s.lastData ? (Date.now() - s.lastData) / 1000 : 0, cpu = cpuNow();
+    log(`Stream health: ${P.h}p${P.fps} ${P.copy ? "(passed through)" : "(" + (HW_NAMES[P.encoder] || P.encoder) + ")"} | sending ${(hs.kbps / 1000).toFixed(1)} Mbps (set ${(P.vb / 1000).toFixed(1)}) | encoder ${hs.fps} fps, speed ${hs.speed}x, dropped ${hs.drop} | picture from the app: ${gap < 2 ? "steady" : "STOPPED for " + gap.toFixed(0) + " s"} | computer CPU ${cpu == null ? "?" : cpu + "%"}`);
+  }, 30000);
+  const gapTimer = setInterval(() => { const gap = s.lastData ? (Date.now() - s.lastData) / 1000 : 0; if (gap > 2 && !gapNoted) { gapNoted = true; log(`Stream health: the app stopped sending its picture ${gap.toFixed(0)} s ago (CPU ${cpuNow() ?? "?"}%, encoder speed ${hs.speed}x). This is the freeze: the app's window or computer was too busy to draw and encode.`); } else if (gap < 1) gapNoted = false; }, 1000);
+  ff.on("close", () => { clearInterval(healthTimer); clearInterval(gapTimer); });
   ff.stderr.setEncoding("utf8");
   ff.stderr.on("data", chunk => {
     for (const line of chunk.split(/\r|\n/)) {
@@ -807,6 +817,7 @@ function startEncoder(s) {
       const m = line.match(/time=\s*(-?[\d:.]+).*?speed=\s*([\d.]+)/);
       if (m) { const t = Date.now(); if (t - lastStats > 900) { lastStats = t; const f = line.match(/frame=\s*(\d+).*?fps=\s*([\d.]+)/), b = line.match(/bitrate=\s*([\d.]+)/);
           slow = +m[2] < 0.93 ? slow + 1 : 0; if (slow === 5) sjson(s, { type: "log", level: "warn", message: "This computer can't encode fast enough. Lower the stream quality or close other programs." });
+          { const d = line.match(/drop=\s*(\d+)/); hs.fps = f ? +f[2] : hs.fps; hs.frame = f ? +f[1] : hs.frame; hs.kbps = b ? +b[1] : hs.kbps; hs.speed = m[2]; if (d) hs.drop = +d[1]; }
           sjson(s, { type: "stats", frame: f ? +f[1] : null, fps: f ? +f[2] : null, time: m[1], kbps: b ? +b[1] : 0, speed: m[2] }); } continue; }
       if (/^\s*(frame=|size=)/.test(line)) continue;
       s.encTail.push(line); if (s.encTail.length > 30) s.encTail.shift();
