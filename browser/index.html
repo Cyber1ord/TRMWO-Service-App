@@ -8372,9 +8372,9 @@ function onHelperSpeech(text,final){
 function engineBadge(){const b=$("#lEngineBadge");if(!b)return;
   const off=!!OFF.rec,on=!!listen.rec;b.hidden=!listen.on||!(off||on);
   const wh=WHS.on;b.hidden=!listen.on||!(off||on||wh);
-  b.textContent=wh&&off?(on?"Whisper + offline + online":"Whisper + offline"):wh?(on?"Whisper + online":"Whisper"):off&&on?"Offline + online":off?"Offline":"Online";b.classList.toggle("off",off||wh);}
+  b.textContent=wh&&off?(on?"Whisper + offline + online":"Whisper + offline"):wh?(on?"Whisper + online":"Whisper"):off&&on?"Offline + online":off?"Offline":"Online";if(WHS.err&&!wh&&listen.on){b.hidden=false;b.textContent=(b.textContent&&!/^Whisper: starting/.test(b.textContent)?b.textContent+" · ":"")+"Whisper failed";b.title=WHS.err;}else b.title="";b.classList.toggle("off",off||wh);}
 async function startListening(){
-  listen.on=true;listen.t0=now();listen.hinted=0;listen.onTail="";
+  WHS.err="";listen.on=true;listen.t0=now();listen.hinted=0;listen.onTail="";
   $("#btnListen").innerHTML='<span class="listen-dot on"></span> Stop listening';$("#btnListen").classList.remove("green");
   if(!listen.finals.length)$("#transcript").innerHTML='<span class="hint">Listening…</span>';
   await startListenMeter();
@@ -8399,11 +8399,11 @@ async function startEngines(){
     whStart("small").then(()=>{if(!listen.on||listen.t0!==gen||!WHS.on)return;OFF.fast=offOk;
       if(listen.rec&&!listen.rec._helper&&SR&&navigator.onLine)startOnline(true);   // online now only finds references; Whisper writes
       engineBadge();toast("Whisper is listening too: the transcript is now written by Whisper.",3500);})
-      .catch(e=>{if(listen.on&&listen.t0===gen)toast("Whisper couldn't start: "+e.message+". Offline and online speech keep listening.",7000);});
+      .catch(e=>{if(listen.on&&listen.t0===gen){WHS.err=e.message;engineBadge();toast("Whisper couldn't start: "+e.message+". Offline and online speech keep listening.",14000);}});
     return;}
   if(mode==="whisper"||mode==="whisperacc"||mode==="whisperbest"||mode==="whisperturbo"){
     try{await whStart(mode==="whisperturbo"?"turbo":mode==="whisperbest"?"medium":mode==="whisperacc"?"small":"base");}
-    catch(e){if(!listen.on)return;toast("Whisper couldn't start: "+e.message+". Using the standard offline engine.",7000);try{await offStart("small");}catch{}}
+    catch(e){if(!listen.on)return;WHS.err=e.message;toast("Whisper couldn't start: "+e.message+". Using the standard offline engine.",14000);try{await offStart("small");}catch{}}
     if(SR&&navigator.onLine&&listen.on)startOnline(true);   // the online service still catches references quickly
     engineBadge();return;}
   let offOk=true;

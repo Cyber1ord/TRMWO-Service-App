@@ -1865,19 +1865,33 @@ async function whisperStart(m, lang) {
   if (!WHISPER_BIN) return { ok: false, error: "The Whisper engine isn't part of this installation." };
   if (!whisperState().models[m].have) return { ok: false, error: "need-model" };
   if (WH.proc && WH.proc.exitCode == null && WH.model === m) return { ok: true, running: true };
+  // a model copied by hand can be cut short by an interrupted download: say so instead of waiting for a crash
+  try { const sz = fs.statSync(whisperFile(m)).size, want = WHISPER_MODELS[m] * 1e6;
+    if (sz < want * 0.8) { const e = "The model file " + path.basename(whisperFile(m)) + " is incomplete (" + Math.round(sz / 1e6) + " MB, it should be about " + WHISPER_MODELS[m] + " MB). Download it again."; log("Whisper: " + e); return { ok: false, error: e }; } } catch {}
   whisperStop(true); WH.want = { m, lang };
   const threads = Math.max(2, Math.min(12, Math.floor((os.cpus() || []).length * 0.6)));   // strong computers get more threads; the app keeps the rest
   const args = ["-m", whisperFile(m), "--host", "127.0.0.1", "--port", String(WH.port), "-t", String(threads)];
   if (!/\.en(-q\d_\d)?$/.test(m)) args.push("-l", lang || "en");
-  let p; try { p = spawn(WHISPER_BIN, args, { stdio: ["ignore", "ignore", "pipe"], cwd: path.dirname(WHISPER_BIN), ...NOWIN }); } catch (e) { return { ok: false, error: e.message }; }
-  WH.proc = p; WH.model = m; let errTail = "";
-  p.stderr.on("data", d => { errTail = (errTail + d).slice(-600); });
-  p.on("exit", c => { if (WH.proc === p) { WH.proc = null; WH.model = ""; log("Whisper engine stopped" + (c ? " (code " + c + "): " + errTail.split("\n").filter(Boolean).slice(-2).join(" ") : "")); whisperAutoRestart(); } });
-  // ready when it answers (loading a model takes a few seconds)
-  for (let i = 0; i < 60; i++) { await new Promise(r => setTimeout(r, 500)); if (WH.proc !== p) return { ok: false, error: "the engine stopped while starting: " + errTail.split("\n").filter(Boolean).slice(-1)[0] };
+  log("Whisper: starting " + WHISPER_BIN + " with " + path.basename(whisperFile(m)));
+  let p; try { p = spawn(WHISPER_BIN, args, { stdio: ["ignore", "pipe", "pipe"], cwd: path.dirname(WHISPER_BIN), ...NOWIN }); } catch (e) { log("Whisper: couldn't start the engine: " + e.message); return { ok: false, error: "couldn't start the engine program: " + e.message }; }
+  WH.proc = p; WH.model = m; let errTail = "", spawnErr = "", code = null;
+  const grab = d => { errTail = (errTail + d).slice(-1500); };
+  p.stderr.on("data", grab); p.stdout.on("data", grab);
+  p.on("error", e => { spawnErr = e.message; if (WH.proc === p) { WH.proc = null; WH.model = ""; } });
+  p.on("exit", c => { code = c; if (WH.proc === p) { WH.proc = null; WH.model = ""; log("Whisper engine stopped" + (c ? " (code " + c + "): " + errTail.split("\n").filter(Boolean).slice(-3).join(" ") : "")); whisperAutoRestart(); } });
+  const why = () => {
+    const tail = errTail.split("\n").map(x => x.trim()).filter(Boolean).slice(-2).join(" ").slice(0, 300);
+    if (spawnErr) return "the engine program couldn't run (" + spawnErr + "). Antivirus may be blocking whisper-server.exe in the app folder";
+    if (code === 3221225781 || code === -1073741515) return "Windows reports a missing system file for the engine (code " + code + "). Install the Microsoft Visual C++ Redistributable (x64) and try again";
+    if (code === 3221225501 || code === -1073741795) return "this computer's processor can't run the engine (code " + code + ")";
+    return "the engine stopped while starting" + (code != null ? " (code " + code + ")" : "") + (tail ? ": " + tail : ". The model file may be damaged; download it again");
+  };
+  // ready when it answers (loading a model takes a few seconds; the biggest ones on a slow disk up to a minute or two)
+  for (let i = 0; i < 240; i++) { await new Promise(r => setTimeout(r, 500)); if (WH.proc !== p) { const e = why(); log("Whisper: " + e); return { ok: false, error: e }; }
     const up = await new Promise(r => { const q = http.get({ host: "127.0.0.1", port: WH.port, path: "/health", timeout: 800 }, rs => { rs.resume(); r(rs.statusCode === 200); }); q.on("error", () => r(false)); q.on("timeout", () => { q.destroy(); r(false); }); });
     if (up) { log("Whisper engine ready (" + m + ", " + threads + " threads)"); return { ok: true }; } }
-  return { ok: false, error: "the engine took too long to start" };
+  log("Whisper: no answer after 2 minutes. " + errTail.split("\n").filter(Boolean).slice(-2).join(" "));
+  return { ok: false, error: "the engine didn't answer within 2 minutes" + (errTail ? ": " + errTail.split("\n").filter(Boolean).slice(-1)[0].slice(0, 200) : "") };
 }
 // the engine stopped by itself (not because listening was stopped): start it again, up to 5 times in 5 minutes
 function whisperAutoRestart() {
