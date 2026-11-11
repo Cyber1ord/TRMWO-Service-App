@@ -7805,6 +7805,22 @@ async function preRun(){
     add("up","Upload speed",!sp||!sp.ok?Y:sp.mbps<need?R:sp.mbps<need*1.5?Y:G,!sp||!sp.ok?"Could not measure (is the internet connected?).":`${sp.mbps} Mbps up${sp.ping?" · ping "+sp.ping+" ms":""}. The stream needs about ${need.toFixed(1)} Mbps.`);}
   // disk
   {const d=sj&&sj.disk;if(!d)add("dsk","Disk space",Y,"Not known.");else{const kb=(streamKbps?streamKbps():6000)+160,left=d.free*8/1000/kb;add("dsk","Disk space",left<1800?R:left<7200?Y:G,`${gb(d.free)} free: about ${hm(left)} of recording.`);}}
+  // app storage (the same numbers as the Maintenance tool)
+  {let m=null;try{m=await (await fetch(helperHttp()+"/maint/scan",{cache:"no-store"})).json();}catch{}
+    if(!m||m.error)add("mnt","App storage",Y,"Not known (the helper didn't answer).");
+    else{const rec=(m.items||[]).filter(i=>i.def&&i.bytes>0).reduce((n,i)=>n+i.bytes,0),free=m.disk?m.disk.free:null,fx=["Open Maintenance",()=>{$("#btnMaint").click();}];
+      add("mnt","App storage",free!=null&&free<5*1073741824?R:(free!=null&&free<15*1073741824)||rec>=1073741824?Y:G,
+        (free!=null?mtMB(free)+" free on the app drive. ":"")+(rec>=50*1048576?mtMB(rec)+" of caches can be cleared safely.":"Nothing much to clean.")+(free!=null&&free<5*1073741824?" That is low: clear space before recording a long service.":""),fx);}}
+  // whisper (the listening engine that reads the words)
+  {let st=null;try{st=await (await fetch(helperHttp()+"/whisper/state",{cache:"no-store"})).json();}catch{}
+    const fx=["Open Whisper settings",()=>$("#btnWh").click()];
+    if(!st||st.error)add("whi","Whisper",Y,"Not known (the helper didn't answer).");
+    else if(!st.available)add("whi","Whisper",Y,"The Whisper engine isn't part of this installation. Offline and online speech still work.");
+    else{const have=Object.entries(st.models||{}).filter(([k,v])=>v.have).map(([k])=>k);
+      if(WHS.err&&!st.running)add("whi","Whisper",R,"It failed last time: "+WHS.err,fx);
+      else if(st.running)add("whi","Whisper",G,"Running with "+st.model+(st.gpuOn?" on the graphics card.":" on the processor."));
+      else if(!have.length)add("whi","Whisper",Y,"No Whisper model yet. It downloads once (about 180 MB) the first time you press Start listening, or choose one now.",fx);
+      else add("whi","Whisper",G,"Ready ("+have.join(", ")+"). It starts when you press Start listening.");}}
   // bible / listening engine
   {const full=Bible.loaded();add("bib","Bible and listening",!full?Y:G,!full?"Only sample verses: download the full Bible to detect any verse.":"Bible ready"+(listen.on?" and listening.":". Press Start listening when the service starts."),["Open Bible",()=>openDrawer("bible")]);}
   PRE.res=out;PRE.running=false;PRE.at=new Date();preRender();return out;
