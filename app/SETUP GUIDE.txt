@@ -453,6 +453,13 @@ NEW IN 1.31.2
  - Stability: the image-layers / cut-out model feature was taken out completely (it will come back later as a separate feature). The app no longer ships or loads the cut-out model files.
 
 
+NEW IN 1.34.0
+- Analyse a video (Virality): choose a service video and the app reads the words with Whisper on this computer, then picks strong preaching points, scripture, crowd response, testimonies and worship, ready to cut with captions.
+- Presets are now one Slide designs gallery (16 slides, 16 colour styles, 10 fonts, photo slots, premium motion). Slides are added as inputs (Presets, Add as input, or Add input) and play from the start when you cut to them. Camera frame is unchanged and still goes over the program.
+- Whisper: clearer error messages, built-in runtime (no separate Visual C++ installer needed), faster and more accurate listening, live words, your own vocabulary, optional graphics-card engine.
+- Maintenance tool (broom button): see what the app has stored, clean caches safely, optional automatic cleaning.
+- Stream health log: the helper log records stream health every 30 seconds to help find freezes.
+
 NEW IN 1.33.0
 - Camera frame (giving): a new Presets scene. The live picture shrinks into a window while animated panels bring in your title, a phone picture, bank logo, account name and account number in a number card. Up to 3 accounts (take turns or side by side), column left or right, bar top or bottom, glass shine, panel textures, colours, sizes and saved looks.
 - The Offering quick button under the preview now shows the Camera frame. The Offering tab is gone from Overlays.
