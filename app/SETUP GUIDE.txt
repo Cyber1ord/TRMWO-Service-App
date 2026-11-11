@@ -453,6 +453,10 @@ NEW IN 1.31.2
  - Stability: the image-layers / cut-out model feature was taken out completely (it will come back later as a separate feature). The app no longer ships or loads the cut-out model files.
 
 
+NEW IN 1.33.0
+- Camera frame (giving): a new Presets scene. The live picture shrinks into a window while animated panels bring in your title, a phone picture, bank logo, account name and account number in a number card. Up to 3 accounts (take turns or side by side), column left or right, bar top or bottom, glass shine, panel textures, colours, sizes and saved looks.
+- The Offering quick button under the preview now shows the Camera frame. The Offering tab is gone from Overlays.
+
 NEW IN 1.32.0
 - Presets: eight animated full-screen scenes (welcome, message, prayer, special guest, birthdays, be right back, thanks, announcement slides) with colour themes, premium backgrounds, your own picture or video, and text effects. Show them from the Presets button or from the phone.
 - Countdown to service: choose a look (classic or cinematic scenes), your own picture or video behind it, and a text effect.
