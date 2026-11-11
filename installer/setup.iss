@@ -2,7 +2,7 @@
 ; Built by build.ps1, which first gathers everything into ..\build\app
 
 #ifndef AppVer
-  #define AppVer "1.31.3"
+  #define AppVer "1.32.0"
 #endif
 #define AppName "TRMWO Service App"
 #define AppExe "TRMWO.exe"

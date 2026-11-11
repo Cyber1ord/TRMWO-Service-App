@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version number, e.g. 1.31.3"
+        description: "Version number, e.g. 1.32.0"
         required: true
-        default: "1.31.3"
+        default: "1.32.0"
       desktop_only:
         description: "Only the desktop apps (Windows and Mac Intel)"
         type: boolean
