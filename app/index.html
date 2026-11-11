@@ -136,6 +136,7 @@ button{cursor:pointer}
 .line>.grow{flex:1;min-width:120px}
 .meter{height:10px;border-radius:3px;background:var(--panel-2);border:1px solid var(--line-2);overflow:hidden;flex:1;min-width:80px}
 .meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--pvw) 0 70%,var(--gold) 70% 88%,var(--pgm) 88%)}
+.sdgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:6px 0}.sdk{background:var(--panel-2,#1b222b);border:2px solid transparent;border-radius:10px;padding:4px;text-align:left;color:var(--fg);cursor:pointer}.sdk canvas{width:100%;display:block;border-radius:6px;aspect-ratio:16/9}.sdk span{display:block;font:600 12px var(--cond);letter-spacing:.06em;text-transform:uppercase;padding:4px 2px 0}.sdk[aria-selected="true"]{border-color:var(--gold)}.sdk.live{box-shadow:0 0 0 2px #e23b3b}.sdk.big{width:100%;padding:8px 10px;font:700 13px var(--cond);letter-spacing:.08em;text-transform:uppercase}
 .subtabs{display:flex;flex-wrap:wrap;gap:2px;padding:6px 8px 0;border-bottom:1px solid var(--line)}
 .subtabs button{background:none;border:0;border-bottom:2px solid transparent;padding:6px 10px;font:600 12.5px var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .subtabs button[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--gold)}
@@ -1340,15 +1341,26 @@ Finish what God started in you</textarea></div>
 
   <section data-drawer="presets" hidden>
     <div class="pb">
-      <div class="hint">Ready-made animated scenes for the moments around the service. Pick one, change the words, theme, background and text effect, then show it on the program, full screen or as an overlay on the picture.</div>
-      <div class="subtabs" id="prKinds" role="tablist" aria-label="Preset"></div>
+      <div class="hint">Ready-made slides for around the service: pick a design, change the words, photo, colours and fonts, then show it on the program. The Camera frame (giving details) is at the top.</div>
+      <div class="sdwrap" id="prKinds"></div>
       <canvas id="prPrev" width="480" height="270" style="width:100%;max-width:480px;border-radius:10px;border:1px solid var(--line-2)"></canvas>
-      <div class="line"><button class="btn primary" id="prShow" type="button">▶ Show on program</button><button class="btn" id="prHide" type="button" hidden>■ Hide</button><button class="btn sm" id="prReset" type="button">Reset this preset</button><button class="btn sm" id="prAll" type="button" title="Give every preset this one's colours, background, lettering and text effect (the words stay as they are)">Use this look for all presets</button></div>
-      <div class="hint">Countdown before the service: use <b>Clock &amp; countdown</b> (it has the same looks). Social messages are in <b>Overlays</b>; giving details are the <b>Camera frame</b> preset; announcements are the <b>Announcement slides</b> preset.</div>
-      <label class="field"><span>Small heading above the title</span><input class="inp" id="prEyebrow" maxlength="40"></label>
+      <div class="line"><button class="btn primary" id="prShow" type="button">▶ Show on program</button><button class="btn" id="prHide" type="button" hidden>■ Hide</button><button class="btn sm" id="prReset" type="button">Reset this preset</button><button class="btn sm" id="prAll" hidden type="button" title="Give every preset this one's colours, background, lettering and text effect (the words stay as they are)">Use this look for all presets</button></div>
+            <div id="prSdBox" hidden>
+        <div class="line wrap" style="gap:8px"><label class="field" style="flex:1"><span>Small heading</span><input class="inp" id="sdEyebrow" maxlength="60"></label><label class="field" style="flex:1" id="sdRowScript"><span>Script word</span><input class="inp" id="sdScript" maxlength="30"></label></div>
+        <label class="field"><span>Big title (Enter starts a new line)</span><textarea class="inp" id="sdTitle" rows="2" maxlength="80"></textarea></label>
+        <label class="field"><span id="sdSubLbl">Text</span><textarea class="inp" id="sdSub" rows="3" maxlength="400"></textarea></label>
+        <label class="field"><span id="sdExtraLbl">Button, date or web address</span><input class="inp" id="sdExtra" maxlength="60"></label>
+        <div class="line wrap" style="gap:8px" id="sdImgRow"><label class="btn sm" style="cursor:pointer"><span id="sdImgTxt">Photo…</span><input type="file" id="sdImg" accept="image/*" hidden></label><button class="btn sm" id="sdImgDel" type="button">Remove</button><span class="hint" id="sdImgNm" style="flex:1;margin:0"></span></div>
+        <div class="line wrap" style="gap:8px"><label class="field" style="flex:1"><span>Colour style</span><select class="inp" id="sdPal"></select></label><label class="field" style="flex:1"><span>Title font</span><select class="inp" id="sdFont"></select></label></div>
+        <div class="line wrap" style="gap:10px"><label class="field"><span>Background</span><input type="color" id="sdCBg"></label><label class="field"><span>Background 2</span><input type="color" id="sdCBg2"></label><label class="field"><span>Text</span><input type="color" id="sdCInk"></label><label class="field"><span>Accent</span><input type="color" id="sdCAc"></label></div>
+        <label class="field"><span>Title size</span><input type="range" id="sdSize" min="50" max="140" step="2"></label>
+        <div class="line wrap" style="gap:8px"><label class="field" style="width:170px"><span>Hide after (seconds, 0 = stay)</span><input class="inp" id="sdDur" type="number" min="0" max="3600"></label><button class="btn sm" id="sdAll" type="button">Use this colour style on every slide</button></div>
+      </div>
+      <div id="prGen1"><label class="field"><span>Small heading above the title</span><input class="inp" id="prEyebrow" maxlength="40"></label>
       <label class="field" id="prRowTitle"><span>Title</span><input class="inp" id="prTitle" maxlength="80"></label>
       <label class="field"><span id="prSubLbl">Second line</span><textarea class="inp" id="prSub" rows="2" maxlength="700"></textarea></label>
       <label class="field"><span>Extra line (social handle, Bible reference, giving details)</span><input class="inp" id="prExtra" maxlength="80"></label>
+      </div>
       <div id="prRowFrame" hidden>
         <label class="field"><span>Bank name (shown if you do not add a bank logo)</span><input class="inp" id="prBank" maxlength="40"></label>
         <div class="line wrap" style="gap:8px"><label class="btn sm" style="cursor:pointer">Header picture…<input type="file" id="prImgHead" accept="image/*" hidden></label><button class="btn sm" id="prDelHead" type="button">Remove</button><span class="hint" id="prNmHead" style="margin:0"></span></div>
@@ -1379,13 +1391,7 @@ Finish what God started in you</textarea></div>
         <div class="hint"><b>Saved looks</b> (wording, accounts, layout and style; pictures stay as they are)</div>
         <div class="line wrap" style="gap:8px"><select class="inp" id="prLookSel" style="flex:1"></select><button class="btn sm" id="prLookApply" type="button">Use</button><button class="btn sm" id="prLookSave" type="button">Save current as…</button><button class="btn sm" id="prLookDel" type="button">Delete</button></div>
       </div>
-      <div id="prRowCount" hidden>
-        <div class="line"><label class="field" style="flex:1"><span>Countdown</span><select class="inp" id="prCount"><option value="min">Minutes from when I show it</option><option value="clock">Until a time of day</option></select></label>
-        <label class="field" style="width:90px"><span>Minutes</span><input class="inp" id="prMins" type="number" min="0" max="180"></label>
-        <label class="field" style="width:110px"><span>Time (24 h)</span><input class="inp" id="prClock" placeholder="09:00" maxlength="5"></label></div>
-      </div>
-      <label class="field" id="prRowSlides" hidden><span>Seconds per slide</span><input class="inp" id="prSlideSec" type="number" min="3" max="60"></label>
-      <div class="line"><label class="field" style="flex:1"><span>Colour theme</span><select class="inp" id="prTheme"></select></label>
+            <div id="prGen2"><div class="line"><label class="field" style="flex:1"><span>Colour theme</span><select class="inp" id="prTheme"></select></label>
         <label class="field" style="flex:1"><span>Lettering</span><select class="inp" id="prTstyle"><option value="gold">Gold metallic</option><option value="white">Pearl white</option></select></label></div>
       <label class="field"><span>Fonts</span><select class="inp" id="prFont"></select></label>
       <div class="line"><label class="field" style="flex:1"><span>Background</span><select class="inp" id="prBg"></select></label>
@@ -1399,6 +1405,7 @@ Finish what God started in you</textarea></div>
         <label class="check"><input type="checkbox" id="prLogo"> Show the church logo</label></div>
       <div class="hint">The logo comes from Overlays, Style. Presets keep running over cameras and slides until you hide them. Fonts load from the internet the first time; offline, a similar system font is used.</div>
     </div>
+      </div>
   </section>
 
   <section data-drawer="graphics" hidden>
@@ -7046,7 +7053,6 @@ $("#annShow").onclick=annShow;$("#annHide").onclick=annHide;
   ctxPrev(x,c.width,c.height);Object.assign(ANN,sv);},60);}
 function ctxPrev(x,W,H){try{drawAnn(x,W,H,0);}catch(e){}}
 /* ---------- v1.32 Presets: ten animated scenes with colour themes, premium backgrounds and text effects, full screen or as an overlay ---------- */
-const PR_KINDS=[["welcome","Welcome"],["message","Today's message"],["prayer","Prayer time"],["guest","Special guest"],["birthday","Birthdays and celebrations"],["break","Be right back"],["thanks","Thanks for watching"],["slides","Announcement slides"],["frame","Camera frame (giving)"]];
 const PR_THEMES={
   gold:{n:"Royal gold",c1:"#d9b45a",c2:"#070b18",c3:"#1d2f63"},
   fire:{n:"Bright red",c1:"#ffd24a",c2:"#3a0407",c3:"#c9151c"},
@@ -7067,23 +7073,216 @@ const PR_FONTS={
 const PR_BG=[["mesh","Liquid gradient"],["silk","Silk waves"],["cinema","Cinematic light"],["bokeh","Bokeh lights"],["cosmos","Starfield"],["embers","Embers and smoke"],["dust","Golden dust"],["media","My picture or video"],["solid","Plain colour"]];
 const PR_ANIM=[["focus","Rack focus"],["letters","Letters rise"],["words","Word by word"],["shine","Gold shine sweep"],["mask","Reveal wipe"],["flip","Letter flip"],["type","Typewriter"],["zoom","Cinematic zoom"],["rise","Fade and rise"],["slide","Slide in"]];
 const prTh=(k,o)=>Object.assign({theme:k,c1:PR_THEMES[k].c1,c2:PR_THEMES[k].c2,c3:PR_THEMES[k].c3,mode:"full",dur:0,logo:true,fx:true,frame:true,extra:""},o);
+/* ---------- Slide designs: one gallery of ready-made full-screen slides (words, photo, colours and fonts are all yours) ---------- */
+const SD_PAL={
+  blue:{n:"Bold blue",bg:"#1db4ec",bg2:"#1597c9",ink:"#0a0a0a",ac:"#ffffff"},
+  blueDark:{n:"Blue on black",bg:"#0f1114",bg2:"#1b2026",ink:"#ffffff",ac:"#27b9f0"},
+  blueLight:{n:"Blue on white",bg:"#f2f3f5",bg2:"#ffffff",ink:"#0a0a0a",ac:"#1db4ec"},
+  orange:{n:"Orange glow",bg:"#1c0c04",bg2:"#ea7a1c",ink:"#ffffff",ac:"#ffc14a"},
+  redSolid:{n:"Red",bg:"#e11d1d",bg2:"#b01212",ink:"#ffffff",ac:"#ffffff"},
+  redDark:{n:"Red on black",bg:"#120d0d",bg2:"#3d0c0c",ink:"#ffffff",ac:"#e8261f"},
+  redLight:{n:"Red on white",bg:"#f4f4f4",bg2:"#ffffff",ink:"#e11d1d",ac:"#e11d1d"},
+  navy:{n:"Deep blue",bg:"#030b2e",bg2:"#2f55d4",ink:"#ffffff",ac:"#9db9ff"},
+  teal:{n:"Teal dusk",bg:"#0c2230",bg2:"#22645f",ink:"#ffffff",ac:"#c4f6df"}};
+const SD_FONTS=[["Anton","Anton (tall and bold)"],["Bebas Neue","Bebas Neue"],["Oswald","Oswald"],["Montserrat","Montserrat"],["Playfair Display","Playfair Display"],["Great Vibes","Great Vibes (script)"]];
+// [id, name, layout, pal, title font, fields]
+const SD_LIST=[
+  ["welcome-home","Welcome home","stripe","blue","Anton",{eyebrow:"",title:"WELCOME\nHOME!",sub:"A place to find Christ, community and calling.",extra:""}],
+  ["new-here","New here?","stripe","blueDark","Anton",{eyebrow:"NEW HERE? NO PROBLEM!",title:"NEW HERE?",sub:"Click the link to find out more about us.",extra:"WE'VE BEEN EXPECTING YOU"}],
+  ["prayer-night","Prayer night","glow","orange","Montserrat",{eyebrow:"",script:"Prayer",title:"NIGHT",sub:"Share your prayer request online",extra:"FRIDAY 7 PM"}],
+  ["sunday-worship","Sunday worship","glow","navy","Montserrat",{eyebrow:"PREPARE YOUR HEART",script:"",title:"Sunday\nWorship",sub:"All welcome",extra:"SUNDAY 9 AM"}],
+  ["midweek-study","Midweek Bible study","glow","orange","Montserrat",{eyebrow:"WEEKLY GATHERING",script:"",title:"MIDWEEK\nBIBLE STUDY",sub:"Diving deeper into God's truth",extra:"WEDNESDAY 6 PM"}],
+  ["holy-communion","Holy Communion","glow","orange","Montserrat",{eyebrow:"",script:"Holy",title:"COMMUNION",sub:"Come, take, remember.",extra:"FIRST SUNDAY"}],
+  ["baptism-sunday","Baptism Sunday","glow","orange","Montserrat",{eyebrow:"",script:"Baptism",title:"SUNDAY",sub:"Join us as they go public with their faith.",extra:"23 FEBRUARY"}],
+  ["turn-off","Turn off devices","phone","redDark","Anton",{eyebrow:"",script:"",title:"KINDLY TURN\nOFF",sub:"YOUR MOBILE DEVICES",extra:""}],
+  ["our-vision","Our vision","stripe","blueLight","Anton",{eyebrow:"",title:"OUR VISION",sub:"LOVE GOD\nLOVE PEOPLE\nMAKE AN IMPACT",extra:""}],
+  ["join-live","Join us live","block","redSolid","Anton",{eyebrow:"",title:"JOIN US\nLIVE",sub:"Live on-site and online\nSundays at 9 and 11 AM",extra:"yourchurch.org/live"}],
+  ["got-questions","Got questions?","block","redSolid","Anton",{eyebrow:"",title:"GOT\nQUESTIONS?",sub:"Connect with your web host using the comments section!",extra:""}],
+  ["ministry-team","Ministry team","block","redDark","Anton",{eyebrow:"SERVE WITH US",title:"MINISTRY\nTEAM",sub:"WORSHIP LEADER • SINGERS • MUSIC • CHOIR • USHERS • MULTIMEDIA",extra:""}],
+  ["we-are-social","We are social","social","teal","Montserrat",{eyebrow:"",script:"We are",title:"SOCIAL",sub:"ig | @yourchurch\nfb | Your Church Name\nyt | Your Church Name",extra:"",sstyle:"rows"}],
+  ["follow-us","Follow us","social","blueLight","Anton",{eyebrow:"STAY UP TO DATE ON ALL THINGS",script:"",title:"SOCIAL MEDIA",sub:"ig | @yourchurch\nyt | Your Church\nfb | Your Church",extra:"FOLLOW US ON",sstyle:"icons"}],
+  ["scan-qr","Scan the QR code","qr","orange","Montserrat",{eyebrow:"CONNECT WITH OUR COMMUNITY",script:"",title:"YOU BELONG\nHERE!",sub:"Scan to begin your journey",extra:"LIVE · 7 PM"}],
+  ["good-bye","Good bye","block","redLight","Anton",{eyebrow:"",title:"GOOD BYE",sub:"HAVE A GREAT WEEK!",extra:""}]];
+const SDT={};for(const t of SD_LIST)SDT[t[0]]={id:t[0],n:t[1],lay:t[2]};
+const SD_DEF={};for(const [id,n,lay,pal,tf,f] of SD_LIST)SD_DEF[id]=Object.assign({pal,tfont:tf,tsz:100,dur:0,eyebrow:"",script:"",title:"",sub:"",extra:"",sstyle:"rows"},f);
+const PR_KINDS=[...SD_LIST.map(t=>[t[0],t[1]]),["frame","Camera frame (giving)"]];
+const SDPH={};
+const sdImg=k=>{const it=SDPH[k],im=it&&it.el;return im&&im.complete&&im.naturalWidth?im:null;};
+async function sdLoad(){for(const t of SD_LIST){try{const r=await idb.get("file:sd_"+t[0]);if(r&&r.blob){const url=URL.createObjectURL(r.blob),im=new Image();im.src=url;SDPH[t[0]]={el:im,url,name:r.name||""};}}catch{}}try{prUi();}catch{}}
+function sdCover(ctx,im,x,y,w,h,z){const s=Math.max(w/im.naturalWidth,h/im.naturalHeight)*(z||1),dw=im.naturalWidth*s,dh=im.naturalHeight*s;ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();ctx.drawImage(im,x+(w-dw)/2,y+(h-dh)/2,dw,dh);ctx.restore();}
+const sdRR=(ctx,x,y,w,h,r)=>{ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x,y,w,h,r);else ctx.rect(x,y,w,h);};
+const sdP=(e,t0,d)=>eo((e-t0)/(d||.7));
+function sdWrap(ctx,para,maxW){const out=[];let line="";for(const w of para.split(/\s+/).filter(Boolean)){const t=line?line+" "+w:w;if(line&&ctx.measureText(t).width>maxW){out.push(line);line=w;}else line=t;}if(line)out.push(line);return out.length?out:[""];}
+// draws (or only measures, with o.dry) a block of lines; every line rises in one after the other
+function sdText(ctx,s,x,y,size,font,wt,col,al,e,t0,o){
+  o=o||{};s=String(s==null?"":s);if(!s.trim())return 0;
+  const maxW=o.maxW||1600,lh=o.lh||1.1,ls=o.ls||0;let sz=size;
+  const set=()=>{ctx.font=wt+" "+sz+'px "'+font+'", sans-serif';try{ctx.letterSpacing=(ls*sz).toFixed(1)+"px";}catch{}};
+  let lines=[];
+  if(o.wrap){set();for(const para of s.split("\n"))lines.push(...sdWrap(ctx,para,maxW));}
+  else{lines=s.split("\n");for(let i=0;i<24;i++){set();if(Math.max(...lines.map(l=>ctx.measureText(l).width))<=maxW)break;sz*=.94;}}
+  set();const h=lines.length*sz*lh;if(o.dry){try{ctx.letterSpacing="0px";}catch{}return h;}
+  const ga=ctx.globalAlpha;ctx.textAlign=al;ctx.textBaseline="middle";
+  lines.forEach((l,i)=>{const p=sdP(e,t0+i*.1,.7);if(p<=0)return;ctx.globalAlpha=ga*p;const ty=y+(i+.5)*sz*lh+(1-p)*(o.rise==null?38:o.rise);
+    ctx.save();if(o.glow){ctx.shadowColor=o.glow;ctx.shadowBlur=40;}
+    if(o.outline){ctx.strokeStyle=o.outline;ctx.lineWidth=o.ow||3;ctx.lineJoin="round";ctx.strokeText(l,x,ty);}
+    if(!o.noFill){ctx.fillStyle=col;ctx.fillText(l,x,ty);}ctx.restore();});
+  ctx.globalAlpha=ga;try{ctx.letterSpacing="0px";}catch{}return h;
+}
+function sdPill(ctx,txt,x,y,h,size,col,fill,al,e,t0,font){
+  if(!String(txt||"").trim())return;const p=sdP(e,t0,.6);if(p<=0)return;ctx.save();ctx.globalAlpha*=p;
+  ctx.font="700 "+size+'px "'+(font||"Montserrat")+'", sans-serif';try{ctx.letterSpacing=(size*.12).toFixed(1)+"px";}catch{}
+  const tw=ctx.measureText(txt).width,w=tw+h*1.3,x0=al==="center"?x-w/2:x;
+  sdRR(ctx,x0,y,w,h,h/2);if(fill){ctx.fillStyle=fill;ctx.fill();}else{ctx.strokeStyle=col;ctx.lineWidth=4;ctx.stroke();}
+  ctx.fillStyle=fill?(P_dark(fill)?"#fff":"#111"):col;ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(txt,x0+w/2,y+h/2+2);
+  try{ctx.letterSpacing="0px";}catch{}ctx.restore();
+}
+const P_dark=c=>{const [r,g,b]=prHex(c);return (r*299+g*587+b*114)/1000<150;};
+function sdHatch(ctx,x,y,w,h,col,a,sp,p){ctx.save();ctx.beginPath();ctx.rect(x,y,w*p,h);ctx.clip();ctx.strokeStyle=col;ctx.globalAlpha*=a;ctx.lineWidth=6;ctx.beginPath();for(let i=-h;i<w;i+=sp){ctx.moveTo(x+i,y+h);ctx.lineTo(x+i+h,y);}ctx.stroke();ctx.restore();}
+function sdGlowBg(ctx,C,e,cx,cy){
+  ctx.fillStyle=C.bg;ctx.fillRect(0,0,1920,1080);
+  const g=ctx.createRadialGradient(cx||1450,cy||260,40,(cx||1450)-200,(cy||260)+160,1500);g.addColorStop(0,C.bg2);g.addColorStop(.5,prMix(C.bg2,C.bg,.6));g.addColorStop(1,C.bg);ctx.fillStyle=g;ctx.fillRect(0,0,1920,1080);
+  for(let i=0;i<4;i++){ctx.save();ctx.translate(260+i*480+Math.sin(e*.22+i*1.7)*70,-60);ctx.transform(1,0,-.5,1,0,0);const lg=ctx.createLinearGradient(-60,0,60,0);lg.addColorStop(0,"rgba(255,255,255,0)");lg.addColorStop(.5,"rgba(255,255,255,"+(.07+.04*Math.sin(e*.5+i))+")");lg.addColorStop(1,"rgba(255,255,255,0)");ctx.fillStyle=lg;ctx.fillRect(-60,0,120,1300);ctx.restore();}
+  for(let i=0;i<14;i++){const r=prRand(i+7),x=(r*1920+e*(6+i))%1920,y=((prRand(i+31)*1080)-e*(10+i%5)+2160)%1080,s=14+prRand(i+55)*46;ctx.fillStyle=hexA(C.ac,.05+.07*prRand(i+90));ctx.beginPath();ctx.arc(x,y,s,0,7);ctx.fill();}
+  const v=ctx.createRadialGradient(960,540,520,960,540,1250);v.addColorStop(0,"rgba(0,0,0,0)");v.addColorStop(1,"rgba(0,0,0,.55)");ctx.fillStyle=v;ctx.fillRect(0,0,1920,1080);
+}
+function sdStack(items,mid){const tot=items.reduce((n,i)=>n+i.h+(i.gap||0),0)-(items.length?(items[items.length-1].gap||0):0);let y=mid-tot/2;for(const it of items){it.draw(y);y+=it.h+(it.gap||0);}}
+const sdF=(P,mult)=>Math.round(1*mult*(+P.tsz||100)/100);
+/* layouts, drawn on a 1920 x 1080 sheet */
+function sdStripe(ctx,P,C,e,k,im){
+  ctx.fillStyle=C.bg;ctx.fillRect(0,0,1920,1080);
+  const dark=P_dark(C.bg);
+  if(im){sdCover(ctx,im,0,0,1920,1080,1+.03*clamp01(e/12));ctx.fillStyle=hexA(C.bg,dark?.62:.2);ctx.fillRect(0,0,1920,1080);}
+  else if(dark){const g=ctx.createLinearGradient(0,0,1920,1080);g.addColorStop(0,C.bg);g.addColorStop(1,C.bg2);ctx.fillStyle=g;ctx.fillRect(0,0,1920,1080);}
+  const hp=sdP(e,.1,.9);sdHatch(ctx,0,0,560,170,C.ac,.9,26,hp);sdHatch(ctx,1360,910,560,170,C.ac,.9,26,hp);
+  const tf=P.tfont||"Anton",big=sdF(P,280),W=1560,it=[];
+  if(P.eyebrow)it.push({h:44,gap:26,draw:y=>sdText(ctx,P.eyebrow.toUpperCase(),960,y,34,"Montserrat",700,C.ac,"center",e,.35,{ls:.28,maxW:1500})});
+  const th=sdText(ctx,P.title,960,0,big,tf,400,C.ink,"center",e,.5,{maxW:W,lh:1.02,dry:true});
+  if(th)it.push({h:th,gap:34,draw:y=>sdText(ctx,P.title,960,y,big,tf,400,C.ink,"center",e,.5,{maxW:W,lh:1.02})});
+  const sh=sdText(ctx,P.sub,960,0,46,"Montserrat",600,C.ink,"center",e,0,{maxW:1250,wrap:true,lh:1.3,dry:true});
+  if(sh)it.push({h:sh,gap:40,draw:y=>sdText(ctx,P.sub,960,y,46,"Montserrat",600,C.ink,"center",e,1.0,{maxW:1250,wrap:true,lh:1.3})});
+  if(P.extra)it.push({h:82,gap:0,draw:y=>sdPill(ctx,P.extra.toUpperCase(),960,y,82,32,C.ac,null,"center",e,1.3)});
+  sdStack(it,540);
+}
+function sdGlow(ctx,P,C,e,k,im){
+  sdGlowBg(ctx,C,e);
+  const left=!!im,x=left?130:960,al=left?"left":"center",maxW=left?900:1500;
+  if(im){const p=sdP(e,.2,1);ctx.save();ctx.globalAlpha*=p;sdCover(ctx,im,1000,0,920,1080,1+.04*clamp01(e/12));const g=ctx.createLinearGradient(1000,0,1450,0);g.addColorStop(0,C.bg);g.addColorStop(1,hexA(C.bg,0));ctx.fillStyle=g;ctx.fillRect(1000,0,450,1080);ctx.restore();}
+  const sf=sdF(P,200),tf=P.tfont||"Montserrat",bf=sdF(P,P.script?150:190),it=[];
+  const bold=tf==="Great Vibes"||tf==="Playfair Display"?400:(tf==="Anton"||tf==="Bebas Neue"?400:800);
+  if(P.eyebrow)it.push({h:40,gap:24,draw:y=>sdText(ctx,P.eyebrow.toUpperCase(),x,y,32,"Montserrat",700,C.ac,al,e,.3,{ls:.3,maxW})});
+  const sh=P.script?sdText(ctx,P.script,x,0,sf,"Great Vibes",400,C.ink,al,e,0,{maxW,lh:.95,dry:true}):0;
+  if(sh)it.push({h:sh,gap:-sh*.22,draw:y=>sdText(ctx,P.script,x,y,sf,"Great Vibes",400,C.ink,al,e,.4,{maxW,lh:.95,glow:hexA(C.ac,.5)})});
+  const th=sdText(ctx,P.title,x,0,bf,tf,bold,C.ink,al,e,0,{maxW,lh:1.02,dry:true});
+  if(th)it.push({h:th,gap:34,draw:y=>sdText(ctx,P.title,x,y,bf,tf,bold,C.ink,al,e,.6,{maxW,lh:1.02,glow:hexA(C.ac,.35)})});
+  const sb=sdText(ctx,P.sub,x,0,44,"Montserrat",500,C.ink,al,e,0,{maxW:left?820:1200,wrap:true,lh:1.3,dry:true});
+  if(sb)it.push({h:sb,gap:40,draw:y=>sdText(ctx,P.sub,x,y,44,"Montserrat",500,C.ink,al,e,1.1,{maxW:left?820:1200,wrap:true,lh:1.3})});
+  if(P.extra)it.push({h:80,draw:y=>sdPill(ctx,P.extra.toUpperCase(),x,y,80,30,C.bg,C.ac,al,e,1.4)});
+  sdStack(it,540);
+}
+function sdBlock(ctx,P,C,e,k,im){
+  const dark=P_dark(C.bg);ctx.fillStyle=C.bg;ctx.fillRect(0,0,1920,1080);
+  if(im){sdCover(ctx,im,0,0,1920,1080,1+.03*clamp01(e/12));const g=ctx.createLinearGradient(0,0,1920,0);g.addColorStop(0,hexA(C.bg,.92));g.addColorStop(.7,hexA(C.bg,.55));g.addColorStop(1,hexA(C.bg,.2));ctx.fillStyle=g;ctx.fillRect(0,0,1920,1080);}
+  else if(dark){const g=ctx.createLinearGradient(0,0,1920,1080);g.addColorStop(0,C.bg);g.addColorStop(1,C.bg2);ctx.fillStyle=g;ctx.fillRect(0,0,1920,1080);}
+  const tf=P.tfont||"Anton",big=sdF(P,250),maxW=1500,x=150,it=[];
+  if(P.eyebrow)it.push({h:44,gap:22,draw:y=>sdText(ctx,P.eyebrow.toUpperCase(),x,y,34,"Montserrat",700,C.ac,"left",e,.3,{ls:.28,maxW})});
+  const th=sdText(ctx,P.title,x,0,big,tf,400,C.ink,"left",e,0,{maxW,lh:1.0,dry:true});
+  if(th)it.push({h:th,gap:30,draw:y=>sdText(ctx,P.title,x,y,big,tf,400,C.ink,"left",e,.5,{maxW,lh:1.0})});
+  it.push({h:24,gap:36,draw:y=>{const p=sdP(e,.9,.7);ctx.save();ctx.fillStyle=dark&&P.pal!=="redSolid"?C.ac:C.ink;ctx.fillRect(x,y,980*p,22);ctx.fillStyle=hexA(C.ink,.35);ctx.fillRect(x+980*p+14,y,150*p,22);ctx.restore();}});
+  const sh=sdText(ctx,P.sub,x,0,46,"Montserrat",600,C.ink,"left",e,0,{maxW:1150,wrap:true,lh:1.3,dry:true});
+  if(sh)it.push({h:sh,gap:40,draw:y=>sdText(ctx,P.sub,x,y,46,"Montserrat",600,C.ink,"left",e,1.1,{maxW:1150,wrap:true,lh:1.3})});
+  if(P.extra)it.push({h:78,draw:y=>sdPill(ctx,P.extra,x,y,78,30,C.ink,null,"left",e,1.4)});
+  sdStack(it,540);
+}
+function sdIcon(ctx,kind,cx,cy,s){
+  ctx.save();ctx.translate(cx,cy);ctx.lineWidth=s*.09;ctx.lineJoin="round";
+  if(kind==="ig"){ctx.strokeStyle="#e1306c";sdRR(ctx,-s/2,-s/2,s,s,s*.28);ctx.stroke();ctx.beginPath();ctx.arc(0,0,s*.22,0,7);ctx.stroke();ctx.fillStyle="#e1306c";ctx.beginPath();ctx.arc(s*.28,-s*.28,s*.05,0,7);ctx.fill();}
+  else if(kind==="fb"){ctx.fillStyle="#1877f2";ctx.beginPath();ctx.arc(0,0,s/2,0,7);ctx.fill();ctx.fillStyle="#fff";ctx.font="700 "+s*.82+'px "Montserrat",sans-serif';ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("f",s*.06,s*.1);}
+  else if(kind==="yt"){ctx.fillStyle="#ff0000";sdRR(ctx,-s/2,-s*.35,s,s*.7,s*.2);ctx.fill();ctx.fillStyle="#fff";ctx.beginPath();ctx.moveTo(-s*.12,-s*.17);ctx.lineTo(s*.2,0);ctx.lineTo(-s*.12,s*.17);ctx.closePath();ctx.fill();}
+  else if(kind==="x"||kind==="tt"||kind==="wa"){ctx.fillStyle=kind==="wa"?"#25d366":"#111";ctx.beginPath();ctx.arc(0,0,s/2,0,7);ctx.fill();ctx.fillStyle="#fff";ctx.font="700 "+s*.5+'px "Montserrat",sans-serif';ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(kind==="x"?"X":kind==="tt"?"♪":"✆",0,s*.03);}
+  ctx.restore();
+}
+const SD_IC=/^(ig|instagram|fb|facebook|yt|youtube|x|twitter|tt|tiktok|wa|whatsapp)$/i;
+function sdIcKind(t){t=String(t).toLowerCase();return t==="instagram"?"ig":t==="facebook"?"fb":t==="youtube"?"yt":t==="twitter"?"x":t==="tiktok"?"tt":t==="whatsapp"?"wa":t;}
+function sdSocial(ctx,P,C,e,k,im){
+  const rows=String(P.sub||"").split("\n").map(s=>s.trim()).filter(Boolean).slice(0,5).map(s=>{const i=s.indexOf("|");const a=i<0?"":s.slice(0,i).trim();return SD_IC.test(a)||i<0?{ic:i<0?"":sdIcKind(a),t:i<0?s:s.slice(i+1).trim()}:{ic:"",t:s};});
+  const light=!P_dark(C.bg),icons=P.sstyle==="icons";
+  if(light){ctx.fillStyle=C.bg;ctx.fillRect(0,0,1920,1080);sdHatch(ctx,0,0,560,150,C.ac,.9,26,sdP(e,.1,.9));sdHatch(ctx,1360,930,560,150,C.ac,.9,26,sdP(e,.1,.9));}
+  else{sdGlowBg(ctx,C,e,1200,200);}
+  const tf=P.tfont||"Montserrat",wt=(tf==="Anton"||tf==="Bebas Neue")?400:800;let y0=icons?170:150;
+  if(P.eyebrow){sdText(ctx,P.eyebrow.toUpperCase(),960,y0,30,"Montserrat",700,C.ac,"center",e,.3,{ls:.25,maxW:1500});y0+=60;}
+  const tsz=sdF(P,icons?230:170);let tw=tsz;
+  if(P.script){const sz=Math.round(tsz*.95);ctx.save();ctx.font="400 "+sz+'px "Great Vibes",cursive';const ws=ctx.measureText(P.script).width;ctx.font=wt+" "+tsz+'px "'+tf+'",sans-serif';const wtt=ctx.measureText(P.title).width;ctx.restore();
+    const tot=ws+80+wtt,x0=960-tot/2,cyT=y0+tsz*.55;
+    sdText(ctx,P.script,x0,cyT-sz*.55,sz,"Great Vibes",400,C.ink,"left",e,.3,{maxW:ws+40,lh:1,rise:20,glow:hexA(C.ac,.3)});
+    sdText(ctx,P.title,x0+ws+80,cyT-tsz*.55,tsz,tf,wt,C.ac,"left",e,.5,{maxW:wtt+40,lh:1});
+    const p=sdP(e,1.0,1.1);ctx.save();ctx.strokeStyle=C.ink;ctx.lineWidth=5;ctx.lineCap="round";ctx.setLineDash([3200]);ctx.lineDashOffset=3200*(1-p);ctx.beginPath();ctx.ellipse(x0+ws+80+wtt/2,cyT,wtt/2+70,tsz*.72,-.04,0,Math.PI*2);ctx.stroke();ctx.restore();tw=tsz*1.1;}
+  else{tw=sdText(ctx,P.title,960,y0,tsz,tf,wt,C.ink,"center",e,.5,{maxW:1500,lh:1,dry:true});sdText(ctx,P.title,960,y0,tsz,tf,wt,C.ink,"center",e,.5,{maxW:1500,lh:1});}
+  let ry=y0+tw+(P.script?90:60);
+  if(!icons){const rh=100,gap=24;rows.forEach((r,i)=>{const p=sdP(e,1.0+i*.18,.6);if(p<=0)return;ctx.save();ctx.globalAlpha*=p;ctx.translate((1-p)*-80,0);
+      sdRR(ctx,430,ry+i*(rh+gap),1060,rh,18);ctx.fillStyle="rgba(255,248,236,.96)";ctx.shadowColor="rgba(0,0,0,.3)";ctx.shadowBlur=24;ctx.fill();ctx.shadowBlur=0;
+      if(r.ic)sdIcon(ctx,r.ic,500,ry+i*(rh+gap)+rh/2,52);
+      ctx.fillStyle="#17120e";ctx.font='600 44px "Montserrat",sans-serif';ctx.textAlign="left";ctx.textBaseline="middle";const tt=r.t;let f=44;while(ctx.measureText(tt).width>900&&f>22){f-=2;ctx.font='600 '+f+'px "Montserrat",sans-serif';}ctx.fillText(tt,r.ic?560:470,ry+i*(rh+gap)+rh/2+2);ctx.restore();});}
+  else{const n=Math.max(1,rows.length),span=1500,cw=span/n;if(P.extra)sdText(ctx,P.extra.toUpperCase(),960,ry-30,32,"Montserrat",700,C.ink,"center",e,.9,{ls:.25,maxW:1200});ry+=130;
+    rows.forEach((r,i)=>{const p=sdP(e,1.0+i*.2,.6);if(p<=0)return;ctx.save();ctx.globalAlpha*=p;const cx=960-span/2+cw*(i+.5);if(r.ic)sdIcon(ctx,r.ic,cx,ry+(1-p)*40,170);
+      ctx.fillStyle=C.ink;ctx.font='700 38px "Montserrat",sans-serif';ctx.textAlign="center";ctx.textBaseline="middle";let f=38;while(ctx.measureText(r.t).width>cw-30&&f>20){f-=2;ctx.font='700 '+f+'px "Montserrat",sans-serif';}ctx.fillText(r.t,cx,ry+150+(1-p)*40);ctx.restore();});}
+}
+function sdQr(ctx,P,C,e,k,im){
+  sdGlowBg(ctx,C,e,1300,300);
+  const x=130,it=[];
+  if(P.eyebrow)it.push({h:40,gap:26,draw:y=>sdText(ctx,P.eyebrow.toUpperCase(),x,y,30,"Montserrat",700,C.ac,"left",e,.3,{ls:.25,maxW:900})});
+  const bf=sdF(P,150),tf=P.tfont||"Montserrat",bold=(tf==="Anton"||tf==="Bebas Neue")?400:800;
+  const th=sdText(ctx,P.title,x,0,bf,tf,bold,C.ink,"left",e,0,{maxW:900,lh:1.02,dry:true});
+  if(th)it.push({h:th,gap:34,draw:y=>sdText(ctx,P.title,x,y,bf,tf,bold,C.ink,"left",e,.5,{maxW:900,lh:1.02,glow:hexA(C.ac,.35)})});
+  const sb=sdText(ctx,P.sub,x,0,44,"Montserrat",500,C.ink,"left",e,0,{maxW:820,wrap:true,lh:1.3,dry:true});
+  if(sb)it.push({h:sb,gap:40,draw:y=>sdText(ctx,P.sub,x,y,44,"Montserrat",500,C.ink,"left",e,1.0,{maxW:820,wrap:true,lh:1.3})});
+  if(P.extra)it.push({h:80,draw:y=>sdPill(ctx,P.extra.toUpperCase(),x,y,80,30,C.bg,C.ac,"left",e,1.3)});
+  sdStack(it,540);
+  const p=sdP(e,.5,.9);ctx.save();ctx.globalAlpha*=p;ctx.translate(0,(1-p)*50);
+  sdRR(ctx,1170,250,560,640,34);ctx.fillStyle="#fff";ctx.shadowColor="rgba(0,0,0,.4)";ctx.shadowBlur=40;ctx.fill();ctx.shadowBlur=0;
+  ctx.fillStyle="#111";ctx.font='800 40px "Montserrat",sans-serif';ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("SCAN ME",1450,312);
+  if(im){const s=Math.min(440/im.naturalWidth,440/im.naturalHeight),dw=im.naturalWidth*s,dh=im.naturalHeight*s;ctx.drawImage(im,1450-dw/2,600-dh/2,dw,dh);}
+  else{const n=21,cs=20,ox=1450-n*cs/2,oy=400;ctx.fillStyle="#111";for(let r=0;r<n;r++)for(let c=0;c<n;c++){const fin=(r<7&&c<7)||(r<7&&c>=n-7)||(r>=n-7&&c<7);let on;if(fin){const rr=r<7?r:r-(n-7),cc=c<7?c:c-(n-7);on=rr===0||rr===6||cc===0||cc===6||(rr>=2&&rr<=4&&cc>=2&&cc<=4);}else on=prRand(r*31+c)>.52;if(on)ctx.fillRect(ox+c*cs,oy+r*cs,cs-1,cs-1);}
+    ctx.fillStyle="rgba(0,0,0,.45)";ctx.font='600 24px "Montserrat",sans-serif';ctx.fillText("Add your QR picture",1450,850);}
+  ctx.restore();
+}
+function sdPhone(ctx,P,C,e,k,im){
+  sdGlowBg(ctx,{bg:C.bg,bg2:C.bg2,ac:C.ac},e,1400,540);
+  const g=ctx.createRadialGradient(1300,540,40,1300,540,700);g.addColorStop(0,hexA(C.ac,.55));g.addColorStop(1,hexA(C.ac,0));ctx.fillStyle=g;ctx.fillRect(0,0,1920,1080);
+  const tf=P.tfont||"Anton",x=140,it=[];
+  if(P.eyebrow)it.push({h:40,gap:20,draw:y=>sdText(ctx,P.eyebrow.toUpperCase(),x,y,30,"Montserrat",700,C.ac,"left",e,.3,{ls:.25,maxW:900})});
+  const bf=sdF(P,230),th=sdText(ctx,P.title,x,0,bf,tf,400,C.ink,"left",e,0,{maxW:980,lh:1,dry:true});
+  if(th)it.push({h:th,gap:26,draw:y=>sdText(ctx,P.title,x,y,bf,tf,400,C.ink,"left",e,.4,{maxW:980,lh:1})});
+  const sh=sdText(ctx,P.sub,x,0,56,"Montserrat",700,C.ink,"left",e,0,{maxW:980,wrap:true,lh:1.2,dry:true});
+  if(sh)it.push({h:sh,gap:28,draw:y=>sdText(ctx,P.sub,x,y,56,"Montserrat",700,C.ink,"left",e,1.0,{maxW:980,wrap:true,lh:1.2,ls:.05})});
+  if(P.extra)it.push({h:50,draw:y=>sdText(ctx,P.extra,x,y,34,"Montserrat",600,C.ink,"left",e,1.3,{maxW:900,wrap:true})});
+  sdStack(it,540);
+  const p=sdP(e,.4,1);ctx.save();ctx.translate(1380,560+Math.sin(e*1.2)*10+(1-p)*80);ctx.rotate(-.1);ctx.globalAlpha*=p;
+  sdRR(ctx,-200,-390,400,780,56);ctx.fillStyle="#0a0a0c";ctx.shadowColor="rgba(0,0,0,.6)";ctx.shadowBlur=50;ctx.fill();ctx.shadowBlur=0;ctx.strokeStyle="#3a3a40";ctx.lineWidth=6;ctx.stroke();
+  sdRR(ctx,-186,-376,372,752,46);const sg=ctx.createLinearGradient(0,-376,0,376);sg.addColorStop(0,"#3b1a1a");sg.addColorStop(1,"#120a0a");ctx.fillStyle=sg;ctx.fill();
+  sdRR(ctx,-150,-290,300,84,42);ctx.fillStyle="rgba(255,255,255,.18)";ctx.fill();ctx.fillStyle="#e8261f";ctx.beginPath();ctx.arc(-108,-248,34,0,7);ctx.fill();ctx.strokeStyle="#fff";ctx.lineWidth=5;ctx.beginPath();ctx.arc(-108,-246,14,-1.1,Math.PI*1.1+.0,true);ctx.stroke();ctx.beginPath();ctx.moveTo(-108,-266);ctx.lineTo(-108,-248);ctx.stroke();
+  ctx.fillStyle="#fff";ctx.font='600 26px "Montserrat",sans-serif';ctx.textAlign="left";ctx.textBaseline="middle";ctx.fillText("slide to power off",-60,-248);
+  for(const [i,lab] of [[0,"Medical ID"],[1,"Emergency SOS"]]){const yy=-120+i*130;sdRR(ctx,-150,yy,300,100,50);ctx.fillStyle="rgba(255,255,255,.12)";ctx.fill();ctx.fillStyle=i?"#e8261f":"#fff";ctx.beginPath();ctx.arc(-100,yy+50,28,0,7);ctx.fill();ctx.fillStyle="#fff";ctx.font='600 24px "Montserrat",sans-serif';ctx.textBaseline="middle";ctx.fillText(lab,-58,yy+52);}
+  ctx.restore();
+}
+const SD_LAY={stripe:sdStripe,glow:sdGlow,block:sdBlock,social:sdSocial,qr:sdQr,phone:sdPhone};
+function sdColors(P){const pal=SD_PAL[P.pal]||SD_PAL.blue;return {bg:P.cBg||pal.bg,bg2:P.cBg2||pal.bg2,ink:P.cInk||pal.ink,ac:P.cAc||pal.ac};}
+function sdRender(ctx,W,H,kind,P,e,ex){
+  const T=SDT[kind];if(!T)return;const C=sdColors(P);
+  ctx.save();ctx.globalAlpha=ex;ctx.scale(W/1920,H/1080);
+  try{SD_LAY[T.lay](ctx,P,C,e,kind,sdImg(kind));}finally{ctx.restore();}
+}
+function sdFonts(P){for(const [f,w] of [[P.tfont||"Anton",400],["Montserrat",600],["Montserrat",800],["Great Vibes",400]]){const key=f+w;if(PR_FLOADED[key])continue;PR_FLOADED[key]=1;try{document.fonts.load(w+' 40px "'+f+'"').then(()=>{SDTH.dirty=true;}).catch(()=>{});}catch{}}}
+const SDTH={dirty:true};
 const PR_DEF={
-  start:prTh("gold",{eyebrow:"SUNDAY SERVICE",title:"Service starts in",sub:"Please take your seat",count:"min",mins:10,clock:"09:00",bg:"cinema",anim:"focus",tstyle:"gold",font:"elegant"}),
-  welcome:prTh("crimson",{eyebrow:"WELCOME",title:"Welcome to Church",sub:"We are glad you are here",bg:"mesh",anim:"letters",tstyle:"gold",font:"classic"}),
-  message:prTh("amethyst",{eyebrow:"TODAY'S MESSAGE",title:"Faith That Moves Mountains",sub:"Pastor Name",extra:"Mark 11:22-24",bg:"silk",anim:"words",tstyle:"white",font:"classic"}),
-  offering:prTh("emerald",{eyebrow:"GIVE",title:"Offering",sub:"God loves a cheerful giver.",extra:"2 Corinthians 9:7",bg:"dust",anim:"shine",tstyle:"gold",font:"graceful"}),
-  prayer:prTh("ocean",{eyebrow:"LET US PRAY",title:"Prayer Time",sub:"Be still, and know that I am God.",extra:"Psalm 46:10",bg:"cosmos",anim:"focus",tstyle:"white",font:"elegant"}),
-  guest:prTh("crimson",{eyebrow:"SPECIAL GUEST",title:"Guest Minister Name",sub:"Title or ministry",bg:"silk",anim:"mask",tstyle:"gold",font:"elegant"}),
-  birthday:prTh("sunrise",{eyebrow:"CELEBRATING YOU",title:"Happy Birthday",sub:"Names, one per line",bg:"bokeh",anim:"letters",tstyle:"gold",font:"script"}),
-  break:prTh("graphite",{eyebrow:"PLEASE STAND BY",title:"We'll be right back",sub:"The service will continue shortly.",bg:"mesh",anim:"type",tstyle:"white",font:"modern"}),
-  thanks:prTh("ocean",{eyebrow:"SEE YOU SOON",title:"Thanks for watching",sub:"Like · Share · Subscribe",extra:"@yourchurch",bg:"silk",anim:"shine",tstyle:"white",font:"modern"}),
   frame:prTh("fire",{eyebrow:"THE REVIVALISTS MEDIA",title:"Offering and Tithe",sub:"Account Name Here",extra:"0123456789",bank:"BANK NAME",anim:"words",tstyle:"white",font:"bold",bg:"silk",fside:"left",fbar:"bottom",fw:25.6,fh:26,fgap:10,frad:18,fpanel:"silk",glass:true,phone:true,sTitle:100,sNum:100,cTitle:"",cName:"",cNum:"",acN:1,acMode:"rotate",acSec:6,bank2:"BANK TWO",name2:"Second Account Name",num2:"0123456789",bank3:"BANK THREE",name3:"Third Account Name",num3:"0123456789"}),
-  slides:prTh("amethyst",{eyebrow:"ANNOUNCEMENTS",title:"",sub:"Sunday 9 AM | Main service for the whole family\nWednesday 6 PM | Midweek Bible study\nFriday 7 PM | Youth night",slideSec:8,bg:"bokeh",anim:"words",tstyle:"white",font:"classic"})};
+  ...SD_DEF};
 const PRS={cur:store.get("prCur","start"),cfg:{},media:null};
-if(!PR_KINDS.some(x=>x[0]===PRS.cur))PRS.cur="welcome";
+if(!PR_KINDS.some(x=>x[0]===PRS.cur))PRS.cur="welcome-home";
+for(const o of ["start","welcome","message","offering","prayer","guest","birthday","break","thanks","slides"])try{localStorage.removeItem("smx:pr2_"+o);}catch{}
 for(const [k] of PR_KINDS){let s={};try{s=store.get("pr2_"+k,{})||{};}catch{}PRS.cfg[k]=Object.assign({},PR_DEF[k],typeof s==="object"?s:{});}
-const PSHOW={on:false,kind:"welcome",start:0,until:0,out:0};
-const prSave=()=>{for(const k in PRS.cfg)store.set("pr2_"+k,PRS.cfg[k]);store.set("prCur",PRS.cur);};
+const PSHOW={on:false,kind:"welcome-home",start:0,until:0,out:0};
+const prSave=()=>{SDTH.dirty=true;for(const k in PRS.cfg)store.set("pr2_"+k,PRS.cfg[k]);store.set("prCur",PRS.cur);};
 function prRand(i){const x=Math.sin(i*127.1+311.7)*43758.5453;return x-Math.floor(x);}
 function prHex(h){h=String(h||"#000000").replace("#","");if(h.length===3)h=h.split("").map(c=>c+c).join("");const n=parseInt(h,16)||0;return [n>>16&255,n>>8&255,n&255];}
 function prMix(a,b,t){const A=prHex(a),B=prHex(b);return "#"+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,"0")).join("");}
@@ -7326,56 +7525,15 @@ function prDigits(ctx,P,txt,cx,y,size,w,fam,d,k){
   ctx.save();ctx.globalAlpha*=p;ctx.textBaseline="middle";ctx.textAlign="center";ctx.translate(cx,y);ctx.scale(.94+.06*p,.94+.06*p);ctx.shadowColor=hexA(P.c1,.4);ctx.shadowBlur=30*k;ctx.fillStyle=prFill(ctx,P,0,size);
   let x=-tw/2;for(const c of txt){const a=c===":"?cw:dw;ctx.fillText(c,x+a/2,0);x+=a;}ctx.restore();}
 /* the scene itself */
-function prRender(ctx,W,H,kind,P,e,ex){
-  const k=W/1920,full=P.mode==="full",fH=prFam(P,"h"),fB=prFam(P,"b"),hw=(PR_FONTS[P.font]||PR_FONTS.elegant).hw,sc=full?1:.66;
-  ctx.save();ctx.globalAlpha=ex;
-  if(full){prBg(ctx,W,H,e,P);if(P.frame!==false)prFrameLine(ctx,P,W,H,k,e-.3);}
-  else{const bh=H*.42,by=H-bh,g=ctx.createLinearGradient(0,by,0,H);g.addColorStop(0,"rgba(0,0,0,0)");g.addColorStop(1,"rgba(0,0,0,.78)");ctx.fillStyle=g;ctx.fillRect(0,by,W,bh);}
-  const cx=W/2,maxW=W*(full?.8:.74),isS=kind==="slides";
-  let eyebrow=String(P.eyebrow||"").toUpperCase(),title=P.title,sub=P.sub,extra=P.extra,per=0,idx=0,le=e,fadeS=1,items=[];
-  if(isS){items=String(P.sub||"").split("\n").map(s=>s.trim()).filter(Boolean).map(s=>{const i=s.indexOf("|");return i<0?{a:s,b:""}:{a:s.slice(0,i).trim(),b:s.slice(i+1).trim()};});
-    per=Math.max(3,+P.slideSec||8);const n=Math.max(1,items.length);idx=Math.floor(e/per)%n;le=e%per;const it=items[idx]||{a:"",b:""};title=it.a;sub=it.b;extra="";fadeS=le>per-.6?clamp01((per-le)/.6):1;if(e<per&&idx===0)fadeS=Math.min(fadeS,1);}
-  const logoOk=P.logo&&LOGO.complete&&LOGO.naturalWidth&&full;
-  const eS=Math.round(30*k*sc*1.0),tBase=Math.round((kind==="start"?92:(isS?110:128))*k*sc),sS=Math.round(46*k*sc),xS=Math.round(38*k*sc);
-  const L=prFit(ctx,title,hw,tBase,fH,.02,maxW,2);
-  prSet(ctx,500,sS,fB,.01*sS);const sLines=prWrap(ctx,sub||"",maxW*.9);
-  // stack of parts, centred
-  const gap=k*sc;let hLogo=logoOk?120*k:0,gLogo=logoOk?36*k:0,hEye=eyebrow?eS*1.2:0,gEye=eyebrow?34*gap:0,hTit=L.lines.length*L.sz*1.14,gRule=44*gap,hRule=18*gap,
-    hCnt=kind==="start"?210*k*sc:0,gCnt=kind==="start"?26*gap:0,hSub=sLines.length*sS*1.4,gSub=sub?28*gap:0,hX=extra?xS*1.2:0,gX=extra?26*gap:0;
-  const barH=kind==="start"&&P.count!=="clock"?(18*k*sc):0;
-  const total=hLogo+gLogo+hEye+gEye+hTit+gRule+hRule+gRule*.6+hCnt+gCnt+barH+hSub+gSub+hX+gX;
-  let y=full?H*.5-total/2-H*.005:H*.945-total;
-  const out=[ex];let dd=e;if(isS){dd=le;ctx.globalAlpha=ex*fadeS;}
-  if(logoOk){const p=eo(e/1.0),lh=hLogo*(.8+.2*p);ctx.save();ctx.globalAlpha=ex*p*fadeS;ctx.shadowColor=hexA(P.c1,.5);ctx.shadowBlur=26*k;ctx.drawImage(LOGO,cx-lh/2,y+(hLogo-lh)/2,lh,lh);ctx.restore();}
-  y+=hLogo+gLogo;
-  if(eyebrow){prSmall(ctx,P,eyebrow,cx,y+hEye/2,eS,600,fB,.42,P.c1,(isS?dd:e)-.2,k,"track");}y+=hEye+gEye;
-  prTitle(ctx,P,L,cx,y+hTit/2,k,(isS?dd:e)-.5,e,W);y+=hTit+gRule;
-  prRule(ctx,P,cx,y+hRule/2,k,(isS?dd:e)-1.0);y+=hRule+gRule*.6;
-  if(kind==="start"){const c=prCountdown(P,e);if(c!=null)prDigits(ctx,P,prFmt(c),cx,y+hCnt/2,200*k*sc,hw,fH,e-1.1,k);y+=hCnt+gCnt;
-    if(barH){const bwid=520*k*sc,frac=clamp01(1-(prCountdown(P,e)||0)/Math.max(1,P.count==="cd"?(CD.target-CD.start)/1000:(+P.mins||1)*60)),p=eo((e-1.5)/.8);ctx.save();ctx.globalAlpha*=p;ctx.fillStyle=hexA("#ffffff",.16);ctx.fillRect(cx-bwid/2,y+barH/2-2*k*sc,bwid,4*k*sc);ctx.fillStyle=P.c1;ctx.shadowColor=P.c1;ctx.shadowBlur=10*k;ctx.fillRect(cx-bwid/2,y+barH/2-2*k*sc,bwid*frac,4*k*sc);ctx.restore();y+=barH;}}
-  if(sLines.length){prSet(ctx,500,sS,fB,.01*sS);sLines.forEach((ln,i)=>prSmall(ctx,P,ln,cx,y+(i+.5)*sS*1.4,sS,500,fB,.01,"#e6eaf5",(isS?dd:e)-1.2-i*.15,k,"rise"));}y+=hSub+gSub;
-  if(extra)prSmall(ctx,P,extra,cx,y+hX/2,xS,700,fB,.14,P.c1,(isS?dd:e)-1.7,k,"rise");
-  if(isS&&full&&items.length>1){ctx.globalAlpha=ex;const dwd=12*k,gp=14*k,tw=items.length*dwd+(items.length-1)*gp;for(let i=0;i<items.length;i++){ctx.globalAlpha=ex*(i===idx?1:.3);ctx.fillStyle=P.c1;ctx.beginPath();ctx.arc(cx-tw/2+i*(dwd+gp)+dwd/2,H*.915,dwd/2,0,7);ctx.fill();}}
-  ctx.restore();
-}
 let PR_GRAIN=null;
 function prResolve(P){
   if(P.theme!=="church")return P;
   try{const st=sty(),bgc=$("#stBg").value,ac=$("#stAccent").value;return Object.assign({},P,{c1:ac,c2:prShade(bgc,-.45),c3:prMix(bgc,ac,.3)});}catch{return P;}
 }
 function prFrame(ctx,W,H,kind,P,e,ex,hasLogo){
+  if(SDT[kind]){try{sdFonts(P);}catch{}sdRender(ctx,W,H,kind,P,e,ex);return;}
   P=prResolve(P);
-  if(kind==="frame"){try{prFontsEnsure(P);}catch{}prRenderL(ctx,W,H,P,e,ex,PR_CAM);return;}
-  try{prFontsEnsure(P);}catch{}
-  const fx=P.mode==="full"&&P.fx!==false;
-  if(!fx){prRender(ctx,W,H,kind,P,e,ex);return;}
-  ctx.save();const s=1+.05*clamp01(e/14);ctx.translate(W/2,H/2);ctx.scale(s,s);ctx.translate(-W/2,-H/2);
-  prRender(ctx,W,H,kind,P,e,ex);ctx.restore();
-  ctx.save();
-  try{if(!PR_GRAIN){const c=document.createElement("canvas");c.width=c.height=160;const x=c.getContext("2d"),d=x.createImageData(160,160);for(let i=0;i<d.data.length;i+=4){const v=Math.random()*255;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=255;}x.putImageData(d,0,0);PR_GRAIN=ctx.createPattern(c,"repeat");}
-    ctx.globalAlpha=.06*ex;ctx.globalCompositeOperation="overlay";ctx.translate(Math.random()*160|0,Math.random()*160|0);ctx.fillStyle=PR_GRAIN;ctx.fillRect(-160,-160,W+320,H+320);}catch{}
-  ctx.restore();
-  const bh=H*.07*eo(e/1.4);ctx.save();ctx.globalAlpha=ex;ctx.fillStyle="#000";ctx.fillRect(0,0,W,bh);ctx.fillRect(0,H-bh,W,bh);ctx.restore();
+  if(kind==="frame"){try{prFontsEnsure(P);}catch{}prRenderL(ctx,W,H,P,e,ex,PR_CAM);}
 }
 const PR_FLOADED={};
 function prFontsEnsure(P){const F=PR_FONTS[P.font]||PR_FONTS.elegant;for(const [f,w] of [[F.h,F.hw],[F.b,600]]){if(!f||PR_FLOADED[f+w])continue;PR_FLOADED[f+w]=1;try{document.fonts.load(w+' 40px "'+f+'"').catch(()=>{});}catch{}}}
@@ -7410,25 +7568,37 @@ function prUi(){
   set("#prEyebrow",P.eyebrow);set("#prTitle",P.title);set("#prSub",P.sub);set("#prExtra",P.extra||"");set("#prTheme",P.theme||"custom");set("#prFont",P.font);set("#prTstyle",P.tstyle);set("#prBg",P.bg);set("#prC1",P.c1);set("#prC2",P.c2);set("#prC3",P.c3);set("#prAnim",P.anim);set("#prMode",P.mode);set("#prDur",P.dur);set("#prLogo",P.logo);
   set("#prCount",P.count||"min");set("#prMins",P.mins);set("#prClock",P.clock);set("#prSlideSec",P.slideSec||8);set("#prFx",P.fx!==false);set("#prFrame",P.frame!==false);
   $("#prRowMedia").hidden=P.bg!=="media";$("#prMediaName").textContent=PRS.media?(PRS.media.name||(PRS.media.kind==="video"?"video":"picture"))+" ("+PRS.media.kind+")":"No file chosen yet";
-  $("#prRowCount").hidden=PRS.cur!=="start";$("#prRowFrame").hidden=PRS.cur!=="frame";set("#prBank",P.bank);
+  $("#prRowFrame").hidden=PRS.cur!=="frame";set("#prBank",P.bank);
   if(PRS.cur==="frame"){for(const [id,key,d] of [["#prFside","fside","left"],["#prFbar","fbar","bottom"],["#prFw","fw",25.6],["#prFh","fh",26],["#prFgap","fgap",10],["#prFrad","frad",18],["#prFpanel","fpanel","silk"],["#prSTitle","sTitle",100],["#prSNum","sNum",100],["#prAcN","acN",1],["#prAcMode","acMode","rotate"],["#prAcSec","acSec",6],["#prBank2","bank2",""],["#prName2","name2",""],["#prNum2","num2",""],["#prBank3","bank3",""],["#prName3","name3",""],["#prNum3","num3",""]])set(id,P[key]==null?d:P[key]);
     set("#prGlass",P.glass!==false);set("#prPhone",P.phone!==false);set("#prCTitle",P.cTitle||"#ffffff");set("#prCName",P.cName||"#ffffff");set("#prCNum",P.cNum||"#ffffff");
     const an=+P.acN||1;$("#prAc2").hidden=an<2;$("#prAc3").hidden=an<3;$("#prAcMode").disabled=an<2;$("#prAcSec").disabled=an<2||P.acMode==="side";prLookList();}
   $("#prRowMedia").hidden=!(P.bg==="media"||(PRS.cur==="frame"&&P.fpanel==="media"));
-  for(const [k,id] of [["head","Head"],["side","Side"],["bank","Bank"],["bank2","Bank2"],["bank3","Bank3"]])$("#prNm"+id).textContent=PRI[k]?PRI[k].name||"picture ready":"No picture yet";$("#prRowSlides").hidden=PRS.cur!=="slides";
-  const S=PRS.cur==="slides";$("#prSubLbl").textContent=S?"Slides, one per line: Headline | text":"Second line (shown under the title)";$("#prSub").rows=S?5:2;$("#prRowTitle").hidden=S;
+  for(const [k,id] of [["head","Head"],["side","Side"],["bank","Bank"],["bank2","Bank2"],["bank3","Bank3"]])$("#prNm"+id).textContent=PRI[k]?PRI[k].name||"picture ready":"No picture yet";
+  const isF=PRS.cur==="frame";$("#prGen1").hidden=!isF;$("#prGen2").hidden=!isF;$("#prSdBox").hidden=isF;if(!isF)sdUi(P);
   $("#prShow").hidden=PSHOW.on&&PSHOW.kind===PRS.cur;$("#prHide").hidden=!(PSHOW.on&&PSHOW.kind===PRS.cur);
 }
+function sdUi(P){
+  const T=SDT[PRS.cur];if(!T)return;const set=(id,v)=>{const el=$(id);if(el&&document.activeElement!==el)el.value=v==null?"":v;};
+  set("#sdEyebrow",P.eyebrow);set("#sdScript",P.script);set("#sdTitle",P.title);set("#sdSub",P.sub);set("#sdExtra",P.extra);set("#sdPal",P.pal);set("#sdFont",P.tfont);set("#sdSize",P.tsz||100);set("#sdDur",P.dur||0);
+  const C=sdColors(P);set("#sdCBg",C.bg);set("#sdCBg2",C.bg2);set("#sdCInk",C.ink);set("#sdCAc",C.ac);
+  const soc=T.lay==="social";$("#sdRowScript").hidden=!(T.lay==="glow"||soc);
+  $("#sdSubLbl").textContent=soc?"Accounts, one per line, like  ig | @yourchurch  (ig, fb, yt, x, tt, wa)":"Text";
+  $("#sdExtraLbl").textContent=soc?"Small line above the icons (icons style)":T.lay==="qr"?"Date or time":"Button, date or web address";
+  $("#sdImgRow").hidden=soc;$("#sdImgTxt").textContent=T.lay==="qr"?"QR picture…":"Photo…";
+  $("#sdImgNm").textContent=SDPH[PRS.cur]?(SDPH[PRS.cur].name||"picture ready"):"No picture yet";
+}
+function sdThumbs(){for(const cv of $$("#prKinds canvas[data-th]")){const k=cv.dataset.th,P=PRS.cfg[k];if(!P)continue;const x=cv.getContext("2d");x.clearRect(0,0,cv.width,cv.height);try{prFrame(x,cv.width,cv.height,k,P,3.4,1,true);}catch{}}}
 function prInit(){
-  $("#prKinds").innerHTML=PR_KINDS.map(([k,n])=>`<button role="tab" type="button" data-k="${k}" aria-selected="false">${n}</button>`).join("");
+  $("#prKinds").innerHTML=`<button type="button" class="sdk big" data-k="frame" aria-selected="false">🎥 Camera frame (giving details)</button><div class="hint" style="margin-top:8px"><b>Slide designs</b></div><div class="sdgrid">`+SD_LIST.map(t=>`<button type="button" class="sdk" data-k="${t[0]}" aria-selected="false"><canvas width="240" height="135" data-th="${t[0]}"></canvas><span>${t[1]}</span></button>`).join("")+`</div>`;
+  $("#sdPal").innerHTML=Object.entries(SD_PAL).map(([v,t])=>`<option value="${v}">${t.n}</option>`).join("");$("#sdFont").innerHTML=SD_FONTS.map(([v,n])=>`<option value="${v}">${n}</option>`).join("");
   const opt=(a)=>a.map(([v,n])=>`<option value="${v}">${n}</option>`).join("");
   $("#prBg").innerHTML=opt(PR_BG);$("#prAnim").innerHTML=opt(PR_ANIM);
   $("#prTheme").innerHTML=Object.entries(PR_THEMES).map(([v,t])=>`<option value="${v}">${t.n}</option>`).join("")+'<option value="church">My church colours (Overlays → Style)</option><option value="custom">My own colours</option>';
   $("#prFont").innerHTML=Object.entries(PR_FONTS).map(([v,f])=>`<option value="${v}">${f.n}</option>`).join("");
-  $("#prKinds").addEventListener("click",e=>{const b=e.target.closest("[data-k]");if(!b)return;PRS.cur=b.dataset.k;prSave();prUi();});
+  $("#prKinds").addEventListener("click",e=>{const b=e.target.closest("[data-k]");if(!b)return;PRS.cur=b.dataset.k;prSave();prUi();try{$("#prPrev").scrollIntoView({block:"nearest",behavior:"smooth"});}catch{}});
   const bind=(id,key,conv)=>{const el=$(id);const h=()=>{const P=PRS.cfg[PRS.cur];P[key]=conv?conv(el):(el.type==="checkbox"?el.checked:el.value);prSave();if(PSHOW.on&&PSHOW.kind===PRS.cur&&key==="dur")PSHOW.until=PSHOW.start+(+P.dur||0)*1000;};el.addEventListener("input",h);el.addEventListener("change",h);};
   bind("#prEyebrow","eyebrow");bind("#prBank","bank");bind("#prTitle","title");bind("#prSub","sub");bind("#prExtra","extra");bind("#prFont","font");bind("#prTstyle","tstyle");bind("#prBg","bg");bind("#prAnim","anim");bind("#prMode","mode");
-  bind("#prDur","dur",e=>Math.max(0,+e.value||0));bind("#prLogo","logo");bind("#prCount","count");bind("#prMins","mins",e=>Math.max(0,+e.value||0));bind("#prClock","clock");bind("#prSlideSec","slideSec",e=>Math.max(3,+e.value||8));bind("#prFx","fx");bind("#prFrame","frame");
+  bind("#prDur","dur",e=>Math.max(0,+e.value||0));bind("#prLogo","logo");bind("#prFx","fx");bind("#prFrame","frame");
   for(const [id,key] of [["#prFside","fside"],["#prFbar","fbar"],["#prFpanel","fpanel"],["#prAcMode","acMode"],["#prBank2","bank2"],["#prName2","name2"],["#prNum2","num2"],["#prBank3","bank3"],["#prName3","name3"],["#prNum3","num3"],["#prGlass","glass"],["#prPhone","phone"]])bind(id,key);
   for(const [id,key] of [["#prFw","fw"],["#prFh","fh"],["#prFgap","fgap"],["#prFrad","frad"],["#prSTitle","sTitle"],["#prSNum","sNum"]])bind(id,key,e=>+e.value||0);
   bind("#prAcN","acN",e=>+e.value||1);bind("#prAcSec","acSec",e=>Math.max(3,+e.value||6));
@@ -7456,11 +7626,21 @@ function prInit(){
       try{await idb.put("file:pri_"+k,{blob:f,type:f.type,name:f.name});}catch(er){toast("Couldn't save that picture: "+(er.message||er),4000);}
       try{if(PRI[k])URL.revokeObjectURL(PRI[k].url);}catch{}PRI[k]=priMake(f);PRI[k].name=f.name;prUi();});
     $("#prDel"+id).onclick=async()=>{try{await idb.del("file:pri_"+k);}catch{}try{if(PRI[k])URL.revokeObjectURL(PRI[k].url);}catch{}PRI[k]=null;prUi();};}
+  const sdb=(id,key,conv)=>{const el=$(id),h=()=>{const P=PRS.cfg[PRS.cur];P[key]=conv?conv(el):el.value;prSave();if(PSHOW.on&&PSHOW.kind===PRS.cur&&key==="dur")PSHOW.until=PSHOW.start+(+P.dur||0)*1000;};el.addEventListener("input",h);el.addEventListener("change",h);};
+  for(const [id,key] of [["#sdEyebrow","eyebrow"],["#sdScript","script"],["#sdTitle","title"],["#sdSub","sub"],["#sdExtra","extra"],["#sdCBg","cBg"],["#sdCBg2","cBg2"],["#sdCInk","cInk"],["#sdCAc","cAc"]])sdb(id,key);
+  sdb("#sdSize","tsz",e=>+e.value||100);sdb("#sdDur","dur",e=>Math.max(0,+e.value||0));sdb("#sdFont","tfont");
+  $("#sdPal").addEventListener("change",()=>{const P=PRS.cfg[PRS.cur];P.pal=$("#sdPal").value;delete P.cBg;delete P.cBg2;delete P.cInk;delete P.cAc;prSave();prUi();});
+  $("#sdImg").addEventListener("change",async e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;if(!/^image\//.test(f.type)){toast("Please choose a picture.",3000);return;}
+    const k=PRS.cur;try{await idb.put("file:sd_"+k,{blob:f,type:f.type,name:f.name});}catch(er){toast("Couldn't save that picture: "+(er.message||er),4000);}
+    try{if(SDPH[k])URL.revokeObjectURL(SDPH[k].url);}catch{}const url=URL.createObjectURL(f),im=new Image();im.src=url;SDPH[k]={el:im,url,name:f.name};im.onload=()=>{SDTH.dirty=true;};prUi();});
+  $("#sdImgDel").onclick=async()=>{const k=PRS.cur;try{await idb.del("file:sd_"+k);}catch{}try{if(SDPH[k])URL.revokeObjectURL(SDPH[k].url);}catch{}SDPH[k]=null;SDTH.dirty=true;prUi();};
+  $("#sdAll").onclick=()=>{const c=PRS.cfg[PRS.cur];if(!confirm("Give every slide the colour style of this one? The words and photos stay as they are."))return;for(const t of SD_LIST){if(t[0]===PRS.cur)continue;const P=PRS.cfg[t[0]];P.pal=c.pal;for(const q of ["cBg","cBg2","cInk","cAc"]){if(c[q])P[q]=c[q];else delete P[q];}P.tfont=c.tfont;}prSave();prUi();toast("Colour style applied to every slide.",2200);};
+  sdLoad();
   $("#prAll").onclick=()=>{const c=PRS.cfg[PRS.cur];if(!confirm("Give every preset the colours, background, lettering and text effect of this one? The words stay as they are."))return;for(const k in PRS.cfg){if(k===PRS.cur)continue;Object.assign(PRS.cfg[k],{theme:c.theme,c1:c.c1,c2:c.c2,c3:c.c3,bg:c.bg,font:c.font,tstyle:c.tstyle,anim:c.anim,fx:c.fx,frame:c.frame,logo:c.logo});}prSave();prUi();toast("All presets now use this look.",2500);};
   $("#prShow").onclick=()=>presetShow(PRS.cur);$("#prHide").onclick=presetHide;
   $("#prReset").onclick=()=>{if(!confirm("Put this preset back to its original wording and look?"))return;PRS.cfg[PRS.cur]=Object.assign({},PR_DEF[PRS.cur]);prSave();prUi();};
-  let ps=0;setInterval(()=>{if($("#drawer").hidden||drawerKey!=="presets")return;const c=$("#prPrev"),x=c.getContext("2d"),P=PRS.cfg[PRS.cur];if(!ps)ps=now();let e=(now()-ps)/1000;
-    const loop=PRS.cur==="slides"?Math.max(3,+P.slideSec||8)*3:12;if(e>loop){ps=now();e=0;}
+  let ps=0,thT=0;setInterval(()=>{if($("#drawer").hidden||drawerKey!=="presets")return;if(SDTH.dirty&&now()-thT>700){thT=now();SDTH.dirty=false;sdThumbs();}const c=$("#prPrev"),x=c.getContext("2d"),P=PRS.cfg[PRS.cur];if(!ps)ps=now();let e=(now()-ps)/1000;
+    const loop=12;if(e>loop){ps=now();e=0;}
     x.fillStyle="#222a36";x.fillRect(0,0,c.width,c.height);try{prFrame(x,c.width,c.height,PRS.cur,P,e,1,true);}catch(er){}},60);
   prUi();
 }
