@@ -424,6 +424,18 @@ const server = http.createServer((req, res) => {
     req.on("end", () => { try { const j = JSON.parse(d || "{}"); if (ELECTRON) ELECTRON.nextScreen = j.id ? String(j.id) : ""; } catch {} res.writeHead(204); res.end(); });
     return;
   }
+  if (p.startsWith("/maint/")) {
+    const send = (code, j) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*", "access-control-allow-headers": "x-trmwo, content-type" }); res.end(JSON.stringify(j)); };
+    if (req.method === "OPTIONS") return send(204, {});
+    if (p === "/maint/scan") { maintItems().then(items => { let disk = null; try { const st = fs.statfsSync(DATA_DIR); disk = { free: st.bavail * st.bsize, total: st.blocks * st.bsize }; } catch {} send(200, { items, disk, auto: maintCfg().auto, busy: maintBusy(), dir: DATA_DIR }); }).catch(e => send(200, { error: e.message })); return; }
+    if (req.headers["x-trmwo"] !== "maint") return send(403, { error: "forbidden" });
+    let b = ""; req.on("data", c => { b += c; if (b.length > 1e4) req.destroy(); });
+    req.on("end", () => { let j = {}; try { j = JSON.parse(b || "{}"); } catch {}
+      if (p === "/maint/clean") { const ids = (Array.isArray(j.ids) ? j.ids : []).filter(x => typeof x === "string").slice(0, 40); maintClean(ids, 0).then(r => { log("Maintenance: cleared " + Math.round(r.freed / 1048576) + " MB (" + r.done.join(", ") + ")"); send(200, r); }).catch(e => send(200, { error: e.message })); return; }
+      if (p === "/maint/auto") { try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(MAINT_FILE, JSON.stringify({ auto: !!j.auto })); } catch {} return send(200, { ok: true, auto: !!j.auto }); }
+      send(404, { error: "unknown" }); });
+    return;
+  }
   // Whisper, the offline speech engine: model download, start / stop, and transcribing pieces of speech the app sends
   if (p.startsWith("/whisper/")) {
     const send = (code, j) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*", "access-control-allow-headers": "x-trmwo, content-type" }); res.end(JSON.stringify(j)); };
@@ -1758,6 +1770,64 @@ if (DESKTOP) {
   try { fs.mkdirSync(DATA_DIR, { recursive: true }); logFile = path.join(DATA_DIR, "helper.log");
     if (fs.existsSync(logFile) && fs.statSync(logFile).size > 1e6) fs.renameSync(logFile, logFile + ".old"); } catch { logFile = null; }
 }
+
+
+/* ---------------- maintenance: show what can be cleared safely, clear it, and tidy by itself ----------------
+ * Only temporary and rebuildable things are ever touched: picture frames made for Virality analysis, analysis downloads,
+ * caches of the speech window and of the app window, old copies of the log, and (only when asked) unused Whisper models.
+ * Settings, saved looks, pictures, licence, recordings, Bible and the active Whisper model are never touched. */
+const MAINT_FILE = path.join(DATA_DIR, "maint.json");
+function maintCfg() { try { return Object.assign({ auto: true }, JSON.parse(fs.readFileSync(MAINT_FILE, "utf8"))); } catch { return { auto: true }; } }
+function dirSize(d, depth) { let n = 0; depth = depth || 0; try { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); try { if (e.isDirectory()) { if (depth < 8) n += dirSize(f, depth + 1); } else if (e.isFile()) n += fs.statSync(f).size; } catch {} } } catch {} return n; }
+function maintBusy() { return !!((typeof session !== "undefined" && session && !session.ended) || activeRecs.size || [...ANA.jobs.values()].some(j => j && j.status !== "done" && j.status !== "error")); }
+const CACHE_NAMES = ["Cache", "Code Cache", "GPUCache", "DawnCache", "GrShaderCache", "ShaderCache", "GraphiteDawnCache", "component_crx_cache"];
+function cacheDirs(root) { const out = []; for (const base of [root, path.join(root, "Default")]) for (const n of CACHE_NAMES) { const d = path.join(base, n); try { if (fs.statSync(d).isDirectory()) out.push(d); } catch {} } return out; }
+const EL = (() => { try { return require("electron"); } catch { return null; } })();
+const elUser = () => { try { return EL && EL.app ? EL.app.getPath("userData") : null; } catch { return null; } };
+function modelFiles() { try { return fs.readdirSync(whisperDir()).filter(f => /^ggml-.*\.bin$/.test(f)).map(f => ({ f, bytes: fs.statSync(path.join(whisperDir(), f)).size })); } catch { return []; } }
+async function maintItems() {
+  const items = [];
+  const dd = n => path.join(DATA_DIR, n);
+  items.push({ id: "frames", name: "Virality picture frames", note: "Small pictures made while Virality looks for the best moments. Made again when needed.", bytes: dirSize(dd("frames")), def: true });
+  items.push({ id: "downloads", name: "Downloaded videos for analysis", note: "Copies of videos fetched for Virality analysis. Your recordings are not here.", bytes: dirSize(dd("downloads")), def: true });
+  items.push({ id: "speechcache", name: "Speech window cache", note: "Temporary files of the online speech window. Rebuilt on its own.", bytes: [dd("SpeechBrowser"), dd("Browser")].reduce((a, r) => a + cacheDirs(r).reduce((x, d) => x + dirSize(d), 0), 0), def: true });
+  let ec = 0; try { if (EL && EL.session) ec = await EL.session.defaultSession.getCacheSize(); } catch {}
+  const ud = elUser(); if (ud) ec += cacheDirs(ud).reduce((x, d) => x + dirSize(d), 0);
+  items.push({ id: "appcache", name: "App window cache", note: "Temporary pictures, scripts and graphics-card caches kept by the app window. Rebuilt on its own; the first start after clearing can take a second longer.", bytes: ec, def: true });
+  let lg = 0; try { lg += fs.statSync(logFile).size; } catch {} try { lg += fs.statSync(logFile + ".old").size; } catch {}
+  items.push({ id: "applog", name: "Helper log (history of what the app did)", note: "The old copy is deleted and the current one is cut down to its newest part. Keep it if you are about to send me a problem report.", bytes: lg, def: false });
+  const act = WH.model ? "ggml-" + WH.model + ".bin" : "";
+  for (const m of modelFiles()) if (m.f !== act) items.push({ id: "model:" + m.f, name: "Whisper model " + m.f.replace(/^ggml-|\.bin$/g, ""), note: "Not in use right now. You can download it again later.", bytes: m.bytes, def: false });
+  return items;
+}
+async function maintClean(ids, olderDays) {
+  const r = { freed: 0, done: [], skipped: [] };
+  if (maintBusy()) { r.skipped.push("A stream, recording or analysis is running. Cleaning waits until it is finished."); return r; }
+  const cut = olderDays ? Date.now() - olderDays * 864e5 : 0;
+  const wipe = (d, keepRoot) => { let n = 0; try { for (const e of fs.readdirSync(d)) { const f = path.join(d, e); try { const st = fs.statSync(f); if (cut && st.mtimeMs > cut) continue; const sz = st.isDirectory() ? dirSize(f) : st.size; fs.rmSync(f, { recursive: true, force: true }); n += sz; } catch {} } } catch {} return n; };
+  for (const id of ids) {
+    let n = 0;
+    if (id === "frames") n = wipe(path.join(DATA_DIR, "frames"));
+    else if (id === "downloads") n = wipe(path.join(DATA_DIR, "downloads"));
+    else if (id === "speechcache") { for (const root of [path.join(DATA_DIR, "SpeechBrowser"), path.join(DATA_DIR, "Browser")]) for (const d of cacheDirs(root)) { const sz = dirSize(d); try { fs.rmSync(d, { recursive: true, force: true }); n += sz; } catch {} } }
+    else if (id === "appcache") { let before = 0; try { if (EL && EL.session) { before = await EL.session.defaultSession.getCacheSize(); await EL.session.defaultSession.clearCache(); try { await EL.session.defaultSession.clearCodeCaches({}); } catch {} } } catch {} n += before;
+      const ud = elUser(); if (ud) for (const d of cacheDirs(ud)) { const sz = dirSize(d); try { fs.rmSync(d, { recursive: true, force: true }); n += Math.max(0, sz - dirSize(d)); } catch {} } }
+    else if (id === "applog") { try { n += fs.statSync(logFile + ".old").size; fs.rmSync(logFile + ".old", { force: true }); } catch {}
+      try { const st = fs.statSync(logFile); if (st.size > 150000) { const fd = fs.openSync(logFile, "r"), b = Buffer.alloc(100000); fs.readSync(fd, b, 0, 100000, st.size - 100000); fs.closeSync(fd); const t = b.toString("utf8"); fs.writeFileSync(logFile, t.slice(t.indexOf("\n") + 1)); n += st.size - 100000; } } catch {} }
+    else if (id.startsWith("model:")) { const f = id.slice(6); if (/^ggml-[\w.\-]+\.bin$/.test(f) && f !== (WH.model ? "ggml-" + WH.model + ".bin" : "")) { try { const sz = fs.statSync(path.join(whisperDir(), f)).size; fs.rmSync(path.join(whisperDir(), f), { force: true }); n += sz; } catch {} } }
+    else continue;
+    r.freed += n; r.done.push(id);
+  }
+  return r;
+}
+let tidyT = null;
+function maintAuto() {
+  if (!DESKTOP || !maintCfg().auto || maintBusy()) return;
+  maintItems().then(async items => { const big = items.find(i => i.id === "appcache"), ids = ["frames", "downloads"]; if (big && big.bytes > 200e6) ids.push("appcache");
+    const a = await maintClean(ids, 3); const b = await maintClean(["speechcache"], 0);
+    const mb = Math.round((a.freed + b.freed) / 1048576); if (mb > 0) log("Automatic tidy-up: cleared " + mb + " MB of temporary files"); }).catch(() => {});
+}
+if (DESKTOP) { setTimeout(maintAuto, 120000); setInterval(maintAuto, 6 * 3600 * 1000).unref?.(); }
 
 // quick upload + ping test against Cloudflare's public speed endpoint (used by the pre-service check)
 function speedTest() {

@@ -1081,7 +1081,7 @@ body:not(.lay-studio) .tbarcol{contain:size;min-height:176px}
   <button class="btn primary" id="btnLive" title="Start every ticked stream at once">Go live</button>
   <span class="recgrp"><button class="btn red" id="btnRec">● Record</button><button class="btn hlb" id="hlBtn" type="button" title="Capture the last moment as a short vertical video with captions. Made in the background at low priority, so the stream is never slowed.">⚡ Virality</button><button class="btn hlb" id="hlMore" type="button" aria-label="Virality" title="Virality: top picks, moments and videos ready to post">▾</button><button class="btn hlb" id="smBtn" type="button" hidden title="Viral moments found in this service">★ <span id="smCount">0</span></button><button class="btn" id="btnRecCfg" type="button" title="Recording settings: quality, format, where to save" aria-label="Recording settings">⚙</button></span>
   <button class="btn" type="button" data-open="outputs" title="Send program, projector and stage timer to your screens"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="4" width="13" height="9" rx="1.5"/><rect x="9.5" y="9" width="13" height="9" rx="1.5"/><path d="M5 17h5M16 21h3"/></svg> <span class="olbl">Outputs</span></button>
-  <button class="btn" id="btnSnap" title="Save a still picture of the program" aria-label="Snapshot">📷</button><button class="btn" id="topMoreBtn" type="button" hidden aria-haspopup="true" title="More buttons">⋯ More</button>
+  <button class="btn" id="btnSnap" title="Save a still picture of the program" aria-label="Snapshot">📷</button><button class="btn" id="btnMaint" title="Maintenance: clear caches and temporary files safely" aria-label="Maintenance">🧹</button><button class="btn" id="topMoreBtn" type="button" hidden aria-haspopup="true" title="More buttons">⋯ More</button>
   <span class="winbtns" id="winBtns" hidden><button type="button" id="winMin" title="Minimise the app window" aria-label="Minimise">&#x2013;</button><button type="button" id="winMax" title="Maximise or full screen" aria-label="Maximise">&#x25A2;</button><button type="button" class="wclose" id="winClose" title="Close TRMWO Service App" aria-label="Close the app">&#x2715;</button></span>
 </header>
 
@@ -2234,6 +2234,19 @@ Finish what God started in you</textarea></div>
     <label class="check"><input type="checkbox" id="whGpu"> Use the graphics card (experimental)</label>
     <div class="hint" id="whGpuHint"></div>
     <div class="hint">Changes apply the next time you press Start listening.</div>
+  </div>
+</dialog>
+
+<dialog id="dlgMaint">
+  <div class="ph">Maintenance <span class="spacer"></span><button class="btn sm" data-close type="button">Close ✕</button></div>
+  <div class="pb">
+    <div class="hint">Clears only temporary files that the app makes again by itself. <b>Never touched:</b> your settings, saved looks, pictures and logos, the licence, your recordings, the Bible, and the Whisper model in use.</div>
+    <div class="hint" id="mtDisk"></div>
+    <div id="mtList" class="keylist" style="grid-template-columns:1fr;max-height:46vh"></div>
+    <label class="check"><input type="checkbox" id="mtAuto"> Tidy up by itself: old temporary files, when the app starts and every few hours (never during a stream, recording or analysis)</label>
+    <div class="line"><button class="btn" id="mtScan" type="button">Scan again</button><span class="spacer"></span><button class="btn primary" id="mtClean" type="button">Clean ticked items</button></div>
+    <div class="hint" id="mtMsg"></div>
+    <div class="hint">Do not delete the app's own folder by hand: the program files, <code>license.json</code> and the other small files next to the log are what keep the app approved and running.</div>
   </div>
 </dialog>
 
@@ -8525,6 +8538,29 @@ $("#btnWh").onclick=async()=>{$("#whVocab").value=WHSET.vocab;$("#whLive").check
   $("#dlgWh").showModal();};
 $("#whVocab").addEventListener("input",()=>store.set("whVocab",$("#whVocab").value));
 for(const [id,k] of [["#whLive","whLive"],["#whBeam","whBeam"],["#whGpu","whGpu"]])$(id).addEventListener("change",()=>store.set(k,$(id).checked));
+// maintenance: what can be cleared, one click to clear it
+const mtMB=b=>b>=1073741824?(b/1073741824).toFixed(1)+" GB":b>=1048576?Math.round(b/1048576)+" MB":b>=1024?Math.round(b/1024)+" KB":"0 KB";
+async function mtScan(){
+  $("#mtMsg").textContent="Looking…";
+  let r=null;try{r=await (await fetch(helperHttp()+"/maint/scan",{cache:"no-store"})).json();}catch{}
+  if(!r||r.error){$("#mtList").innerHTML="";$("#mtMsg").textContent="The stream helper isn't reachable, so there is nothing to scan. In the desktop app it starts by itself; if you are using the browser copy, start the helper first.";return;}
+  $("#mtMsg").textContent=r.busy?"A stream, recording or analysis is running, so cleaning is paused until it is finished.":"";
+  $("#mtDisk").textContent=r.disk?"Free space on this computer's app drive: "+mtMB(r.disk.free)+" of "+mtMB(r.disk.total)+".":"";
+  $("#mtAuto").checked=!!r.auto;$("#mtClean").disabled=!!r.busy;
+  $("#mtList").innerHTML=r.items.map((i,n)=>`<label class="check" style="align-items:flex-start;gap:8px"><input type="checkbox" data-id="${String(i.id).replace(/"/g,"")}" ${i.def&&i.bytes>0?"checked":""} ${i.bytes>0?"":"disabled"}><span style="flex:1"><b>${i.name.replace(/[<&]/g,"")}</b> <span class="muted">· ${mtMB(i.bytes)}</span><br><span class="hint" style="margin:0">${i.note.replace(/[<&]/g,"")}</span></span></label>`).join("");
+}
+$("#btnMaint").onclick=()=>{$("#dlgMaint").showModal();mtScan();};
+$("#mtScan").onclick=mtScan;
+$("#mtClean").onclick=async()=>{
+  const ids=[...document.querySelectorAll("#mtList input:checked")].map(c=>c.dataset.id);if(!ids.length){$("#mtMsg").textContent="Tick something to clear first.";return;}
+  if(ids.some(x=>x.startsWith("model:"))&&!confirm("Delete the ticked Whisper model files? You can download them again later."))return;
+  $("#mtClean").disabled=true;$("#mtMsg").textContent="Cleaning…";
+  try{const r=await (await fetch(helperHttp()+"/maint/clean",{method:"POST",headers:{"x-trmwo":"maint","content-type":"application/json"},body:JSON.stringify({ids})})).json();
+    $("#mtMsg").textContent=r.skipped&&r.skipped.length?r.skipped[0]:"Done: "+mtMB(r.freed||0)+" cleared.";}
+  catch{$("#mtMsg").textContent="Couldn't reach the helper.";}
+  await mtScan();
+};
+$("#mtAuto").onchange=()=>{fetch(helperHttp()+"/maint/auto",{method:"POST",headers:{"x-trmwo":"maint","content-type":"application/json"},body:JSON.stringify({auto:$("#mtAuto").checked})}).catch(()=>{});};
 // a simple voice detector: louder than the room for a moment = talking; 0.7 s quieter = a pause, so the piece is sent
 function whFeed(x){
   if(!WHS.on)return;let s=0;for(let i=0;i<x.length;i++)s+=x[i]*x[i];const rms=Math.sqrt(s/x.length),dt=x.length/WHS.rate;
@@ -9619,7 +9655,7 @@ $("#rcvNo").onclick=()=>{$("#dlgRcv").close();store.set("rcvSave",null);};
 if(RCV.was){let n=0;const w=setInterval(()=>{const sp=document.querySelector("#splash");if(++n>80||!sp||getComputedStyle(sp).display==="none"){clearInterval(w);setTimeout(rcvAsk,800);}},500);}
 /* ---------- v1.28 the top bar always fits the window: what does not fit folds into "More" ---------- */
 (function(){
-  const ids=["btnSnap","layBtn","themeBtn","pureBtn","btnInstall","diskPill","perfPill","sysPill","hpTop","netPill","rmPill","muteTop","sdTop","btnStandby","streamSrc","secBtn","hlMore","hlBtn"];
+  const ids=["btnSnap","btnMaint","layBtn","themeBtn","pureBtn","btnInstall","diskPill","perfPill","sysPill","hpTop","netPill","rmPill","muteTop","sdTop","btnStandby","streamSrc","secBtn","hlMore","hlBtn"];
   const top=$(".top"),more=$("#topMoreBtn");if(!top||!more)return;
   const pop=document.createElement("div");pop.className="topmore";pop.id="topMore";pop.hidden=true;document.body.appendChild(pop);
   const sync=()=>{for(const id of ids){const el=document.getElementById(id);if(el&&!el._ph){el._ph=document.createComment("");el.parentNode.insertBefore(el._ph,el);}}return ids.map(id=>document.getElementById(id)).filter(Boolean);};
