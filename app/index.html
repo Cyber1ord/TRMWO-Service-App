@@ -2528,6 +2528,65 @@ function stem(w){w=w.replace(/'s$/,"");if(w.length>5)w=w.replace(/(eth|est|ing|e
 function terms(text){const m=String(text).toLowerCase().match(/[a-z']+/g)||[];const out=[];for(const w of m){if(STOP.has(w)||w.length<2)continue;out.push(stem(w));}return out;}
 // words compared in the speaker's order: old and modern forms count as the same word (thee/you, hath/has, loveth/loves…)
 const ARCH={thee:"you",thou:"you",thy:"your",thine:"your",ye:"you",hath:"has",hast:"has",doth:"does",dost:"do",saith:"says",art:"are",shalt:"shall",wilt:"will",unto:"to",whosoever:"whoever",cometh:"comes"};
+/* words that mean the same in the Bible, whichever version is spoken ("worry" and "anxious", "eternal" and "everlasting").
+   Used only to suggest verses when a preacher says it in other words; the first word of each line stands for the whole line. */
+const MEANING=`anxious worry worried worrying care careful fret troubled
+afraid fear fearful dismayed terrified scared frightened
+strength might power mighty strong
+save saved saving deliver delivered rescue rescued salvation
+sin sins transgression transgressions iniquity iniquities trespass trespasses wrongdoing
+forgive forgiven forgiveness pardon pardoned
+righteous upright just innocent blameless
+wicked evil ungodly
+eternal everlasting forever endless
+die perish dead death
+creation creature created
+sure certain assurance assured substance confidence confident convinced
+hope hoped hoping expectation expect
+plans plan thoughts thought purposes purpose intentions
+harm hurt evil calamity disaster
+future end expected
+heal healed healing cure cured whole well health
+wounds wounded stripes bruised pierced
+burdened laden heavy weary tired faint
+rest peace
+joy gladness rejoice delight pleasure
+mercy compassion kindness lovingkindness
+love charity beloved dear
+gift grant given give gave giving
+need needs want lack
+supply meet provide provided
+riches wealth abundance
+grace favour favor
+help helper aid refuge shelter stronghold fortress
+lead guide guided led
+heart soul mind inner
+work labour labor toil effort
+whatever anything
+lord god father
+christ jesus messiah saviour savior
+spirit ghost
+faithful true trustworthy
+seek search look pursue
+believe belief faith trust
+repent turn return
+humble humbled lowly
+pray prayer ask petition request supplication
+promise promised word covenant
+bless blessed blessing happy fortunate
+refuge fortress rock
+free freedom liberty liberated
+harvest reap reaped crop
+gave given
+new fresh renewed
+old former past
+gone passed vanished
+world earth
+life living alive`.split("\n").map(l=>l.trim().split(/\s+/));
+const MEAN_CANON=new Map(),MEAN_MEMBERS=new Map();
+for(const cls of MEANING){const head=stem(cls[0]);for(const w of cls){const t=stem(w);if(!MEAN_CANON.has(t))MEAN_CANON.set(t,head);}
+  const m=MEAN_MEMBERS.get(head)||new Set();cls.forEach(w=>m.add(stem(w)));MEAN_MEMBERS.set(head,m);}
+const meanWords=ws=>ws.map(w=>MEAN_CANON.get(w)||w);
 /* how a word sounds, roughly: letters that sound alike share one key ("thine" and "dying" → "tn", "john" and "jon" → "jn") */
 function phon(w){w=String(w||"").toLowerCase().replace(/[^a-z]/g,"");if(!w)return "";
   w=w.replace(/^kn|^gn|^wr/,m=>m[1]).replace(/ph/g,"f").replace(/th/g,"t").replace(/sch/g,"sk").replace(/sh|ch|tch/g,"x").replace(/ck|cq/g,"k").replace(/c(?=[eiy])/g,"s").replace(/qu/g,"kw").replace(/dge/g,"j").replace(/g(?=[eiy])/g,"j").replace(/ing$/,"n").replace(/(ed|es|s)$/,m=>w.length>4?"":m).replace(/x/g,"x");
@@ -2638,6 +2697,25 @@ const Index={ready:false,ids:null,map:null,vlen:null,total:0,short:null,memo:{k:
     cand.sort((a,b)=>b[1]-a[1]);const out=[];
     for(const [id,v] of cand.slice(0,30)){const [bi,c,vs]=this.ids[id],vw=wordsOf(this.txt(bi,c,vs));const L=lcs(qw,vw),ratio=L/Math.max(1,Math.min(qw.length,vw.length));
       if(L<4||ratio<0.42)continue;const score=v*0.55+ratio*0.6;if(score>=lo)out.push({bi,c,vs,ve:vs,kind:"near",score:Math.min(.99,score),subs});}
+    // said in other words: words that mean the same count as the same word (suggestions only)
+    {const m=this.meaningQuotes(fixed,lo,max);for(const x of m)if(!out.some(o=>o.bi===x.bi&&o.c===x.c&&o.vs===x.vs))out.push({...x,subs});}
+    out.sort((a,b)=>b.score-a.score);return out.slice(0,max);
+  },
+  meaningQuotes(text,lo=.55,max=3){
+    const raw=String(text||"").toLowerCase().match(/[a-z']+/g)||[];
+    const qw=meanWords(raw.map(w=>stem(ARCH[w]||w))).slice(-32);
+    const qt=[...new Set(raw.filter(w=>!STOP.has(w)&&w.length>=2).map(w=>{const t=stem(ARCH[w]||w);return MEAN_CANON.get(t)||t;}))];
+    if(qt.length<3)return [];
+    // verses holding the word or any word that means the same
+    const sc=new Map();
+    for(const t of qt){const mem=MEAN_MEMBERS.get(t)||new Set([t]);const ids=new Set();for(const w of mem){const a=this.map.get(w);if(a)for(const id of a)ids.add(id);}
+      if(!ids.size)continue;const f=Math.log(1+this.total/ids.size);for(const id of ids){const e=sc.get(id);if(e){e.sum+=f;e.n++;}else sc.set(id,{sum:f,n:1});}}
+    const qsum=qt.reduce((s,t)=>{let n=0;const mem=MEAN_MEMBERS.get(t)||new Set([t]);const ids=new Set();for(const w of mem){const a=this.map.get(w);if(a)for(const id of a)ids.add(id);}return s+(ids.size?Math.log(1+this.total/ids.size):0);},0);
+    if(!qsum)return [];
+    const cand=[];for(const [id,s] of sc){if(s.n<Math.min(4,qt.length))continue;const cov=s.n/Math.max(1,Math.min(qt.length,this.vlen[id]));if(cov<0.45)continue;cand.push([id,s.sum/qsum*0.6+cov*0.4]);}
+    cand.sort((a,b)=>b[1]-a[1]);const out=[];
+    for(const [id,v] of cand.slice(0,40)){const [bi,c,vs]=this.ids[id],vw=meanWords(wordsOf(this.txt(bi,c,vs)));const L=lcs(qw,vw),ratio=L/Math.max(1,Math.min(qw.length,vw.length));
+      if(L<4||ratio<0.42)continue;const score=v*0.55+ratio*0.6-0.03;if(score>=lo)out.push({bi,c,vs,ve:vs,kind:"near",score:Math.min(.98,score),meaning:true});}
     out.sort((a,b)=>b.score-a.score);return out.slice(0,max);
   },
   matchQuote(text){

@@ -453,6 +453,10 @@ NEW IN 1.31.2
  - Stability: the image-layers / cut-out model feature was taken out completely (it will come back later as a separate feature). The app no longer ships or loads the cut-out model files.
 
 
+NEW IN 1.36.0
+- The listener is better at loose wording: when a preacher says a verse in other words (for example "do not worry about anything" or "the old has gone, the new is here"), words that mean the same now count, so the right verse is offered in "Did they say...?" more often. Nothing goes on screen without your click.
+- Inside the app the code was reorganised into small files in the js folder (one per feature) so it is easier to look after. Nothing changes in how you use it.
+
 NEW IN 1.35.0
 - System status board: now shows the live program picture on the right, and whether Auto gain is on (with the dB it is adding). Nothing was removed; the cards are just narrower.
 - Quotes (left menu): save sayings (typed, pasted, or with the star on a Bible suggestion), search them, and show them beside the camera the same way as Bible verses.
