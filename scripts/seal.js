@@ -7,6 +7,8 @@ const helper = path.join(dir, "stream-helper.js");
 if (!fs.existsSync(helper)) { console.error("seal: stream-helper.js not found in " + dir); process.exit(1); }
 const files = [];
 for (const f of fs.readdirSync(dir)) if (/\.(html|js|webmanifest)$/i.test(f) && f !== "stream-helper.js") files.push(f);
+const jd = path.join(dir, "js");
+if (fs.existsSync(jd)) for (const f of fs.readdirSync(jd)) if (/\.js$/i.test(f)) files.push("js/" + f);
 const sp = path.join(dir, "speech");
 if (fs.existsSync(sp)) for (const f of fs.readdirSync(sp)) if (/\.js$/i.test(f)) files.push("speech/" + f);
 // the page code (index.html and remote.html inline scripts) is scrambled first, so what is fingerprinted is what ships

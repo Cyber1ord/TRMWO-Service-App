@@ -24,8 +24,9 @@ jobs:
           open('/tmp/page.js','w').write(max(re.findall(r'<script>(.*?)</script>',s,re.S),key=len))
           PY
           node --check /tmp/page.js
+          for f in app/js/*.js; do node --check "$f"; done
       - name: The app and browser copies are identical
-        run: cmp app/index.html browser/index.html && cmp app/stream-helper.js browser/stream-helper.js
+        run: cmp app/index.html browser/index.html && cmp app/stream-helper.js browser/stream-helper.js && diff -r app/js browser/js && echo identical
       - name: Install a test browser
         run: |
           npm install --no-save playwright@1.49.1
