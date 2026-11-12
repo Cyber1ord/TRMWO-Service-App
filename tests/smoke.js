@@ -86,6 +86,12 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   console.log("Helper");
   const h = await (await fetch("http://localhost:" + PORT + "/health")).json().catch(() => null);
   ok("helper answers /health", !!h);
+  // the offline speech engine's files live in speech/ and must be served as plain files (a command-style block there broke the offline engine)
+  { const fs2 = require("fs"), path2 = require("path"), d = path2.join(__dirname, "..", "app", "speech"), f = path2.join(d, "zz-smoke.txt"), had = fs2.existsSync(d);
+    try { fs2.mkdirSync(d, { recursive: true }); fs2.writeFileSync(f, "x".repeat(2000)); const r = await fetch("http://localhost:" + PORT + "/speech/zz-smoke.txt"), r2 = await fetch("http://localhost:" + PORT + "/speech/zz-smoke.txt", { method: "HEAD" }), r3 = await fetch("http://localhost:" + PORT + "/speech/start", { method: "POST" });
+      ok("speech files are served as files (GET and HEAD)", r.status === 200 && r2.status === 200, r.status + "/" + r2.status);
+      ok("speech commands still need the app's header", r3.status === 403, "status " + r3.status); }
+    finally { try { fs2.unlinkSync(f); if (!had) fs2.rmdirSync(d); } catch {} } }
   ok("no script errors during the whole run", errors.length === 0, errors.join(" | "));
 
   await browser.close(); helper.kill(); duet.close();

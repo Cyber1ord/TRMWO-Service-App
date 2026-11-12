@@ -464,7 +464,7 @@ const server = http.createServer((req, res) => {
     req.on("close", () => { clearInterval(ka); SPEECH.clients.delete(res); if (!SPEECH.clients.size) SPEECH.idle = setTimeout(speechStop, 20000); });
     return;
   }
-  if (p.startsWith("/speech/")) {
+  if (p === "/speech/start" || p === "/speech/stop" || p === "/speech/push") {   // only these are commands: /speech/vosk.js and the model files below must be served as plain files
     const send = (code, j) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*", "access-control-allow-headers": "x-trmwo, content-type" }); res.end(JSON.stringify(j)); };
     if (req.method === "OPTIONS") return send(204, {});
     if (p === "/speech/push") {
