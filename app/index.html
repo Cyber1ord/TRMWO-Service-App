@@ -3090,6 +3090,8 @@ if(typeof module!=="undefined")module.exports={BOOKS,normalize,detectRefs,Bible,
 
 <!-- ================= App ================= -->
 <script src="js/slides.js"></script>
+<script src="js/quotes.js"></script>
+<script src="js/duet.js"></script>
 <script>
 (()=>{
 // "#id" lookups happen many times per frame, so remember the element (re-found if it was replaced)
@@ -8091,34 +8093,8 @@ function renderQueue(){
   });
 }
 
-/* ---------- quotes: saved sayings shown beside the camera like a verse ---------- */
-let quotes=store.get("quotes",[]);
-function saveQuotes(){store.set("quotes",quotes);}
-function quoteAdd(text,who,tags){text=String(text||"").replace(/\s+/g," ").trim();if(!text)return null;
-  const dup=quotes.find(q=>q.text===text&&(q.who||"")===(who||""));if(dup)return dup;
-  const q={id:Math.random().toString(36).slice(2,9),text,who:String(who||"").trim(),tags:String(tags||"").split(",").map(x=>x.trim()).filter(Boolean),at:Date.now()};quotes.unshift(q);saveQuotes();quotesRender();return q;}
-function showQuote(q){S.live={bi:-1,c:0,vs:0,ve:0,quote:true,qid:q.id};S.slides=[{label:q.who?"— "+q.who:"",text:q.text,parts:[["",q.text]],quote:true}];S.slide=0;S.changedAt=now();renderLive();renderDetected();renderQueue();quotesRender();}
-function quotesRender(){
-  const box=$("#qtList");if(!box)return;const f=($("#qtFind").value||"").toLowerCase().trim();
-  const list=quotes.filter(q=>!f||(q.text+" "+q.who+" "+q.tags.join(" ")).toLowerCase().includes(f));
-  $("#qtCount").textContent=quotes.length?list.length+" of "+quotes.length:"";box.innerHTML="";
-  if(!list.length){box.innerHTML='<div class="hint">'+(quotes.length?"No quote matches that.":"No quotes saved yet. Type one above, or press ★ on a Bible suggestion.")+'</div>';return;}
-  for(const q of list){const on=S.live&&S.live.quote&&S.live.qid===q.id,el=document.createElement("div");el.className="qti"+(on?" on":"");
-    el.innerHTML='<div class="qx"></div><span class="qw"></span><span class="qtg"></span><div class="qb"><button class="btn sm '+(on?"red":"primary")+'" data-a="show" type="button">'+(on?"Hide":"Show on screen")+'</button><button class="btn sm" data-a="copy" type="button">Copy</button><button class="btn sm" data-a="del" type="button" aria-label="Delete quote">✕</button></div>';
-    el.querySelector(".qx").textContent="“"+q.text+"”";el.querySelector(".qw").textContent=q.who?"— "+q.who:"";el.querySelector(".qtg").textContent=q.tags.map(t=>"#"+t).join(" ");
-    el.querySelector('[data-a="show"]').onclick=()=>on?clearLive():showQuote(q);
-    el.querySelector('[data-a="copy"]').onclick=()=>{const t="“"+q.text+"”"+(q.who?" — "+q.who:"");try{navigator.clipboard.writeText(t);toast("Quote copied.",1400);}catch{toast("Could not copy.",1800);}};
-    el.querySelector('[data-a="del"]').onclick=()=>{if(S.live&&S.live.quote&&S.live.qid===q.id)clearLive();quotes=quotes.filter(x=>x.id!==q.id);saveQuotes();quotesRender();};
-    box.appendChild(el);}
-}
-$("#btnQuotes").onclick=()=>{$("#qtMode").value=$("#verseMode").value;quotesRender();$("#dlgQuotes").showModal();};
-$("#qtClose").onclick=()=>$("#dlgQuotes").close();
-$("#qtMode").onchange=()=>{$("#verseMode").value=$("#qtMode").value;$("#verseMode").dispatchEvent(new Event("change",{bubbles:true}));};
-$("#qtFind").oninput=quotesRender;
-$("#qtSave").onclick=()=>{const q=quoteAdd($("#qtText").value,$("#qtWho").value,$("#qtTags").value);if(!q){toast("Type or paste the quote first.",1800);return;}$("#qtText").value="";$("#qtWho").value="";$("#qtTags").value="";toast("Quote saved.",1400);};
-function quoteFromRef(r){const sl=makeSlides({...r,vs:r.vs||1,ve:r.ve||r.vs||1});if(!sl.length||!sl[0].text){toast("That verse isn't loaded yet.",1800);return;}
-  const text=sl.map(x=>x.text).join(" "),who=Bible.label(r.bi,r.c,r.vs,r.ve)+" ("+String(translation).toUpperCase()+")";const had=quotes.length;quoteAdd(text,who,"bible");toast(quotes.length>had?"Saved to Quotes: "+who:"Already in Quotes.",1800);}
-
+const QT=window.TRMWO_quotes({$,store,S,toast:(...a)=>toast(...a),now:()=>now(),clearLive:(...a)=>clearLive(...a),makeSlides:(...a)=>makeSlides(...a),renderDetected:(...a)=>renderDetected(...a),renderLive:(...a)=>renderLive(...a),renderQueue:(...a)=>renderQueue(...a),translation:()=>translation});
+const {quoteAdd,showQuote,quoteFromRef}=QT;
 /* ---------- search ---------- */
 let searchT;
 $("#searchBox").addEventListener("input",()=>{clearTimeout(searchT);searchT=setTimeout(doSearch,180);});
@@ -10658,80 +10634,8 @@ function dtRender(){
   setTxt($("#dtUrl"),l);
   setTxt($("#dtLast"),RM.extLast?`${RM.extLast} (${Math.max(0,Math.round((Date.now()-RM.extLastAt)/1000))} s ago)`:"Nothing received from the Duet yet.");
 }
-/* ---------- GoStream Duet, direct: the helper holds the TCP link, this follows and drives it ---------- */
-const GSX=Object.assign({on:false,host:"",port:19010,follow:true,drive:true,map:[1,2,3,4]},store.get("gs",{}));
-GSX.st={ok:false,pgm:null,pvw:null,err:"",model:""};GSX.lastPgm=null;GSX.lastPvw=null;GSX.seen=false;
-function gsSave(){store.set("gs",{on:GSX.on,host:GSX.host,port:GSX.port,follow:GSX.follow,drive:GSX.drive,map:GSX.map,btn:GSX.btn});}
-function gsPush(){rmSend({type:"gs",on:GSX.on,host:GSX.host,port:GSX.port});}
-function gsInPos(id){return inputs.findIndex(i=>i.id===id)+1;}            // TRMWO input number (1 = first)
-function gsToTr(n){const p=GSX.map[n-1];return p?inputs[p-1]?.id??null:null;}  // Duet input -> TRMWO input id
-function gsToDuet(id){const p=gsInPos(id);if(!p)return null;const k=GSX.map.indexOf(p);return k<0?null:k+1;}
-function gsRender(){
-  const on=$("#gsOn");if(!on)return;on.checked=GSX.on;$("#gsBody").hidden=!GSX.on;$("#gsFollow").checked=GSX.follow;$("#gsDrive").checked=GSX.drive;
-  if($("#gsHost")!==document.activeElement)$("#gsHost").value=GSX.host;if($("#gsPort")!==document.activeElement)$("#gsPort").value=GSX.port;
-  const st=GSX.st,ws=RM.ws&&RM.ws.readyState===1;
-  setTxt($("#gsStat"),!GSX.on?"":!ws?"Starting the helper link…":st.ok?`Connected to the Duet${st.model?" ("+st.model+")":""} · program: input ${st.pgm??"?"} · preview: input ${st.pvw??"?"}`:st.err||(GSX.host?"Connecting to "+GSX.host+"…":"Type the Duet's address."));
-  gsRenderBtns();gsRenderLog();
-  const box=$("#gsMap");const sig=inputs.map(i=>i.name).join("|")+GSX.map.join(",");if(box.dataset.sig===sig)return;box.dataset.sig=sig;box.innerHTML="";
-  for(let k=0;k<4;k++){const lab=document.createElement("label");lab.className="field";lab.innerHTML=`<span>Duet input ${k+1}</span><select class="inp"><option value="0">Not used</option>${inputs.map((x,n)=>`<option value="${n+1}">TRMWO ${n+1}: ${x.name.replace(/[<&]/g,"")}</option>`).join("")}</select>`;
-    const sel=lab.querySelector("select");sel.value=String(GSX.map[k]||0);sel.onchange=()=>{GSX.map[k]=+sel.value;gsSave();};box.appendChild(lab);}
-}
-/* Duet buttons -> TRMWO actions */
-GSX.btn=Array.isArray(GSX.btn)?GSX.btn:[];GSX.log=[];GSX.learn=false;GSX.upAt=0;
-const GS_NOISY=/level|meter|volume|vu|bitrate|temp|time|fps|rate|signal|cpu|clock|ping|bandwidth|net|heart/i;
-function gsEvKey(id,v){return v.length===1&&(v[0]===0||v[0]===1)?id:id+JSON.stringify(v);}
-function gsEvName(id,v){const w=id.replace(/([A-Z])/g," $1").toLowerCase().replace(/^./,c=>c.toUpperCase());return v.length===1&&(v[0]===0||v[0]===1)?w+" (on or off)":w+" "+v.join(", ");}
-function gsActions(){const out=[["","Choose what it does…"]];
-  let g="";for(const a of KEY_ACTIONS){out.push(["act:"+a[0],a[2]+": "+a[1]]);}
-  out.push(["preset:frame","Presets: Camera frame (giving) on / off"],["preset:hide","Presets: hide the Camera frame"]);
-  for(const k of SD_LIST)out.push(["slide:"+k[0]||k.id,"Slides: put “"+(k[1]||k.name||k[0])+"” on Preview"]);
-  inputs.forEach((x,n)=>{out.push(["take:"+n,"Take "+x.name+" to program"]);out.push(["pvw:"+n,"Put "+x.name+" on Preview"]);});
-  quotes.forEach((q,n)=>out.push(["quote:"+q.id,"Quote: show “"+q.text.slice(0,40)+"…”"]));
-  out.push(["quoteHide","Quote: hide the quote"]);return out;}
-function gsRun(a){try{
-  const [t,v]=[a.split(":")[0],a.slice(a.indexOf(":")+1)];
-  if(t==="act"){const x=KEY_ACTIONS.find(y=>y[0]===v);if(x)x[4]();}
-  else if(t==="preset"){if(v==="hide")presetHide();else presetToggle(v);}
-  else if(t==="slide"){const si=addSlideInput(v);if(si)setPreview(si.id);}
-  else if(t==="take"){const i=inputs[+v];if(i)cutTo(i.id);}
-  else if(t==="pvw"){const i=inputs[+v];if(i)setPreview(i.id);}
-  else if(t==="quote"){const q=quotes.find(y=>y.id===v);if(q)showQuote(q);}
-  else if(a==="quoteHide")clearLive();
-}catch(e){console.warn(e);}}
-function gsEv(m){
-  const v=Array.isArray(m.value)?m.value:[];if(!GSX.on||Date.now()-GSX.upAt<3000)return;   // ignore the burst of state the Duet sends right after connecting
-  const key=gsEvKey(m.id,v);
-  GSX.log=GSX.log.filter(x=>x.key!==key);GSX.log.unshift({key,name:gsEvName(m.id,v),at:Date.now()});GSX.log.length=Math.min(GSX.log.length,14);
-  if(GSX.learn&&!GS_NOISY.test(m.id)){GSX.learn=false;if(!GSX.btn.some(b=>b.k===key)){GSX.btn.push({k:key,name:gsEvName(m.id,v),a:""});gsSave();toast("Duet button learned. Now choose what it does.",2600);}gsRender();return;}
-  for(const b of GSX.btn)if(b.a&&b.k===key){gsRun(b.a);toast("Duet: "+b.name,1200);}
-  gsRenderLog();
-}
-function gsRenderLog(){const l=$("#gsLog");if(l)l.textContent=GSX.log.length?GSX.log.map(x=>x.name).join("\n"):"Nothing yet. Press a button on the Duet.";}
-function gsRenderBtns(){const box=$("#gsBtns");if(!box)return;const acts=gsActions(),sig=GSX.btn.map(b=>b.k+b.a).join("|")+acts.length+GSX.learn;if(box.dataset.sig===sig)return;box.dataset.sig=sig;box.innerHTML="";
-  $("#gsLearn").textContent=GSX.learn?"Press a button on the Duet… (cancel)":"Learn a Duet button";$("#gsLearnTxt").textContent="";
-  GSX.btn.forEach((b,n)=>{const r=document.createElement("div");r.className="line";r.innerHTML='<span style="flex:0 0 38%"></span><select class="inp" style="flex:1"></select><button class="btn sm" type="button" data-a="t">Test</button><button class="btn sm" type="button" data-a="x" aria-label="Remove">✕</button>';
-    r.firstChild.textContent=b.name;const sel=r.querySelector("select");for(const [v,l] of acts){const o=document.createElement("option");o.value=v;o.textContent=l;sel.appendChild(o);}if(![...sel.options].some(o=>o.value===b.a))b.a="";sel.value=b.a;
-    sel.onchange=()=>{b.a=sel.value;gsSave();};r.querySelector('[data-a="t"]').onclick=()=>{if(b.a)gsRun(b.a);};r.querySelector('[data-a="x"]').onclick=()=>{GSX.btn.splice(n,1);gsSave();gsRender();};box.appendChild(r);});}
-$("#gsLearn").onclick=()=>{GSX.learn=!GSX.learn;gsRender();};
-function gsMsg(m){if(m.ok&&!GSX.st.ok)GSX.upAt=Date.now();GSX.st={ok:!!m.ok,pgm:m.pgm,pvw:m.pvw,err:m.err||"",model:m.model||""};
-  if(GSX.follow&&GSX.st.ok){
-    if(GSX.seen&&m.pgm!=null&&m.pgm!==GSX.lastPgm){const id=gsToTr(m.pgm);if(id!=null&&id!==programId&&byId(id)){cutTo(id);toast("Duet: program → "+byId(id).name,1500);}}
-    if(GSX.seen&&m.pvw!=null&&m.pvw!==GSX.lastPvw){const id=gsToTr(m.pvw);if(id!=null&&id!==previewId&&byId(id))setPreview(id);}
-    GSX.snapP=programId;GSX.snapV=previewId;}
-  if(GSX.st.ok&&m.pgm!=null&&m.pvw!=null)GSX.seen=true;if(!GSX.st.ok)GSX.seen=false;
-  GSX.lastPgm=m.pgm;GSX.lastPvw=m.pvw;gsRender();}
-setInterval(()=>{   // TRMWO -> Duet: any change of program or preview made here (cut, auto, take, keys, phone remote)
-  if(GSX.snapP===undefined){GSX.snapP=programId;GSX.snapV=previewId;}
-  if(!(GSX.on&&GSX.drive&&GSX.st.ok)){GSX.snapP=programId;GSX.snapV=previewId;return;}
-  if(programId!==GSX.snapP){const n=gsToDuet(programId);GSX.snapP=programId;if(n&&n!==GSX.st.pgm)rmSend({type:"gs-do",act:"pgm",arg:n});}
-  if(previewId!==GSX.snapV){const n=gsToDuet(previewId);GSX.snapV=previewId;if(n&&n!==GSX.st.pvw)rmSend({type:"gs-do",act:"pvw",arg:n});}
-},120);
-function gsStart(){gsRender();if(GSX.on){if(!(RM.ws&&RM.ws.readyState===1))rmConnect();else gsPush();}}
-$("#gsOn").onchange=e=>{GSX.on=e.target.checked;gsSave();if(!GSX.on)GSX.st={ok:false,pgm:null,pvw:null,err:"",model:""};gsStart();rmSend({type:"gs",on:GSX.on,host:GSX.host,port:GSX.port});};
-$("#gsHost").onchange=()=>{GSX.host=$("#gsHost").value.trim();gsSave();gsPush();};$("#gsPort").onchange=()=>{GSX.port=+$("#gsPort").value||19010;gsSave();gsPush();};
-$("#gsFollow").onchange=e=>{GSX.follow=e.target.checked;gsSave();};$("#gsDrive").onchange=e=>{GSX.drive=e.target.checked;gsSave();};
-$("#gsCut").onclick=()=>rmSend({type:"gs-do",act:"cut"});$("#gsAuto").onclick=()=>rmSend({type:"gs-do",act:"auto"});
-setInterval(()=>{try{if(!$("#drawer").hidden)gsRender();}catch{}},1500);
+const {GSX,gsEv,gsMsg,gsPush}=window.TRMWO_duet({$,store,RM,QT,KEY_ACTIONS:()=>KEY_ACTIONS,programId:()=>programId,previewId:()=>previewId,inputs:()=>inputs,SD_LIST:()=>SD_LIST,
+  byId:(...a)=>byId(...a),clearLive:(...a)=>clearLive(...a),cutTo:(...a)=>cutTo(...a),presetHide:(...a)=>presetHide(...a),presetToggle:(...a)=>presetToggle(...a),addSlideInput:(...a)=>addSlideInput(...a),rmConnect:(...a)=>rmConnect(...a),rmSend:(...a)=>rmSend(...a),setPreview:(...a)=>setPreview(...a),setTxt:(...a)=>setTxt(...a),toast:(...a)=>toast(...a)});
 $("#dtOn").onchange=e=>{RM.ext=e.target.checked;store.set("dtOn",RM.ext);rmSend({type:"ext",on:RM.ext});if(!RM.ext&&RM.info)RM.info.ext=false;RM.extLast="";dtRender();if(RM.ext&&!(RM.ws&&RM.ws.readyState===1))rmConnect();};
 $("#dtCopy").onclick=async()=>{const l=dtLink("take/2");if(!l)return;try{await navigator.clipboard.writeText(l);toast("Example link copied.",1500);}catch{toast(l,6000);}};
 $("#rmOn").onchange=e=>{RM.want=e.target.checked;store.set("rmOn",RM.want);rmSend({type:"remote",on:RM.want});if(!RM.want){RM.info&&(RM.info.on=false);}rmRender();
@@ -11016,7 +10920,7 @@ $("#secDrop")?.addEventListener("click",()=>{SEC.pending=null;SEC.n=Math.max(0,S
 setInterval(()=>{if(SEC.s!=null){SEC.src=secBase()||SEC.src;if(!rec.mr)secEnd();else secUi();}else if(rec.mr)SEC.src=secBase()||SEC.src;},1000);
 addEventListener("keydown",e=>{if(e.altKey&&e.code==="KeyM"&&!e.ctrlKey&&!e.metaKey){e.preventDefault();secToggle();}});
 try{prInit();}catch(e){console.error("presets",e);}
-window.TRMWO_DEBUG={pcAttach,pcLeave,addInput,cutTo,setPreview,get programId(){return programId;},get previewId(){return previewId;},get inputs(){return inputs;},quoteAdd,showQuote,get quotes(){return quotes;},drawStatus,AGC,smWords,SM,smAnalyse,smUi,smOpenReview,whFeed,WHS,WHSET,drawVerseSbs,drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get HL(){return HL;},get SM(){return SM;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,smBuild,smAnalyse,smFaceTick,smAna,smOpenReview,smLive,hlAdd,hlKey,hlNow,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
+window.TRMWO_DEBUG={pcAttach,pcLeave,addInput,cutTo,setPreview,get programId(){return programId;},get previewId(){return previewId;},get inputs(){return inputs;},quoteAdd,showQuote,get quotes(){return QT.list();},drawStatus,AGC,smWords,SM,smAnalyse,smUi,smOpenReview,whFeed,WHS,WHSET,drawVerseSbs,drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get HL(){return HL;},get SM(){return SM;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,smBuild,smAnalyse,smFaceTick,smAna,smOpenReview,smLive,hlAdd,hlKey,hlNow,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
 /* ---------- templates ---------- */
 let templates=store.get("templates",{});
 const validRef=r=>r&&Number.isInteger(r.bi)&&r.bi>=0&&r.bi<66&&r.c>0&&r.vs>0;
