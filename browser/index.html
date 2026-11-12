@@ -3092,6 +3092,17 @@ if(typeof module!=="undefined")module.exports={BOOKS,normalize,detectRefs,Bible,
 <script src="js/slides.js"></script>
 <script src="js/quotes.js"></script>
 <script src="js/duet.js"></script>
+<script src="js/streaming.js"></script>
+<script src="js/clock.js"></script>
+<script src="js/highlights.js"></script>
+<script src="js/announce.js"></script>
+<script src="js/directout.js"></script>
+<script src="js/sysmon.js"></script>
+<script src="js/multiview.js"></script>
+<script src="js/grading.js"></script>
+<script src="js/inputpick.js"></script>
+<script src="js/precheck.js"></script>
+<script src="js/status.js"></script>
 <script>
 (()=>{
 // "#id" lookups happen many times per frame, so remember the element (re-found if it was replaced)
@@ -4026,84 +4037,13 @@ async function addAudioInput(devId,label){
 }
 function addTitle(tt){const inp=addInput({type:"title",name:(tt.text||"Title").split("\n")[0].slice(0,28)});inp.tt=tt;inp._drawn=0;return inp;}
 
-/* ---------- the Input select window (like vMix) ---------- */
-const ACATS=[
-  ["video","▶","Video"],["list","☰","List"],["camera","🎥","Camera"],["screen","🖥","Desktop capture"],["stream","📡","Stream (link)"],["netin","📥","Zoom / network"],
-  ["image","🖼","Image"],["photos","🗂","Photos"],["colour","■","Colour"],["audio","♪","Audio"],["audioin","🎙","Audio input"],
-  ["title","T","Title"],["multi","⧉","Picture-in-picture"],["builtin","★","Built-in"]];
-let aCat=store.get("aCat","video"),aPick=null;
-function openAddInput(cat){if(cat)aCat=cat;renderAddCats();renderAddPane();if(!$("#dlgAdd").open)$("#dlgAdd").showModal();}
-function renderAddCats(){const nav=$("#aCats");nav.innerHTML="";ACATS.forEach(([k,ic,name])=>{const b=document.createElement("button");b.type="button";b.setAttribute("aria-selected",String(k===aCat));b.innerHTML=`<span class="ai">${ic}</span><span></span>`;b.lastChild.textContent=name;b.onclick=()=>{aCat=k;store.set("aCat",k);renderAddCats();renderAddPane();};nav.appendChild(b);});}
-function pickFiles(accept,multi){return new Promise(res=>{const f=$("#aFiles");f.accept=accept;f.multiple=!!multi;f.value="";f.onchange=()=>res([...f.files]);f.click();});}
-const added=(inp)=>{if(inp){setPreview(inp.id);toast(`“${inp.name}” added and put on preview.`,2200);}$("#dlgAdd").close();};
-function renderAddPane(){
-  const P=$("#aPane");P.innerHTML="";const h=(t,hint)=>{P.insertAdjacentHTML("beforeend",`<h3></h3><div class="hint"></div>`);P.children[P.children.length-2].textContent=t;P.lastChild.textContent=hint;};
-  const btn=(label,fn,cls="primary")=>{const b=document.createElement("button");b.type="button";b.className="btn "+cls;b.textContent=label;b.onclick=fn;P.appendChild(b);return b;};
-  const html=x=>{const d=document.createElement("div");d.innerHTML=x;P.appendChild(d);return d;};
-  switch(aCat){
-    case "video":h("Video","Play a video file (MP4, WebM, MOV). It repeats by itself; use ❚❚ on the input to pause.");
-      html('<label class="check"><input type="checkbox" id="aLoop" checked> Repeat the video</label>');
-      btn("Choose video file(s)…",async()=>{const fs=await pickFiles("video/*",true);if(!fs.length)return;let last;for(const f of fs){const url=URL.createObjectURL(f),v=mkVideo();v.src=url;v.loop=$("#aLoop")?.checked!==false;v.play().catch(()=>{});last=addInput({type:"video",name:f.name.replace(/\.[^.]+$/,"").slice(0,28),el:v,url});}added(last);});break;
-    case "list":h("List","Several videos played one after another, as one input. Good for announcements or a countdown before service.");
-      html('<label class="check"><input type="checkbox" id="aLoop" checked> Start again from the first video at the end</label>');
-      btn("Choose the videos (in order)…",async()=>{const fs=await pickFiles("video/*",true);if(!fs.length)return;fs.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));added(addVideoList(fs,$("#aLoop").checked));});
-      html('<div class="hint">They play in name order (01 Welcome.mp4, 02 Notices.mp4…).</div>');break;
-    case "camera":h("Camera","USB cameras and HDMI capture cards. You can pick several at once, then set resolution, frame rate, picture and audio with ⚙ on each camera.");
-      btn("Choose cameras…",()=>{$("#dlgAdd").close();$("#addCam").click();});break;
-    case "screen":h("Desktop capture","Show a screen, a window or a browser tab: slides, a website, a Zoom call. Chrome asks which one to share.");
-      btn("Choose what to capture…",()=>{$("#dlgAdd").close();$("#addScreen").click();});break;
-    case "stream":h("Stream (link)","Play a video from a web link: a direct MP4 or WebM file, or an HLS stream (.m3u8) where the browser supports it. The site must allow other apps to show it.");
-      html('<div class="field"><span>Link</span><input class="inp" id="aUrl" placeholder="https://…/video.mp4 or …/live.m3u8"></div><div class="field"><span>Name (optional)</span><input class="inp" id="aUrlName" placeholder="e.g. Online guest"></div>');
-      btn("Add stream",()=>{const u=$("#aUrl").value.trim();if(!/^https?:\/\//i.test(u)){toast("Paste a link that starts with http:// or https://");return;}added(addStreamUrl(u,$("#aUrlName").value.trim()));});
-      html('<div class="hint">For SRT, RTMP or NDI sources (another vMix or OBS), receive them in OBS or vMix and share that screen with Desktop capture, or send them to this computer as a web stream.</div>');break;
-    case "netin":{h("Zoom / network input","Zoom, OBS, vMix or a phone app sends its live stream to TRMWO, and it becomes an input with its sound.");
-      const nm=store.get("niMode","key");
-      html('<div class="line" style="gap:16px;flex-wrap:wrap"><label class="check"><input type="radio" name="niM" value="key"> Zoom, OBS or a phone sends to this app (port and stream key)</label><label class="check"><input type="radio" name="niM" value="link"> I have a link (paste it)</label></div>').querySelectorAll("input").forEach(r=>{r.checked=r.value===nm;r.onchange=()=>{store.set("niMode",r.value);renderAddPane();};});
-      if(nm==="link"){
-        html('<div class="field"><span>Link to the live stream or video</span><input class="inp" id="niLink" placeholder="https://…/live.m3u8  or  https://…/video.mp4" spellcheck="false"></div><div class="field"><span>Name (optional)</span><input class="inp" id="niLinkName" placeholder="e.g. Zoom guest"></div>');
-        btn("Add from link",()=>{const u=$("#niLink").value.trim();if(!/^https?:\/\//i.test(u)){toast("Paste a link that starts with http:// or https://");return;}added(addStreamUrl(u,$("#niLinkName").value.trim()||"Link input"));});
-        html('<div class="hint"><b>What a link can and can\'t do:</b> it works for a direct video or live-stream address (.m3u8 or .mp4), for example the HLS link from your streaming service, a CDN or a media server. A Zoom meeting or event invitation, or a YouTube or Facebook page link, is a web page, not a video stream, so the app cannot join or play it. For a Zoom meeting, use <i>Desktop capture</i> on the Zoom window, or choose <i>Zoom, OBS or a phone sends to this app</i>.</div>');break;}
-      const d=html(`<div class="netin"><div class="line"><label class="field" style="width:110px"><span>Port</span><input class="inp" id="niPort" type="number" min="1024" max="65535"></label><label class="field grow"><span>Stream key</span><input class="inp" id="niKey" spellcheck="false"></label></div>
-        <div class="niurl" id="niUrl"></div><div class="hint" id="niState">Not listening yet.</div>
-        <div class="hint"><b>Zoom:</b> in the meeting, More → <i>Live on Custom Live Streaming Service</i> (a Zoom Pro account with live streaming switched on in Zoom's settings). Stream URL: <code>rtmp://&lt;address&gt;:<span class="niP"></span>/live</code>, stream key as above. Zoom sends from the internet, so use this computer's <b>public</b> address and ask whoever looks after the church internet to forward port <span class="niP"></span> on the router to this computer. <b>OBS, vMix or a phone on the same network:</b> use the address above.</div></div>`);
-      const port=d.querySelector("#niPort"),key=d.querySelector("#niKey");port.value=store.get("niPort",1935);key.value=store.get("niKey","")||("trmwo"+Math.random().toString(36).slice(2,6));store.set("niKey",key.value);
-      const show=async()=>{d.querySelectorAll(".niP").forEach(x=>x.textContent=port.value);let st=null;try{st=await (await fetch(helperHttp()+"/ingest/state",{cache:"no-store"})).json();}catch{}
-        const ip=(st&&st.ips&&st.ips[0])||"this-computer";d.querySelector("#niUrl").innerHTML=`Stream URL: <code>rtmp://${ip}:${port.value}/live</code> &nbsp; Key: <code>${key.value.replace(/[<&]/g,"")}</code>`;
-        d.querySelector("#niState").textContent=!st?"The app's helper isn't running, so it can't receive a stream.":st.receiving?"✅ Receiving a stream now.":st.on?"Listening: waiting for Zoom (or OBS) to start sending…":"Not listening yet.";};
-      port.onchange=()=>{store.set("niPort",+port.value);show();};key.onchange=()=>{key.value=key.value.replace(/[^\w-]/g,"");store.set("niKey",key.value);show();};show();
-      btn("Add the network input",async()=>{added(await addNetInput(+port.value||1935,key.value||"trmwo"));});break;}
-    case "image":h("Image","A picture, flyer or slide (PNG, JPG). For logos over the program use Graphics instead.");
-      btn("Choose image(s)…",async()=>{const fs=await pickFiles("image/*",true);let last;for(const f of fs){const url=URL.createObjectURL(f),im=new Image();im.src=url;last=addInput({type:"image",name:f.name.replace(/\.[^.]+$/,"").slice(0,28),el:im,url});}if(last)added(last);});break;
-    case "photos":h("Photos","A slideshow of many pictures as one input, with a soft fade between them.");
-      html('<div class="grid2"><label class="field"><span>Seconds per photo</span><input class="inp" id="aSecs" type="number" min="1" max="120" value="6"></label><label class="field"><span>Pictures</span><select class="inp" id="aFit"><option value="contain">Whole picture</option><option value="cover">Fill the screen</option></select></label></div><label class="check"><input type="checkbox" id="aLoop" checked> Start again at the end</label>');
-      btn("Choose photos…",async()=>{const fs=await pickFiles("image/*",true);if(!fs.length)return;fs.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));added(await addPhotos(fs,+$("#aSecs").value||6,$("#aLoop").checked,$("#aFit").value));});break;
-    case "colour":h("Colour","A plain colour, for example behind a speaker or between parts.");
-      html('<div class="grid2"><label class="field"><span>Name</span><input class="inp" id="aColName" value="Blue"></label><label class="field"><span>Colour</span><input type="color" id="aCol" value="#123a7a" style="height:34px;width:100%;padding:2px"></label></div>');
-      btn("Add colour",()=>added(addInput({type:"color",name:$("#aColName").value||"Colour",color:$("#aCol").value})));break;
-    case "audio":h("Audio","Play a music or sound file as its own input with a mixer channel. It is always heard (not only on the program); use the mixer to set its level or mute it.");
-      html('<label class="check"><input type="checkbox" id="aLoop"> Repeat</label>');
-      btn("Choose audio file(s)…",async()=>{const fs=await pickFiles("audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac",true);let last;for(const f of fs)last=addAudioFile(f,$("#aLoop").checked);if(last)added(last);});break;
-    case "audioin":{h("Audio input","A microphone, sound desk or any sound device as its own input with a mixer channel (always heard).");
-      const d=html('<label class="field"><span>Sound device</span><select class="inp" id="aDev"><option value="">Loading…</option></select></label>');
-      (async()=>{let devs=[];try{devs=(await navigator.mediaDevices.enumerateDevices()).filter(x=>x.kind==="audioinput"&&x.deviceId!=="communications");if(!devs.some(x=>x.label)){const t=await navigator.mediaDevices.getUserMedia({audio:true});t.getTracks().forEach(x=>x.stop());devs=(await navigator.mediaDevices.enumerateDevices()).filter(x=>x.kind==="audioinput"&&x.deviceId!=="communications");}}catch{}
-        const sel=$("#aDev");if(sel)sel.innerHTML=devs.map((x,i)=>`<option value="${x.deviceId}">${(x.label||"Sound input "+(i+1)).replace(/[<&]/g,"")}</option>`).join("")||'<option value="">No sound devices found</option>';})();
-      btn("Add audio input",async()=>{const sel=$("#aDev");try{added(await addAudioInput(sel.value,sel.selectedOptions[0]?.textContent));}catch(e){toast("Couldn't open that sound device: "+(e.message||e.name),5000);}});break;}
-    case "title":h("Title","A full-screen title card, for example the service name, a theme or “Please stand for prayer”.");
-      html(`<label class="field"><span>Title</span><textarea class="inp" id="aTt" rows="2">Sunday Service</textarea></label><label class="field"><span>Second line (optional)</span><input class="inp" id="aTs" value=""></label>
-        <div class="grid2"><label class="field"><span>Font</span><select class="inp" id="aTf">${[...WEB_FONTS,...SYS_FONTS,...localFonts].map(f=>`<option>${f.replace(/[<&]/g,"")}</option>`).join("")}</select></label>
-        <label class="field"><span>Text colour</span><input type="color" id="aTc" value="#ffffff" style="height:34px;width:100%;padding:2px"></label>
-        <label class="field"><span>Background</span><input type="color" id="aTb" value="#0b1f45" style="height:34px;width:100%;padding:2px"></label>
-        <label class="field"><span>Line up</span><select class="inp" id="aTa"><option value="center">Centre</option><option value="left">Left</option></select></label></div>`);
-      $("#aTf").value="Montserrat";
-      btn("Add title",()=>{const tt={text:$("#aTt").value.trim()||"Title",sub:$("#aTs").value.trim(),fam:$("#aTf").value,fg:$("#aTc").value,bg:$("#aTb").value,align:$("#aTa").value};fontReady(tt.fam,700);added(addTitle(tt));});break;
-    case "multi":h("Picture-in-picture / side by side","Show several inputs together: a small picture in a corner, side by side, or a grid.");
-      btn("Set up the layout…",()=>{$("#dlgAdd").close();openMulti(null);});break;
-    case "builtin":h("Built-in","Inputs that are always available. Each can be added once.");
-      for(const [k,name] of Object.entries(BUILTINS)){const has=inputs.some(i=>i.type===k);const b=btn(has?name+" (already added)":name,()=>{const inp=addBuiltin(k);added(inp);},has?"":"primary");b.disabled=has;}break;
-  }
-}
-
-
+const M_inputpick=window.TRMWO_inputpick({store,BUILTINS,$:(...a)=>$(...a),setPreview:(...a)=>setPreview(...a),toast:(...a)=>toast(...a),
+  mkVideo:(...a)=>mkVideo(...a),addInput:(...a)=>addInput(...a),addVideoList:(...a)=>addVideoList(...a),addStreamUrl:(...a)=>addStreamUrl(...a),
+  helperHttp:(...a)=>helperHttp(...a),addNetInput:(...a)=>addNetInput(...a),addPhotos:(...a)=>addPhotos(...a),addAudioFile:(...a)=>addAudioFile(...a),
+  addAudioInput:(...a)=>addAudioInput(...a),fontReady:(...a)=>fontReady(...a),addTitle:(...a)=>addTitle(...a),openMulti:(...a)=>openMulti(...a),
+  addBuiltin:(...a)=>addBuiltin(...a),WEB_FONTS:()=>WEB_FONTS,SYS_FONTS:()=>SYS_FONTS,localFonts:()=>localFonts,inputs:()=>inputs});
+const {added}=M_inputpick;
+function openAddInput(...a){return M_inputpick.openAddInput(...a);}
 /* ---------- quick song search (On air card) ---------- */
 {const q=$("#lyQuick"),box=$("#lyQuickRes");let sel=0,list=[];
  const render=()=>{const t=q.value.trim();if(!t){box.hidden=true;return;}
@@ -4554,353 +4494,21 @@ function frameSet(inp,patch){const F={...frameOf(inp),...patch};frameMem[orientK
   const b=document.querySelector(`.tile[data-id="${inp.id}"] .cg`);if(b)b.classList.toggle("on",!!(gradeActive(gradeOf(inp))||frameActive(F)));}
 const FR_UI=[["zoom","Zoom",50,400,1,"%"],["px","Move left / right",-100,100,1,""],["py","Move up / down",-100,100,1,""],["cl","Crop left",0,45,.5,"%"],["cr","Crop right",0,45,.5,"%"],["ct","Crop top",0,45,.5,"%"],["cb","Crop bottom",0,45,.5,"%"],["rot","Rotate",-180,180,1,"°"],["blur","Soften (blur)",0,30,1,""],["vig","Vignette (dark edges)",0,100,1,""]];
 
-/* ---------- colour grading and LUTs per input, on the graphics card (WebGL) ---------- */
-const GR_DEF={on:true,exp:0,bri:0,con:0,sat:0,gam:0,temp:0,tint:0,hue:0,lift:0,gain:0,sharp:0,lut:"",lutMix:100,key:false,kcol:"#00b140",ksim:40,ksmo:15,kspill:50};
-const gradeMem=store.get("grade",{});
-const gradeOf=inp=>({...GR_DEF,...(gradeMem[orientKey(inp)]||{})});
-const gradeActive=g=>(g.on&&(g.exp||g.bri||g.con||g.sat||g.gam||g.temp||g.tint||g.hue||g.lift||g.gain||g.sharp||(g.lut&&g.lutMix)))||!!g.key;
-// built-in looks, made as 17-point LUTs
-const LOOKS={
-  warm:["Warm",(r,g,b)=>[r*1.06+.02,g*1.01+.008,b*.9]],
-  cool:["Cool",(r,g,b)=>[r*.92,g*.99+.005,b*1.06+.02]],
-  cine:["Cinematic (teal and orange)",(r,g,b)=>{const l=.2126*r+.7152*g+.0722*b,s=x=>x*x*(3-2*x),k=l<.5?(.5-l)*.35:-(l-.5)*.35;let o=[r-k*.6+(l>.5?(l-.5)*.18:0),g+k*.15,b+k*.5-(l>.5?(l-.5)*.15:0)];return o.map(x=>s(Math.max(0,Math.min(1,x)))*.85+Math.max(0,Math.min(1,x))*.15);}],
-  vivid:["Vivid",(r,g,b)=>{const l=.2126*r+.7152*g+.0722*b;return [r,g,b].map(x=>((l+(x-l)*1.35)-.5)*1.1+.5);}],
-  faded:["Faded film",(r,g,b)=>{const l=.2126*r+.7152*g+.0722*b;return [r,g,b].map((x,i)=>(l+(x-l)*.75)*.84+.07+(i===0?.01:i===2?-.01:0));}],
-  bw:["Black and white",(r,g,b)=>{const l=.2126*r+.7152*g+.0722*b,c=(l-.5)*1.12+.5;return [c,c,c];}],
-  sepia:["Vintage sepia",(r,g,b)=>[r*.393+g*.769+b*.189,r*.349+g*.686+b*.168,r*.272+g*.534+b*.131].map(x=>x*.92+.03)]
-};
-const lutCache=new Map();   // id → {n, data(Uint8Array RGBA, width n*n, height n)}
-function lutFromFn(fn,n=17){const d=new Uint8Array(n*n*n*4);
-  for(let b=0;b<n;b++)for(let g=0;g<n;g++)for(let r=0;r<n;r++){const o=fn(r/(n-1),g/(n-1),b/(n-1)),i=((g*n*n)+(b*n)+r)*4;for(let c=0;c<3;c++)d[i+c]=Math.round(Math.max(0,Math.min(1,o[c]))*255);d[i+3]=255;}
-  return {n,data:d};}
-function parseCube(txt){
-  let n=0,dmin=[0,0,0],dmax=[1,1,1];const vals=[];
-  for(const raw of txt.split(/\r?\n/)){const l=raw.trim();if(!l||l[0]==="#")continue;
-    if(/^LUT_3D_SIZE/i.test(l)){n=+l.split(/\s+/)[1];continue;}
-    if(/^LUT_1D_SIZE/i.test(l))throw new Error("this is a 1D LUT; only 3D .cube LUTs are supported");
-    if(/^DOMAIN_MIN/i.test(l)){dmin=l.split(/\s+/).slice(1).map(Number);continue;}
-    if(/^DOMAIN_MAX/i.test(l)){dmax=l.split(/\s+/).slice(1).map(Number);continue;}
-    if(/^[A-Z_]/i.test(l))continue;
-    const p=l.split(/\s+/).map(Number);if(p.length>=3&&p.every(x=>!isNaN(x)))vals.push(p);}
-  if(!n||n<2||n>65)throw new Error("the LUT size is missing or not supported (2–65)");
-  if(vals.length<n*n*n)throw new Error("the file is incomplete");
-  const d=new Uint8Array(n*n*n*4);let k=0;
-  for(let b=0;b<n;b++)for(let g=0;g<n;g++)for(let r=0;r<n;r++,k++){const v=vals[k],i=((g*n*n)+(b*n)+r)*4;for(let c=0;c<3;c++)d[i+c]=Math.round(Math.max(0,Math.min(1,(v[c]-dmin[c])/((dmax[c]-dmin[c])||1)))*255);d[i+3]=255;}
-  return {n,data:d};
-}
-async function lutGet(id){
-  if(!id)return null;if(lutCache.has(id))return lutCache.get(id);
-  let L=null;
-  if(id.startsWith("look:")){const lk=LOOKS[id.slice(5)];if(lk)L=lutFromFn(lk[1]);}
-  else if(id.startsWith("cube:")){try{const v=await idb.get("lut:"+id.slice(5));if(v&&v.n&&v.data)L={n:v.n,data:new Uint8Array(v.data)};}catch{}}
-  if(L)lutCache.set(id,L);return L;
-}
-let cubeNames=store.get("cubeNames",[]);
-const GR_VS="attribute vec2 a;varying vec2 v;void main(){v=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}";
-const GR_FS=`precision mediump float;varying vec2 v;uniform sampler2D img,lut;uniform vec2 px;
-uniform float ex,br,co,sa,ga,te,ti,hu,li,gn,sh,ln,lm,gon,kon,ksim,ksmo,ksp;uniform vec3 kc;
-vec3 lutS(vec3 c){float n=ln;c=clamp(c,0.,1.);float b=c.b*(n-1.),b0=floor(b),b1=min(b0+1.,n-1.),f=b-b0;
-  float x=c.r*(n-1.)+.5,y=(c.g*(n-1.)+.5)/n;
-  return mix(texture2D(lut,vec2((x+b0*n)/(n*n),y)).rgb,texture2D(lut,vec2((x+b1*n)/(n*n),y)).rgb,f);}
-void main(){vec3 o=texture2D(img,v).rgb,c=o;float al=1.;
-  if(kon>0.){
-    // how far this pixel's colour (not its brightness) is from the key colour
-    vec2 p=vec2(-.168736*o.r-.331264*o.g+.5*o.b,.5*o.r-.418688*o.g-.081312*o.b),q=vec2(-.168736*kc.r-.331264*kc.g+.5*kc.b,.5*kc.r-.418688*kc.g-.081312*kc.b);
-    al=smoothstep(ksim,ksim+ksmo+.001,distance(p,q));
-    // spill: the key colour reflected on hair and edges is pulled back
-    if(ksp>0.){float m=kc.g>=kc.b&&kc.g>=kc.r?1.:kc.b>=kc.r?2.:0.;
-      if(m==1.){float lim=max(c.r,c.b);c.g=mix(c.g,min(c.g,lim),ksp);}else if(m==2.){float lim=max(c.r,c.g);c.b=mix(c.b,min(c.b,lim),ksp);}else{float lim=max(c.g,c.b);c.r=mix(c.r,min(c.r,lim),ksp);}}
-  }
-  if(gon<.5){gl_FragColor=vec4(c,al);return;}
-  if(sh>0.){vec3 bl=(texture2D(img,v+vec2(px.x,0.)).rgb+texture2D(img,v-vec2(px.x,0.)).rgb+texture2D(img,v+vec2(0.,px.y)).rgb+texture2D(img,v-vec2(0.,px.y)).rgb)*.25;c+= (c-bl)*sh*2.5;}
-  c*=exp2(ex);c*=vec3(1.+te*.14,1.-ti*.12,1.-te*.14);
-  c=c*(1.+gn)+li*(1.-c);c+=br;
-  c=(c-.5)*(1.+co)+.5;
-  c=pow(max(c,0.),vec3(1./exp2(ga)));
-  float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,1.+sa);
-  if(hu!=0.){float a=hu*3.14159265;mat3 toY=mat3(.299,.596,.211,.587,-.274,-.523,.114,-.322,.312),toR=mat3(1.,1.,1.,.956,-.272,-1.106,.621,-.647,1.703);
-    vec3 y=toY*c;float cs=cos(a),sn=sin(a);y=vec3(y.x,y.y*cs-y.z*sn,y.y*sn+y.z*cs);c=toR*y;}
-  c=clamp(c,0.,1.);if(lm>0.)c=mix(c,lutS(c),lm);
-  gl_FragColor=vec4(c,al);}`;
-function grInit(inp){
-  const cv=document.createElement("canvas"),gl=cv.getContext("webgl",{premultipliedAlpha:false,preserveDrawingBuffer:true,antialias:false});
-  if(!gl)return null;
-  const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(o));return o;};
-  const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,GR_VS));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,GR_FS));gl.linkProgram(pr);gl.useProgram(pr);
-  const bf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,bf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
-  const a=gl.getAttribLocation(pr,"a");gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
-  const tex=()=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T].forEach(p=>gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE));[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER].forEach(p=>gl.texParameteri(gl.TEXTURE_2D,p,gl.LINEAR));return t;};
-  const G={cv,gl,pr,ti:tex(),tl:tex(),u:{},lutId:null,lutN:0,at:0};
-  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,G.tl);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([0,0,0,255]));
-  ["img","lut","px","ex","br","co","sa","ga","te","ti","hu","li","gn","sh","ln","lm","gon","kon","ksim","ksmo","ksp","kc"].forEach(k=>G.u[k]=gl.getUniformLocation(pr,k));
-  gl.uniform1i(G.u.img,0);gl.uniform1i(G.u.lut,1);
-  cv.addEventListener("webglcontextlost",e=>{e.preventDefault();inp._gr=null;});
-  return G;
-}
-// returns a canvas with this frame graded, or null to draw the input as it is
-function gradeFrame(inp,el,cfgOverride){
-  const g=cfgOverride||inp._grade;if(!g||!gradeActive(g))return null;
-  const iw=el.videoWidth||el.naturalWidth,ih=el.videoHeight||el.naturalHeight;if(!iw||!ih)return null;
-  if(el.tagName==="VIDEO"&&el.readyState<2)return null;
-  let G=inp._gr;if(!G){if(inp._grFail)return null;try{G=inp._gr=grInit(inp);}catch(e){console.warn(e);inp._grFail=1;}if(!G){inp._grFail=1;return null;}}
-  const t=now();if(!cfgOverride&&t-G.at<4&&G.cv.width)return G.cv;G.at=t;
-  const sc=Math.min(1,1920/iw,1080/ih),w=Math.round(iw*sc),h=Math.round(ih*sc),gl=G.gl;
-  if(G.cv.width!==w||G.cv.height!==h){G.cv.width=w;G.cv.height=h;gl.viewport(0,0,w,h);}
-  if(g.lut!==G.lutId){G.lutId=g.lut;G.lutN=0;lutGet(g.lut).then(L=>{if(!L||G.lutId!==g.lut||!inp._gr)return;gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,G.tl);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,L.n*L.n,L.n,0,gl.RGBA,gl.UNSIGNED_BYTE,L.data);G.lutN=L.n;});}
-  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,G.ti);
-  try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,el);}catch{return null;}
-  const U=G.u,f=gl.uniform1f.bind(gl);
-  gl.uniform2f(U.px,1/w,1/h);f(U.ex,g.exp);f(U.br,g.bri/200);f(U.co,g.con/100);f(U.sa,g.sat/100);f(U.ga,g.gam/100);f(U.te,g.temp/100);f(U.ti,g.tint/100);f(U.hu,g.hue/180);
-  f(U.li,g.lift/250);f(U.gn,g.gain/100);f(U.sh,g.sharp/100);f(U.ln,G.lutN);f(U.lm,G.lutN&&g.lut?g.lutMix/100:0);
-  f(U.gon,g.on?1:0);f(U.kon,g.key?1:0);f(U.ksim,(g.ksim??40)/250);f(U.ksmo,(g.ksmo??15)/300);f(U.ksp,(g.kspill??50)/100);
-  {const h=String(g.kcol||"#00b140").replace("#",""),n=parseInt(h.length===3?h.replace(/./g,"$&$&"):h,16)||0;gl.uniform3f(U.kc,(n>>16&255)/255,(n>>8&255)/255,(n&255)/255);}
-  gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
-  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
-  return G.cv;
-}
-function gradeSet(inp,patch){
-  const k=orientKey(inp),g={...gradeOf(inp),...patch};gradeMem[k]=g;inp._grade=g;
-  clearTimeout(gradeSet.t);gradeSet.t=setTimeout(()=>store.set("grade",gradeMem),300);
-  const b=document.querySelector(`.tile[data-id="${inp.id}"] .cg`);if(b)b.classList.toggle("on",!!gradeActive(g));
-  if(inp.el)inp.el.style.filter=gradeActive(g)?gradeCss(g):"";
-}
-// a rough CSS version of the grade, so the input's small tile also looks graded
-function gradeCss(g){const f=[];if(g.exp||g.bri)f.push(`brightness(${(Math.pow(2,g.exp)*(1+g.bri/200+g.gain/200)).toFixed(2)})`);if(g.con)f.push(`contrast(${(1+g.con/100).toFixed(2)})`);if(g.sat)f.push(`saturate(${(1+g.sat/100).toFixed(2)})`);if(g.hue)f.push(`hue-rotate(${g.hue}deg)`);if(g.lut==="look:bw"&&g.lutMix>50)f.push("grayscale(1)");if(g.lut==="look:sepia"&&g.lutMix>50)f.push("sepia(.8)");if(g.temp>0)f.push(`sepia(${(g.temp/400).toFixed(2)})`);return f.join(" ");}
-const GR_UI=[
-  ["Light",[["exp","Exposure",-2,2,.05,"stops"],["bri","Brightness",-100,100,1,""],["con","Contrast",-100,100,1,""],["gam","Gamma (mid-tones)",-100,100,1,""]]],
-  ["Colour",[["sat","Saturation",-100,100,1,""],["temp","Temperature (cool ↔ warm)",-100,100,1,""],["tint","Tint (green ↔ magenta)",-100,100,1,""],["hue","Hue",-180,180,1,"°"]]],
-  ["Grading",[["lift","Lift (shadows)",-100,100,1,""],["gain","Gain (highlights)",-100,100,1,""],["sharp","Sharpen",0,100,1,""]]]
-];
-let grInp=null,grRaf=0,grHold=false;
-/* Position, like vMix: Zoom, Zoom X, Zoom Y, Pan X, Pan Y, Rotate (with a 90° button) and Crop X1 Y1 X2 Y2 in the picture's own pixels,
-   each with a slider, a number box and Reset; Copy / Paste between inputs and Reset All */
-let POSCLIP=null;const POS_KEYS=["zoom","zx","zy","px","py","rot","cl","cr","ct","cb"];
-function srcSize(inp){const e=inp.el;const w=e&&(e.videoWidth||e.naturalWidth||(e.tagName==="CANVAS"?e.width:0)),h=e&&(e.videoHeight||e.naturalHeight||(e.tagName==="CANVAS"?e.height:0));return w&&h?[w,h]:[1920,1080];}
-function posPanel(inp,box){
-  inp._frame=frameOf(inp);const [iw,ih]=srcSize(inp);
-  const sec=document.createElement("div");sec.className="fxsec";sec.innerHTML='Position <span class="spacer"></span>';box.appendChild(sec);
-  const mk=(t,title,fn)=>{const b=document.createElement("button");b.type="button";b.className="btn sm";b.textContent=t;b.title=title;b.onclick=fn;sec.appendChild(b);return b;};
-  mk("Copy","Copy this input's position and crop",()=>{const F=frameOf(inp);POSCLIP=Object.fromEntries(POS_KEYS.map(k=>[k,F[k]??FR_DEF[k]]));toast("Position copied. Open another input and press Paste.",2200);paste.disabled=false;});
-  const paste=mk("Paste","Give this input the copied position and crop",()=>{if(!POSCLIP)return;frameSet(inp,{...POSCLIP});openGrade(inp);toast("Position pasted.",1600);});paste.disabled=!POSCLIP;
-  const grid=document.createElement("div");grid.className="posgrid";box.appendChild(grid);
-  const colL=document.createElement("div"),colR=document.createElement("div");grid.append(colL,colR);
-  // [key, label, min, max, step, to-display, from-display, default shown]
-  const rows=[
-    [colL,"zoom","Zoom",.25,4,.01,F=>F.zoom/100,v=>({zoom:Math.round(v*100)}),true],
-    [colL,"zx","Zoom X",.25,4,.01,F=>F.zx??1,v=>({zx:v})],
-    [colL,"zy","Zoom Y",.25,4,.01,F=>F.zy??1,v=>({zy:v})],
-    [colL,"px","Pan X",-2,2,.01,F=>F.px/100,v=>({px:Math.round(v*1000)/10}),true],
-    [colL,"py","Pan Y",-2,2,.01,F=>F.py/100,v=>({py:Math.round(v*1000)/10}),true],
-    [colL,"rot","Rotate",-180,180,1,F=>F.rot,v=>({rot:v}),true],
-    [colR,"cl","Crop X1",0,iw,1,F=>Math.round(F.cl/100*iw),v=>({cl:Math.min(45,v/iw*100)}),true],
-    [colR,"ct","Crop Y1",0,ih,1,F=>Math.round(F.ct/100*ih),v=>({ct:Math.min(45,v/ih*100)}),true],
-    [colR,"cr","Crop X2",0,iw,1,F=>Math.round(iw-F.cr/100*iw),v=>({cr:Math.min(45,(iw-v)/iw*100)}),true],
-    [colR,"cb","Crop Y2",0,ih,1,F=>Math.round(ih-F.cb/100*ih),v=>({cb:Math.min(45,(ih-v)/ih*100)}),true]];
-  const all=[];
-  for(const [col,k,label,mn,mx,step,get,put,bold] of rows){
-    const row=document.createElement("div");row.className="posrow";
-    row.innerHTML=`<span class="k${bold?" b":""}"></span><input type="range" min="${mn}" max="${mx}" step="${step}" aria-label="${label}"><input type="number" class="inp" min="${mn}" max="${mx}" step="${step}" aria-label="${label} value"><button type="button" class="btn sm">Reset</button>`;
-    row.querySelector(".k").textContent=label+":";const r=row.querySelector('input[type="range"]'),n=row.querySelector('input[type="number"]'),rb=row.querySelector("button");
-    const show=()=>{const v=get(frameOf(inp));r.value=v;n.value=step<1?(+v).toFixed(2):Math.round(v);};show();all.push(show);
-    const setv=v=>{v=Math.max(mn,Math.min(mx,+v));if(!isFinite(v))return;frameSet(inp,put(v));show();};
-    r.oninput=()=>setv(r.value);n.onchange=()=>setv(n.value);n.onkeydown=e=>{if(e.key==="Enter")setv(n.value);};
-    const reset=()=>{frameSet(inp,{[k]:FR_DEF[k]});show();};rb.onclick=reset;r.ondblclick=reset;
-    if(k==="rot"){const turn=document.createElement("button");turn.type="button";turn.className="btn sm rot90";turn.textContent="⟳ 90°";turn.title="Turn a quarter turn";
-      turn.onclick=()=>{const F=frameOf(inp);frameSet(inp,{rot:((F.rot+90+540)%360)-180});show();};row.querySelector(".k").appendChild(turn);}
-    col.appendChild(row);}
-  const ra=document.createElement("button");ra.type="button";ra.className="btn posall";ra.textContent="Reset All";ra.title="Put zoom, pan, rotate and crop back to normal";
-  ra.onclick=()=>{frameSet(inp,Object.fromEntries(POS_KEYS.map(k=>[k,FR_DEF[k]])));all.forEach(f=>f());};colR.appendChild(ra);
-  const hint=document.createElement("div");hint.className="hint";hint.textContent=`Crop is in the picture's own pixels (${iw}×${ih}). Type a value and press Enter, or double-click a slider to reset it.`;colR.appendChild(hint);
-  // soften and vignette stay as before
-  for(const [k,label,mn,mx,step] of [["blur","Soften (blur)",0,30,1],["vig","Vignette (dark edges)",0,100,1]]){const row=document.createElement("div");row.className="fxrow";row.innerHTML=`<span class="k"></span><input type="range" min="${mn}" max="${mx}" step="${step}"><output></output>`;
-    row.querySelector(".k").textContent=label;const r=row.querySelector("input"),o=row.querySelector("output"),F=frameOf(inp);r.value=F[k];o.textContent=F[k];
-    r.oninput=()=>{o.textContent=r.value;frameSet(inp,{[k]:+r.value});};r.ondblclick=()=>{r.value=FR_DEF[k];r.oninput();};box.appendChild(row);}
-  // motion while it is on the program
-  {const sec2=document.createElement("div");sec2.className="fxsec";sec2.textContent="Motion on the program";box.appendChild(sec2);const F=frameOf(inp);
-    const r1=document.createElement("div");r1.className="fxrow";r1.innerHTML='<span class="k">Style</span><select class="inp" aria-label="Motion style">'+Object.entries(FR_MOTION).map(([k,v])=>`<option value="${k}">${v}</option>`).join("")+'</select>';
-    const sel=r1.querySelector("select");sel.value=F.mo||"none";sel.onchange=()=>frameSet(inp,{mo:sel.value});box.appendChild(r1);
-    const r2=document.createElement("div");r2.className="fxrow";r2.innerHTML='<span class="k">Speed</span><input type="range" min="10" max="100" step="1"><output></output>';
-    const sp=r2.querySelector("input"),so=r2.querySelector("output");sp.value=F.ms==null?50:F.ms;so.textContent=sp.value;sp.oninput=()=>{so.textContent=sp.value;frameSet(inp,{ms:+sp.value});};sp.ondblclick=()=>{sp.value=50;sp.oninput();};box.appendChild(r2);
-    const r3=document.createElement("div");r3.className="fxrow";r3.innerHTML='<span class="k">Strength</span><input type="range" min="10" max="100" step="1"><output></output>';
-    const st=r3.querySelector("input"),sto=r3.querySelector("output");st.value=F.mst==null?50:F.mst;sto.textContent=st.value;st.oninput=()=>{sto.textContent=st.value;frameSet(inp,{mst:+st.value});};st.ondblclick=()=>{st.value=50;st.oninput();};box.appendChild(r3);
-    const r4=document.createElement("div");r4.className="fxrow";r4.innerHTML='<span class="k">Light effect</span><select class="inp" aria-label="Light effect">'+Object.entries(FR_FX).map(([k,v])=>`<option value="${k}">${v}</option>`).join("")+'</select>';
-    const fs=r4.querySelector("select");fs.value=F.fx||"none";fs.onchange=()=>frameSet(inp,{fx:fs.value});box.appendChild(r4);
-    const r5=document.createElement("div");r5.className="fxrow";r5.innerHTML='<label class="check"><input type="checkbox"> <span>Keep repeating (untick to play once and hold)</span></label>';
-    const lp=r5.querySelector("input");lp.checked=F.mlp!==0;lp.onchange=()=>{inp._mt0=now();frameSet(inp,{mlp:lp.checked?1:0});};box.appendChild(r5);
-    const hn=document.createElement("div");hn.className="hint";hn.textContent="The preview above moves as it will on the program. Eco mode slows the movement and uses fewer particles. The look is remembered for this input by name, so it comes back with the template.";box.appendChild(hn);}
-}
-function openGrade(inp){
-  grInp=inp;inp._grade=gradeOf(inp);const g=inp._grade,box=$("#grBody");$("#grTitle").textContent=`${inp.name}: picture, colour and LUT`;box.innerHTML="";
-  posPanel(inp,box);
-  {// green screen (chroma key)
-    const h=document.createElement("div");h.className="fxsec";h.innerHTML='Green screen (chroma key) <span class="spacer"></span>';box.appendChild(h);
-    const on=document.createElement("div");on.className="fxrow";on.innerHTML='<label class="check"><input type="checkbox" data-k="key"> <span>Remove the key colour (it becomes see-through)</span></label>';box.appendChild(on);
-    const cb=on.querySelector("input");cb.checked=!!g.key;cb.onchange=()=>{gradeSet(inp,{key:cb.checked});if(cb.checked&&!KEYL.has(inp.id))toast("Tip: tick “Show on top of the program” to put the person over whatever is on Program.",4000);};
-    const col=document.createElement("div");col.className="fxrow keycol";
-    col.innerHTML='<span class="k">Key colour</span><span class="kbtns"><button class="btn sm" type="button" data-c="#00b140">Green</button><button class="btn sm" type="button" data-c="#0047bb">Blue</button><input type="color" aria-label="Key colour"><button class="btn sm" type="button" data-pick title="Then click the green in the picture on the left">Pick from picture</button></span><output></output>';
-    const ci=col.querySelector('input[type="color"]'),co=col.querySelector("output");ci.value=g.kcol||"#00b140";co.textContent=ci.value;
-    ci.oninput=()=>{co.textContent=ci.value;gradeSet(inp,{kcol:ci.value,key:true});cb.checked=true;};
-    col.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{ci.value=b.dataset.c;ci.oninput();});
-    col.querySelector("[data-pick]").onclick=()=>{grPick=true;toast("Click the green (or blue) background in the picture on the left.",3500);};
-    box.appendChild(col);
-    for(const [k,label,mn,mx,def] of [["ksim","Strength (how much is removed)",0,100,40],["ksmo","Edge softness",0,100,15],["kspill","Spill removal (green on hair and edges)",0,100,50]]){
-      const row=document.createElement("div");row.className="fxrow";row.innerHTML=`<span class="k"></span><input type="range" min="${mn}" max="${mx}" step="1"><output></output>`;
-      row.querySelector(".k").textContent=label;const r=row.querySelector("input"),o=row.querySelector("output");r.value=g[k]??def;o.textContent=r.value;
-      r.oninput=()=>{o.textContent=r.value;gradeSet(inp,{[k]:+r.value});};r.ondblclick=()=>{r.value=def;r.oninput();};box.appendChild(row);}
-    const ly=document.createElement("div");ly.className="fxrow";ly.innerHTML='<label class="check"><input type="checkbox"> <span><b>Show on top of the program</b> (as a layer: the person over whatever is on Program)</span></label>';
-    const lc=ly.querySelector("input");lc.checked=KEYL.has(inp.id);lc.onchange=()=>keyLayer(inp.id,lc.checked);box.appendChild(ly);}
-  $("#grOn").checked=g.on;
-  const sel=$("#grLut");sel.innerHTML='<option value="">No LUT</option><optgroup label="Built-in looks">'+Object.entries(LOOKS).map(([k,[l]])=>`<option value="look:${k}">${l}</option>`).join("")+"</optgroup>"+
-    (cubeNames.length?'<optgroup label="Your LUT files">'+cubeNames.map(n=>`<option value="cube:${n.replace(/"/g,"&quot;")}">${n.replace(/[<&]/g,"")}</option>`).join("")+"</optgroup>":"");
-  sel.value=g.lut||"";$("#grMix").value=g.lutMix;setTxt($("#grMixV"),g.lutMix+"%");
-  for(const [sec,rows] of GR_UI){
-    const h=document.createElement("div");h.className="fxsec";h.textContent=sec;box.appendChild(h);
-    for(const [k,label,mn,mx,step,u] of rows){
-      const row=document.createElement("div");row.className="fxrow";row.innerHTML=`<span class="k"></span><input type="range" min="${mn}" max="${mx}" step="${step}"><output></output>`;
-      row.querySelector(".k").textContent=label;const r=row.querySelector("input"),o=row.querySelector("output"),fm=v=>(v>0?"+":"")+v+(u?" "+u:"");
-      r.value=g[k];o.textContent=fm(+g[k]);r.setAttribute("aria-label",label);
-      r.oninput=()=>{o.textContent=fm(+r.value);gradeSet(inp,{[k]:+r.value});};r.ondblclick=()=>{r.value=0;r.oninput();};
-      box.appendChild(row);}
-  }
-  decorateResets(box);
-  if(!$("#dlgGrade").open)$("#dlgGrade").showModal();
-  const c=$("#grView"),x=c.getContext("2d");cancelAnimationFrame(grRaf);
-  const loop=()=>{if(!$("#dlgGrade").open||grInp!==inp)return;x.fillStyle="#000";x.fillRect(0,0,c.width,c.height);
-    if(inp.type==="photos"&&!inp.el)drawInput(x,inp,c.width,c.height,now(),"contain");
-    else if(inp.el){const src=grHold?null:gradeFrame(inp,inp.el,{...inp._grade});if(grHold)drawMedia(x,inp.el,c.width,c.height,inp.orient,"contain");else drawFramed(x,inp,src||inp.el,c.width,c.height,"contain");}
-    setTxt($("#grState"),grHold?"BEFORE":"AFTER");grRaf=requestAnimationFrame(loop);};loop();
-}
-let grPick=false;
-$("#grView").addEventListener("click",e=>{if(!grPick||!grInp||!grInp.el)return;grPick=false;
-  const c=document.createElement("canvas"),r=$("#grView").getBoundingClientRect(),W=$("#grView").width,H=$("#grView").height;c.width=W;c.height=H;const x=c.getContext("2d",{willReadFrequently:true});
-  drawMedia(x,grInp.el,W,H,grInp.orient,"contain");const px=Math.round((e.clientX-r.left)/r.width*W),py=Math.round((e.clientY-r.top)/r.height*H);
-  const d=x.getImageData(Math.max(0,px-2),Math.max(0,py-2),5,5).data;let R=0,G=0,B=0,n=0;for(let i=0;i<d.length;i+=4){R+=d[i];G+=d[i+1];B+=d[i+2];n++;}
-  const hex="#"+[R,G,B].map(v=>Math.round(v/n).toString(16).padStart(2,"0")).join("");gradeSet(grInp,{kcol:hex,key:true});openGrade(grInp);toast("Key colour picked: "+hex,2000);});
-$("#grOn").onchange=()=>gradeSet(grInp,{on:$("#grOn").checked});
-$("#grLut").onchange=()=>gradeSet(grInp,{lut:$("#grLut").value});
-$("#grMix").oninput=()=>{setTxt($("#grMixV"),$("#grMix").value+"%");gradeSet(grInp,{lutMix:+$("#grMix").value});};
-$("#grReset").onclick=()=>{gradeSet(grInp,{...GR_DEF});openGrade(grInp);};
-["pointerdown","pointerup","pointerleave"].forEach(ev=>$("#grBefore").addEventListener(ev,e=>{grHold=ev==="pointerdown";}));
-$("#grLoad").onclick=()=>$("#grFile").click();
-$("#grFile").onchange=async e=>{
-  const files=[...e.target.files];e.target.value="";let last="";
-  for(const f of files){try{const L=parseCube(await f.text());const name=f.name.replace(/\.cube$/i,"").slice(0,60);
-      await idb.put("lut:"+name,{n:L.n,data:L.data});lutCache.set("cube:"+name,L);if(!cubeNames.includes(name)){cubeNames.push(name);store.set("cubeNames",cubeNames);}last=name;toast(`LUT “${name}” added (${L.n}-point).`,2500);}
-    catch(err){toast(`Couldn't use ${f.name}: ${err.message}`,5000);}}
-  if(last&&grInp){gradeSet(grInp,{lut:"cube:"+last});openGrade(grInp);}
-};
-$("#grCopy").onclick=()=>{const g=gradeOf(grInp);let n=0;inputs.forEach(i=>{if(i!==grInp&&i.el&&i.type===grInp.type){gradeSet(i,g);n++;}});toast(n?`Copied to ${n} other ${grInp.type==="camera"?"camera":"input"}${n>1?"s":""}.`:"There are no other inputs of this kind.",3000);};
-
-/* ---------- multi-view: picture-in-picture, side by side, grids ---------- */
-const MV_LAYOUTS={
-  pip:{name:"Picture-in-picture",n:2,labels:["Big picture","Small picture"]},
-  pip2:{name:"Two small pictures",n:3,labels:["Big picture","Small picture 1","Small picture 2"]},
-  sbs:{name:"Side by side (halves)",n:2,labels:["Left","Right"]},
-  sbs169:{name:"Side by side (16:9)",n:2,labels:["Left","Right"]},
-  main2:{name:"Big + 2",n:3,labels:["Big (left)","Right top","Right bottom"]},
-  three:{name:"Three across",n:3,labels:["Left","Middle","Right"]},
-  grid4:{name:"Four (2 × 2)",n:4,labels:["Top left","Top right","Bottom left","Bottom right"]}
-};
-function mvRects(mv,W,H){
-  const g=(+mv.gap||0)*W/1920,L=mv.layout,out=[];
-  if(L==="pip"||L==="pip2"){
-    out.push({x:0,y:0,w:W,h:H,full:true});
-    const sc=(+mv.size||30)/100,w=W*sc,h=H*sc,m=W*.03,right=mv.pos!=="tl"&&mv.pos!=="bl";
-    // move the small pictures with the sliders (−50…50 = across the free space), kept on the screen
-    const ox=(+mv.ox||0)/50*(W-w-2*m)*.5,oy=(+mv.oy||0)/50*(H-h-2*m)*.5,cl=(v,a,b)=>Math.max(a,Math.min(b,v));
-    const x=cl((right?W-w-m:m)+ox,0,W-w);
-    if(L==="pip"){const y=cl((mv.pos==="tl"||mv.pos==="tr"?m:H-h-m)+oy,0,H-h);out.push({x,y,w,h});}
-    else{const gg=Math.max(g,m/2);out.push({x,y:cl(H/2-h-gg/2+oy,0,H-h*2-gg),w,h},{x,y:cl(H/2+gg/2+oy,h+gg,H-h),w,h});}
-  }else if(L==="sbs"){const w=(W-g)/2;out.push({x:0,y:0,w,h:H},{x:w+g,y:0,w,h:H});}
-  else if(L==="sbs169"){const w=(W-3*Math.max(g,W*.012))/2,gg=(W-2*w)/3,h=w*9/16,y=(H-h)/2;out.push({x:gg,y,w,h},{x:2*gg+w,y,w,h});}
-  else if(L==="three"){const w=(W-2*g)/3;for(let i=0;i<3;i++)out.push({x:i*(w+g),y:0,w,h:H});}
-  else if(L==="main2"){const bw=(W-g)*2/3,sw=W-bw-g,sh=(H-g)/2;out.push({x:0,y:0,w:bw,h:H},{x:bw+g,y:0,w:sw,h:sh},{x:bw+g,y:sh+g,w:sw,h:sh});}
-  else{const w=(W-g)/2,h=(H-g)/2;out.push({x:0,y:0,w,h},{x:w+g,y:0,w,h},{x:0,y:h+g,w,h},{x:w+g,y:h+g,w,h});}
-  // "size of the boxes": shrink every box around its centre (side by side, grids)
-  const k=(+mv.scale||100)/100;if(k<1&&!L.startsWith("pip"))for(const r of out){if(r.full)continue;const cx=r.x+r.w/2,cy=r.y+r.h/2;r.w*=k;r.h*=k;r.x=cx-r.w/2;r.y=cy-r.h/2;}
-  return out;
-}
-function drawMulti(ctx,mv,W,H,t){
-  if(!mv)return;ctx.fillStyle=mv.bg||"#000";ctx.fillRect(0,0,W,H);
-  const rs=mvRects(mv,W,H),lw=Math.max(1,3*W/1920);
-  rs.forEach((r,k)=>{
-    const src=byId(mv.slots[k]);
-    ctx.save();ctx.beginPath();ctx.rect(r.x,r.y,r.w,r.h);ctx.clip();ctx.translate(r.x,r.y);
-    if(src&&src.type!=="multi")drawInput(ctx,src,r.w,r.h,t,mv.fit,1);
-    else{ctx.fillStyle="#10151c";ctx.fillRect(0,0,r.w,r.h);ctx.fillStyle="#5d6878";ctx.font=`600 ${Math.max(10,r.h*.08)}px system-ui,sans-serif`;ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(src?"":"Empty",r.w/2,r.h/2);}
-    ctx.restore();
-    if(mv.border&&!r.full){ctx.strokeStyle="rgba(255,255,255,.9)";ctx.lineWidth=lw;ctx.strokeRect(r.x+lw/2,r.y+lw/2,r.w-lw,r.h-lw);}
-  });
-}
-let txTmp=null;
-const ease=p=>p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;
-function drawProgramBase(t){
-  const W=pgm.width,H=pgm.height;
-  if(!tx.active){drawInput(pgx,byId(programId),W,H,t);return;}
-  if(!tx.manual){tx.p=Math.min(1,(now()-tx.start)/tx.dur);}
-  const p=ease(tx.p);
-  drawInput(lax,byId(tx.from),W,H,t);drawInput(lbx,byId(tx.to),W,H,t);
-  pgx.fillStyle="#000";pgx.fillRect(0,0,W,H);
-  switch(tx.type){
-    case "dip":
-      if(p<.5){pgx.globalAlpha=1-p*2;pgx.drawImage(layA,0,0);}else{pgx.globalAlpha=(p-.5)*2;pgx.drawImage(layB,0,0);}
-      pgx.globalAlpha=1;break;
-    case "wipe":
-      pgx.drawImage(layA,0,0);pgx.save();pgx.beginPath();pgx.rect(0,0,W*p,H);pgx.clip();pgx.drawImage(layB,0,0);pgx.restore();break;
-    case "slide":
-      pgx.drawImage(layA,-W*p,0);pgx.drawImage(layB,W-W*p,0);break;
-    case "sliderev":
-      pgx.drawImage(layA,W*p,0);pgx.drawImage(layB,-W+W*p,0);break;
-    case "vslide":
-      pgx.drawImage(layA,0,-H*p);pgx.drawImage(layB,0,H-H*p);break;
-    case "wiperev":
-      pgx.drawImage(layA,0,0);pgx.save();pgx.beginPath();pgx.rect(W*(1-p),0,W*p,H);pgx.clip();pgx.drawImage(layB,0,0);pgx.restore();break;
-    case "vwipe":
-      pgx.drawImage(layA,0,0);pgx.save();pgx.beginPath();pgx.rect(0,0,W,H*p);pgx.clip();pgx.drawImage(layB,0,0);pgx.restore();break;
-    case "barndoor":
-      pgx.drawImage(layA,0,0);pgx.save();pgx.beginPath();pgx.rect(W/2*(1-p),0,W*p,H);pgx.clip();pgx.drawImage(layB,0,0);pgx.restore();break;
-    case "zoom":{   // the new picture grows from the middle
-      pgx.drawImage(layA,0,0);const z=Math.max(.001,p);pgx.drawImage(layB,W/2*(1-z),H/2*(1-z),W*z,H*z);break;}
-    case "crosszoom":{   // zoom through: the old picture rushes forward and fades, the new one comes up from behind
-      const a=1+p*1.6;pgx.globalAlpha=1-p;pgx.drawImage(layA,W/2*(1-a),H/2*(1-a),W*a,H*a);
-      const b=.55+.45*p;pgx.globalAlpha=p;pgx.drawImage(layB,W/2*(1-b),H/2*(1-b),W*b,H*b);pgx.globalAlpha=1;break;}
-    case "merge":{   // a soft blend with a gentle push-in
-      const a=1+p*.08,b=1.08-p*.08;pgx.drawImage(layA,W/2*(1-a),H/2*(1-a),W*a,H*a);pgx.globalAlpha=p;pgx.drawImage(layB,W/2*(1-b),H/2*(1-b),W*b,H*b);pgx.globalAlpha=1;break;}
-    case "fly":{   // the new picture flies in from the right while the old one steps back
-      const a=1-.25*p;pgx.globalAlpha=1-p*.6;pgx.drawImage(layA,W/2*(1-a),H/2*(1-a),W*a,H*a);pgx.globalAlpha=1;
-      const b=.6+.4*p,x=W*(1-p)*1.1;pgx.drawImage(layB,x+W/2*(1-b),H/2*(1-b),W*b,H*b);break;}
-    case "cube":{   // a box turning: the old face folds away to the left, the new face opens from the right
-      const wa=W*(1-p),wb=W*p;if(wa>1){pgx.drawImage(layA,0,0,wa,H);pgx.fillStyle=`rgba(0,0,0,${(p*.7).toFixed(2)})`;pgx.fillRect(0,0,wa,H);}
-      if(wb>1){pgx.drawImage(layB,wa,0,wb,H);pgx.fillStyle=`rgba(0,0,0,${((1-p)*.7).toFixed(2)})`;pgx.fillRect(wa,0,wb,H);}break;}
-    case "lightleak":{   // a warm light sweeps across and the picture changes inside it
-      pgx.drawImage(layA,0,0);pgx.globalAlpha=Math.min(1,Math.max(0,(p-.3)/.4));pgx.drawImage(layB,0,0);pgx.globalAlpha=1;
-      const g=Math.sin(Math.PI*p);pgx.save();pgx.globalCompositeOperation="lighter";const R=Math.max(W,H)*.8;
-      for(const [dx,col,a] of [[0,"255,160,60",.75],[-.28,"255,70,120",.5],[.25,"255,220,120",.4]]){const cx=W*(p*1.5-.25+dx),gr=pgx.createRadialGradient(cx,H*.5,0,cx,H*.5,R);gr.addColorStop(0,`rgba(${col},${(a*g).toFixed(3)})`);gr.addColorStop(1,`rgba(${col},0)`);pgx.fillStyle=gr;pgx.fillRect(0,0,W,H);}
-      pgx.restore();break;}
-    case "glass":{   // both pictures go soft like frosted glass, swap, and a shine passes over
-      const f=Math.sin(Math.PI*p),rt=Math.max(.05,1-f*.95),src=p<.5?layA:layB,w2=Math.max(8,W*rt|0),h2=Math.max(8,H*rt|0);
-      if(!txTmp){txTmp=document.createElement("canvas");}txTmp.width=w2;txTmp.height=h2;const tc=txTmp.getContext("2d");tc.drawImage(src,0,0,w2,h2);
-      pgx.imageSmoothingEnabled=true;pgx.imageSmoothingQuality="high";pgx.drawImage(txTmp,0,0,w2,h2,0,0,W,H);
-      pgx.save();pgx.translate(W/2,H/2);pgx.rotate(-.35);const bw=W*.22,cx=(p*1.8-.9)*W,gr=pgx.createLinearGradient(cx-bw,0,cx+bw,0);gr.addColorStop(0,"rgba(255,255,255,0)");gr.addColorStop(.5,`rgba(255,255,255,${(.6*f).toFixed(3)})`);gr.addColorStop(1,"rgba(255,255,255,0)");pgx.fillStyle=gr;pgx.fillRect(cx-bw,-H*2,bw*2,H*4);pgx.restore();break;}
-    case "puzzle":{   // the new picture is built from pieces that pop in one by one
-      pgx.drawImage(layA,0,0);const cols=8,rows=5,tw=W/cols,th=H/rows;pgx.save();pgx.beginPath();
-      for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const k=fxRand(r*cols+c),lt=Math.max(0,Math.min(1,p*1.7-k*.7));if(lt>0){const sc=.5+.5*lt,cx=(c+.5)*tw,cy=(r+.5)*th;pgx.rect(cx-tw*sc/2-.5,cy-th*sc/2-.5,tw*sc+1,th*sc+1);}}
-      pgx.clip();pgx.drawImage(layB,0,0);pgx.restore();break;}
-    case "thunder":{   // a lightning flash, flickering, and the picture changes in the flash
-      pgx.drawImage(layA,0,0);if(p>=.5){pgx.drawImage(layB,0,0);}
-      const near=Math.max(0,1-Math.abs(p-.5)*3.4),fl=(Math.sin(p*70)*.5+.5)>.45?1:.35,a=Math.min(.95,near*fl);
-      if(a>.02){pgx.save();pgx.globalCompositeOperation="lighter";pgx.fillStyle=`rgba(215,228,255,${a.toFixed(3)})`;pgx.fillRect(0,0,W,H);
-        if(near>.3){const seed=Math.floor(p*22);pgx.shadowColor="rgba(150,190,255,.95)";pgx.shadowBlur=H*.03;pgx.strokeStyle="rgba(240,246,255,.95)";pgx.lineWidth=Math.max(3,H*.006);pgx.lineJoin="round";pgx.beginPath();let bx=W*(.25+.5*fxRand(seed)),by=0;pgx.moveTo(bx,by);for(let i=1;i<=9;i++){bx+=(fxRand(seed*7+i)-.5)*W*.1;by=H*i/9;pgx.lineTo(bx,by);}pgx.stroke();}
-        pgx.restore();}
-      break;}
-    default:
-      pgx.drawImage(layA,0,0);pgx.globalAlpha=p;pgx.drawImage(layB,0,0);pgx.globalAlpha=1;
-  }
-  if(!tx.manual&&tx.p>=1)finishTx();
-}
-
-/* text fitting with a small cache */
-const fitCache=new Map();
+const M_grading=window.TRMWO_grading({store,FR_DEF,FR_MOTION,FR_FX,orientKey:(...a)=>orientKey(...a),now:(...a)=>now(...a),
+  frameOf:(...a)=>frameOf(...a),toast:(...a)=>toast(...a),frameSet:(...a)=>frameSet(...a),$:(...a)=>$(...a),keyLayer:(...a)=>keyLayer(...a),
+  setTxt:(...a)=>setTxt(...a),decorateResets:(...a)=>decorateResets(...a),drawInput:(...a)=>drawInput(...a),drawMedia:(...a)=>drawMedia(...a),
+  drawFramed:(...a)=>drawFramed(...a),idb:()=>idb,KEYL:()=>KEYL,inputs:()=>inputs});
+const {gradeOf,gradeActive}=M_grading;
+function gradeFrame(...a){return M_grading.gradeFrame(...a);}
+function gradeSet(...a){return M_grading.gradeSet(...a);}
+function gradeCss(...a){return M_grading.gradeCss(...a);}
+function openGrade(...a){return M_grading.openGrade(...a);}
+const M_multiview=window.TRMWO_multiview({pgm,tx,pgx,lax,lbx,layA,layB,byId:(...a)=>byId(...a),drawInput:(...a)=>drawInput(...a),
+  now:(...a)=>now(...a),fxRand:(...a)=>fxRand(...a),finishTx:(...a)=>finishTx(...a),programId:()=>programId});
+const {MV_LAYOUTS,ease,fitCache}=M_multiview;
+function mvRects(...a){return M_multiview.mvRects(...a);}
+function drawMulti(...a){return M_multiview.drawMulti(...a);}
+function drawProgramBase(...a){return M_multiview.drawProgramBase(...a);}
 /* ---------- fonts for each kind of text ---------- */
 const FONT_CATS={verse:["Bible verse text","For God so loved the world"],ref:["Bible reference","JOHN 3:16 · KJV"],lyrics:["Song lyrics","Amazing grace, how sweet the sound"],
   nmName:["Now ministering: name","Pastor John Adeyemi"],nmRole:["Now ministering: role line","NOW MINISTERING"],nmSub:["Now ministering: second line","Senior Pastor, TRMWO"],topic:["Topic and points","Walking in Faith"],ticker:["Ticker","Welcome to our service"],welcome:["Welcome screen","Welcome to the House of God"],stage:["Stage timer words","OPENING PRAYER · Next: Sermon"]};
@@ -6525,67 +6133,11 @@ setInterval(()=>{
     `The computer is struggling: ${fps} of ${target} frames a second. Close other programs, use a lower stream resolution or 30 fps, or turn off inputs you don't need.`;
 },1000);
 
-/* ---------- system monitor: processor, memory, frames, encoders, disk, graphics card ---------- */
-const SYS={j:null,ok:false,fail:0,warn:""};
-let sysBase=null;
-async function sysPoll(){
-  const detail=$("#dlgSys").open?1:0,folder=encodeURIComponent(($("#rcHDir")?.value||"").trim());
-  for(const base of sysBase!=null?[sysBase]:["",helperHttp()]){
-    try{const r=await fetch(`${base}/sys?detail=${detail}&folder=${folder}`,{cache:"no-store"});if(r.ok){SYS.j=await r.json();SYS.ok=true;SYS.fail=0;sysBase=base;sysUi();return;}}catch{}
-  }
-  SYS.fail++;if(SYS.fail>2){SYS.ok=false;sysBase=null;}sysUi();
-}
-setInterval(sysPoll,2000);setTimeout(sysPoll,800);
-const gb=b=>b>=1e9?(b/1e9).toFixed(1)+" GB":(b/1e6).toFixed(0)+" MB";
-const hm=sec=>{sec=Math.max(0,sec|0);const h=sec/3600|0,m=(sec/60|0)%60;return h?`${h} h ${m} min`:`${m} min`;};
-function sysRows(){
-  const j=SYS.j,rows=[],lvl=(v,a,r)=>v==null?"":v>=r?"bad":v>=a?"warn":"ok";
-  const tgt=typeof targetFps!=="undefined"?targetFps:30,drops=(PERF.drops||[]).reduce((a,b)=>a+b,0);
-  if(SYS.ok&&j){
-    rows.push({k:"Processor (whole computer)",v:j.cpu==null?"…":Math.round(j.cpu)+"%",bar:j.cpu,c:lvl(j.cpu,70,85),note:j.cpu>=85?"Very busy: lower the stream size or frame rate, or close other programs.":j.model?`${j.model}, ${j.cores} cores`:""});
-    const tr=j.procs.reduce((a,p)=>a+(p.cpu||0),0)+(j.helper||0);
-    rows.push({k:"TRMWO encoding and streaming",v:Math.round(tr)+"%",bar:tr,c:"",note:j.procs.length?"The helper and its "+j.procs.length+" encoder"+(j.procs.length>1?"s":"")+" (ffmpeg)":"Nothing encoding right now"});
-    const used=1-j.mem.free/j.mem.total;rows.push({k:"Memory",v:`${gb(j.mem.total-j.mem.free)} of ${gb(j.mem.total)}`,bar:used*100,c:lvl(used*100,85,93),note:used>.93?"Almost full: close other programs.":`${gb(j.mem.free)} free`});
-    if(j.gpu)rows.push({k:"Graphics card"+(j.gpu.name?" ("+j.gpu.name+")":""),v:(j.gpu.util!=null?Math.round(j.gpu.util)+"%":"")+(j.gpu.temp?` · ${j.gpu.temp} °C`:""),bar:j.gpu.util,c:lvl(Math.max(j.gpu.util||0,(j.gpu.temp||0)>=85?100:0),80,92),note:(j.gpu.temp||0)>=85?"Running hot: check the computer's fans.":""});
-    for(const p of j.procs)rows.push({k:p.label,v:(p.speed!=null?p.speed.toFixed(2)+"x":"…")+(p.cpu!=null?` · CPU ${Math.round(p.cpu)}%`:""),bar:p.speed!=null?Math.min(100,p.speed*100):null,c:p.speed==null?"":p.speed<.9?"bad":p.speed<.98?"warn":"ok",note:p.speed!=null&&p.speed<.98?"Can't keep up: the stream or recording will stutter. Lower the quality or use the graphics card for encoding.":"1.00x = keeping up"});
-    if(j.disk){const kb=(streamKbps?streamKbps():6000)+(+$("#streamAk")?.value||160),left=j.disk.free*8/1000/kb;
-      rows.push({k:"Recording space",v:gb(j.disk.free)+" free",bar:100*(1-j.disk.free/j.disk.total),c:left<1200?"bad":left<3600?"warn":"ok",note:`About ${hm(left)} of recording left at the current quality`});}
-  }
-  {const g=gpuInfo();rows.push({k:"Graphics card drawing the app",v:g.soft?"OFF (software)":"On",bar:null,c:g.soft?"bad":"ok",note:g.soft?"Turn on graphics acceleration in Edge or Chrome settings (System), then restart the app.":g.name});}
-  rows.push({k:"Picture: frames per second",v:`${PERF.fps||0} of ${tgt}`,bar:100*(PERF.fps||0)/tgt,c:(PERF.fps||0)<tgt*.6?"bad":(PERF.fps||0)<tgt*.88?"warn":"ok",note:drops?`${Math.round(drops)} frames dropped in the last minute`:"No dropped frames in the last minute"});
-  {const ks=Object.keys(PF.avg).sort((a,b)=>PF.avg[b]-PF.avg[a]),tot=ks.reduce((a,k)=>a+PF.avg[k],0);
-   rows.push({k:"This app's own work (one core)",v:tot.toFixed(1)+"%",bar:tot,c:lvl(tot,60,90),note:ECO.on?"Eco mode is on":"Biggest first; Eco mode lowers the small ones"});
-   for(const k of ks.slice(0,5))rows.push({k:"   · "+k,v:PF.avg[k].toFixed(1)+"%",bar:Math.min(100,PF.avg[k]),c:"",note:""});}
-  rows.push({k:"Render time per frame",v:(PERF.avg||0).toFixed(1)+" ms",bar:100*(PERF.avg||0)/(1000/tgt),c:lvl(100*(PERF.avg||0)/(1000/tgt),60,90),note:`A frame has ${(1000/tgt).toFixed(0)} ms at ${tgt} fps`});
-  if(performance.memory)rows.push({k:"App memory (browser)",v:gb(performance.memory.usedJSHeapSize),bar:100*performance.memory.usedJSHeapSize/performance.memory.jsHeapSizeLimit,c:"",note:""});
-  if(!SYS.ok)rows.push({k:"Processor, memory and encoders",v:"—",bar:null,c:"",note:"Shown when the app runs with its built-in server (the installed app)."});
-  return rows;
-}
-function sysUi(){
-  const p=$("#sysPill"),j=SYS.j;
-  const rows=sysRows(),bad=rows.filter(r=>r.c==="bad"),warn=rows.filter(r=>r.c==="warn");
-  const cls=bad.length?"slow":warn.length?"busy":"";
-  setTxt(p,(SYS.ok&&j&&j.cpu!=null?"CPU "+Math.round(j.cpu)+"%":"CPU --")+(ECO.on?" ·ECO":""));
-  // disk: free space where recordings go, and roughly how long you can still record
-  {const dp=$("#diskPill");if(dp){const d=SYS.ok&&j&&j.disk;if(!d){setTxt(dp,"DISK --");dp.className="pill syspill";dp.title="Space left where recordings are saved (shown when the app runs with its built-in server)";}
-    else{const kb=(streamKbps?streamKbps():6000)+(+$("#streamAk")?.value||160),left=d.free*8/1000/kb,dc=left<1200?"slow":left<3600?"busy":"";
-      setTxt(dp,"DISK "+gb(d.free));if(dp._c!==dc){dp.className="pill syspill "+dc;dp._c=dc;}
-      dp.title=`${gb(d.free)} free of ${gb(d.total)} where recordings are saved (${d.path}). About ${hm(left)} of recording at the current quality.${left<1200?" Almost full: free some space or choose another folder before recording.":""}`;}}}if(p._c!==cls){p.className="pill syspill "+cls;p._c=cls;}
-  p.title=(bad[0]||warn[0])?(bad[0]||warn[0]).k+": "+((bad[0]||warn[0]).note||(bad[0]||warn[0]).v)+". Click for the system monitor.":"System monitor: click for processor, memory, encoders and disk";
-  // a short warning when something turns red
-  const w=bad[0]?bad[0].k:"";if(w&&w!==SYS.warn&&!$("#dlgSys").open)toast("⚠ "+bad[0].k+": "+(bad[0].note||bad[0].v),5000);SYS.warn=w;
-  if($("#dlgSys").open){const box=$("#sysList");box.innerHTML="";
-    for(const r of rows){const el=document.createElement("div");el.className="sysr "+r.c;
-      el.innerHTML=`<div class="k"></div><div class="v"></div><div class="b"><i></i></div><div class="n"></div>`;
-      el.querySelector(".k").textContent=r.k;el.querySelector(".v").textContent=r.v;el.querySelector(".n").textContent=r.note||"";
-      const bi=el.querySelector(".b i");if(r.bar==null)el.querySelector(".b").style.visibility="hidden";else bi.style.width=Math.max(0,Math.min(100,r.bar)).toFixed(1)+"%";
-      box.appendChild(el);}
-    setTxt($("#sysAt"),SYS.ok?"Updated "+new Date().toLocaleTimeString([], {hour12:false}):"");}
-}
-$("#diskPill").onclick=()=>$("#sysPill").click();
-$("#ecoSel").value=ECO.mode;$("#ecoSel").onchange=e=>ecoSet(e.target.value);if(ECO.mode==="on")setTimeout(()=>{try{ecoApply(true);}catch(e){console.warn("eco",e);}},0);   /* after the whole page script has run: it uses parts defined further down */
-$("#sysPill").onclick=()=>{$("#dlgSys").showModal();sysUi();sysPoll();};
-$("#perfPill").style.cursor="pointer";$("#perfPill").onclick=()=>$("#sysPill").click();
+const M_sysmon=window.TRMWO_sysmon({PERF,PF,ECO,$:(...a)=>$(...a),helperHttp:(...a)=>helperHttp(...a),streamKbps:(...a)=>streamKbps(...a),
+  gpuInfo:(...a)=>gpuInfo(...a),setTxt:(...a)=>setTxt(...a),toast:(...a)=>toast(...a),ecoSet:(...a)=>ecoSet(...a),ecoApply:(...a)=>ecoApply(...a),
+  targetFps:()=>targetFps});
+const {SYS,gb,hm}=M_sysmon;
+function sysUi(...a){return M_sysmon.sysUi(...a);}
 /* ---------- audio meters ---------- */
 const VU={L:{lvl:-90,peak:-90,pt:0},R:{lvl:-90,peak:-90,pt:0},clip:0};
 const vuBig=$("#vuBig");
@@ -6695,81 +6247,10 @@ function srcCanvas(key,t){
   if(e.f!==frame){e.f=frame;renderSrc(key,e.x,e.c.width,e.c.height,t??now());}
   return e.c;
 }
-/* ---------- system status board: one picture of everything going on, for any screen or as an input ---------- */
-const dbPos=d=>{d=Math.max(-60,Math.min(0,d));return d<-40?(d+60)/20*.2:d<-20?.2+(d+40)/20*.3:d<-6?.5+(d+20)/14*.35:.85+(d+6)/6*.15;};
-function statGather(){
-  const g={},j=SYS.ok?SYS.j:null;
-  g.live=live.state==="live";g.liveTxt=live.state==="live"?"LIVE "+fmtTime((now()-live.start)/1000):live.state==="off"?"OFF AIR":String(live.state).toUpperCase();
-  g.kbps=live.kbps||0;g.drops=Math.round((PERF.drops||[]).reduce((a,b)=>a+b,0));
-  g.rec=!!rec.mr;g.recTxt=rec.mr?fmtTime((now()-rec.start)/1000):"not recording";g.recSize=rec.mr&&rec.bytes?fmtBytes(rec.bytes):"";
-  if(j&&j.disk){const kb=(streamKbps?streamKbps():6000)+(+$("#streamAk")?.value||160),left=j.disk.free*8/1000/kb;g.disk=gb(j.disk.free)+" free";g.left=hm(left);g.diskC=left<1200?"bad":left<3600?"warn":"ok";}
-  g.up=NET.up||0;g.dn=NET.dn||0;const c=navigator.connection||{};g.ping=c.rtt||0;g.online=navigator.onLine;
-  g.cpu=j&&j.cpu!=null?Math.round(j.cpu):null;g.ram=j&&j.mem?Math.round(100*(1-j.mem.free/j.mem.total)):null;g.fps=PERF.fps||0;g.temp=j&&j.gpu&&j.gpu.temp?j.gpu.temp:null;
-  g.pgm=byId(programId)?.name||"—";g.pvw=byId(previewId)?.name||"—";
-  g.ap=AP.on?AP.left:null;g.lufs=SND.lufs;g.gr=SND.gr;g.agc=!!AGC.on;g.agcDb=+AGC.db||0;
-  g.verse=S.live&&S.slides[S.slide]?S.slides[S.slide].label:"";g.listen=!!listen.on;
-  g.dots=[["Helper",!!j],["Cameras "+inputs.filter(i=>i.type==="camera").length,inputs.some(i=>i.type==="camera")],["Mics "+(strips.size?[...strips.values()].filter(s=>s.kind==="mic").length||strips.size:0),strips.size>0],["Projector",!!(outWin.projector&&!outWin.projector.closed)],["Phone remote "+(RM.count||0),!!RM.count]];
-  return g;
-}
-const STF={c:null,busy:0};
-function drawStatus(ctx,W,H,t){
-  const k=W/1920,F=getComputedStyle(document.body).fontFamily,M='"JetBrains Mono",ui-monospace,monospace',g=statGather();
-  ctx.fillStyle="#0a0e15";ctx.fillRect(0,0,W,H);ctx.textBaseline="alphabetic";
-  const tx=(s,x,y,sz,col,w=600,al="left",f=F)=>{ctx.font=`${w} ${sz*k}px ${f}`;ctx.fillStyle=col;ctx.textAlign=al;ctx.fillText(s,x*k,y*k);};
-  const G="#2fbf71",A="#f2c14e",R="#ff5a4f",D="#8b97a8",C=lv=>lv==="bad"?R:lv==="warn"?A:G;
-  tx("TRMWO",40,62,34,"#f2c14e",800);tx("SYSTEM STATUS",200,62,26,"#cbd5e1",600);
-  tx(new Date().toLocaleTimeString([],{hour12:false}),1880,62,38,"#fff",600,"right",M);
-  // tiles
-  const cols=4,tw=330,th=170,gx=16,x0=40,y0=100;
-  const tiles=[
-   ["STREAM",g.liveTxt,g.live?G:D,g.live?`${g.kbps} kbps · dropped ${g.drops}`:"not streaming",g.drops>30?R:D],
-   ["RECORDING",g.recTxt,g.rec?R:D,g.rec?(g.recSize+" saved"):"",D,g.disk?`${g.disk} · about ${g.left} left`:"",C(g.diskC)],
-   ["INTERNET",g.online?"↑ "+fmtRate(g.up):"OFFLINE",g.online?G:R,"↓ "+fmtRate(g.dn)+(g.ping?" · ping "+g.ping+" ms":""),D],
-   ["COMPUTER",(g.cpu==null?"CPU --":"CPU "+g.cpu+"%"),g.cpu>85?R:g.cpu>70?A:G,(g.ram==null?"":"RAM "+g.ram+"% · ")+g.fps+" fps"+(g.temp?" · "+g.temp+" °C":""),D],
-   ["PROGRAM",g.pgm,"#ff6b6b","Preview: "+g.pvw,"#7ef0ad"],
-   ["AUTO-PILOT",g.ap==null?"OFF":"ON · next in "+g.ap+" s",g.ap==null?D:G,g.ap==null?"manual switching":"steps through the ticked inputs",D],
-   ["SOUND",g.lufs<=-69?"-- LUFS":g.lufs.toFixed(1)+" LUFS",g.lufs<=-69?D:g.lufs>-12?R:g.lufs>=-17?G:A,g.gr<-.3?"limiter working "+g.gr.toFixed(1)+" dB":"limiter idle · target −14 to −16",g.gr<-.3?A:D,g.agc?"● AUTO GAIN ON · "+(g.agcDb>=0?"+":"")+g.agcDb.toFixed(1)+" dB":"AUTO GAIN OFF",g.agc?G:D],
-   ["BIBLE",g.verse||"no verse on screen",g.verse?"#fff":D,g.listen?"● listening":"listening off",g.listen?G:D]];
-  tiles.forEach((T,i)=>{const cx=x0+(i%cols)*(tw+gx),cy=y0+Math.floor(i/cols)*(th+gx);
-    ctx.fillStyle="#131a26";ctx.beginPath();ctx.roundRect(cx*k,cy*k,tw*k,th*k,14*k);ctx.fill();
-    ctx.fillStyle=T[2];ctx.fillRect(cx*k,(cy+18)*k,5*k,40*k);
-    tx(T[0],cx+24,cy+38,18,D,700);
-    let v=T[1],sz=44;ctx.font=`700 ${sz*k}px ${F}`;while(ctx.measureText(v).width>(tw-48)*k&&sz>20){sz-=2;ctx.font=`700 ${sz*k}px ${F}`;}
-    tx(v,cx+24,cy+92,sz,T[2],700);
-    const ln=(str,y,col,w=500)=>{let z=21;ctx.font=`${w} ${z*k}px ${F}`;while(ctx.measureText(str).width>(tw-40)*k&&z>12){z-=1;ctx.font=`${w} ${z*k}px ${F}`;}tx(str,cx+24,y,z,col,w);};
-    ln(T[3]||"",cy+126,T[4]||D);if(T[5])ln(T[5],cy+154,T[6]||D,T[0]==="SOUND"?700:500);});
-  // live program feed (what the audience sees)
-  {const fx=1424,fy=100,fw=456,fh=256,pw=Math.round(fw*k),ph=Math.round(fh*k);
-   if(!STF.c)STF.c=document.createElement("canvas");if(STF.c.width!==pw||STF.c.height!==ph){STF.c.width=pw;STF.c.height=ph;}
-   const fc=STF.c.getContext("2d"),pin=byId(programId);fc.fillStyle="#000";fc.fillRect(0,0,pw,ph);
-   if(pin&&pin.type!=="status"&&!STF.busy){STF.busy=1;try{renderSrc("inx:"+pin.id,fc,pw,ph,t);}catch{}STF.busy=0;}
-   ctx.save();ctx.beginPath();ctx.roundRect(fx*k,fy*k,fw*k,fh*k,12*k);ctx.clip();ctx.drawImage(STF.c,fx*k,fy*k,pw,ph);ctx.restore();
-   ctx.strokeStyle=g.live?"#ff5a4f":"#2a3445";ctx.lineWidth=3*k;ctx.beginPath();ctx.roundRect(fx*k,fy*k,fw*k,fh*k,12*k);ctx.stroke();
-   ctx.fillStyle="#d23a3a";ctx.beginPath();ctx.roundRect((fx+12)*k,(fy+12)*k,92*k,30*k,6*k);ctx.fill();tx("ON AIR",fx+58,fy+34,18,"#fff",800,"center");
-   tx("PROGRAM FEED · live picture, "+Math.round(g.fps)+" fps",fx,fy+fh+34,20,"#cbd5e1",600);
-   tx("Preview: "+g.pvw,fx,fy+fh+62,20,"#7ef0ad",500);}
-  // dots + last event
-  let dx=40;const dy=y0+2*(th+gx)+10;
-  for(const [n,ok] of g.dots){ctx.fillStyle=ok?G:"#4a5566";ctx.beginPath();ctx.arc((dx+9)*k,(dy+8)*k,9*k,0,7);ctx.fill();tx(n,dx+28,dy+16,22,ok?"#e2e8f0":D,600);ctx.font=`600 ${22*k}px ${F}`;dx+=44+ctx.measureText(n).width/k+30;}
-  const ev=EVT.msg&&now()-EVT.at<600000?EVT.msg:"";{let es=ev?"Last event · "+ev:"No problems reported";ctx.font=`500 ${22*k}px ${F}`;while(es.length>10&&ctx.measureText(es).width>1560*k)es=es.slice(0,-2);if(ev&&es.length<("Last event · "+ev).length)es=es.trimEnd()+"…";tx(es,40,dy+62,22,ev?A:D,500);}
-  tx(g.agc?"AUTO GAIN ON · "+(g.agcDb>=0?"+":"")+g.agcDb.toFixed(1)+" dB":"AUTO GAIN OFF",1880,dy+62,20,g.agc?G:D,700,"right");
-  // sound meters, edge to edge across the bottom
-  const rows=[{n:"MASTER L",db:SND.L,pk:SND.pkL,big:1},{n:"MASTER R",db:SND.R,pk:SND.pkR,big:1}];
-  for(const s of SND.strips)if(s.key!=="master")rows.push({n:String(s.name||s.key).toUpperCase().slice(0,14),db:s.db,pk:s.pk});
-  const top=(dy+90)*k,bot=H-8*k,avail=bot-top,scaleH=26*k,lab=175*k,end=96*k;
-  let units=0;rows.forEach(r=>units+=r.big?2:1);const un=Math.min(110*k,(avail-scaleH)/Math.max(1,units)),mx0=lab,mx1=W-end;
-  let y=top;
-  rows.forEach(r=>{const h=un*(r.big?2:1),bh=Math.max(4*k,h-6*k);
-    ctx.font=`700 ${Math.min(20*k,bh*.8)}px ${F}`;ctx.fillStyle="#9fb0c6";ctx.textAlign="left";ctx.textBaseline="middle";ctx.fillText(r.n,16*k,y+bh/2);
-    const w=mx1-mx0;ctx.fillStyle="#18202d";ctx.fillRect(mx0,y,w,bh);
-    const gr=ctx.createLinearGradient(mx0,0,mx1,0);gr.addColorStop(0,"#2fbf71");gr.addColorStop(dbPos(-20),"#2fbf71");gr.addColorStop(dbPos(-12),"#e2c13a");gr.addColorStop(dbPos(-6),"#f2a03a");gr.addColorStop(dbPos(-3),"#ff5a4f");gr.addColorStop(1,"#ff3b30");
-    const lvl=dbPos(r.db);ctx.fillStyle=gr;ctx.save();ctx.beginPath();ctx.rect(mx0,y,w*lvl,bh);ctx.clip();ctx.fillRect(mx0,y,w,bh);ctx.restore();
-    if(r.pk>-59){ctx.fillStyle="#fff";ctx.fillRect(mx0+w*dbPos(r.pk)-2*k,y,3*k,bh);}
-    ctx.font=`600 ${Math.min(22*k,bh*.8)}px ${M}`;ctx.fillStyle=r.db>-3?R:"#cbd5e1";ctx.textAlign="right";ctx.fillText(r.db<=-59?"-∞":r.db.toFixed(0),W-14*k,y+bh/2);
-    y+=h;});
-  ctx.textBaseline="alphabetic";
-  for(const d of [-60,-50,-40,-30,-20,-12,-6,-3,0]){const px=mx0+(mx1-mx0)*dbPos(d);ctx.fillStyle="#2a3445";ctx.fillRect(px,top,1*k,y-top);ctx.font=`500 ${17*k}px ${M}`;ctx.fillStyle=D;ctx.textAlign="center";ctx.fillText(String(d),px,y+20*k);}
-}
+const {dbPos,drawStatus}=window.TRMWO_status({SYS,PERF,NET,AP,SND,S,strips,EVT,fmtTime:(...a)=>fmtTime(...a),now:(...a)=>now(...a),
+  fmtBytes:(...a)=>fmtBytes(...a),streamKbps:(...a)=>streamKbps(...a),$:(...a)=>$(...a),gb:(...a)=>gb(...a),hm:(...a)=>hm(...a),
+  byId:(...a)=>byId(...a),fmtRate:(...a)=>fmtRate(...a),renderSrc:(...a)=>renderSrc(...a),live:()=>live,rec:()=>rec,programId:()=>programId,
+  previewId:()=>previewId,AGC:()=>AGC,listen:()=>listen,inputs:()=>inputs,outWin:()=>outWin,RM:()=>RM});
 /* ---------- screen copy with magnify ---------- */
 const MAG={video:null,stream:null,disp:"",cx:.5,cy:.5,tx:.5,ty:.5,poll:0};
 function drawMag(ctx,W,H){
@@ -6894,154 +6375,18 @@ function gpuInfo(){if(GPU)return GPU;try{const c=document.createElement("canvas"
   GPU={name,soft:/swiftshader|llvmpipe|softpipe|basic render|software/i.test(raw)};gl.getExtension("WEBGL_lose_context")?.loseContext();}catch{GPU={name:"Unknown",soft:false};}return GPU;}
 function gpuUi(){const g=gpuInfo(),el=$("#gpuInfo");if(!el)return;el.className="gpuinfo"+(g.soft?" bad":"");el.textContent=g.soft?`⚠ Graphics acceleration is OFF (${g.name}). Everything is drawn by the processor, so videos and outputs will be slow. In Edge: Settings → System and performance → turn on “Use graphics acceleration when available”, then restart the app.`:`Drawing on the graphics card: ${g.name}`;}
 setTimeout(()=>{gpuUi();const g=gpuInfo();if(g.soft&&!store.get("gpuWarned",false)){toast("⚠ Graphics acceleration is off in this browser, so the app runs on the processor. See Outputs or the System monitor for how to turn it on.",9000);store.set("gpuWarned",true);}},5000);
-/* ---------- direct output: the picture is copied graphics card to graphics card into each output window's own canvas,
-   instead of going through a video stream (which reads every frame back to the processor). Lower load, no delay, no dropped frames. ---------- */
-const DIRECT=new Set();   // {w,kind,ctx,last}
-const outDirectOn=()=>store.get("outDirect",true);
-function outConnect(w,kind){
-  for(const d of DIRECT)if(d.w===w)DIRECT.delete(d);
-  const v=w.document.getElementById("v"),cv=w.document.getElementById("c");
-  if(outDirectOn()&&cv&&cv.getContext){
-    try{v.pause();v.srcObject=null;v.hidden=true;}catch{}cv.hidden=false;
-    const ctx=cv.getContext("2d",{alpha:false});
-    if(ctx){DIRECT.add({w,kind,cv,ctx,last:0});return;}
-  }
-  cv&&(cv.hidden=true);v.hidden=false;v.srcObject=outStream(kind);v.play().catch(()=>{});
-}
-function drawDirectOutputs(){
-  if(!DIRECT.size)return;const t=performance.now();
-  for(const d of DIRECT){
-    if(!d.w||d.w.closed){DIRECT.delete(d);continue;}
-    const c=ocfg(d.kind);if(t-d.last<1000/c.fps-3)continue;d.last=t;
-    const src=OUTS[d.kind].canvas();if(!src||!src.width)continue;
-    const [w,h]=c.size==="src"?[src.width,src.height]:c.size.split("x").map(Number);
-    if(d.cv.width!==w||d.cv.height!==h){d.cv.width=w;d.cv.height=h;}
-    try{d.ctx.drawImage(src,0,0,w,h);}catch(e){DIRECT.delete(d);try{outConnect(d.w,d.kind);}catch{}}
-  }
-}
-$("#outDirect").checked=outDirectOn();$("#outDirect").onchange=e=>{store.set("outDirect",e.target.checked);for(const k of Object.keys(OUTS))if(outWin[k]&&!outWin[k].closed)outConnect(outWin[k],k);ALLW.forEach(w=>{if(w&&!w.closed)outConnect(w,"program");});};
-// called from the render loop: copy the app's picture into any resized outputs
-function drawOutScales(){for(const [k,sc] of Object.entries(outScale)){if(outWin[k]&&!outWin[k].closed)sc.ctx.drawImage(sc.src,0,0,sc.canvas.width,sc.canvas.height);}}
-function outStream(kind){
-  const c=ocfg(kind),old=streams[kind];
-  if(old&&old!==_pgmStream)old.getTracks().forEach(t=>t.stop());
-  streams[kind]=outSource(kind).captureStream(c.fps);return streams[kind];
-}
-function renderOutCfg(){
-  $$(".outcfg[data-out]").forEach(box=>{
-    const k=box.dataset.out,c=ocfg(k);
-    box.innerHTML=`<label class="osrc">Shows<select class="inp" data-f="src">${outSrcOptions(k)}</select></label>
-      <label class="check otag"${outSrc(k)==="pvw"?"":" hidden"}><input type="checkbox" data-f="tag"${c.tag!==false?" checked":""}> PREVIEW label on this screen</label>
-      <label>Frame rate<select class="inp" data-f="fps">${OUT_FPS.map(f=>`<option value="${f}">${f} fps</option>`).join("")}</select></label>
-      <label>Output size<select class="inp" data-f="size">${Object.entries(OUT_SIZES).map(([v,t])=>`<option value="${v}">${t}</option>`).join("")}</select></label>
-      <label>Picture<select class="inp" data-f="fit">${Object.entries(OUT_FITS).map(([v,t])=>`<option value="${v}">${t}</option>`).join("")}</select></label>`;
-    box.querySelectorAll("select").forEach(sel=>{sel.value=sel.dataset.f==="src"?outSrc(k):String(c[sel.dataset.f]);if(sel.dataset.f==="src"&&sel.value!==outSrc(k))sel.value=OUT_DEF_SRC[k]||"pgm";
-      sel.onchange=()=>{c[sel.dataset.f]=sel.dataset.f==="fps"?+sel.value:sel.value;store.set("outCfg",outCfg);
-        if(sel.dataset.f==="src"){box.querySelector(".otag").hidden=sel.value!=="pvw";const name=sel.selectedOptions[0].textContent;const w=outWin[k];if(w&&!w.closed){outConnect(w,k);toast(`${OUTS[k].name} now shows: ${name}`,2500);}else toast(`${OUTS[k].name} will show: ${name}`,2000);return;}
-        outApply(k);};});
-    const tg=box.querySelector('[data-f="tag"]');tg.onchange=()=>{c.tag=tg.checked;store.set("outCfg",outCfg);};
-  });
-  OUTCFG_SIG=outSrcSig();
-}
-// the pictures an output can show
-function outSrcOptions(k){
-  const o=[["pgm","Program (what goes to the stream)"],["pvw","Preview (the next shot – not for the congregation)"],["proj","Projector (verses, lyrics, points)"],["stage","Stage timer"],["stat","System status board"]];
-  inputs.filter(i=>i.type!=="audio"&&i.type!=="audioin").forEach((i,n)=>{o.push(["in:"+i.id,`Input ${inputs.indexOf(i)+1}: ${i.name} (clean)`]);o.push(["inx:"+i.id,`Input ${inputs.indexOf(i)+1}: ${i.name} + overlays`]);});
-  const cur=outSrc(k);if(!o.some(x=>x[0]===cur))o.push([cur,"(an input that was closed)"]);
-  return o.map(([v,l])=>`<option value="${v}">${l.replace(/[<&]/g,"")}</option>`).join("");
-}
-let OUTCFG_SIG="";const outSrcSig=()=>inputs.map(i=>i.id+":"+i.name).join("|");
-setInterval(()=>{if(!$("#drawer").hidden&&drawerKey==="outputs"&&outSrcSig()!==OUTCFG_SIG)renderOutCfg();},1500);
-// change the settings of an open output without closing it
-function outApply(kind){
-  const w=outWin[kind];if(!w||w.closed)return;
-  try{const fit=ocfg(kind).fit;w.document.getElementById("v").style.objectFit=fit;w.document.getElementById("c").style.objectFit=fit;outConnect(w,kind);}catch(e){console.warn(e);}
-  toast(`${OUTS[kind].name} output updated.`,1500);
-}
-function openOutput(kind){
-  const o=OUTS[kind],canvas=o.canvas();
-  if(!canvas.captureStream){toast("This browser can't open output windows. Use Chrome or Edge.");return;}
-  if(outWin[kind]&&!outWin[kind].closed){outWin[kind].close();outWin[kind]=null;outStatus();return;}   // the button closes an open output
-  const idx=$(o.sel).value,scr=idx!==""?screenList[+idx]:null;
-  store.set("outScr:"+kind,scr?screenKey(scr):"");
-  const w=outWindow(kind,scr,"trmwo-"+kind+(scr&&scr.id?"@"+scr.id:""));if(!w){toast("Pop-up blocked. Allow pop-ups for this page, then try again.");return;}
-  outWin[kind]=w;outWin[kind+"Scr"]=scr?screenName(scr,+idx):"a window";outStatus();
-  toast(`${o.name} opened${scr?" on "+screenName(scr,+idx):""}.`,4000);
-}
-// one output window showing an output, placed on a screen (or a plain window when no screen is given)
-function outWindow(kind,scr,name){
-  const o=OUTS[kind];
-  const feat=scr?`popup,left=${scr.availLeft},top=${scr.availTop},width=${scr.availWidth},height=${scr.availHeight}`:"popup,width=960,height=540";
-  const w=window.open("",name,feat);
-  if(!w)return null;
-  try{if(scr){w.moveTo(scr.availLeft,scr.availTop);w.resizeTo(scr.availWidth,scr.availHeight);}}catch{}
-  const c=ocfg(kind),T=scr?{l:scr.left,t:scr.top,w:scr.width,h:scr.height}:null;
-  w.document.open();
-  w.document.write(`<!doctype html><title>${o.name} · TRMWO</title><style>html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none}video,canvas{width:100%;height:100%;object-fit:${c.fit};display:block}canvas{position:fixed;inset:0}.h{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);color:#fff;background:#000c;border:1px solid #fff4;font:600 20px system-ui;padding:14px 22px;border-radius:10px;cursor:pointer;transition:opacity .5s;text-align:center}.h small{display:block;font-weight:400;font-size:14px;opacity:.75;margin-top:4px}</style><video id="v" autoplay muted playsinline></video><canvas id="c" width="16" height="9" hidden></canvas><div class="h" id="h" hidden></div><script>
-const h=document.getElementById("h"),T=${JSON.stringify(T)};
-// full screen on the screen chosen in Outputs, even if the window opened somewhere else
-async function fs(){if(document.fullscreenElement)return;let opt={};
-  try{if(T&&window.getScreenDetails){const d=await getScreenDetails();const s=d.screens.find(x=>x.left===T.l&&x.top===T.t)||d.screens.find(x=>x.width===T.w&&x.height===T.h&&!x.isPrimary);if(s)opt={screen:s};}}catch(e){}
-  document.documentElement.requestFullscreen(opt).catch(()=>document.documentElement.requestFullscreen().catch(()=>{}));}
-document.addEventListener("click",fs);document.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" ")fs();});
-document.addEventListener("dblclick",()=>{if(document.fullscreenElement)document.exitFullscreen();});
-document.addEventListener("fullscreenchange",()=>{h.style.opacity=document.fullscreenElement?0:1;});
-setTimeout(()=>{if(document.fullscreenElement)h.style.opacity=0;},100);
-<\/script>`);
-  w.document.close();
-  outConnect(w,kind);
-  // some systems open the window on the main screen: move it again once it exists
-  if(scr)setTimeout(()=>{try{if(Math.abs(w.screenX-scr.availLeft)>40||Math.abs(w.screenY-scr.availTop)>40){w.moveTo(scr.availLeft,scr.availTop);w.resizeTo(scr.availWidth,scr.availHeight);}}catch{}},400);
-  return w;
-}
-/* the program on every other connected screen at once (the screen the app is on stays free); press again to close them */
-const ALLW=[];
-async function programAllScreens(){
-  const open=ALLW.filter(w=>w&&!w.closed);
-  if(open.length){open.forEach(w=>{try{w.close();}catch{}});ALLW.length=0;allUi();toast("The program is off the other screens.",2500);return;}
-  if(!("getScreenDetails" in window)){toast("This browser can't reach the other screens by itself. Use Edge or Chrome, or open the program from Outputs and drag it across.",6000);return;}
-  await findScreens(true);   // always a fresh list: screens plugged in since the app started are included
-  if(!screenList.length){toast("No screens found. Allow window management when the browser asks, then press again.",5000);return;}
-  const cx=window.screenX+window.outerWidth/2,cy=window.screenY+window.outerHeight/2;
-  const others=screenList.filter(sc=>"app" in sc?!sc.app:!(cx>=sc.left&&cx<sc.left+sc.width&&cy>=sc.top&&cy<sc.top+sc.height));
-  if(!others.length){toast("Only this screen is connected. Connect the projector or TV and set Windows/Mac to Extend (not Duplicate).",6000);return;}
-  let n=0;others.forEach((sc,i)=>{const w=outWindow("program",sc,"trmwo-all-"+i+(sc.id?"@"+sc.id:""));if(w){ALLW.push(w);n++;}});
-  allUi();toast(n?`Program is on ${n} screen${n>1?"s":""}.`:"Pop-ups are blocked. Allow pop-ups for this app, then press again.",5000);
-}
-function allUi(){const b=$("#btnAllScreens");if(!b)return;const n=ALLW.filter(w=>w&&!w.closed).length;b.classList.toggle("onair",n>0);b.innerHTML=n?`⛶ Off all screens <kbd>${n}</kbd>`:"⛶ All screens";b.title=n?`The program is on ${n} other screen${n>1?"s":""}: click to take it off`:"Show the program on every other connected screen (projectors, TVs) at once";
-  const v=$("#vxAll");if(v){v.innerHTML=n?`⛶ Off all screens<small>${n} screen${n>1?"s":""}</small>`:"⛶ All screens";v.title=b.title;v.classList.toggle("onair",n>0);}}
-setInterval(allUi,2000);
-function outStatus(){
-  {const open=outWin.stage&&!outWin.stage.closed,b=$("#btnStageOut");if(b){setCls(b,"onair",!!open);b.setAttribute("aria-pressed",String(!!open));b.title=open?`Timer is showing on ${outWin.stageScr}. Click to close it (K).`:"Show the timer on its own screen, as set in Outputs (K)";}}
-  for(const [k,o] of Object.entries(OUTS)){
-    const open=outWin[k]&&!outWin[k].closed,st=$(o.st),b=$(o.btn);
-    st.textContent=open?`Open on ${outWin[k+"Scr"]}`:"Closed";st.classList.toggle("on",!!open);
-    b.textContent=open?"Close":"Open";b.classList.toggle("primary",!open);
-  }
-  try{renderScreens();}catch{}
-}
-setInterval(outStatus,1500);
-/* extra screen outputs, as many as needed */
-let XOUTS=store.get("xOuts",[]);
-function xoutMount(x){
-  const k=x.k,id=k[0].toUpperCase()+k.slice(1);
-  OUTS[k]={name:x.name,canvas:()=>srcCanvas(outSrc(k)),sel:"#outScr"+id,btn:"#btnOut"+id,st:"#ost"+id};
-  const row=document.createElement("div");row.className="outrow xout";row.dataset.k=k;
-  row.innerHTML=`<div><input class="inp xoname" aria-label="Output name"><span class="hint">Pick what it shows below</span></div><select class="inp" id="outScr${id}" aria-label="Screen for this output"></select><button class="btn primary sm" id="btnOut${id}">Open</button><span class="ost" id="ost${id}"></span><button class="btn sm xorm" type="button" title="Remove this output">Remove</button><div class="outcfg" data-out="${k}"></div>`;
-  const nm=row.querySelector(".xoname");nm.value=x.name;nm.oninput=()=>{x.name=nm.value.trim()||"Screen output";OUTS[k].name=x.name;store.set("xOuts",XOUTS);};
-  row.querySelector("#btnOut"+id).onclick=()=>openOutput(k);
-  row.querySelector(".xorm").onclick=e=>{const b=e.target;if(outWin[k]&&!outWin[k].closed){toast("Close this output first.",2000);return;}
-    if(!b.dataset.sure){b.dataset.sure=1;b.textContent="Sure?";b.classList.add("red");setTimeout(()=>{delete b.dataset.sure;b.textContent="Remove";b.classList.remove("red");},3000);return;}
-    XOUTS=XOUTS.filter(y=>y.k!==k);store.set("xOuts",XOUTS);delete OUTS[k];delete outCfg[k];store.set("outCfg",outCfg);row.remove();};
-  $("#xOuts").appendChild(row);
-}
-XOUTS.forEach(xoutMount);
-$("#btnAddOut").onclick=()=>{const n=1+XOUTS.reduce((m,x)=>Math.max(m,+x.k.slice(1)||0),0),x={k:"x"+n,name:"Screen output "+(3+XOUTS.length+1)};
-  XOUTS.push(x);store.set("xOuts",XOUTS);ocfg(x.k).src="pgm";store.set("outCfg",outCfg);xoutMount(x);fillScreenSelects();renderOutCfg();outStatus();
-  const el=$(`.xout[data-k="${x.k}"] .xoname`);el.focus();el.select();};
-$("#btnOutProgram").onclick=()=>openOutput("program");$("#btnOutProjector").onclick=()=>openOutput("projector");$("#btnOutStage").onclick=()=>openOutput("stage");$("#btnOutStatus").onclick=()=>openOutput("status");
-
-
+const M_directout=window.TRMWO_directout({store,OUTS,outWin,outScale,streams,OUT_FPS,OUT_SIZES,OUT_FITS,OUT_DEF_SRC,outCfg,ocfg:(...a)=>ocfg(...a),
+  $:(...a)=>$(...a),outSource:(...a)=>outSource(...a),$$:(...a)=>$$(...a),outSrc:(...a)=>outSrc(...a),toast:(...a)=>toast(...a),
+  screenKey:(...a)=>screenKey(...a),screenName:(...a)=>screenName(...a),findScreens:(...a)=>findScreens(...a),setCls:(...a)=>setCls(...a),
+  renderScreens:(...a)=>renderScreens(...a),srcCanvas:(...a)=>srcCanvas(...a),fillScreenSelects:(...a)=>fillScreenSelects(...a),
+  _pgmStream:()=>_pgmStream,inputs:()=>inputs,drawerKey:()=>drawerKey,screenList:()=>screenList});
+const {ALLW}=M_directout;
+function drawDirectOutputs(...a){return M_directout.drawDirectOutputs(...a);}
+function drawOutScales(...a){return M_directout.drawOutScales(...a);}
+function renderOutCfg(...a){return M_directout.renderOutCfg(...a);}
+function openOutput(...a){return M_directout.openOutput(...a);}
+function programAllScreens(...a){return M_directout.programAllScreens(...a);}
+function outStatus(...a){return M_directout.outStatus(...a);}
 /* ---------- easy mode for volunteers ---------- */
 const EZ={on:false};
 async function ezHash(c){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("trmwo-easy:"+c));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");}
@@ -7062,69 +6407,10 @@ function ezTick(){if(!EZ.on)return;const lv=live.state==="live",rc=!!rec.mr;
   $("#ezVerse").textContent=S.live&&S.slides[S.slide]?S.slides[S.slide].label:"";
   const m=v=>"inset(0 "+((1-dbPos(v))*100).toFixed(1)+"% 0 0)";$("#ezL").style.clipPath=m(SND.L);$("#ezR").style.clipPath=m(SND.R);}
 setInterval(ezTick,200);
-/* ---------- announcement slides: 12 templates with animation, drawn over the program ---------- */
-const ANN_TPL=[["slide","Slide in"],["zoom","Zoom + glow"],["type","Typewriter"],["curtain","Curtain open"],["rise","Fade rise"],["split","Split reveal"],["bounce","Bounce"],["flip","Flip"],["ticker","Ticker scroll"],["spot","Spotlight"],["confetti","Confetti"],["fade","Clean fade"]];
-const ANN={on:false,start:0,until:0,tpl:store.get("annTpl","slide"),title:store.get("annTitle","Welcome to the House of God"),text:store.get("annText","Join us for our midweek service every Wednesday at 6 PM."),dur:store.get("annDur",12),out:0};
-const eo=x=>1-Math.pow(1-Math.max(0,Math.min(1,x)),3),clamp01=x=>Math.max(0,Math.min(1,x));
-function annWrap(ctx,s,maxW){const out=[];for(const para of String(s).split("\n")){let line="";for(const w of para.split(/\s+/)){const t=line?line+" "+w:w;if(ctx.measureText(t).width>maxW&&line){out.push(line);line=w;}else line=t;}out.push(line);}return out;}
-function annCard(ctx,x,y,w,h,k,st,T,o={}){
-  const r=22*k;ctx.save();
-  if(o.glow){ctx.shadowColor=st.acc;ctx.shadowBlur=o.glow*k;}
-  ctx.fillStyle="#0b1220f2";ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill();ctx.shadowBlur=0;
-  const g=ctx.createLinearGradient(x,y,x+w,y+h);g.addColorStop(0,st.acc+"33");g.addColorStop(1,"#00000000");ctx.fillStyle=g;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill();
-  ctx.fillStyle=st.acc;ctx.fillRect(x,y+r,8*k,h-2*r);
-  const pad=48*k;let lx=x+pad+8*k;
-  if(LOGO.complete&&LOGO.naturalWidth){const lh=Math.min(h-2*pad,110*k);ctx.drawImage(LOGO,lx,y+(h-lh)/2,lh,lh);lx+=lh+pad*.7;}
-  const maxW=x+w-pad-lx,fam=st.fam;let tl=o.tl==null?1:o.tl,tt=o.tt==null?1:o.tt;
-  const tf=Math.round(66*k);ctx.font=oFont(800,tf,fam);ctx.fillStyle=st.fg;ctx.textAlign="left";ctx.textBaseline="top";
-  let title=String(T.title||"");if(tl<1)title=title.slice(0,Math.floor(title.length*tl));
-  const tls=annWrap(ctx,title,maxW);const bf=Math.round(42*k);ctx.font=oFont(500,bf,fam);
-  let body=String(T.text||"");if(tt<1)body=body.slice(0,Math.floor(body.length*tt));const bls=annWrap(ctx,body,maxW);
-  const th=tls.length*tf*1.15+(bls.length?14*k:0)+bls.length*bf*1.3;let ty=y+(h-th)/2;
-  ctx.font=oFont(800,tf,fam);ctx.fillStyle=st.acc;tls.forEach(l=>{ctx.fillText(l,lx,ty);ty+=tf*1.15;});ty+=14*k;
-  ctx.font=oFont(500,bf,fam);ctx.fillStyle=st.fg;bls.forEach(l=>{ctx.fillText(l,lx,ty);ty+=bf*1.3;});
-  ctx.restore();ctx.textBaseline="alphabetic";
-}
-function drawAnn(ctx,W,H,t){
-  if(!ANN.on&&!ANN.out)return;const n=now();
-  if(ANN.on&&n>ANN.until){ANN.on=false;ANN.out=n;}
-  const e=(ANN.on?n-ANN.start:ANN.until-ANN.start)/1000,ex=ANN.on?1:1-clamp01((n-ANN.out)/500);if(ex<=0){ANN.out=0;return;}
-  const k=W/1920,st=sty(),T=ANN,cw=Math.min(W-160*k,1500*k),ch=340*k,cx=(W-cw)/2,cy=H-ch-110*k;
-  ctx.save();ctx.globalAlpha=ex;
-  switch(T.tpl){
-    case"slide":{const p=eo(e/.8);annCard(ctx,cx-(1-p)*(cx+cw+40*k),cy,cw,ch,k,st,T);break;}
-    case"zoom":{const p=eo(e/.7),s=.6+.4*p;ctx.translate(W/2,cy+ch/2);ctx.scale(s,s);ctx.globalAlpha=ex*p;annCard(ctx,-cw/2,-ch/2,cw,ch,k,st,T,{glow:50*(.6+.4*Math.sin(e*3))});break;}
-    case"type":annCard(ctx,cx,cy,cw,ch,k,st,T,{tl:clamp01((e-.3)/1.2),tt:clamp01((e-1.5)/2.2)});break;
-    case"curtain":{const p=eo(e/1.1);annCard(ctx,cx,cy,cw,ch,k,st,T);ctx.fillStyle=st.acc;const hw=cw/2*(1-p);ctx.fillRect(cx,cy,hw,ch);ctx.fillRect(cx+cw-hw,cy,hw,ch);break;}
-    case"rise":{const p=eo(e/.9);ctx.globalAlpha=ex*p;annCard(ctx,cx,cy+(1-p)*70*k,cw,ch,k,st,T);break;}
-    case"split":{const p=eo(e/.9);ctx.save();ctx.beginPath();ctx.rect(cx,cy,cw,ch/2);ctx.clip();ctx.translate(-(1-p)*cw,0);annCard(ctx,cx,cy,cw,ch,k,st,T);ctx.restore();
-      ctx.save();ctx.beginPath();ctx.rect(cx,cy+ch/2,cw,ch/2);ctx.clip();ctx.translate((1-p)*cw,0);annCard(ctx,cx,cy,cw,ch,k,st,T);ctx.restore();break;}
-    case"bounce":{const p=clamp01(e/1.1),b=p<1?Math.abs(Math.cos(p*Math.PI*2.5))*(1-p)*(1-p):0;annCard(ctx,cx,cy-(b*500*k),cw,ch,k,st,T);break;}
-    case"flip":{const p=eo(e/.9),sx=Math.cos((1-p)*Math.PI/2);ctx.translate(W/2,0);ctx.scale(Math.max(.001,sx),1);ctx.translate(-W/2,0);annCard(ctx,cx,cy,cw,ch,k,st,T);break;}
-    case"ticker":{const bh=96*k,by=H-bh-70*k,p=eo(e/.5);ctx.fillStyle=st.acc;ctx.fillRect(0,by+(1-p)*bh,W,bh);ctx.save();ctx.beginPath();ctx.rect(0,by,W,bh);ctx.clip();
-      const msg="  "+T.title+"   •   "+String(T.text).replace(/\n/g," ")+"   •   ";ctx.font=oFont(800,Math.round(46*k),st.fam);ctx.fillStyle=st.accFg;ctx.textBaseline="middle";ctx.textAlign="left";const mw=ctx.measureText(msg).width;
-      let x0=-((e*160*k)%mw);for(let x=x0;x<W;x+=mw)ctx.fillText(msg,x,by+bh/2+(1-p)*bh);ctx.restore();ctx.textBaseline="alphabetic";break;}
-    case"spot":{const p=eo(e/1.2);ctx.fillStyle="rgba(0,0,0,"+(.65*p)+")";ctx.fillRect(0,0,W,H);ctx.save();ctx.beginPath();ctx.ellipse(W/2,cy+ch/2,(cw/2+60*k)*p,(ch/2+60*k)*p,0,0,7);ctx.clip();ctx.restore();
-      annCard(ctx,cx,cy,cw,ch,k,st,T,{glow:70*p});break;}
-    case"confetti":{annCard(ctx,cx,cy,cw,ch,k,st,T);const cols=[st.acc,"#fff","#ff6b6b","#4dd0e1","#ffd54f"];for(let i=0;i<70;i++){const sd=(i*9301+49297)%233280/233280,sd2=(i*4271+13)%1000/1000,t0=sd2*1.2,tt=e-t0;if(tt<0||tt>3.2)continue;
-        const x=sd*W+Math.sin(tt*3+i)*30*k,y=-40*k+tt*(H+80*k)/3.2;ctx.save();ctx.translate(x,y);ctx.rotate(tt*5+i);ctx.fillStyle=cols[i%cols.length];ctx.fillRect(-7*k,-4*k,14*k,8*k);ctx.restore();}break;}
-    default:{const p=eo(e/.8);ctx.globalAlpha=ex*p;annCard(ctx,cx,cy,cw,ch,k,st,T);}
-  }
-  ctx.restore();
-}
-function annShow(){ANN.title=$("#annTitle").value;ANN.text=$("#annText").value;ANN.dur=Math.max(3,+$("#annDur").value||12);ANN.tpl=$("#annTpl").value;
-  store.set("annTpl",ANN.tpl);store.set("annTitle",ANN.title);store.set("annText",ANN.text);store.set("annDur",ANN.dur);
-  ANN.out=0;ANN.on=true;ANN.start=now();ANN.until=ANN.start+ANN.dur*1000;}
-function annHide(){if(ANN.on){ANN.on=false;ANN.until=now();ANN.out=now();}}
-$("#annTitle").value=ANN.title;$("#annText").value=ANN.text;$("#annDur").value=ANN.dur;
-$("#annTpl").innerHTML=ANN_TPL.map(([v,n],i)=>`<option value="${v}">${i+1}. ${n}</option>`).join("");$("#annTpl").value=ANN.tpl;
-$("#annShow").onclick=annShow;$("#annHide").onclick=annHide;
-// a small moving preview of the chosen template
-{const c=$("#annPrev"),x=c.getContext("2d");let ps=0;setInterval(()=>{if($("#drawer").hidden||drawerKey!=="graphics")return;const sv={on:ANN.on,start:ANN.start,until:ANN.until,out:ANN.out,tpl:ANN.tpl,title:ANN.title,text:ANN.text};
-  const e=((now()-ps)/1000)%(5.5);if(e<.05||!ps)ps=now();x.fillStyle="#222a36";x.fillRect(0,0,c.width,c.height);
-  Object.assign(ANN,{on:true,start:now()-e*1000,until:now()+99999,out:0,tpl:$("#annTpl").value,title:$("#annTitle").value||"Title",text:$("#annText").value});
-  ctxPrev(x,c.width,c.height);Object.assign(ANN,sv);},60);}
-function ctxPrev(x,W,H){try{drawAnn(x,W,H,0);}catch(e){}}
+const M_announce=window.TRMWO_announce({store,LOGO,oFont:(...a)=>oFont(...a),now:(...a)=>now(...a),sty:(...a)=>sty(...a),$:(...a)=>$(...a),
+  drawerKey:()=>drawerKey});
+const {eo,clamp01}=M_announce;
+function drawAnn(...a){return M_announce.drawAnn(...a);}
 /* ---------- v1.32 Presets: ten animated scenes with colour themes, premium backgrounds and text effects, full screen or as an overlay ---------- */
 const PR_THEMES={
   gold:{n:"Royal gold",c1:"#d9b45a",c2:"#070b18",c3:"#1d2f63"},
@@ -7575,79 +6861,11 @@ function ndiAddInput(source){
   ws.onclose=()=>{NDI.ins.delete(source);};
   const old=inp.close;inp.ndiWs=ws;toast("NDI: “"+source+"” added as an input.",2600);return inp;
 }
-/* ---------- pre-service check ---------- */
-const PRE={res:[],running:false};
-async function preRun(){
-  if(PRE.running)return;PRE.running=true;ensureAudio();const out=[],add=(id,name,c,msg,fix)=>out.push({id,name,c,msg,fix});
-  const R="bad",Y="warn",G="ok";
-  // camera
-  {const cams=inputs.filter(i=>i.type==="camera");if(!cams.length)add("cam","Camera",Y,"No camera added yet.",["Add a camera",()=>$("#railAdd").click()]);
-    else{const dead=cams.filter(c=>c.stream&&c.stream.getVideoTracks().every(t=>t.readyState!=="live"));add("cam","Camera",dead.length?R:G,dead.length?dead.map(c=>c.name).join(", ")+" lost its picture.":cams.length+" camera"+(cams.length>1?"s":"")+" working.");}}
-  // sound
-  {await new Promise(r=>setTimeout(r,700));const sig=SND.strips.some(s=>s.db>-70)||SND.L>-70;const hasMic=strips.size>0;
-    add("snd","Sound",!hasMic?R:sig?G:Y,!hasMic?"No sound input found.":sig?"Sound is coming in.":"Sound inputs found but quiet: say something into the microphone.",["Open audio",()=>openDrawer("audio")]);
-    add("loud","Loudness",SND.lufs<=-69?Y:SND.lufs>-12?R:G,SND.lufs<=-69?"Not measured yet (no sound).":SND.lufs.toFixed(1)+" LUFS (aim for -14 to -16).");}
-  // helper
-  const sj=await (async()=>{try{const r=await fetch((typeof recH!=="undefined"&&recH.base||"")+"/sys?detail=0",{cache:"no-store"});return r.ok?await r.json():null;}catch{return null;}})();
-  add("hlp","Helper (streaming engine)",sj?G:R,sj?"Running.":"Not answering. Streaming and recording need it. Restart the app.");
-  // screens
-  {const n=screenList.length;add("scr","Screens",n>=2?G:Y,n>=2?n+" screens found.":n===1?"Only one screen: the projector and stage timer can't be on separate screens.":"Screens not read yet.",["Open outputs",()=>openDrawer("outputs")]);}
-  // stream key
-  {const ds=DESTS.filter(([k])=>$("#d"+k+"On")?.checked).map(([k,n])=>({n,d:destOf(k,n)}));const bad=ds.filter(x=>!x.d.ok);
-    add("key","Stream key",!ds.length?Y:bad.length?R:G,!ds.length?"No stream destination ticked.":bad.length?bad.map(x=>x.n).join(", ")+": address or key missing.":ds.map(x=>x.n).join(", ")+" ready.",["Stream settings",()=>$("#btnStreamSet").click()]);}
-  // upload speed (every ticked destination is its own upload: two streams need twice as much)
-  const nDest=Math.max(1,DESTS.filter(([k])=>$("#d"+k+"On")?.checked).length);
-  const lower720=()=>{$("#streamRes").value="1280x720";$("#streamFps").value="30";fillRates();const o=[...$("#streamQ").options].find(x=>+x.value===4000);if(o)$("#streamQ").value="4000";else{$("#streamQ").value="custom";$("#streamKbps").value=4000;}qualityUi();try{applyProgramRes();}catch{}toast("Stream set to 720p at 4 Mbps. Check the pre-service list again.",4000);};
-  {let sp=null;try{sp=await (await fetch((typeof recH!=="undefined"&&recH.base||"")+"/upspeed",{cache:"no-store"})).json();}catch{}
-    const one=((streamKbps?streamKbps():6000)+160)/1000,need=one*1.5*nDest;
-    const lowFx=resHeight()>720?["Lower to 720p",lower720]:["Stream settings",()=>$("#btnStreamSet").click()];
-    add("up","Upload speed",!sp||!sp.ok?Y:sp.mbps<need?R:sp.mbps<need*1.5?Y:G,!sp||!sp.ok?"Could not measure (is the internet connected?).":`${sp.mbps} Mbps up${sp.ping?" · ping "+sp.ping+" ms":""}. ${nDest>1?nDest+" streams (one upload each) need":"The stream needs"} about ${need.toFixed(1)} Mbps with a safety margin.${sp.mbps<need*1.5?" Lower the quality or send to fewer places.":""}`,sp&&sp.ok&&sp.mbps<need*1.5?lowFx:undefined);}
-  // computer: who does the encoding, and is the picture too big
-  {let hw="";try{hw=(await (await fetch(helperHttp()+"/health",{cache:"no-store"})).json()).hw||"";}catch{}
-    const h=resHeight(),fps=+$("#streamFps").value||30,enc=$("#streamEnc").value,cap=$("#streamCap")?.checked!==false;
-    const soft=enc==="software"||(enc==="auto"&&!hw);let c=G,m=`${h}p at ${fps} fps${nDest>1?" to "+nDest+" places":""}. `;
-    if(h>1080&&!cap){c=R;m+="Above 1080p with the cap off: the computer will fall behind. Turn the cap on or lower the picture.";}
-    else if(h>1080){c=Y;m+="Larger than 1080p; it will be lowered to 1080p when you go live.";}
-    else if(soft&&(h>=1080&&nDest>=2||fps>30&&h>=1080)){c=Y;m+="The processor does all the encoding"+(hw?" (a graphics card is available: "+hw+")":"")+" and may fall behind in a long service."+(hw?" Choose Graphics card in Stream settings.":" Use 720p, or one destination.");}
-    else if(enc==="hardware"&&!hw){c=Y;m+="Graphics-card encoding is chosen but none was found.";}
-    else m+=soft?"Processor encoding; fine at this size.":"Encoding is light enough.";
-    add("pc","Computer for streaming",c,m,c!==G?(hw&&soft?["Choose graphics card",()=>{$("#streamEnc").value="hardware";$("#streamEnc").dispatchEvent(new Event("change",{bubbles:true}));toast("Graphics-card encoding chosen.",2500);}]:resHeight()>720?["Lower to 720p",lower720]:["Stream settings",()=>$("#btnStreamSet").click()]):undefined);}
-  // disk
-  {const d=sj&&sj.disk;if(!d)add("dsk","Disk space",Y,"Not known.");else{const kb=(streamKbps?streamKbps():6000)+160,left=d.free*8/1000/kb;add("dsk","Disk space",left<1800?R:left<7200?Y:G,`${gb(d.free)} free: about ${hm(left)} of recording.`);}}
-  // app storage (the same numbers as the Maintenance tool)
-  {let m=null;try{m=await (await fetch(helperHttp()+"/maint/scan",{cache:"no-store"})).json();}catch{}
-    if(!m||m.error)add("mnt","App storage",Y,"Not known (the helper didn't answer).");
-    else{const rec=(m.items||[]).filter(i=>i.def&&i.bytes>0).reduce((n,i)=>n+i.bytes,0),free=m.disk?m.disk.free:null,fx=["Open Maintenance",()=>{$("#btnMaint").click();}];
-      add("mnt","App storage",free!=null&&free<5*1073741824?R:(free!=null&&free<15*1073741824)||rec>=1073741824?Y:G,
-        (free!=null?mtMB(free)+" free on the app drive. ":"")+(rec>=50*1048576?mtMB(rec)+" of caches can be cleared safely.":"Nothing much to clean.")+(free!=null&&free<5*1073741824?" That is low: clear space before recording a long service.":""),fx);}}
-  // whisper (the listening engine that reads the words)
-  {let st=null;try{st=await (await fetch(helperHttp()+"/whisper/state",{cache:"no-store"})).json();}catch{}
-    const fx=["Open Whisper settings",()=>$("#btnWh").click()];
-    if(!st||st.error)add("whi","Whisper",Y,"Not known (the helper didn't answer).");
-    else if(!st.available)add("whi","Whisper",Y,"The Whisper engine isn't part of this installation. Offline and online speech still work.");
-    else{const have=Object.entries(st.models||{}).filter(([k,v])=>v.have).map(([k])=>k);
-      if(WHS.err&&!st.running)add("whi","Whisper",R,"It failed last time: "+WHS.err,fx);
-      else if(st.running)add("whi","Whisper",G,"Running with "+st.model+(st.gpuOn?" on the graphics card.":" on the processor."));
-      else if(!have.length)add("whi","Whisper",Y,"No Whisper model yet. It downloads once (about 180 MB) the first time you press Start listening, or choose one now.",fx);
-      else add("whi","Whisper",G,"Ready ("+have.join(", ")+"). It starts when you press Start listening.");}}
-  // bible / listening engine
-  {const full=Bible.loaded();add("bib","Bible and listening",!full?Y:G,!full?"Only sample verses: download the full Bible to detect any verse.":"Bible ready"+(listen.on?" and listening.":". Press Start listening when the service starts."),["Open Bible",()=>openDrawer("bible")]);}
-  PRE.res=out;PRE.running=false;PRE.at=new Date();preRender();return out;
-}
-function preRender(){
-  const L=$("#preList");L.innerHTML="";
-  for(const r of PRE.res){const el=document.createElement("div");el.className="prer "+r.c;
-    el.innerHTML='<i class="dot"></i><b></b><span></span>';el.querySelector("b").textContent=r.name;el.querySelector("span").textContent=r.msg;
-    if(r.fix&&r.c!=="ok"){const b=document.createElement("button");b.className="btn sm";b.textContent="Fix it: "+r.fix[0];b.onclick=()=>{$("#dlgPre").close();r.fix[1]();};el.append(b);}L.append(el);}
-  const bad=PRE.res.filter(r=>r.c==="bad").length,warn=PRE.res.filter(r=>r.c==="warn").length;$("#preLive").textContent=bad||warn?"Go live anyway":"Go live now";
-  const h=$("#preHead");h.className="prehead "+(bad?"bad":warn?"warn":"ok");h.textContent=!PRE.res.length?"Checking…":bad?bad+" problem"+(bad>1?"s":"")+" to fix before going live":warn?"Nearly ready: "+warn+" thing"+(warn>1?"s":"")+" to look at":"All good. Ready to go live.";
-  $("#preLive").className="btn "+(bad?"red":"primary");
-}
-function preOpen(){const d=$("#dlgPre");if(!d.open)d.showModal();$("#preHead").textContent="Checking…";$("#preHead").className="prehead";$("#preList").innerHTML="";preRun();}
-$("#btnPre").onclick=preOpen;$("#preAgain").onclick=()=>{$("#preHead").textContent="Checking…";preRun();};
-$("#preClose").onclick=()=>$("#dlgPre").close();
-$("#preLive").onclick=()=>{$("#dlgPre").close();PRE.go=true;try{$("#btnLive").click();}finally{PRE.go=false;}};
-$("#preSave").onclick=()=>{const t=["TRMWO pre-service check · "+new Date().toLocaleString(),"",...PRE.res.map(r=>(r.c==="ok"?"OK    ":r.c==="warn"?"CHECK ":"FIX   ")+r.name+": "+r.msg)].join("\n");saveBlob(new Blob([t],{type:"text/plain"}),"pre-service-check "+stamp()+".txt");};
+const {PRE,preRun,preOpen}=window.TRMWO_precheck({SND,strips,ensureAudio:(...a)=>ensureAudio(...a),$:(...a)=>$(...a),
+  openDrawer:(...a)=>openDrawer(...a),destOf:(...a)=>destOf(...a),fillRates:(...a)=>fillRates(...a),qualityUi:(...a)=>qualityUi(...a),
+  applyProgramRes:(...a)=>applyProgramRes(...a),toast:(...a)=>toast(...a),streamKbps:(...a)=>streamKbps(...a),resHeight:(...a)=>resHeight(...a),
+  helperHttp:(...a)=>helperHttp(...a),gb:(...a)=>gb(...a),hm:(...a)=>hm(...a),mtMB:(...a)=>mtMB(...a),saveBlob:(...a)=>saveBlob(...a),
+  stamp:(...a)=>stamp(...a),inputs:()=>inputs,recH:()=>recH,screenList:()=>screenList,DESTS:()=>DESTS,WHS:()=>WHS,Bible:()=>Bible,listen:()=>listen});
 /* log report: recent errors, stream drops and helper restarts in one small file */
 async function saveLogReport(){let h=null;for(const base of [recH.base||"",helperHttp()]){try{const r=await fetch(base+"/diag",{cache:"no-store"});if(r.ok){h=await r.json();break;}}catch{}}
   const t=["TRMWO log report · "+new Date().toLocaleString(),"App "+(h&&h.version||"?")+" · "+(h?h.platform:"helper not reachable")+" · "+navigator.userAgent,"","== App events (newest last) ==",...LOGB,"","== Problems the helper noted ==",...((h&&h.issues&&JSON.stringify(h.issues,null,1).split("\n"))||["(none or helper not reachable)"]),"","== Helper log (last lines) ==",...((h&&h.log)||[])].join("\n");
@@ -9161,103 +8379,16 @@ function folFeed0(text){
 try{$("#folAuto").checked=store.get("folAuto",true);$("#folAuto").onchange=e=>store.set("folAuto",e.target.checked);}catch{}
 $("#folVerse").onclick=()=>folSet(!FOL.on);$("#folLy").onclick=()=>folSet(!FOL.on);folButtons();
 
-/* ---------- v1.29 sermon highlights: moments to clip, and clips cut in the background at low priority ---------- */
-const HL={moments:store.get("hlMoments",[]),jobs:[],seq:0,src:store.get("hlSrc",""),last:{}};
-const hlT=()=>rec.mr&&rec.start?Math.max(0,(now()-rec.start)/1000):null;   // seconds into the recording being written
-const hlSave=()=>{try{store.set("hlMoments",HL.moments.slice(-80));store.set("hlSrc",HL.src||"");}catch{}};
-function hlAdd(kind,text,score,extra){
-  const t=hlT();if(t==null)return null;
-  if(kind!=="mark"&&HL.last[kind]&&t-HL.last[kind]<(kind==="crowd"?20:kind==="key"?25:8))return null;HL.last[kind]=t;
-  const m={id:++HL.seq+"-"+Date.now(),kind,t,text:String(text||"").slice(0,160),score:Math.round(score||60),sel:kind!=="mark",src:rec.hpath||"",...(extra||{})};
-  HL.moments.push(m);if(HL.moments.length>80)HL.moments.shift();hlSave();if($("#dlgHl").open)hlUi();return m;
-}
-const HL_CUES=/\b(the bible says|it is written|god is|jesus is|i declare|i decree|remember|listen|never|always|every|nobody|you are|you can|we are|faith|grace|hallelujah|amen|break|healing|miracle|breakthrough|forgive|love|power|victory)\b/gi;
-function hlKey(text){
-  const w=String(text||"").trim().split(/\s+/);if(w.length<7||w.length>26)return;
-  const cues=(String(text).match(HL_CUES)||[]).length;if(cues<2&&!(cues&&w.length<=16))return;
-  const score=Math.min(97,52+cues*9+(w.length>=9&&w.length<=20?10:0));if(score<66)return;
-  hlAdd("key","“"+String(text).trim()+"”",score);
-}
-function hlMomentWin(m,dur){const st=m.kind==="mark"||m.kind==="now"?m.t-dur:Math.max(0,m.t-dur*.55);return Math.max(0,st);}
-function hlCaps(a,b){const L=(TR.lines||[]).filter(l=>l.k==="speech"&&l.r!=null),out=[];
-  for(let i=0;i<L.length;i++){const s=L[i].r,e=Math.min(L[i+1]?L[i+1].r:s+5,s+7);if(e<a-1||s>b+1)continue;out.push({s:Math.max(0,s-.3),e:e,t:L[i].x});}return out;}
-const hlHelper=()=>helperHttp();
-async function hlPost(path,body){const r=await fetch(hlHelper()+path,{method:"POST",headers:{"content-type":"application/json","x-trmwo":"clip"},body:JSON.stringify(body||{})});return r.json();}
-async function hlCutOne(m,dur){
-  const src=m.src||rec.hpath||HL.src;if(!src){toast("Videos are made from a recording made with the built-in recorder. Start it in Recording settings → Recorder.",5000);return false;}
-  if(m.s!=null&&m.e!=null){dur=Math.max(5,Math.round(m.e-m.s));}
-  const start=m.s!=null?m.s:hlMomentWin(m,dur),verse=m.kind==="verse"&&$("#hlRef").value==="1";
-  const nm=(m.kind==="verse"?m.text:m.kind==="key"?m.text.replace(/[“”"]/g,"").split(/\s+/).slice(0,5).join(" "):m.kind==="crowd"?"Reaction":m.kind==="now"?"Viral":"Moment")+" "+hms(m.t).replace(/:/g,"-");
-  try{const j=await hlPost("/clip",{src,start,dur,name:nm,vertical:$("#hlShape").value==="v",captions:$("#hlCap").value==="1",title:$("#hlTitle").value.trim(),ref:verse?m.text:"",enc:$("#clEnc").value,caps:hlCaps(start,start+dur)});
-    if(j.error){toast(j.error,6000);return false;}return true;}
-  catch{toast("The video maker needs the app's helper (desktop app or the helper running).",5000);return false;}
-}
-async function hlNow(){
-  const t=hlT();if(t==null){toast("Start recording first (built-in recorder), then press Virality to capture the last moment.",4500);return;}
-  const dur=+$("#hlDur").value||45,m={id:"now-"+Date.now(),kind:"now",t,text:"Captured moment",score:0,src:rec.hpath||""};
-  if(await hlCutOne(m,dur)){toast("Queued: it is made in the background at low priority.",3500);hlPoll(true);}
-}
-$("#hlBtn").onclick=hlNow;$("#hlMore").onclick=()=>{$("#dlgHl").showModal();hlUi();hlPoll(true);};
-$("#hlNow").onclick=hlNow;
-HL.ms=null;
-function hlMarkUi(){const b=$("#hlMark");if(!b)return;if(HL.ms!=null&&hlT()==null)HL.ms=null;b.textContent=HL.ms==null?"+ Mark":"■ End mark ("+hms(HL.ms)+")";b.classList.toggle("red",HL.ms!=null);}
-$("#hlMark").onclick=()=>{const t=hlT();if(t==null){toast("Start recording first.",3000);return;}
-  if(HL.ms==null){HL.ms=Math.max(0,t-(+$("#hlBack").value||0));toast("Mark started "+(+$("#hlBack").value||0)+" s back. Press again where it should end.",3500);}
-  else{const s0=HL.ms,e0=t;HL.ms=null;if(e0-s0<5){toast("Too short. A mark must be at least 5 seconds.",3000);}else{hlAdd("mark","Marked "+hms(s0)+" to "+hms(e0),70,{s:s0,e:e0,sel:true});toast("Moment saved ("+Math.round(e0-s0)+" s). Find it in All moments, then Make selected.",4500);}}
-  hlMarkUi();};
-setInterval(hlMarkUi,1000);
-$("#hlClearM").onclick=()=>{HL.moments=[];hlSave();hlUi();};
-$("#hlCut").onclick=async()=>{const dur=+$("#hlDur").value||45,sel=HL.moments.filter(m=>m.sel);if(!sel.length){toast("Tick the moments you want first.",2500);return;}
-  let n=0;for(const m of sel){if(await hlCutOne(m,dur))n++;}if(n){toast(n+" video"+(n>1?"s":"")+" queued, made in the background.",3500);hlPoll(true);}};
-$("#hlDur").addEventListener("change",()=>{const e=$("#hlDur");e.value=String(Math.max(30,Math.min(3600,Math.round(+e.value)||45)));});
-for(const id of ["hlDur","hlBack","hlShape","hlCap","hlTitle","hlRef","clEnc"]){const e=$("#"+id),v=store.get("hl_"+id,null);if(v!=null)e.value=v;e.addEventListener("change",()=>store.set("hl_"+id,e.value));}
-const HLK={verse:"verse",key:"key point",crowd:"crowd",mark:"mark"};
-function hlUi(){
-  setTxt($("#hlRec"),hlT()==null?"Not recording":"Recording "+hms(hlT()));
-  const box=$("#hlMoments");box.innerHTML="";
-  if(!HL.moments.length)box.innerHTML='<div class="hint">Moments appear while you record: verses read, applause, key sentences, and anything you mark.</div>';
-  for(const m of HL.moments.slice().reverse()){const el=document.createElement("label");el.className="hlrow";
-    el.innerHTML='<input type="checkbox"><span><b></b><div class="n"></div></span><span class="hlsc"></span>';
-    const cb=el.querySelector("input");cb.checked=!!m.sel;cb.onchange=()=>{m.sel=cb.checked;hlSave();};
-    el.querySelector("b").textContent=m.text;el.querySelector(".n").textContent=(m.s!=null?hms(m.s)+" to "+hms(m.e)+" ("+Math.round(m.e-m.s)+" s)":hms(m.t))+" · "+(HLK[m.kind]||m.kind);el.querySelector(".hlsc").textContent=m.score?"score "+m.score:"mark";box.appendChild(el);}
-  hlJobsUi();vrTopUi();
-  $("#hlHint").textContent=hlInfo.note||"";
-}
-const hlInfo={note:"",busy:false};
-for(const b of $$("#dlgHl .vrtabs button"))b.onclick=()=>{for(const x of $$("#dlgHl .vrtabs button"))x.classList.toggle("on",x===b);for(const p of $$("#dlgHl .vrp"))p.hidden=p.dataset.vp!==b.dataset.vt;};
-function vrTopUi(){
-  const box=$("#vrTop");if(!box)return;box.innerHTML="";
-  let L=[];try{L=(SM.cands.length?SM.cands:SM.sug).slice().sort((a,b)=>b.score-a.score).slice(0,3);}catch{}
-  if(!L.length){box.innerHTML='<div class="hint" style="margin-bottom:10px">Record a service and the strongest moments show up here, ranked by score. Or press <b>Find viral moments</b> after recording.</div>';return;}
-  for(const c of L){const el=document.createElement("div");el.className="smrow";
-    el.innerHTML=smRing(c.score)+'<span><b></b><div class="n"></div></span><button class="btn sm primary" type="button">Make video</button>';
-    el.querySelector("b").textContent=smWhy(c);el.querySelector(".n").textContent="at "+hms(c.s)+" · "+Math.round(c.e-c.s)+" s"+(c.text?" · “"+c.text+"…”":"");
-    el.querySelector("button").onclick=async()=>{c.sel=true;const m={id:"vr-"+c.id,kind:"key",t:c.e,text:smWhy(c),score:c.score,src:rec.hpath||HL.src||""};const ok=await hlCutOne({...m,kind:"now"},Math.round(c.e-c.s));if(ok){toast("Queued: it is made in the background.",3000);hlPoll(true);}};
-    box.appendChild(el);}
-}
-function hlJobsUi(){
-  const box=$("#hlJobs");if(!HL.jobs.length){box.innerHTML='<div class="hint">Nothing made yet.</div>';return;}box.innerHTML="";
-  for(const j of HL.jobs.slice().reverse()){const el=document.createElement("div");el.className="hlrow";
-    el.innerHTML='<span></span><span><b></b><div class="n"></div></span><span class="b"></span><div class="hlbar"><i></i></div>';
-    el.querySelector("b").textContent=j.name+".mp4";
-    const st=j.state==="cutting"?"cutting… low priority":j.state==="waiting"?"waiting: "+(j.why||"busy"):j.state==="queued"?"queued":j.state==="ready"?"ready"+(j.vertical?" · vertical 9:16":""):j.state==="failed"?"failed: "+j.err:j.state;
-    el.querySelector(".n").textContent=st+(j.note?" · "+j.note:"");
-    el.querySelector(".hlbar i").style.width=(j.pct||0)+"%";if(j.state!=="cutting")el.querySelector(".hlbar").style.visibility=j.state==="ready"?"visible":"hidden";
-    const b=el.querySelector(".b");
-    if(j.state==="ready"){const o=document.createElement("button");o.className="btn sm";o.textContent="Show";o.onclick=()=>hlPost("/clip-open",{id:j.id});b.appendChild(o);}
-    else if(j.state==="queued"||j.state==="waiting"||j.state==="cutting"){const o=document.createElement("button");o.className="btn sm";o.textContent="Cancel";o.onclick=()=>hlPost("/clip-cancel",{id:j.id});b.appendChild(o);}
-    box.appendChild(el);}
-}
-let hlPollT=0;
-async function hlPoll(force){
-  if(hlInfo.busy)return;hlInfo.busy=true;
-  try{const r=await fetch(hlHelper()+"/clips",{cache:"no-store"});if(r.ok){const j=await r.json();HL.jobs=j.jobs||[];hlInfo.note=j.ffass===false?"This ffmpeg can't burn captions in, so videos will have none.":"";if($("#dlgHl").open)hlJobsUi();
-      const act=HL.jobs.some(x=>["queued","waiting","cutting"].includes(x.state));$("#hlBtn").classList.toggle("hlwork",act);$("#hlBtn").title=act?"Videos are being made in the background (low priority)":$("#hlBtn").title;}}catch{}
-  hlInfo.busy=false;
-}
-setInterval(()=>{const act=HL.jobs.some(x=>["queued","waiting","cutting"].includes(x.state));if($("#dlgHl").open||act)hlPoll();if($("#dlgHl").open)setTxt($("#hlRec"),hlT()==null?"Not recording":"Recording "+hms(hlT()));},ECO.on?4000:1500);
-setInterval(()=>{if(rec.hpath&&rec.hpath!==HL.src){HL.src=rec.hpath;HL.moments=HL.moments.filter(m=>m.src===HL.src);hlSave();}},3000);
-
+const M_highlights=window.TRMWO_highlights({store,rec,TR,ECO,now:(...a)=>now(...a),$:(...a)=>$(...a),helperHttp:(...a)=>helperHttp(...a),
+  toast:(...a)=>toast(...a),hms:(...a)=>hms(...a),setTxt:(...a)=>setTxt(...a),$$:(...a)=>$$(...a),smRing:(...a)=>smRing(...a),
+  smWhy:(...a)=>smWhy(...a),SM:()=>SM});
+const {HL,hlT,HL_CUES,hlHelper}=M_highlights;
+function hlAdd(...a){return M_highlights.hlAdd(...a);}
+function hlKey(...a){return M_highlights.hlKey(...a);}
+function hlCaps(...a){return M_highlights.hlCaps(...a);}
+function hlPost(...a){return M_highlights.hlPost(...a);}
+function hlNow(...a){return M_highlights.hlNow(...a);}
+function hlPoll(...a){return M_highlights.hlPoll(...a);}
 /* ---------- v1.30 smart clips: scores the strongest moments (live and after the service), you confirm, the speaker stays centred ---------- */
 const SM={lvl:[],pos:[],sug:[],dis:new Set(),cands:[],src:"",maxT:0,fa:null,faBusy:false,faT:0,prev:null,mot:{},cur:null,sw:0,
   cfg:{live:store.get("smLive","1"),scan:store.get("smScan","1"),min:+store.get("smMin",65),n:+store.get("smN",8),len:+store.get("smLen",45),follow:store.get("smFollow","1")}};
@@ -9607,125 +8738,14 @@ $("#rlOn").onchange=e=>{RL.on=e.target.checked;store.set("rlOn",RL.on);rlSend();
 for(const [id,k,sk] of [["#rlUrl","url","rlUrl"],["#rlTok","tok","rlTok"]])$(id).onchange=e=>{RL[k]=e.target.value.trim();store.set(sk,RL[k]);if(RL.on)rlSend();rlRender();};
 $("#rlCopy").onclick=async()=>{const l=$("#rlLink").textContent;if(!l)return;try{await navigator.clipboard.writeText(l);toast("Link copied.",1500);}catch{toast(l,6000);}};
 
-/* ---------- v1.29 time of day on the program, countdown to service ---------- */
-const CLK=Object.assign({on:false,pos:"tr",size:"m",sec:false},store.get("clk",{}));
-const CD=Object.assign({on:false,target:0,start:0,title:"Service begins in",sub:"Welcome to The Revivalists Media",input:"",timer:false},store.get("cd",{}));if(CD.on&&Date.now()-CD.target>10000)CD.on=false;   // the countdown ended while the app was closed
-CD.phase=CD.on?"count":"";CD.phaseAt=0;CD.shown=now();
-/* v1.32 countdown looks: the classic screen, or a cinematic scene (theme, background, text effect) with your own picture or video behind it */
-const CDM={media:null};
-const CD_LOOKS={classic:{n:"Classic (the original blue and gold)"},gold:{n:"Royal gold",theme:"gold",bg:"cinema",anim:"focus",font:"elegant",tstyle:"gold"},crimson:{n:"Crimson glory",theme:"crimson",bg:"silk",anim:"letters",font:"classic",tstyle:"gold"},emerald:{n:"Emerald grace",theme:"emerald",bg:"dust",anim:"shine",font:"graceful",tstyle:"gold"},amethyst:{n:"Amethyst night",theme:"amethyst",bg:"bokeh",anim:"words",font:"classic",tstyle:"white"},ocean:{n:"Ocean deep",theme:"ocean",bg:"cosmos",anim:"focus",font:"elegant",tstyle:"white"},sunrise:{n:"Sunrise",theme:"sunrise",bg:"embers",anim:"rise",font:"modern",tstyle:"gold"},graphite:{n:"Graphite",theme:"graphite",bg:"mesh",anim:"type",font:"modern",tstyle:"white"},media:{n:"My own picture or video",theme:"gold",bg:"media",anim:"zoom",font:"elegant",tstyle:"gold"}};
-const cdApply=k=>{const L=CD_LOOKS[k],T=L&&PR_THEMES[L.theme];if(!L||!T)return;CD.sc={theme:L.theme,c1:T.c1,c2:T.c2,c3:T.c3,bg:L.bg,anim:L.anim,font:L.font,tstyle:L.tstyle,fx:true,frame:true,logo:true};};
-if(!CD.look||!CD_LOOKS[CD.look])CD.look="classic";
-if(!CD.sc||typeof CD.sc!=="object"){cdApply("gold");}
-const cdScene=()=>Object.assign({},PR_DEF.start,CD.sc,{eyebrow:"",title:CD.title||"Service begins in",sub:CD.sub||"",extra:"",mode:"full",count:"cd",cdm:true,dur:0});
-function cdPauseMedia(){try{const M=CDM.media;if(M&&M.kind==="video")M.el.pause();}catch{}}
-function drawCdScene(ctx,W,H,a,n){
-  const P=cdScene();
-  if(CD.phase==="count"){prFrame(ctx,W,H,"start",P,Math.max(0,(n-CD.shown)/1000),a,true);return;}
-  const dt=Math.max(0,(n-CD.phaseAt)/1000),P2=Object.assign({},P,{title:"Starting now",sub:CD.sub||"",count:"min"});
-  prFrame(ctx,W,H,"thanks",P2,dt,a,true);
-  if(dt<.45){ctx.save();ctx.fillStyle="rgba(255,255,255,"+(.6*(1-dt/.45)*a)+")";ctx.fillRect(0,0,W,H);ctx.restore();}
-}
-const p2=n=>String(n).padStart(2,"0");
-function timeOfDay(d,sec){let h=d.getHours();const ap=h>=12?"PM":"AM";h=h%12||12;return [h+":"+p2(d.getMinutes())+(sec?":"+p2(d.getSeconds()):""),ap];}
-function drawClockOv(ctx,W,H){
-  if(!CLK.on)return;const k=W/1280,fs=({s:22,m:30,l:44}[CLK.size]||30)*k,[tm,ap]=timeOfDay(new Date(),CLK.sec);
-  ctx.save();ctx.font=`700 ${fs}px Barlow, "Segoe UI", system-ui, sans-serif`;ctx.textBaseline="middle";
-  const wT=ctx.measureText(CLK.sec?"00:00:00":"00:00").width,wA=ctx.measureText(" PM").width*.7,pad=fs*.55,w=wT+wA+pad*2,h=fs*1.7,m=22*k;
-  const x=CLK.pos[1]==="r"?W-m-w:m,y=CLK.pos[0]==="t"?m:H-m-h;
-  ctx.fillStyle="rgba(5,10,20,.62)";ctx.beginPath();ctx.roundRect(x,y,w,h,h*.28);ctx.fill();ctx.strokeStyle="rgba(242,176,48,.55)";ctx.lineWidth=Math.max(1,1.5*k);ctx.stroke();
-  ctx.fillStyle="#fff";ctx.textAlign="right";ctx.fillText(tm,x+pad+wT,y+h/2+fs*.03);
-  ctx.fillStyle="#f2b030";ctx.textAlign="left";ctx.font=`700 ${fs*.62}px Barlow, "Segoe UI", system-ui, sans-serif`;ctx.fillText(" "+ap,x+pad+wT,y+h/2+fs*.06);
-  ctx.restore();
-}
-function clkSave(){store.set("clk",{on:CLK.on,pos:CLK.pos,size:CLK.size,sec:CLK.sec});}
-function clkUi(){const b=$("#btnClk");if(b){b.setAttribute("aria-pressed",CLK.on);b.classList.toggle("on",CLK.on);}const o=$("#clkOn");if(o)o.checked=CLK.on;}
-function clkSet(v){CLK.on=v==null?!CLK.on:!!v;clkSave();clkUi();}
-$("#btnClk").onclick=()=>clkSet();
-$("#clkMore").onclick=()=>{cdFillInputs();cdUi();clkUi();$("#tmoPos").value=TMO.pos;$("#tmoSize").value=TMO.size;$("#tmoSizeV").textContent=TMO.size+"%";$("#tmoName").checked=TMO.name;tmoUi();$("#clkPos").value=CLK.pos;$("#clkSize").value=CLK.size;$("#clkSec").checked=CLK.sec;$("#cdTitle").value=CD.title;$("#cdSub").value=CD.sub;$("#cdTimer").checked=!!CD.timer;$("#dlgClk").showModal();};
-$("#clkOn").onchange=e=>clkSet(e.target.checked);
-$("#clkPos").onchange=e=>{CLK.pos=e.target.value;clkSave();};$("#clkSize").onchange=e=>{CLK.size=e.target.value;clkSave();};$("#clkSec").onchange=e=>{CLK.sec=e.target.checked;clkSave();};
-function cdFillInputs(){const sel=$("#cdIn"),keep=CD.input;sel.innerHTML='<option value="">Stay on the current program</option>';for(const i of inputs){const o=document.createElement("option");o.value=i.name;o.textContent=i.name;sel.appendChild(o);}sel.value=keep||"";}
-function cdSave(){store.set("cd",{on:CD.on,target:CD.target,start:CD.start,title:CD.title,sub:CD.sub,input:CD.input,timer:CD.timer,look:CD.look,sc:CD.sc});}
-function cdBegin(target){
-  CD.title=$("#cdTitle").value.trim()||"Service begins in";CD.sub=$("#cdSub").value.trim();CD.input=$("#cdIn").value;CD.timer=$("#cdTimer").checked;
-  CD.target=target;CD.start=Date.now();CD.on=true;CD.phase="count";CD.phaseAt=0;CD.shown=now();CD.test=false;cdSave();cdUi();
-  toast("Countdown started. The program now shows the pre-service screen.",3500);
-}
-function cdUi(){const b=$("#cdSt");if(!b)return;if(!CD.on){b.hidden=true;return;}const r=Math.max(0,CD.target-Date.now());b.hidden=false;b.textContent=CD.phase==="count"?`Countdown running: ${cdFmt(r)} left (starts ${new Date(CD.target).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}).`:"Starting now…";}
-function cdFmt(ms){const s=Math.max(0,Math.ceil(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s/60)%60;return h?`${h}:${p2(m)}:${p2(s%60)}`:`${p2(m)}:${p2(s%60)}`;}
-$("#cdGoAt").onclick=()=>{const v=$("#cdAt").value;if(!v){toast("Pick the start time first.",3000);return;}const [h,m]=v.split(":").map(Number),d=new Date();d.setHours(h,m,0,0);if(d.getTime()<=Date.now()){toast("That time has already passed today. Pick a later time.",4000);return;}cdBegin(d.getTime());};
-$("#cdGoMin").onclick=()=>{const n=Math.max(1,Math.min(240,+$("#cdMin").value||10));cdBegin(Date.now()+n*60000);};
-$("#cdTest").onclick=()=>{cdBegin(Date.now()+15000);CD.test=true;CD.input="";CD.timer=false;};
-$("#cdCancel").onclick=()=>{CD.on=false;CD.phase="";cdSave();cdUi();cdPauseMedia();toast("Countdown cancelled.",2000);};
-function cdFinish(){
-  if(CD.test){CD.test=false;return;}
-  try{if(CD.input){const i=inputs.find(x=>x.name===CD.input);if(i){if(tx.active)finishTx();cutTo(i.id);}}
-    if(CD.timer&&tmSections.length)tmGo(0,true);}catch(e){console.warn(e);}
-}
-function drawCountdown(ctx,W,H,t){
-  if(!CD.on)return;const n=now();
-  if(CD.phase==="count"&&CD.target-Date.now()<=0){CD.phase="now";CD.phaseAt=n;}
-  if(CD.phase==="now"&&n-CD.phaseAt>6000){CD.phase="out";CD.phaseAt=n;cdFinish();}
-  if(CD.phase==="out"&&n-CD.phaseAt>700){CD.on=false;CD.phase="";cdSave();cdUi();cdPauseMedia();return;}
-  const rem=Math.max(0,CD.target-Date.now()),a=Math.max(0,Math.min(1,CD.phase==="out"?1-(n-CD.phaseAt)/700:Math.min(1,(n-CD.shown)/500)));
-  if(CD.look!=="classic"){drawCdScene(ctx,W,H,a,n);return;}
-  const F=s=>`800 ${s}px Barlow, "Segoe UI", system-ui, sans-serif`,F6=s=>`600 ${s}px Barlow, "Segoe UI", system-ui, sans-serif`;
-  ctx.save();ctx.globalAlpha=a;
-  const g=ctx.createRadialGradient(W/2,H*.45,H*.05,W/2,H*.5,H*.9);g.addColorStop(0,"#16346b");g.addColorStop(.55,"#0a1a38");g.addColorStop(1,"#040914");ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
-  const T=t/1000;for(let i=0;i<5;i++){const r=H*(.22+.1*i)+Math.sin(T*.4+i*1.7)*H*.02,cx=W*(.5+.38*Math.sin(T*.12+i*1.3)),cy=H*(.5+.3*Math.cos(T*.1+i*2.1));const q=ctx.createRadialGradient(cx,cy,0,cx,cy,r);q.addColorStop(0,"rgba(242,176,48,.07)");q.addColorStop(1,"rgba(242,176,48,0)");ctx.fillStyle=q;ctx.fillRect(0,0,W,H);}
-  ctx.textAlign="center";ctx.textBaseline="middle";
-  if(LOGO.complete&&LOGO.naturalWidth){const lh=H*.17,lw=lh*LOGO.naturalWidth/LOGO.naturalHeight;ctx.drawImage(LOGO,W/2-lw/2,H*.07,lw,lh);}
-  if(CD.phase==="count"){
-    ctx.fillStyle="#f2b030";ctx.font=F(H*.05);ctx.fillText(CD.title.toUpperCase(),W/2,H*.37);
-    const last=rem<=10000,pulse=last?1+.05*Math.sin(n/110):1;ctx.save();ctx.translate(W/2,H*.53);ctx.scale(pulse,pulse);
-    ctx.fillStyle=last?"#f2b030":"#fff";ctx.shadowColor="rgba(0,0,0,.5)";ctx.shadowBlur=H*.02;ctx.font=F(H*.24);ctx.fillText(cdFmt(rem),0,0);ctx.restore();
-    if(CD.sub){ctx.fillStyle="rgba(255,255,255,.85)";ctx.font=F6(H*.045);ctx.fillText(CD.sub,W/2,H*.74);}
-    const tot=Math.max(1,CD.target-CD.start),f=Math.max(0,Math.min(1,1-rem/tot));ctx.fillStyle="rgba(255,255,255,.12)";ctx.fillRect(W*.2,H*.88,W*.6,H*.008);ctx.fillStyle="#f2b030";ctx.fillRect(W*.2,H*.88,W*.6*f,H*.008);
-  }else{
-    const dt=(n-CD.phaseAt)/1000;
-    if(dt<.45){ctx.fillStyle=`rgba(255,255,255,${.7*(1-dt/.45)})`;ctx.fillRect(0,0,W,H);}
-    for(let i=0;i<3;i++){const u=((dt*.8+i/3)%1),r=H*(.1+.75*u);ctx.strokeStyle=`rgba(242,176,48,${.55*(1-u)})`;ctx.lineWidth=H*.012*(1-u)+1;ctx.beginPath();ctx.arc(W/2,H*.52,r,0,Math.PI*2);ctx.stroke();}
-    const e=Math.min(1,dt/.6),c1=1.70158,c3=c1+1,sc=.55+.45*(1+c3*Math.pow(e-1,3)+c1*Math.pow(e-1,2));
-    ctx.save();ctx.translate(W/2,H*.52);ctx.scale(sc,sc);ctx.font=F(H*.16);ctx.shadowColor="rgba(242,176,48,.6)";ctx.shadowBlur=H*.05;
-    const cl=v=>Math.max(0,Math.min(1,v)),sw=((dt*.7)%1.4)-.2,gx=ctx.createLinearGradient(-W*.4,0,W*.4,0);gx.addColorStop(0,"#fff");gx.addColorStop(cl(sw-.12),"#fff");gx.addColorStop(cl(sw),"#f2b030");gx.addColorStop(cl(sw+.12),"#fff");gx.addColorStop(1,"#fff");
-    ctx.fillStyle=gx;ctx.fillText("STARTING NOW",0,0);ctx.restore();
-    if(CD.sub){ctx.globalAlpha=a*cl((dt-.5)*2);ctx.fillStyle="rgba(255,255,255,.9)";ctx.font=F6(H*.05);ctx.fillText(CD.sub,W/2,H*.72);}
-  }
-  ctx.globalAlpha=a;ctx.fillStyle="rgba(255,255,255,.6)";ctx.textAlign="left";ctx.font=F6(H*.034);ctx.fillText(timeOfDay(new Date(),false).join(" "),W*.03,H*.94);
-  ctx.restore();
-}
-setInterval(()=>{if(CD.on&&$("#dlgClk").open)cdUi();},1000);
-function cdLookInit(){
-  const opt=a=>a.map(([v,n])=>`<option value="${v}">${n}</option>`).join("");
-  $("#cdLook").innerHTML=Object.entries(CD_LOOKS).map(([v,L])=>`<option value="${v}">${L.n}</option>`).join("");
-  $("#cdTheme").innerHTML=Object.entries(PR_THEMES).map(([v,t])=>`<option value="${v}">${t.n}</option>`).join("")+'<option value="church">My church colours (Overlays → Style)</option>';
-  $("#cdBg").innerHTML=opt(PR_BG);$("#cdAnim").innerHTML=opt(PR_ANIM);$("#cdFont").innerHTML=Object.entries(PR_FONTS).map(([v,f])=>`<option value="${v}">${f.n}</option>`).join("");
-  const ui=()=>{const sc=CD.sc;$("#cdLook").value=CD.look;$("#cdScn").hidden=CD.look==="classic";$("#cdTheme").value=(PR_THEMES[sc.theme]||sc.theme==="church")?sc.theme:"gold";$("#cdBg").value=sc.bg;$("#cdAnim").value=sc.anim;$("#cdFont").value=sc.font;$("#cdTstyle").value=sc.tstyle;
-    $("#cdFx").checked=sc.fx!==false;$("#cdFrame").checked=sc.frame!==false;$("#cdLogo").checked=sc.logo!==false;
-    $("#cdMediaRow").hidden=sc.bg!=="media";$("#cdMediaName").textContent=CDM.media?(CDM.media.name||CDM.media.kind)+" ("+CDM.media.kind+")":"No file chosen yet";};
-  window._cdLookUi=ui;
-  $("#cdLook").onchange=()=>{CD.look=$("#cdLook").value;if(CD.look!=="classic")cdApply(CD.look);cdSave();ui();};
-  const bind=(id,key)=>$("#"+id).addEventListener("change",e=>{const v=e.target.type==="checkbox"?e.target.checked:e.target.value;CD.sc[key]=v;if(key==="theme"){const T=PR_THEMES[v];if(T){CD.sc.c1=T.c1;CD.sc.c2=T.c2;CD.sc.c3=T.c3;}}cdSave();ui();});
-  bind("cdTheme","theme");bind("cdBg","bg");bind("cdAnim","anim");bind("cdFont","font");bind("cdTstyle","tstyle");bind("cdFx","fx");bind("cdFrame","frame");bind("cdLogo","logo");
-  $("#cdFont").addEventListener("change",()=>{try{prFontsEnsure(cdScene());}catch{}});
-  $("#cdMediaPick").onclick=()=>$("#cdMediaFile").click();
-  $("#cdMediaFile").onchange=async e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;
-    if(!/^(image|video)\//.test(f.type)){toast("Please choose a picture or a video file.",3000);return;}
-    if(f.size>400e6){toast("That file is over 400 MB. Please use a shorter or smaller one.",4000);return;}
-    try{await idb.put("file:cdbg",{blob:f,type:f.type,name:f.name});}catch(er){toast("Couldn't save that file in the app: "+(er.message||er),4000);}
-    try{if(CDM.media&&CDM.media.url)URL.revokeObjectURL(CDM.media.url);}catch{}
-    CDM.media=prMediaMake(f,f.type);if(CDM.media)CDM.media.name=f.name;CD.sc.bg="media";cdSave();ui();toast("Background ready.",1800);};
-  $("#cdMediaDel").onclick=async()=>{try{await idb.del("file:cdbg");}catch{}try{if(CDM.media&&CDM.media.url)URL.revokeObjectURL(CDM.media.url);}catch{}CDM.media=null;ui();};
-  (async()=>{try{const r=await idb.get("file:cdbg");if(r&&r.blob){CDM.media=prMediaMake(r.blob,r.type);if(CDM.media)CDM.media.name=r.name||"";ui();}}catch{}})();
-  $("#clkMore").addEventListener("click",ui);
-  let ps=0;setInterval(()=>{if(!$("#dlgClk").open||CD.look==="classic")return;const c=$("#cdPrev"),x=c.getContext("2d");if(!ps)ps=now();let e=(now()-ps)/1000;if(e>14){ps=now();e=0;}
-    x.fillStyle="#0b0f14";x.fillRect(0,0,c.width,c.height);try{const P=Object.assign(cdScene(),{count:"min",mins:10});prFrame(x,c.width,c.height,"start",P,e,1,true);}catch(er){}},70);
-  ui();
-}
-try{cdLookInit();}catch(e){console.error("cd look",e);}
-clkUi();
-
+const M_clock=window.TRMWO_clock({store,PR_THEMES,PR_DEF,tx,LOGO,PR_BG,PR_ANIM,PR_FONTS,idb,now:(...a)=>now(...a),prFrame:(...a)=>prFrame(...a),
+  $:(...a)=>$(...a),tmoUi:(...a)=>tmoUi(...a),toast:(...a)=>toast(...a),finishTx:(...a)=>finishTx(...a),cutTo:(...a)=>cutTo(...a),
+  tmGo:(...a)=>tmGo(...a),prFontsEnsure:(...a)=>prFontsEnsure(...a),prMediaMake:(...a)=>prMediaMake(...a),TMO:()=>TMO,inputs:()=>inputs,
+  tmSections:()=>tmSections});
+const {CLK,CD,CDM,p2}=M_clock;
+function drawClockOv(...a){return M_clock.drawClockOv(...a);}
+function clkSet(...a){return M_clock.clkSet(...a);}
+function drawCountdown(...a){return M_clock.drawCountdown(...a);}
 /* ---------- service timer on the program (switch on and size it yourself) ---------- */
 const TMO=Object.assign({on:false,pos:"tl",size:100,name:true},store.get("tmo",{}));
 function tmoSave(){store.set("tmo",{on:TMO.on,pos:TMO.pos,size:TMO.size,name:TMO.name});}
@@ -10635,7 +9655,7 @@ function dtRender(){
   setTxt($("#dtLast"),RM.extLast?`${RM.extLast} (${Math.max(0,Math.round((Date.now()-RM.extLastAt)/1000))} s ago)`:"Nothing received from the Duet yet.");
 }
 const {GSX,gsEv,gsMsg,gsPush}=window.TRMWO_duet({$,store,RM,QT,KEY_ACTIONS:()=>KEY_ACTIONS,programId:()=>programId,previewId:()=>previewId,inputs:()=>inputs,SD_LIST:()=>SD_LIST,
-  byId:(...a)=>byId(...a),clearLive:(...a)=>clearLive(...a),cutTo:(...a)=>cutTo(...a),presetHide:(...a)=>presetHide(...a),presetToggle:(...a)=>presetToggle(...a),addSlideInput:(...a)=>addSlideInput(...a),rmConnect:(...a)=>rmConnect(...a),rmSend:(...a)=>rmSend(...a),setPreview:(...a)=>setPreview(...a),setTxt:(...a)=>setTxt(...a),toast:(...a)=>toast(...a)});
+  byId:(...a)=>byId(...a),clearLive:(...a)=>clearLive(...a),cutTo:(...a)=>cutTo(...a),presetHide:(...a)=>presetHide(...a),presetToggle:(...a)=>presetToggle(...a),addSlideInput:(...a)=>addSlideInput(...a),showQuote:(...a)=>showQuote(...a),rmConnect:(...a)=>rmConnect(...a),rmSend:(...a)=>rmSend(...a),setPreview:(...a)=>setPreview(...a),setTxt:(...a)=>setTxt(...a),toast:(...a)=>toast(...a)});
 $("#dtOn").onchange=e=>{RM.ext=e.target.checked;store.set("dtOn",RM.ext);rmSend({type:"ext",on:RM.ext});if(!RM.ext&&RM.info)RM.info.ext=false;RM.extLast="";dtRender();if(RM.ext&&!(RM.ws&&RM.ws.readyState===1))rmConnect();};
 $("#dtCopy").onclick=async()=>{const l=dtLink("take/2");if(!l)return;try{await navigator.clipboard.writeText(l);toast("Example link copied.",1500);}catch{toast(l,6000);}};
 $("#rmOn").onchange=e=>{RM.want=e.target.checked;store.set("rmOn",RM.want);rmSend({type:"remote",on:RM.want});if(!RM.want){RM.info&&(RM.info.on=false);}rmRender();
@@ -11052,272 +10072,28 @@ $("#tplFile").onchange=async e=>{
   e.target.value="";
 };
 
-/* ---------- live streaming through the stream helper ---------- */
-const live={ws:null,mr:null,state:"off",start:0,stats:null,warn:"",dests:[],ds:{},standby:false,resuming:false,rcTimer:null};
-const DESTS=[["Yt","YouTube"],["Fb","Facebook"],["Cu","your RTMP server"],["Nw","the network output"]];   // extra servers added by the operator are pushed here (X1, X2…)
-const SHORT={yt:"YouTube",fb:"Facebook",cu:"RTMP",nw:"Network"};
-// small plain icons for the stream lights (not the services' own logos)
-const SDI=d=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+d+'</svg>';
-const SDICON={yt:SDI('<rect x="2.5" y="5" width="19" height="13" rx="3"/><path d="M10 9l5 3-5 3z" fill="currentColor" stroke="none"/>'),
-  fb:SDI('<circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c3 3 3 16 0 19M12 2.5c-3 3-3 16 0 19"/>'),
-  cu:SDI('<circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5"/>'),
-  nw:SDI('<rect x="9" y="2.5" width="6" height="5" rx="1"/><rect x="2.5" y="16.5" width="6" height="5" rx="1"/><rect x="15.5" y="16.5" width="6" height="5" rx="1"/><path d="M12 7.5v5M5.5 16.5v-4h13v4"/>')};
-// a logo picture per destination, added by the operator (for example the official YouTube or Facebook logo); kept on this computer
-const destLogo=id=>store.get("dlogo:"+id,"");
-function setDestLogo(id,file){
-  if(!file){store.set("dlogo:"+id,"");logoUi();$("#sdTop")._sig="";renderDests();return;}
-  const img=new Image(),u=URL.createObjectURL(file);img.onload=()=>{const h=64,w=Math.max(1,Math.round(img.width*h/img.height));const c=document.createElement("canvas");c.width=Math.min(w,200);c.height=h;
-    const x=c.getContext("2d");x.drawImage(img,0,0,c.width,h);URL.revokeObjectURL(u);store.set("dlogo:"+id,c.toDataURL("image/png"));logoUi();$("#sdTop")._sig="";renderDests();toast("Logo added.",1600);};
-  img.onerror=()=>{URL.revokeObjectURL(u);toast("Couldn't open that picture. Use a PNG, JPG or SVG file.");};img.src=u;}
-function logoUi(){$$(".dest[data-dest]").forEach(box=>{const id=box.dataset.dest;let row=box.querySelector(".dlogo");
-  if(!row){row=document.createElement("div");row.className="dlogo";row.innerHTML='<span>Logo on the top bar:</span><img hidden alt=""><button class="btn sm" type="button" data-lg="pick">Choose picture…</button><button class="btn sm" type="button" data-lg="rm" hidden>Remove</button><input type="file" accept="image/*" hidden>';box.appendChild(row);}
-  if(row._id!==id){row._id=id;const f=row.querySelector("input");row.querySelector('[data-lg="pick"]').onclick=()=>f.click();f.onchange=()=>{if(f.files[0])setDestLogo(id,f.files[0]);f.value="";};
-    row.querySelector('[data-lg="rm"]').onclick=()=>setDestLogo(id,null);}
-  const lg=destLogo(id),im=row.querySelector("img");im.hidden=!lg;if(lg)im.src=lg;row.querySelector('[data-lg="rm"]').hidden=!lg;});}
-function nwUrl(){const lat="latency=200000&pkt_size=1316";
-  if($("#dNwMode").value==="caller"){const h=$("#dNwHost").value.trim().replace(/^srt:\/\//i,"");return h?`srt://${h}?mode=caller&${lat}`:"";}
-  return `srt://0.0.0.0:${Math.max(1024,Math.min(65535,+$("#dNwPort").value||9000))}?mode=listener&${lat}`;}
-function destOf(k,name){
-  const id=k.toLowerCase(),q=($("#d"+k+"Q")?.value||"").split(":"),ak=+($("#d"+k+"A")?.value||0)||0;
-  const qual={h:+q[0]||0,kbps:+q[1]||0,akbps:ak};
-  if(id==="nw"){const u=nwUrl();return {id,name,url:u,key:"-",full:u,ok:!!u,...qual};}
-  const url=$("#d"+k+"Url").value.trim(),key=$("#d"+k+"Key").value.trim();
-  return {id,name,url,key,full:url&&key?url.replace(/\/+$/,"")+"/"+key:url,ok:/^rtmps?:\/\//i.test(url),...qual};}
-const destOut=x=>({id:x.id,name:x.name,url:x.full,maxH:x.id==="fb"?1080:0,h:x.h,kbps:x.kbps,akbps:x.akbps});
-// network output help text, with this computer's address for vMix
-async function nwUi(){
-  const caller=$("#dNwMode").value==="caller";$("#dNwPortWrap").hidden=caller;$("#dNwHostWrap").hidden=!caller;
-  if(caller){$("#dNwHint").textContent="The other computer must be waiting for an SRT stream (listener) on that port.";return;}
-  let ip="this computer's address";try{const h=await (await fetch("/health",{cache:"no-store"})).json();if(h.ips&&h.ips.length)ip=h.ips[0];}catch{}
-  $("#dNwHint").textContent=`On the other computer, connect to srt://${ip}:${+$("#dNwPort").value||9000} (SRT caller). Only computers on the same network can connect; the computer may ask to allow it.`;
-}
-["#dNwMode","#dNwPort"].forEach(id=>$(id).addEventListener("change",nwUi));
-function destinations(all){
-  const out=[];
-  for(const [k,name] of DESTS){if(all||$("#d"+k+"On").checked)out.push(destOf(k,name));}
-  return out;
-}
-// state of each destination while a stream is on: off | connecting | live | retrying | error
-const dState=id=>live.ds[id]?.state||"off";
-const dActive=id=>["connecting","live","retrying"].includes(dState(id));
-function destReady(d){if(!d.ok||!d.key){toast(d.id==="nw"?"Type the other computer's address and port, for example 192.168.1.20:9000.":!d.ok?`The ${d.name} server address should start with rtmp:// or rtmps://.`:`Add the ${d.name} stream key.`);streamOpen()||openStreamDlg();window._sdTab&&window._sdTab(d.id);return false;}return true;}
-function renderDests(){
-  const top=$("#sdTop");if(!top)return;
-  const ticked=destinations().map(d=>d.id),show=[...new Set([...ticked,...Object.keys(live.ds).filter(dActive)])];
-  const sig=show.join(",")+"|"+show.map(id=>dState(id)+(live.ds[id]?.health||"")+(live.ds[id]?.note||"")).join(",");
-  if(top._sig!==sig){top._sig=sig;top.innerHTML="";
-    for(const id of show){const st=dState(id),b=document.createElement("button");b.type="button";
-      const hl=live.ds[id]?.health||"good";
-      b.className="btn sdi";
-      // the platform's logo (added by the operator in Stream settings) or a plain icon, with its light:
-      // green = live, amber = connecting / reconnecting / weak, red = not connected, grey = off
-      const lc=st==="live"?(hl==="good"?"good":hl==="weak"?"weak":"bad"):st==="connecting"||st==="retrying"?"weak":st==="error"?"bad":"off";
-      const dot=document.createElement("i");dot.className="hdot "+lc;
-      const ic=document.createElement("span");ic.className="sdic";const lg=destLogo(id);if(lg){const im=new Image();im.src=lg;im.alt="";ic.appendChild(im);ic.classList.add("logo");}else ic.innerHTML=SDICON[id]||SDICON.cu;
-      b.append(ic,dot);b.setAttribute("aria-label",SHORT[id]||id);
-      b.title=st==="off"||st==="error"?`Start streaming to ${SHORT[id]} only`:`${SHORT[id]}: ${st==="live"?{good:"running well",weak:"weak",bad:"not connected"}[hl]:st}${live.ds[id]?.note?" ("+live.ds[id].note+")":""}. Click to stop this stream only.`;
-      b.onclick=()=>toggleDest(id);top.appendChild(b);}}
-  $$("[data-sdst]").forEach(el=>{const id=el.dataset.sdst,st=dState(id),info=live.ds[id]||{};
-    el.textContent=st==="live"?"LIVE "+(info.since?fmtTime((now()-info.since)/1000):""):st==="retrying"?"Reconnecting…":st==="connecting"?"Connecting…":st==="error"?"Failed":"Off";
-    el.className="sdst"+(st==="live"?" live":st==="error"?" err":st!=="off"?" wait":"");
-    if(dActive(id)){const dot=document.createElement("i");dot.className="hdot "+(st==="live"?info.health||"good":"bad");el.prepend(dot);
-      if(info.note&&st==="live"){const n=document.createElement("span");n.className="sdnote";n.textContent=info.note+". Lower this stream's quality or restart it.";el.append(n);}}
-    el.title=info.message||"";});
-  const sb=$("#btnStandby");if(sb){sb.hidden=live.state!=="live";sb.classList.toggle("on",live.standby);sb.textContent=live.standby?"● STANDBY":"Standby";}
-  $$("[data-sdbtn]").forEach(b=>{const on=dActive(b.dataset.sdbtn);b.textContent=on?"■ Stop":"▶ Start";b.classList.toggle("red",on);});
-}
-setInterval(()=>{if(live.state!=="off")renderDests();railLive();},1000);
-// the Stream button on the left turns green while any stream is live
-function railLive(){const b=$("#btnStreamSet");if(!b)return;const on=live.state!=="off"&&Object.keys(live.ds).some(id=>dState(id)==="live");setCls(b,"onair",on);b.title=on?"Stream settings (live now)":"Stream settings";}
-// start or stop one destination on its own
-function toggleDest(id){
-  const k=id[0].toUpperCase()+id.slice(1),d=destOf(k,DESTS.find(x=>x[0]===k)[1]);
-  if(dActive(id)){
-    const others=Object.keys(live.ds).filter(x=>x!==id&&dActive(x));
-    if(!others.length){endLive();return;}                       // the last one: end the whole stream
-    try{live.ws.send(JSON.stringify({type:"dest",action:"stop",id}));}catch{}
-    live.ds[id]={...live.ds[id],state:"off"};renderDests();toast(`Stopped streaming to ${d.name}. The others carry on.`,3000);return;
-  }
-  if(!destReady(d))return;
-  if(id!=="nw"&&!$("#d"+k+"On").checked){$("#d"+k+"On").checked=true;$("#d"+k+"On").dispatchEvent(new Event("change"));}
-  if(live.state==="off"){goLive([d]);return;}
-  if(live.state!=="live"){toast("The stream is still starting. Try again in a moment.");return;}
-  live.ds[id]={state:"connecting"};live.dests=[...live.dests.filter(x=>x.id!==id),d];renderDests();
-  live.ws.send(JSON.stringify({type:"dest",action:"start",...destOut(d)}));
-  toast(`Starting ${d.name}…`,2500);
-}
-$$("[data-sdbtn]").forEach(b=>b.onclick=()=>toggleDest(b.dataset.sdbtn));
-function setLive(state){
-  live.state=state;const p=$("#livePill");p.className="pill"+(state==="live"?" live":state==="off"?"":" warn");
-  p.textContent={off:"OFF AIR",connecting:"CONNECTING…",live:"LIVE 00:00:00",ending:"ENDING…"}[state];
-  const label=state==="off"?null:state==="connecting"?"Connecting…":"End all";
-  [["#btnLive","Go live"],["#btnLive2","Start all"]].forEach(([s,l])=>{const b=$(s);b.textContent=label||l;b.classList.toggle("red",state!=="off");b.classList.toggle("primary",state==="off");});
-  $("#btnLiveRest").hidden=state!=="live";
-  if(state==="off"){live.ds={};live.standby=false;live.resuming=false;clearTimeout(live.rcTimer);}
-  renderDests();railLive();
-}
-function liveCleanup(){
-  try{if(live.mr&&live.mr.state!=="inactive")live.mr.stop();}catch{}
-  try{if(live.ws){live.ws.onclose=null;live.ws.close();}}catch{}
-  live.ws=null;live.mr=null;live.stats=null;live.warn="";live.info="";
-}
-function failLive(msg){liveCleanup();setLive("off");$("#streamStats").textContent=msg;toast(msg,7000);}
-function endedLive(note){liveCleanup();setLive("off");$("#streamStats").textContent="Stream ended.";toast(note||"The stream has ended.");}
-function renderStats(){
-  const s=live.stats;if(!s)return;
-  const on=live.dests.filter(d=>dActive(d.id));
-  const txt=(live.standby?"STANDBY PICTURE ON AIR · ":"")+`On air to ${on.map(d=>d.name+(dState(d.id)==="live"?"":" ("+dState(d.id)+")")).join(" + ")||"no destination"} · ${pgm.height}p · ${s.fps??PERF.fps} fps · upload ${live.kbps||"…"} kbps · speed ${s.speed}x · ${String(s.time).split(".")[0]}`;
-  $("#streamStats").textContent=txt+(live.info?"\nVideo: "+live.info:"")+(live.warn?"\n⚠ "+live.warn:"");$("#livePill").title=txt;
-}
-function goLive(only){
-  if(live.state==="connecting")return;
-  if(live.state!=="off"&&!Array.isArray(only)){$("#dlgEnd").showModal();return;}
-  const d=Array.isArray(only)?only:destinations();
-  if(!d.length){toast("Turn on YouTube, Facebook or another destination first.");streamOpen()||openStreamDlg();return;}
-  const bad=d.find(x=>!x.ok||!x.key);
-  if(bad){toast(!bad.ok?`The ${bad.name} server address should start with rtmp:// or rtmps://.`:`Add the ${bad.name} stream key.`);streamOpen()||openStreamDlg();return;}
-  if(!window.MediaRecorder||!pgm.captureStream){toast("Streaming needs Chrome or Edge on a computer.");return;}
-  ensureAudio();if(!audio.dest){toast("Audio couldn't start, so the stream can't begin. Reload the page and try again.");return;}
-  if($("#streamCap")?.checked!==false&&Math.max(pgm.height,resHeight())>1080){   // 1440p/4K would make the computer fall behind and Facebook needs its own copy
-    const was=pgm.height+"p";$("#streamRes").value="1920x1080";fillRates();applyProgramRes();toast(`The picture was ${was}. It is now Full HD 1080p so the stream stays smooth.`,5000);}
-  live.dests=d;live.ds={};d.forEach(x=>live.ds[x.id]={state:"connecting"});setLive("connecting");$("#streamStats").textContent="Connecting to the stream helper…";
-  let ws;try{ws=liveSocket();}catch{failLive("The stream helper address isn't valid. It is usually ws://localhost:8090.");return;}
-  const timer=setTimeout(()=>{if(live.state==="connecting")failLive("Can't reach the stream helper. Start it on this computer (see the setup guide), then press Go live again.");},6000);
-  live.timer=timer;live.mime=pickStreamMime();
-  ws.onopen=()=>ws.send(JSON.stringify({type:"start",encoder:$("#streamEnc").value,engine:$("#streamEng").value,inputH264:live.mime.h264&&canKeyframe(),autoStandby:$("#sbAuto").checked,outputs:d.map(destOut),audioProtect:store.get("streamProtect",true)!==false,audioKbps:+$("#streamAk").value||160,audioCh:+$("#streamAch").value||2,videoKbps:streamKbps(),fps:+$("#streamFps").value||30,width:pgm.width,height:pgm.height}));
-}
-const relayAddr=()=>$("#relayUrl").value.trim()||"ws://localhost:8090";
-function liveSocket(){const ws=new WebSocket(relayAddr());live.ws=ws;ws.onmessage=e=>{if(typeof e.data!=="string")return;let m;try{m=JSON.parse(e.data);}catch{return;}if(live.ws===ws)liveMsg(m);};ws.onclose=()=>{if(live.ws===ws)liveClosed();};return ws;}
-const destName=id=>live.dests.find(x=>x.id===id)?.name||SHORT[id]||id;
-function liveMsg(m){
-  if(m.type==="ready"){clearTimeout(live.timer);sendStandbyImage();startEncoder();}
-  else if(m.type==="resumed"){
-    const off=Date.now()-now();live.resuming=false;clearTimeout(live.timer);
-    live.ds={};(m.dests||[]).forEach(d=>{live.ds[d.id]={state:d.state==="stopped"?"off":d.state,health:d.health,since:d.since?d.since-off:0};
-      if(!live.dests.some(x=>x.id===d.id)){const k=d.id[0].toUpperCase()+d.id.slice(1),e=DESTS.find(x=>x[0]===k);live.dests.push(e?destOf(k,e[1]):{id:d.id,name:d.name||d.id});}});
-    live.standby=!!m.manualStandby||!!m.standby;live.mime=live.mime||pickStreamMime();
-    sendStandbyImage();startEncoder(m.started?m.started-off:0);
-  }
-  else if(m.type==="stats"){live.stats=m;renderStats();}
-  else if(m.type==="standby"){live.standby=!!m.on;renderDests();renderStats();if(m.on)toast("Viewers now see the standby picture.",3500);else toast("The program is back on the stream.",2500);}
-  else if(m.type==="dest"){
-    const prev=live.ds[m.id]||{},st=m.state==="stopped"?"off":m.state;
-    if(prev.state==="off"&&st!=="off"&&st!=="error")return;                 // a late message after it was stopped here
-    live.ds[m.id]={...prev,state:st,health:m.health||prev.health||"good",note:"note" in m?m.note:prev.note||"",message:m.message||prev.message||"",since:st==="live"?(prev.since||now()):prev.since,kbps:m.kbps??prev.kbps};
-    const nm=destName(m.id);
-    if(st==="live"&&prev.state!=="live")toast(`${nm} is live.`,2500);
-    if(st==="retrying"&&prev.state!=="retrying")toast(`${nm} lost its connection. It keeps reconnecting by itself until you stop it.`,4500);
-    if(st==="live"&&m.health==="weak"&&prev.health!=="weak")toast(`${nm} is weak: ${m.note||"the internet can't keep up"}. Lower its quality or restart it if it stays amber.`,6000);
-    if(st==="error")toast(`${nm} couldn't start: ${m.message||"check its address and key"}`,7000);
-    renderDests();renderStats();
-  }
-  else if(m.type==="log"){live.warn=m.message;renderStats();}
-  else if(m.type==="info"){live.info=m.message;renderStats();}
-  else if(m.type==="error"){clearTimeout(live.timer);if(live.resuming){live.resuming=false;}failLive(m.message);}
-  else if(m.type==="ended"){if(live.state==="ending"||!m.message)endedLive(live.resuming?"The stream had already ended.":"");else failLive("The stream stopped: "+m.message);}
-}
-// losing the helper connection never ends the stream: the helper keeps it going and the app reconnects
-function liveClosed(){
-  clearTimeout(live.timer);
-  if(live.state==="ending"){endedLive();return;}
-  if(live.state==="connecting"&&!live.resuming){failLive("Can't reach the stream helper. Start it on this computer (see the setup guide), then press Go live again.");return;}
-  if(live.state==="off")return;
-  try{if(live.mr&&live.mr.state!=="inactive"){live.mr.ondataavailable=null;live.mr.stop();}}catch{}live.mr=null;live.ws=null;
-  if(!live.resuming){live.resuming=true;live.lostAt=now();toast("Lost touch with the stream helper. Reconnecting; the stream keeps running.",5000);}
-  $("#streamStats").textContent="Reconnecting to the stream helper… The stream keeps running"+($("#sbAuto").checked?" (viewers see the standby picture meanwhile).":".");
-  clearTimeout(live.rcTimer);live.rcTimer=setTimeout(liveReconnect,2000);
-}
-function liveReconnect(){
-  if(live.state==="off"||!live.resuming)return;
-  let ws;try{ws=liveSocket();}catch{live.rcTimer=setTimeout(liveReconnect,3000);return;}
-  ws.onopen=()=>ws.send(JSON.stringify({type:"resume"}));
-}
-// after a reload or crash: pick up a stream the helper is still running
-async function liveProbe(){
-  if(live.state!=="off")return;
-  let ws;try{ws=new WebSocket(relayAddr());}catch{return;}
-  const done=()=>{try{ws.onclose=null;ws.close();}catch{}};setTimeout(done,4000);
-  ws.onopen=()=>ws.send(JSON.stringify({type:"hello"}));
-  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch{return;}if(m.type!=="hello")return;done();
-    if(m.live&&live.state==="off"){ensureAudio();if(!audio.dest)return;live.dests=[];live.ds={};live.resuming=true;setLive("connecting");
-      $("#streamStats").textContent="A stream is still running. Reconnecting to it…";toast("Your stream was still running. Reconnecting to it…",4000);liveReconnect();}};
-  ws.onerror=()=>{};
-}
-setTimeout(liveProbe,1800);
-function liveSend(o){try{if(live.ws&&live.ws.readyState===1){live.ws.send(JSON.stringify(o));return true;}}catch{}return false;}
-// the picture viewers see while the standby is on
-function standbyImage(){
-  const c=document.createElement("canvas");c.width=pgm.width;c.height=pgm.height;const g=c.getContext("2d"),W=c.width,H=c.height;
-  const gr=g.createRadialGradient(W/2,H*.42,H*.05,W/2,H/2,W*.75);gr.addColorStop(0,"#1d2a44");gr.addColorStop(1,"#05070c");g.fillStyle=gr;g.fillRect(0,0,W,H);
-  const lg=document.querySelector(".sp-logo")||document.querySelector(".brand .logo");
-  try{if(lg&&lg.complete&&lg.naturalWidth){const sz=H*.34;g.save();g.beginPath();g.arc(W/2,H*.4,sz/2,0,7);g.clip();g.drawImage(lg,W/2-sz/2,H*.4-sz/2,sz,sz);g.restore();}}catch{}
-  g.fillStyle="#fff";g.textAlign="center";g.textBaseline="middle";g.font=`600 ${Math.round(H*.055)}px system-ui,Segoe UI,sans-serif`;
-  const t=($("#sbText").value||"").trim()||"Please stay with us. We'll be right back.";g.fillText(t,W/2,H*.7,W*.9);
-  g.fillStyle="#f2b134";g.font=`500 ${Math.round(H*.032)}px system-ui,Segoe UI,sans-serif`;g.fillText("Showcasing Jesus to the World",W/2,H*.79,W*.9);
-  return c.toDataURL("image/png");
-}
-function sendStandbyImage(){liveSend({type:"standby-image",png:standbyImage()});}
-$("#sbText").addEventListener("change",()=>{if(live.state==="live")sendStandbyImage();});
-$("#sbAuto").addEventListener("change",()=>{if(liveSend({type:"standby-set",auto:$("#sbAuto").checked}))toast($("#sbAuto").checked?"The standby picture will show by itself if the app's picture stops.":"The standby picture will only show when you press Standby.",4000);});
-$("#btnStandby").onclick=()=>{if(live.state!=="live")return;if(!liveSend({type:"standby-set",on:!live.standby}))toast("Reconnecting to the stream helper. Try again in a moment.");};
-/* what the stream shows: the program, or any one input on its own, without touching the screens in church */
-const SF={c:null,x:null,st:null,fps:0};
-function streamVideo(){
-  if(!SF.c){SF.c=document.createElement("canvas");SF.x=SF.c.getContext("2d",{alpha:false});}
-  if(SF.c.width!==pgm.width||SF.c.height!==pgm.height){SF.c.width=pgm.width;SF.c.height=pgm.height;SF.st=null;}
-  const fps=+$("#streamFps").value||30;if(!SF.st||SF.fps!==fps||!SF.st.getVideoTracks()[0]||SF.st.getVideoTracks()[0].readyState==="ended"){SF.st=SF.c.captureStream(fps);SF.fps=fps;}
-  drawStreamFeed(now());return SF.st;
-}
-function drawStreamFeed(t){
-  if(!SF.c||live.state==="off")return;
-  const v=$("#streamSrc").value,inp=v!=="program"&&byId(+v);
-  if(inp)drawInput(SF.x,inp,SF.c.width,SF.c.height,t);else SF.x.drawImage(pgm,0,0);
-}
-function sfOptions(){
-  const opts=[["program","Stream: program"],...inputs.filter(i=>i.type!=="audio"&&i.type!=="audioin").map(i=>[String(i.id),"Stream: "+i.name])],sig=opts.map(o=>o.join("=")).join("|");
-  const cur=$("#streamSrc").value;
-  for(const id of ["#streamSrc","#streamSrc2"]){const sel=$(id);if(sel._sig!==sig){sel._sig=sig;sel.innerHTML=opts.map(([v,l])=>`<option value="${v}">${l.replace(/[<&]/g,"")}</option>`).join("");}sel.value=opts.some(o=>o[0]===cur)?cur:"program";}
-  if(!opts.some(o=>o[0]===cur)&&cur!=="program")sfSet("program",true);
-  $("#streamSrc").classList.toggle("alt",$("#streamSrc").value!=="program");
-}
-function sfSet(v,quiet){$("#streamSrc").value=v;$("#streamSrc2").value=v;$("#streamSrc").classList.toggle("alt",v!=="program");
-  if(!quiet){const inp=v!=="program"&&byId(+v);toast(inp?`The stream now shows “${inp.name}”. The screens in church keep showing the program.`:"The stream shows the program again.",3500);}}
-$("#streamSrc").onchange=()=>sfSet($("#streamSrc").value);$("#streamSrc2").onchange=()=>sfSet($("#streamSrc2").value);
-$("#sfSnd").onchange=()=>{ensureAudio();if(audio.sGain)audio.sGain.gain.setTargetAtTime($("#sfSnd").value==="off"?0:1,audio.ctx.currentTime,.05);toast($("#sfSnd").value==="off"?"The stream is silent now. The sound in church is unchanged.":"The stream has the program sound again.",3000);};
-setInterval(sfOptions,1000);setTimeout(sfOptions,300);
-function pickStreamMime(){
-  const enc=$("#streamEnc").value;
-  const types=(enc==="software"||enc==="hardware"?["video/webm;codecs=vp8,opus","video/webm;codecs=h264,opus","video/webm"]:["video/webm;codecs=h264,opus","video/webm;codecs=vp8,opus","video/webm"])
-    .concat(["video/mp4;codecs=avc1.640028,mp4a.40.2","video/mp4;codecs=avc1,mp4a.40.2","video/mp4"]);   // Safari makes MP4
-  const type=types.find(t=>MediaRecorder.isTypeSupported(t))||"";return {type,h264:/h264|avc1|mp4/.test(type)};
-}
-// Chrome and Edge 128+ honour a keyframe interval for recordings; YouTube needs one at least every 4 s
-function canKeyframe(){const m=navigator.userAgent.match(/(?:Chrome|Edg)\/(\d+)/);return !!m&&+m[1]>=128;}   // Safari: the helper re-encodes
-function startEncoder(resumedAt){
-  const tracks=[...streamVideo().getVideoTracks(),...(audio.sDest||audio.dest).stream.getAudioTracks()];
-  const type=live.mime.type,pass=live.mime.h264&&canKeyframe()&&$("#streamEnc").value!=="software"&&$("#streamEnc").value!=="hardware";
-  // when the helper passes the video straight on, the browser's bitrate is what viewers get; otherwise send extra so re-encoding stays clean
-  const vbps=pass?streamKbps()*1000:Math.min(80e6,Math.max(5e6,streamKbps()*1500));
-  let mr;try{mr=new MediaRecorder(new MediaStream(tracks),{mimeType:type,videoBitsPerSecond:vbps,audioBitsPerSecond:192000,videoKeyFrameIntervalDuration:2000});}
-  catch(e){try{live.ws.send(JSON.stringify({type:"stop"}));}catch{}failLive("The browser couldn't start the stream encoder: "+e.message);return;}
-  live.bytes=0;live.kbps=0;
-  mr.ondataavailable=e=>{if(e.data.size&&live.ws&&live.ws.readyState===1){live.ws.send(e.data);live.bytes+=e.data.size;}};
-  mr.start(250);live.mr=mr;live.start=resumedAt||now();setLive("live");$("#streamStats").textContent="On air to "+live.dests.map(d=>d.name).join(" + ")+". Waiting for the first figures…";
-  if(resumedAt)toast("Back in touch with the stream helper. The program is on the stream again.",4000);
-  else toast("You're live on "+live.dests.map(d=>d.name).join(" and ")+". It can take 10–20 seconds to appear.",5000);
-}
-function endLive(){
-  if(!live.ws||live.ws.readyState!==1){if(live.resuming){toast("Can't reach the stream helper right now, so the stream may still be running. Reconnecting; press End all again in a moment.",6000);return;}setLive("off");return;}
-  setLive("ending");
-  try{if(live.mr&&live.mr.state!=="inactive")live.mr.stop();}catch{}
-  setTimeout(()=>{try{live.ws&&live.ws.send(JSON.stringify({type:"stop"}));}catch{}},500);
-  setTimeout(()=>{if(live.state==="ending")endedLive();},9000);
-}
-for(const id of ["#btnLive","#btnLive2"]){const el=$(id);el&&el.addEventListener("click",e=>{if(live.state==="off"&&!PRE.go){e.stopImmediatePropagation();e.preventDefault();preOpen();}},true);}
-$("#btnLive").onclick=()=>goLive();$("#btnLive2").onclick=()=>goLive();
-$("#btnLiveRest").onclick=()=>{const add=destinations().filter(x=>!dActive(x.id));if(!add.length){toast("Every ticked stream is already running.");return;}add.forEach(x=>toggleDest(x.id));};
-$("#dNwOn").checked=false;   // the network output is started on its own (Outputs), never by Go live
-DESTS.forEach(([k])=>$("#d"+k+"On").addEventListener("change",renderDests));renderDests();
+const M_streaming=window.TRMWO_streaming({store,pgm,PERF,audio,$:(...a)=>$(...a),toast:(...a)=>toast(...a),$$:(...a)=>$$(...a),
+  streamOpen:(...a)=>streamOpen(...a),openStreamDlg:(...a)=>openStreamDlg(...a),fmtTime:(...a)=>fmtTime(...a),now:(...a)=>now(...a),
+  setCls:(...a)=>setCls(...a),ensureAudio:(...a)=>ensureAudio(...a),resHeight:(...a)=>resHeight(...a),fillRates:(...a)=>fillRates(...a),
+  applyProgramRes:(...a)=>applyProgramRes(...a),streamKbps:(...a)=>streamKbps(...a),byId:(...a)=>byId(...a),drawInput:(...a)=>drawInput(...a),
+  inputs:()=>inputs,PRE:()=>PRE,preOpen:()=>preOpen});
+const {live,DESTS,SHORT,dState,dActive,relayAddr}=M_streaming;
+function setDestLogo(...a){return M_streaming.setDestLogo(...a);}
+function logoUi(...a){return M_streaming.logoUi(...a);}
+function destOf(...a){return M_streaming.destOf(...a);}
+function nwUi(...a){return M_streaming.nwUi(...a);}
+function destinations(...a){return M_streaming.destinations(...a);}
+function destReady(...a){return M_streaming.destReady(...a);}
+function renderDests(...a){return M_streaming.renderDests(...a);}
+function railLive(...a){return M_streaming.railLive(...a);}
+function toggleDest(...a){return M_streaming.toggleDest(...a);}
+function setLive(...a){return M_streaming.setLive(...a);}
+function renderStats(...a){return M_streaming.renderStats(...a);}
+function goLive(...a){return M_streaming.goLive(...a);}
+function liveSend(...a){return M_streaming.liveSend(...a);}
+function drawStreamFeed(...a){return M_streaming.drawStreamFeed(...a);}
+function sfSet(...a){return M_streaming.sfSet(...a);}
+function endLive(...a){return M_streaming.endLive(...a);}
 /* ---------- more RTMP servers: as many as needed, each with its own name, key, quality, light and Start/Stop ---------- */
 let XD=store.get("xDests",[]);
 const xdSave=()=>store.set("xDests",XD);

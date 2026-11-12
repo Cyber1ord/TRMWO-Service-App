@@ -31,5 +31,9 @@ jobs:
         run: |
           npm install --no-save playwright@1.49.1
           npx playwright install --with-deps chromium
+      - name: Every name used is defined (page and js/ files)
+        run: |
+          npm install --no-save typescript
+          node tests/names.js
       - name: Smoke checks
         run: node tests/smoke.js

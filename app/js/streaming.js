@@ -1,0 +1,274 @@
+/* TRMWO Service App: live streaming through the stream helper
+ * Loaded before the app (see index.html). The app calls TRMWO_streaming() once and hands over what this part borrows from the rest of the app.
+ * Plain values are passed as they are; things that change later are passed as small functions (X.name()). */
+window.TRMWO_streaming=function(X){
+const store=X.store,pgm=X.pgm,PERF=X.PERF,audio=X.audio;
+const $=X.$,toast=(...a)=>X.toast(...a),$$=(...a)=>X.$$(...a),streamOpen=(...a)=>X.streamOpen(...a),openStreamDlg=(...a)=>X.openStreamDlg(...a),fmtTime=(...a)=>X.fmtTime(...a),now=(...a)=>X.now(...a),setCls=(...a)=>X.setCls(...a),ensureAudio=(...a)=>X.ensureAudio(...a),resHeight=(...a)=>X.resHeight(...a),fillRates=(...a)=>X.fillRates(...a),applyProgramRes=(...a)=>X.applyProgramRes(...a),streamKbps=(...a)=>X.streamKbps(...a),byId=(...a)=>X.byId(...a),drawInput=(...a)=>X.drawInput(...a);
+/* ---------- live streaming through the stream helper ---------- */
+const live={ws:null,mr:null,state:"off",start:0,stats:null,warn:"",dests:[],ds:{},standby:false,resuming:false,rcTimer:null};
+const DESTS=[["Yt","YouTube"],["Fb","Facebook"],["Cu","your RTMP server"],["Nw","the network output"]];   // extra servers added by the operator are pushed here (X1, X2…)
+const SHORT={yt:"YouTube",fb:"Facebook",cu:"RTMP",nw:"Network"};
+// small plain icons for the stream lights (not the services' own logos)
+const SDI=d=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+d+'</svg>';
+const SDICON={yt:SDI('<rect x="2.5" y="5" width="19" height="13" rx="3"/><path d="M10 9l5 3-5 3z" fill="currentColor" stroke="none"/>'),
+  fb:SDI('<circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c3 3 3 16 0 19M12 2.5c-3 3-3 16 0 19"/>'),
+  cu:SDI('<circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5"/>'),
+  nw:SDI('<rect x="9" y="2.5" width="6" height="5" rx="1"/><rect x="2.5" y="16.5" width="6" height="5" rx="1"/><rect x="15.5" y="16.5" width="6" height="5" rx="1"/><path d="M12 7.5v5M5.5 16.5v-4h13v4"/>')};
+// a logo picture per destination, added by the operator (for example the official YouTube or Facebook logo); kept on this computer
+const destLogo=id=>store.get("dlogo:"+id,"");
+function setDestLogo(id,file){
+  if(!file){store.set("dlogo:"+id,"");logoUi();$("#sdTop")._sig="";renderDests();return;}
+  const img=new Image(),u=URL.createObjectURL(file);img.onload=()=>{const h=64,w=Math.max(1,Math.round(img.width*h/img.height));const c=document.createElement("canvas");c.width=Math.min(w,200);c.height=h;
+    const x=c.getContext("2d");x.drawImage(img,0,0,c.width,h);URL.revokeObjectURL(u);store.set("dlogo:"+id,c.toDataURL("image/png"));logoUi();$("#sdTop")._sig="";renderDests();toast("Logo added.",1600);};
+  img.onerror=()=>{URL.revokeObjectURL(u);toast("Couldn't open that picture. Use a PNG, JPG or SVG file.");};img.src=u;}
+function logoUi(){$$(".dest[data-dest]").forEach(box=>{const id=box.dataset.dest;let row=box.querySelector(".dlogo");
+  if(!row){row=document.createElement("div");row.className="dlogo";row.innerHTML='<span>Logo on the top bar:</span><img hidden alt=""><button class="btn sm" type="button" data-lg="pick">Choose picture…</button><button class="btn sm" type="button" data-lg="rm" hidden>Remove</button><input type="file" accept="image/*" hidden>';box.appendChild(row);}
+  if(row._id!==id){row._id=id;const f=row.querySelector("input");row.querySelector('[data-lg="pick"]').onclick=()=>f.click();f.onchange=()=>{if(f.files[0])setDestLogo(id,f.files[0]);f.value="";};
+    row.querySelector('[data-lg="rm"]').onclick=()=>setDestLogo(id,null);}
+  const lg=destLogo(id),im=row.querySelector("img");im.hidden=!lg;if(lg)im.src=lg;row.querySelector('[data-lg="rm"]').hidden=!lg;});}
+function nwUrl(){const lat="latency=200000&pkt_size=1316";
+  if($("#dNwMode").value==="caller"){const h=$("#dNwHost").value.trim().replace(/^srt:\/\//i,"");return h?`srt://${h}?mode=caller&${lat}`:"";}
+  return `srt://0.0.0.0:${Math.max(1024,Math.min(65535,+$("#dNwPort").value||9000))}?mode=listener&${lat}`;}
+function destOf(k,name){
+  const id=k.toLowerCase(),q=($("#d"+k+"Q")?.value||"").split(":"),ak=+($("#d"+k+"A")?.value||0)||0;
+  const qual={h:+q[0]||0,kbps:+q[1]||0,akbps:ak};
+  if(id==="nw"){const u=nwUrl();return {id,name,url:u,key:"-",full:u,ok:!!u,...qual};}
+  const url=$("#d"+k+"Url").value.trim(),key=$("#d"+k+"Key").value.trim();
+  return {id,name,url,key,full:url&&key?url.replace(/\/+$/,"")+"/"+key:url,ok:/^rtmps?:\/\//i.test(url),...qual};}
+const destOut=x=>({id:x.id,name:x.name,url:x.full,maxH:x.id==="fb"?1080:0,h:x.h,kbps:x.kbps,akbps:x.akbps});
+// network output help text, with this computer's address for vMix
+async function nwUi(){
+  const caller=$("#dNwMode").value==="caller";$("#dNwPortWrap").hidden=caller;$("#dNwHostWrap").hidden=!caller;
+  if(caller){$("#dNwHint").textContent="The other computer must be waiting for an SRT stream (listener) on that port.";return;}
+  let ip="this computer's address";try{const h=await (await fetch("/health",{cache:"no-store"})).json();if(h.ips&&h.ips.length)ip=h.ips[0];}catch{}
+  $("#dNwHint").textContent=`On the other computer, connect to srt://${ip}:${+$("#dNwPort").value||9000} (SRT caller). Only computers on the same network can connect; the computer may ask to allow it.`;
+}
+["#dNwMode","#dNwPort"].forEach(id=>$(id).addEventListener("change",nwUi));
+function destinations(all){
+  const out=[];
+  for(const [k,name] of DESTS){if(all||$("#d"+k+"On").checked)out.push(destOf(k,name));}
+  return out;
+}
+// state of each destination while a stream is on: off | connecting | live | retrying | error
+const dState=id=>live.ds[id]?.state||"off";
+const dActive=id=>["connecting","live","retrying"].includes(dState(id));
+function destReady(d){if(!d.ok||!d.key){toast(d.id==="nw"?"Type the other computer's address and port, for example 192.168.1.20:9000.":!d.ok?`The ${d.name} server address should start with rtmp:// or rtmps://.`:`Add the ${d.name} stream key.`);streamOpen()||openStreamDlg();window._sdTab&&window._sdTab(d.id);return false;}return true;}
+function renderDests(){
+  const top=$("#sdTop");if(!top)return;
+  const ticked=destinations().map(d=>d.id),show=[...new Set([...ticked,...Object.keys(live.ds).filter(dActive)])];
+  const sig=show.join(",")+"|"+show.map(id=>dState(id)+(live.ds[id]?.health||"")+(live.ds[id]?.note||"")).join(",");
+  if(top._sig!==sig){top._sig=sig;top.innerHTML="";
+    for(const id of show){const st=dState(id),b=document.createElement("button");b.type="button";
+      const hl=live.ds[id]?.health||"good";
+      b.className="btn sdi";
+      // the platform's logo (added by the operator in Stream settings) or a plain icon, with its light:
+      // green = live, amber = connecting / reconnecting / weak, red = not connected, grey = off
+      const lc=st==="live"?(hl==="good"?"good":hl==="weak"?"weak":"bad"):st==="connecting"||st==="retrying"?"weak":st==="error"?"bad":"off";
+      const dot=document.createElement("i");dot.className="hdot "+lc;
+      const ic=document.createElement("span");ic.className="sdic";const lg=destLogo(id);if(lg){const im=new Image();im.src=lg;im.alt="";ic.appendChild(im);ic.classList.add("logo");}else ic.innerHTML=SDICON[id]||SDICON.cu;
+      b.append(ic,dot);b.setAttribute("aria-label",SHORT[id]||id);
+      b.title=st==="off"||st==="error"?`Start streaming to ${SHORT[id]} only`:`${SHORT[id]}: ${st==="live"?{good:"running well",weak:"weak",bad:"not connected"}[hl]:st}${live.ds[id]?.note?" ("+live.ds[id].note+")":""}. Click to stop this stream only.`;
+      b.onclick=()=>toggleDest(id);top.appendChild(b);}}
+  $$("[data-sdst]").forEach(el=>{const id=el.dataset.sdst,st=dState(id),info=live.ds[id]||{};
+    el.textContent=st==="live"?"LIVE "+(info.since?fmtTime((now()-info.since)/1000):""):st==="retrying"?"Reconnecting…":st==="connecting"?"Connecting…":st==="error"?"Failed":"Off";
+    el.className="sdst"+(st==="live"?" live":st==="error"?" err":st!=="off"?" wait":"");
+    if(dActive(id)){const dot=document.createElement("i");dot.className="hdot "+(st==="live"?info.health||"good":"bad");el.prepend(dot);
+      if(info.note&&st==="live"){const n=document.createElement("span");n.className="sdnote";n.textContent=info.note+". Lower this stream's quality or restart it.";el.append(n);}}
+    el.title=info.message||"";});
+  const sb=$("#btnStandby");if(sb){sb.hidden=live.state!=="live";sb.classList.toggle("on",live.standby);sb.textContent=live.standby?"● STANDBY":"Standby";}
+  $$("[data-sdbtn]").forEach(b=>{const on=dActive(b.dataset.sdbtn);b.textContent=on?"■ Stop":"▶ Start";b.classList.toggle("red",on);});
+}
+setInterval(()=>{if(live.state!=="off")renderDests();railLive();},1000);
+// the Stream button on the left turns green while any stream is live
+function railLive(){const b=$("#btnStreamSet");if(!b)return;const on=live.state!=="off"&&Object.keys(live.ds).some(id=>dState(id)==="live");setCls(b,"onair",on);b.title=on?"Stream settings (live now)":"Stream settings";}
+// start or stop one destination on its own
+function toggleDest(id){
+  const k=id[0].toUpperCase()+id.slice(1),d=destOf(k,DESTS.find(x=>x[0]===k)[1]);
+  if(dActive(id)){
+    const others=Object.keys(live.ds).filter(x=>x!==id&&dActive(x));
+    if(!others.length){endLive();return;}                       // the last one: end the whole stream
+    try{live.ws.send(JSON.stringify({type:"dest",action:"stop",id}));}catch{}
+    live.ds[id]={...live.ds[id],state:"off"};renderDests();toast(`Stopped streaming to ${d.name}. The others carry on.`,3000);return;
+  }
+  if(!destReady(d))return;
+  if(id!=="nw"&&!$("#d"+k+"On").checked){$("#d"+k+"On").checked=true;$("#d"+k+"On").dispatchEvent(new Event("change"));}
+  if(live.state==="off"){goLive([d]);return;}
+  if(live.state!=="live"){toast("The stream is still starting. Try again in a moment.");return;}
+  live.ds[id]={state:"connecting"};live.dests=[...live.dests.filter(x=>x.id!==id),d];renderDests();
+  live.ws.send(JSON.stringify({type:"dest",action:"start",...destOut(d)}));
+  toast(`Starting ${d.name}…`,2500);
+}
+$$("[data-sdbtn]").forEach(b=>b.onclick=()=>toggleDest(b.dataset.sdbtn));
+function setLive(state){
+  live.state=state;const p=$("#livePill");p.className="pill"+(state==="live"?" live":state==="off"?"":" warn");
+  p.textContent={off:"OFF AIR",connecting:"CONNECTING…",live:"LIVE 00:00:00",ending:"ENDING…"}[state];
+  const label=state==="off"?null:state==="connecting"?"Connecting…":"End all";
+  [["#btnLive","Go live"],["#btnLive2","Start all"]].forEach(([s,l])=>{const b=$(s);b.textContent=label||l;b.classList.toggle("red",state!=="off");b.classList.toggle("primary",state==="off");});
+  $("#btnLiveRest").hidden=state!=="live";
+  if(state==="off"){live.ds={};live.standby=false;live.resuming=false;clearTimeout(live.rcTimer);}
+  renderDests();railLive();
+}
+function liveCleanup(){
+  try{if(live.mr&&live.mr.state!=="inactive")live.mr.stop();}catch{}
+  try{if(live.ws){live.ws.onclose=null;live.ws.close();}}catch{}
+  live.ws=null;live.mr=null;live.stats=null;live.warn="";live.info="";
+}
+function failLive(msg){liveCleanup();setLive("off");$("#streamStats").textContent=msg;toast(msg,7000);}
+function endedLive(note){liveCleanup();setLive("off");$("#streamStats").textContent="Stream ended.";toast(note||"The stream has ended.");}
+function renderStats(){
+  const s=live.stats;if(!s)return;
+  const on=live.dests.filter(d=>dActive(d.id));
+  const txt=(live.standby?"STANDBY PICTURE ON AIR · ":"")+`On air to ${on.map(d=>d.name+(dState(d.id)==="live"?"":" ("+dState(d.id)+")")).join(" + ")||"no destination"} · ${pgm.height}p · ${s.fps??PERF.fps} fps · upload ${live.kbps||"…"} kbps · speed ${s.speed}x · ${String(s.time).split(".")[0]}`;
+  $("#streamStats").textContent=txt+(live.info?"\nVideo: "+live.info:"")+(live.warn?"\n⚠ "+live.warn:"");$("#livePill").title=txt;
+}
+function goLive(only){
+  if(live.state==="connecting")return;
+  if(live.state!=="off"&&!Array.isArray(only)){$("#dlgEnd").showModal();return;}
+  const d=Array.isArray(only)?only:destinations();
+  if(!d.length){toast("Turn on YouTube, Facebook or another destination first.");streamOpen()||openStreamDlg();return;}
+  const bad=d.find(x=>!x.ok||!x.key);
+  if(bad){toast(!bad.ok?`The ${bad.name} server address should start with rtmp:// or rtmps://.`:`Add the ${bad.name} stream key.`);streamOpen()||openStreamDlg();return;}
+  if(!window.MediaRecorder||!pgm.captureStream){toast("Streaming needs Chrome or Edge on a computer.");return;}
+  ensureAudio();if(!audio.dest){toast("Audio couldn't start, so the stream can't begin. Reload the page and try again.");return;}
+  if($("#streamCap")?.checked!==false&&Math.max(pgm.height,resHeight())>1080){   // 1440p/4K would make the computer fall behind and Facebook needs its own copy
+    const was=pgm.height+"p";$("#streamRes").value="1920x1080";fillRates();applyProgramRes();toast(`The picture was ${was}. It is now Full HD 1080p so the stream stays smooth.`,5000);}
+  live.dests=d;live.ds={};d.forEach(x=>live.ds[x.id]={state:"connecting"});setLive("connecting");$("#streamStats").textContent="Connecting to the stream helper…";
+  let ws;try{ws=liveSocket();}catch{failLive("The stream helper address isn't valid. It is usually ws://localhost:8090.");return;}
+  const timer=setTimeout(()=>{if(live.state==="connecting")failLive("Can't reach the stream helper. Start it on this computer (see the setup guide), then press Go live again.");},6000);
+  live.timer=timer;live.mime=pickStreamMime();
+  ws.onopen=()=>ws.send(JSON.stringify({type:"start",encoder:$("#streamEnc").value,engine:$("#streamEng").value,inputH264:live.mime.h264&&canKeyframe(),autoStandby:$("#sbAuto").checked,outputs:d.map(destOut),audioProtect:store.get("streamProtect",true)!==false,audioKbps:+$("#streamAk").value||160,audioCh:+$("#streamAch").value||2,videoKbps:streamKbps(),fps:+$("#streamFps").value||30,width:pgm.width,height:pgm.height}));
+}
+const relayAddr=()=>$("#relayUrl").value.trim()||"ws://localhost:8090";
+function liveSocket(){const ws=new WebSocket(relayAddr());live.ws=ws;ws.onmessage=e=>{if(typeof e.data!=="string")return;let m;try{m=JSON.parse(e.data);}catch{return;}if(live.ws===ws)liveMsg(m);};ws.onclose=()=>{if(live.ws===ws)liveClosed();};return ws;}
+const destName=id=>live.dests.find(x=>x.id===id)?.name||SHORT[id]||id;
+function liveMsg(m){
+  if(m.type==="ready"){clearTimeout(live.timer);sendStandbyImage();startEncoder();}
+  else if(m.type==="resumed"){
+    const off=Date.now()-now();live.resuming=false;clearTimeout(live.timer);
+    live.ds={};(m.dests||[]).forEach(d=>{live.ds[d.id]={state:d.state==="stopped"?"off":d.state,health:d.health,since:d.since?d.since-off:0};
+      if(!live.dests.some(x=>x.id===d.id)){const k=d.id[0].toUpperCase()+d.id.slice(1),e=DESTS.find(x=>x[0]===k);live.dests.push(e?destOf(k,e[1]):{id:d.id,name:d.name||d.id});}});
+    live.standby=!!m.manualStandby||!!m.standby;live.mime=live.mime||pickStreamMime();
+    sendStandbyImage();startEncoder(m.started?m.started-off:0);
+  }
+  else if(m.type==="stats"){live.stats=m;renderStats();}
+  else if(m.type==="standby"){live.standby=!!m.on;renderDests();renderStats();if(m.on)toast("Viewers now see the standby picture.",3500);else toast("The program is back on the stream.",2500);}
+  else if(m.type==="dest"){
+    const prev=live.ds[m.id]||{},st=m.state==="stopped"?"off":m.state;
+    if(prev.state==="off"&&st!=="off"&&st!=="error")return;                 // a late message after it was stopped here
+    live.ds[m.id]={...prev,state:st,health:m.health||prev.health||"good",note:"note" in m?m.note:prev.note||"",message:m.message||prev.message||"",since:st==="live"?(prev.since||now()):prev.since,kbps:m.kbps??prev.kbps};
+    const nm=destName(m.id);
+    if(st==="live"&&prev.state!=="live")toast(`${nm} is live.`,2500);
+    if(st==="retrying"&&prev.state!=="retrying")toast(`${nm} lost its connection. It keeps reconnecting by itself until you stop it.`,4500);
+    if(st==="live"&&m.health==="weak"&&prev.health!=="weak")toast(`${nm} is weak: ${m.note||"the internet can't keep up"}. Lower its quality or restart it if it stays amber.`,6000);
+    if(st==="error")toast(`${nm} couldn't start: ${m.message||"check its address and key"}`,7000);
+    renderDests();renderStats();
+  }
+  else if(m.type==="log"){live.warn=m.message;renderStats();}
+  else if(m.type==="info"){live.info=m.message;renderStats();}
+  else if(m.type==="error"){clearTimeout(live.timer);if(live.resuming){live.resuming=false;}failLive(m.message);}
+  else if(m.type==="ended"){if(live.state==="ending"||!m.message)endedLive(live.resuming?"The stream had already ended.":"");else failLive("The stream stopped: "+m.message);}
+}
+// losing the helper connection never ends the stream: the helper keeps it going and the app reconnects
+function liveClosed(){
+  clearTimeout(live.timer);
+  if(live.state==="ending"){endedLive();return;}
+  if(live.state==="connecting"&&!live.resuming){failLive("Can't reach the stream helper. Start it on this computer (see the setup guide), then press Go live again.");return;}
+  if(live.state==="off")return;
+  try{if(live.mr&&live.mr.state!=="inactive"){live.mr.ondataavailable=null;live.mr.stop();}}catch{}live.mr=null;live.ws=null;
+  if(!live.resuming){live.resuming=true;live.lostAt=now();toast("Lost touch with the stream helper. Reconnecting; the stream keeps running.",5000);}
+  $("#streamStats").textContent="Reconnecting to the stream helper… The stream keeps running"+($("#sbAuto").checked?" (viewers see the standby picture meanwhile).":".");
+  clearTimeout(live.rcTimer);live.rcTimer=setTimeout(liveReconnect,2000);
+}
+function liveReconnect(){
+  if(live.state==="off"||!live.resuming)return;
+  let ws;try{ws=liveSocket();}catch{live.rcTimer=setTimeout(liveReconnect,3000);return;}
+  ws.onopen=()=>ws.send(JSON.stringify({type:"resume"}));
+}
+// after a reload or crash: pick up a stream the helper is still running
+async function liveProbe(){
+  if(live.state!=="off")return;
+  let ws;try{ws=new WebSocket(relayAddr());}catch{return;}
+  const done=()=>{try{ws.onclose=null;ws.close();}catch{}};setTimeout(done,4000);
+  ws.onopen=()=>ws.send(JSON.stringify({type:"hello"}));
+  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch{return;}if(m.type!=="hello")return;done();
+    if(m.live&&live.state==="off"){ensureAudio();if(!audio.dest)return;live.dests=[];live.ds={};live.resuming=true;setLive("connecting");
+      $("#streamStats").textContent="A stream is still running. Reconnecting to it…";toast("Your stream was still running. Reconnecting to it…",4000);liveReconnect();}};
+  ws.onerror=()=>{};
+}
+setTimeout(liveProbe,1800);
+function liveSend(o){try{if(live.ws&&live.ws.readyState===1){live.ws.send(JSON.stringify(o));return true;}}catch{}return false;}
+// the picture viewers see while the standby is on
+function standbyImage(){
+  const c=document.createElement("canvas");c.width=pgm.width;c.height=pgm.height;const g=c.getContext("2d"),W=c.width,H=c.height;
+  const gr=g.createRadialGradient(W/2,H*.42,H*.05,W/2,H/2,W*.75);gr.addColorStop(0,"#1d2a44");gr.addColorStop(1,"#05070c");g.fillStyle=gr;g.fillRect(0,0,W,H);
+  const lg=document.querySelector(".sp-logo")||document.querySelector(".brand .logo");
+  try{if(lg&&lg.complete&&lg.naturalWidth){const sz=H*.34;g.save();g.beginPath();g.arc(W/2,H*.4,sz/2,0,7);g.clip();g.drawImage(lg,W/2-sz/2,H*.4-sz/2,sz,sz);g.restore();}}catch{}
+  g.fillStyle="#fff";g.textAlign="center";g.textBaseline="middle";g.font=`600 ${Math.round(H*.055)}px system-ui,Segoe UI,sans-serif`;
+  const t=($("#sbText").value||"").trim()||"Please stay with us. We'll be right back.";g.fillText(t,W/2,H*.7,W*.9);
+  g.fillStyle="#f2b134";g.font=`500 ${Math.round(H*.032)}px system-ui,Segoe UI,sans-serif`;g.fillText("Showcasing Jesus to the World",W/2,H*.79,W*.9);
+  return c.toDataURL("image/png");
+}
+function sendStandbyImage(){liveSend({type:"standby-image",png:standbyImage()});}
+$("#sbText").addEventListener("change",()=>{if(live.state==="live")sendStandbyImage();});
+$("#sbAuto").addEventListener("change",()=>{if(liveSend({type:"standby-set",auto:$("#sbAuto").checked}))toast($("#sbAuto").checked?"The standby picture will show by itself if the app's picture stops.":"The standby picture will only show when you press Standby.",4000);});
+$("#btnStandby").onclick=()=>{if(live.state!=="live")return;if(!liveSend({type:"standby-set",on:!live.standby}))toast("Reconnecting to the stream helper. Try again in a moment.");};
+/* what the stream shows: the program, or any one input on its own, without touching the screens in church */
+const SF={c:null,x:null,st:null,fps:0};
+function streamVideo(){
+  if(!SF.c){SF.c=document.createElement("canvas");SF.x=SF.c.getContext("2d",{alpha:false});}
+  if(SF.c.width!==pgm.width||SF.c.height!==pgm.height){SF.c.width=pgm.width;SF.c.height=pgm.height;SF.st=null;}
+  const fps=+$("#streamFps").value||30;if(!SF.st||SF.fps!==fps||!SF.st.getVideoTracks()[0]||SF.st.getVideoTracks()[0].readyState==="ended"){SF.st=SF.c.captureStream(fps);SF.fps=fps;}
+  drawStreamFeed(now());return SF.st;
+}
+function drawStreamFeed(t){
+  if(!SF.c||live.state==="off")return;
+  const v=$("#streamSrc").value,inp=v!=="program"&&byId(+v);
+  if(inp)drawInput(SF.x,inp,SF.c.width,SF.c.height,t);else SF.x.drawImage(pgm,0,0);
+}
+function sfOptions(){
+  const opts=[["program","Stream: program"],...X.inputs().filter(i=>i.type!=="audio"&&i.type!=="audioin").map(i=>[String(i.id),"Stream: "+i.name])],sig=opts.map(o=>o.join("=")).join("|");
+  const cur=$("#streamSrc").value;
+  for(const id of ["#streamSrc","#streamSrc2"]){const sel=$(id);if(sel._sig!==sig){sel._sig=sig;sel.innerHTML=opts.map(([v,l])=>`<option value="${v}">${l.replace(/[<&]/g,"")}</option>`).join("");}sel.value=opts.some(o=>o[0]===cur)?cur:"program";}
+  if(!opts.some(o=>o[0]===cur)&&cur!=="program")sfSet("program",true);
+  $("#streamSrc").classList.toggle("alt",$("#streamSrc").value!=="program");
+}
+function sfSet(v,quiet){$("#streamSrc").value=v;$("#streamSrc2").value=v;$("#streamSrc").classList.toggle("alt",v!=="program");
+  if(!quiet){const inp=v!=="program"&&byId(+v);toast(inp?`The stream now shows “${inp.name}”. The screens in church keep showing the program.`:"The stream shows the program again.",3500);}}
+$("#streamSrc").onchange=()=>sfSet($("#streamSrc").value);$("#streamSrc2").onchange=()=>sfSet($("#streamSrc2").value);
+$("#sfSnd").onchange=()=>{ensureAudio();if(audio.sGain)audio.sGain.gain.setTargetAtTime($("#sfSnd").value==="off"?0:1,audio.ctx.currentTime,.05);toast($("#sfSnd").value==="off"?"The stream is silent now. The sound in church is unchanged.":"The stream has the program sound again.",3000);};
+setInterval(sfOptions,1000);setTimeout(sfOptions,300);
+function pickStreamMime(){
+  const enc=$("#streamEnc").value;
+  const types=(enc==="software"||enc==="hardware"?["video/webm;codecs=vp8,opus","video/webm;codecs=h264,opus","video/webm"]:["video/webm;codecs=h264,opus","video/webm;codecs=vp8,opus","video/webm"])
+    .concat(["video/mp4;codecs=avc1.640028,mp4a.40.2","video/mp4;codecs=avc1,mp4a.40.2","video/mp4"]);   // Safari makes MP4
+  const type=types.find(t=>MediaRecorder.isTypeSupported(t))||"";return {type,h264:/h264|avc1|mp4/.test(type)};
+}
+// Chrome and Edge 128+ honour a keyframe interval for recordings; YouTube needs one at least every 4 s
+function canKeyframe(){const m=navigator.userAgent.match(/(?:Chrome|Edg)\/(\d+)/);return !!m&&+m[1]>=128;}   // Safari: the helper re-encodes
+function startEncoder(resumedAt){
+  const tracks=[...streamVideo().getVideoTracks(),...(audio.sDest||audio.dest).stream.getAudioTracks()];
+  const type=live.mime.type,pass=live.mime.h264&&canKeyframe()&&$("#streamEnc").value!=="software"&&$("#streamEnc").value!=="hardware";
+  // when the helper passes the video straight on, the browser's bitrate is what viewers get; otherwise send extra so re-encoding stays clean
+  const vbps=pass?streamKbps()*1000:Math.min(80e6,Math.max(5e6,streamKbps()*1500));
+  let mr;try{mr=new MediaRecorder(new MediaStream(tracks),{mimeType:type,videoBitsPerSecond:vbps,audioBitsPerSecond:192000,videoKeyFrameIntervalDuration:2000});}
+  catch(e){try{live.ws.send(JSON.stringify({type:"stop"}));}catch{}failLive("The browser couldn't start the stream encoder: "+e.message);return;}
+  live.bytes=0;live.kbps=0;
+  mr.ondataavailable=e=>{if(e.data.size&&live.ws&&live.ws.readyState===1){live.ws.send(e.data);live.bytes+=e.data.size;}};
+  mr.start(250);live.mr=mr;live.start=resumedAt||now();setLive("live");$("#streamStats").textContent="On air to "+live.dests.map(d=>d.name).join(" + ")+". Waiting for the first figures…";
+  if(resumedAt)toast("Back in touch with the stream helper. The program is on the stream again.",4000);
+  else toast("You're live on "+live.dests.map(d=>d.name).join(" and ")+". It can take 10–20 seconds to appear.",5000);
+}
+function endLive(){
+  if(!live.ws||live.ws.readyState!==1){if(live.resuming){toast("Can't reach the stream helper right now, so the stream may still be running. Reconnecting; press End all again in a moment.",6000);return;}setLive("off");return;}
+  setLive("ending");
+  try{if(live.mr&&live.mr.state!=="inactive")live.mr.stop();}catch{}
+  setTimeout(()=>{try{live.ws&&live.ws.send(JSON.stringify({type:"stop"}));}catch{}},500);
+  setTimeout(()=>{if(live.state==="ending")endedLive();},9000);
+}
+for(const id of ["#btnLive","#btnLive2"]){const el=$(id);el&&el.addEventListener("click",e=>{if(live.state==="off"&&!X.PRE().go){e.stopImmediatePropagation();e.preventDefault();X.preOpen()();}},true);}
+$("#btnLive").onclick=()=>goLive();$("#btnLive2").onclick=()=>goLive();
+$("#btnLiveRest").onclick=()=>{const add=destinations().filter(x=>!dActive(x.id));if(!add.length){toast("Every ticked stream is already running.");return;}add.forEach(x=>toggleDest(x.id));};
+$("#dNwOn").checked=false;   // the network output is started on its own (Outputs), never by Go live
+DESTS.forEach(([k])=>$("#d"+k+"On").addEventListener("change",renderDests));renderDests();
+return {live,DESTS,SHORT,setDestLogo,logoUi,destOf,nwUi,destinations,dState,dActive,destReady,renderDests,railLive,toggleDest,setLive,renderStats,goLive,relayAddr,liveSend,drawStreamFeed,sfSet,endLive};
+};

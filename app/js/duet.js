@@ -2,7 +2,7 @@
  * drives it from TRMWO's own buttons, and maps any Duet button to a TRMWO action.
  * Loaded before the app. The app calls TRMWO_duet() once and hands over the few things the Duet link shares with it. */
 window.TRMWO_duet=function(X){
-const $=X.$,store=X.store,byId=(...a)=>X.byId(...a),clearLive=(...a)=>X.clearLive(...a),cutTo=(...a)=>X.cutTo(...a),presetHide=(...a)=>X.presetHide(...a),presetToggle=(...a)=>X.presetToggle(...a),addSlideInput=(...a)=>X.addSlideInput(...a),rmConnect=(...a)=>X.rmConnect(...a),rmSend=(...a)=>X.rmSend(...a),setPreview=(...a)=>X.setPreview(...a),setTxt=(...a)=>X.setTxt(...a),toast=(...a)=>X.toast(...a);
+const $=X.$,store=X.store,byId=(...a)=>X.byId(...a),clearLive=(...a)=>X.clearLive(...a),cutTo=(...a)=>X.cutTo(...a),presetHide=(...a)=>X.presetHide(...a),presetToggle=(...a)=>X.presetToggle(...a),addSlideInput=(...a)=>X.addSlideInput(...a),showQuote=(...a)=>X.showQuote(...a),rmConnect=(...a)=>X.rmConnect(...a),rmSend=(...a)=>X.rmSend(...a),setPreview=(...a)=>X.setPreview(...a),setTxt=(...a)=>X.setTxt(...a),toast=(...a)=>X.toast(...a);
 /* ---------- GoStream Duet, direct: the helper holds the TCP link, this follows and drives it ---------- */
 const GSX=Object.assign({on:false,host:"",port:19010,follow:true,drive:true,map:[1,2,3,4]},store.get("gs",{}));
 GSX.st={ok:false,pgm:null,pvw:null,err:"",model:""};GSX.lastPgm=null;GSX.lastPvw=null;GSX.seen=false;
