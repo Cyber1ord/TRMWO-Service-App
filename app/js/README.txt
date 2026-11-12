@@ -1,21 +1,56 @@
 TRMWO Service App: the js/ folder
 =================================
-index.html holds the screen and the core of the app. Self-contained features live here, one file each.
+index.html holds the screen and the core of the app. Each self-contained feature lives here, one file each.
 Each file is loaded by index.html before the main script and defines one function, window.TRMWO_<name>(X).
 The main script calls it once and passes in what that feature borrows from the rest of the app (X).
 The feature hands back the few things the rest of the app uses.
 
-slides.js      slide designs (16 looks)           quotes.js     saved quotes, shown like verses
-duet.js        GoStream Duet pairing and buttons   status.js     system status board
-precheck.js    pre-service check                   inputpick.js  the Add input window
-grading.js     colour grading and LUTs             multiview.js  picture-in-picture, side by side, grids
-sysmon.js      system monitor                      directout.js  pictures to each screen
-announce.js    announcement slides                 highlights.js sermon highlights
-clock.js       time of day and countdown           streaming.js  live streaming to the destinations
+announce.js     announcement slides drawn over the program
+camsettings.js  camera settings
+clock.js        time of day and countdown to service on the program
+congregation.js the Congregation button and auto camera director
+directout.js    direct output of the picture to each screen
+duet.js         GoStream Duet pairing. The helper holds the network link to the Duet; this follows the Duet's cameras,
+grading.js      colour grading and LUTs per input (WebGL)
+graphics.js     graphics over the program
+headphones.js   headphone output and the mixer
+helperstart.js  starting the stream helper
+highlights.js   sermon highlights: moments to clip, and clips cut in the background
+inputpick.js    the Add input window
+keys.js         keyboard shortcuts
+layedit.js      moving and resizing overlays on the program monitor
+listenmeter.js  the listening level meter
+lyricsdraw.js   lyrics drawing and the projector
+lyricsonline.js lyrics from the internet (LRCLIB)
+meters.js       audio meters
+multidialog.js  the multi-view window
+multiview.js    multi-view layouts: picture in picture, side by side, grids
+phonecams.js    phones as cameras
+precheck.js     the pre-service check (camera, sound, helper, screens, stream key, upload, computer, disk, storage, Whisper, Bible)
+quotes.js       Quotes (save sayings, search them, show one beside the camera like a Bible verse)
+recording.js    recording and snapshots
+recovery.js     crash recovery
+related.js      related verses
+remote.js       the phone remote
+rtmp.js         more RTMP servers and stream quality
+search.js       verse search
+searchtab.js    the Search tab
+slides.js       slide designs (palettes, fonts, the 16 slide layouts and how they are drawn)
+smartclips.js   smart clips
+social.js       Social media and Offering lower thirds
+songs.js        the song lyrics library
+sounds.js       sound overlays
+status.js       the system status board (one picture of everything going on, drawn for any screen or as an input)
+streaming.js    live streaming through the stream helper
+sysmon.js       the system monitor: processor, memory, frames, encoders, disk, graphics card
+templates.js    templates
+timer.js        the service timer and stage screen
+topics.js       topics search
+transcript.js   the sermon transcript
 
 Rules when changing a feature
-- Edit the feature's own file. If it needs something new from the app, add it in the call in index.html (look for
-  window.TRMWO_<name>( ) and in the file's first lines (X.<name>).
+- Edit the feature's own file. If it needs something new from the app, add it to the call in index.html
+  (search for window.TRMWO_<name>( ) and use it in the file as X.<name>.
 - Keep app/ and browser/ identical (index.html, stream-helper.js, js/).
 - Before sending out a build run:  node tests/names.js   (finds any name that is used but not defined)
                                    node tests/smoke.js   (opens the app and checks the main things)

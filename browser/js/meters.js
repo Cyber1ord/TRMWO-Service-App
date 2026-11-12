@@ -1,0 +1,98 @@
+/* TRMWO Service App: audio meters
+ * Loaded before the app (see index.html). The app calls TRMWO_meters() once and hands over what this part borrows from the rest of the app.
+ * Plain values are passed as they are; things that change later are passed as small functions (X.name()). */
+window.TRMWO_meters=function(X){
+const audio=X.audio,strips=X.strips;
+const $=X.$,now=(...a)=>X.now(...a),render=(...a)=>X.render(...a),fmtTime=(...a)=>X.fmtTime(...a);
+/* ---------- audio meters ---------- */
+const VU={L:{lvl:-90,peak:-90,pt:0},R:{lvl:-90,peak:-90,pt:0},clip:0};
+const vuBig=$("#vuBig");
+const fbuf=new Float32Array(1024);
+function readDb(an){an.getFloatTimeDomainData(fbuf);let pk=0,s=0;for(let i=0;i<fbuf.length;i++){const v=Math.abs(fbuf[i]);if(v>pk)pk=v;s+=v*v;}return {pk:pk>0?20*Math.log10(pk):-90,rms:s>0?20*Math.log10(Math.sqrt(s/fbuf.length)):-90};}
+function updateMeters(){
+  const t=now();
+  if(audio.anL){
+    for(const [k,an] of [["L",audio.anL],["R",audio.anR]]){
+      const r=readDb(an),ch=VU[k];
+      ch.lvl=r.pk>ch.lvl?r.pk:Math.max(r.pk,ch.lvl-1.6);           // fast attack, smooth fall
+      if(r.pk>=ch.peak||t-ch.pt>1500){ch.peak=r.pk;ch.pt=t;}
+      if(r.pk>-0.5)VU.clip=t;
+    }
+  }
+  drawTVu();
+  if(!$("#drawer").hidden&&!$('[data-drawer="audio"]').hidden){
+    drawVU(vuBig,true);
+    const sc=db=>Math.max(0,Math.min(1,(db+60)/60)).toFixed(3);
+    for(const st of strips.values()){if(!st.bar||!st.bar.isConnected)continue;const r=readDb(st.an);st.lvl=r.pk>st.lvl?r.pk:Math.max(r.pk,st.lvl-1.6);const v=sc(st.lvl);if(st.bar._v!==v){st.bar._v=v;st.bar.style.transform=`scaleX(${v})`;}}
+    if(audio.hpAn){const hb=$("#hpMeter i");if(hb){const r=readDb(audio.hpAn);X.HP().lvl=r.pk>X.HP().lvl?r.pk:Math.max(r.pk,X.HP().lvl-1.6);hb.style.transform=`scaleX(${sc(X.HP().lvl)})`;}}
+    const mb=X.MIXBAR().master;if(mb&&mb.isConnected){const v=sc(Math.max(VU.L.lvl,VU.R.lvl));if(mb._v!==v){mb._v=v;mb.style.transform=`scaleX(${v})`;}}
+  }
+}
+const dbx=(db,w0,w)=>w0+Math.max(0,Math.min(1,(db+60)/60))*w;
+// the tall master meter beside the T-bar: left and right, green → amber → red, with a peak line,
+// a dB scale down the side and the loudest level as a number at the top
+const TVU_MARKS=[0,-6,-12,-18,-24,-36,-48];
+function drawTVu(){
+  const cv=$("#tVu");if(!cv||!cv.offsetParent)return;const dpr=devicePixelRatio||1,r=cv.getBoundingClientRect(),H=Math.max(80,Math.round(r.height*dpr)),W=Math.round(r.width*dpr)||44;
+  if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;}
+  const c=cv.getContext("2d");c.clearRect(0,0,W,H);
+  const pad=2*dpr,top=15*dpr,bot=H-pad,mh=bot-top,labW=17*dpr,bw=(W-labW-pad*3)/2;
+  const lv=db=>Math.max(0,Math.min(1,(db+60)/60)),yOf=db=>bot-lv(db)*mh;
+  // number at the top: the louder side, held for a moment so it can be read
+  const t=now(),pk=Math.max(VU.L.peak,VU.R.peak);
+  if(!drawTVu.h||pk>=drawTVu.v||t-drawTVu.h>700){drawTVu.v=pk;drawTVu.h=t;}
+  const v=drawTVu.v,clip=t-VU.clip<1200;
+  c.fillStyle=clip?"#e5484d":"#0b0f14";c.fillRect(0,0,W,top-2*dpr);
+  c.font=`700 ${10.5*dpr}px "JetBrains Mono", monospace`;c.textAlign="center";c.textBaseline="middle";
+  c.fillStyle=clip?"#fff":v>-3?"#e5484d":v>-12?"#f2b134":v>-59?"#2fbf71":"#5d6878";
+  c.fillText(!audio.anL?"OFF":clip?"CLIP":v>-59?(v>-0.5?"0":Math.round(v)+""):"-∞",W/2,(top-2*dpr)/2+dpr);
+  const g=c.createLinearGradient(0,bot,0,top);g.addColorStop(0,"#2fbf71");g.addColorStop(lv(-18),"#2fbf71");g.addColorStop(lv(-12),"#c9c437");g.addColorStop(lv(-6),"#f2b134");g.addColorStop(lv(-3),"#f07b32");g.addColorStop(1,"#e5484d");
+  [["L",0],["R",1]].forEach(([k,i])=>{const ch=VU[k],x=pad+i*(bw+pad),y=yOf(ch.lvl);
+    c.fillStyle="#141a22";c.fillRect(x,top,bw,mh);c.fillStyle=g;c.fillRect(x,y,bw,bot-y);
+    if(ch.peak>-59){c.fillStyle=ch.peak>-3?"#e5484d":"#fff";c.fillRect(x,yOf(ch.peak),bw,Math.max(1,dpr));}});
+  // scale: tick lines across the bars and the dB numbers on the right
+  const lx=pad*2+bw*2+pad;c.font=`600 ${8.5*dpr}px "JetBrains Mono", monospace`;c.textAlign="right";
+  for(const d of TVU_MARKS){const y=Math.round(yOf(d));c.fillStyle="#06080b";c.fillRect(pad,y,bw*2+pad,Math.max(1,dpr*.8));
+    c.fillStyle=d>=-6?"#c9a24a":"#7d8898";c.fillText(String(d),W-dpr,Math.min(bot-4*dpr,Math.max(top+4*dpr,y)));}
+}
+function drawVU(cv,big){
+  const c=cv.getContext("2d"),W=cv.width,H=cv.height;c.clearRect(0,0,W,H);
+  const lab=big?44:22,clipW=big?64:40,x0=lab,w=W-lab-clipW-(big?12:6);
+  const rows=big?[[6,26],[38,26]]:[[4,17],[27,17]];
+  c.font=`600 ${big?20:14}px "JetBrains Mono", monospace`;c.textBaseline="middle";
+  const g=c.createLinearGradient(x0,0,x0+w,0);
+  g.addColorStop(0,"#1f9d5c");g.addColorStop(dbx(-18,0,1),"#2fbf71");g.addColorStop(dbx(-12,0,1),"#c9c437");g.addColorStop(dbx(-6,0,1),"#f2b134");g.addColorStop(dbx(-3,0,1),"#f07b32");g.addColorStop(1,"#e5484d");
+  [["L",rows[0]],["R",rows[1]]].forEach(([k,[y,h]])=>{
+    const ch=VU[k];
+    c.fillStyle="#8c96a6";c.textAlign="left";c.fillText(k,big?12:5,y+h/2+1);
+    c.fillStyle="#151b23";c.fillRect(x0,y,w,h);
+    const lx=dbx(ch.lvl,x0,w);c.fillStyle=g;c.fillRect(x0,y,lx-x0,h);
+    // segment gaps for a classic meter look
+    c.fillStyle="#06080b";for(let s=x0;s<x0+w;s+=big?8:6)c.fillRect(s,y,1,h);
+    if(ch.peak>-59){const px=dbx(ch.peak,x0,w);c.fillStyle=ch.peak>-3?"#e5484d":"#e7ebf1";c.fillRect(px-1.5,y,3,h);}
+  });
+  if(big){c.fillStyle="#5d6878";c.font='500 15px "JetBrains Mono", monospace';c.textAlign="center";
+    for(const d of [-48,-36,-24,-18,-12,-6,-3,0]){const x=dbx(d,x0,w);c.fillRect(x,67,1,6);c.fillText(String(d),x,84);}}
+  const clipping=now()-VU.clip<1200;
+  c.fillStyle=clipping?"#e5484d":"#1a212b";c.fillRect(W-clipW,rows[0][0],clipW-(big?6:2),rows[1][0]+rows[1][1]-rows[0][0]);
+  c.fillStyle=clipping?"#fff":"#5d6878";c.textAlign="center";c.font=`700 ${big?18:12}px "Barlow Condensed", sans-serif`;
+  c.fillText(audio.anL?"CLIP":"OFF",W-clipW/2-(big?3:1),(rows[0][0]+rows[1][0]+rows[1][1])/2+1);
+}
+
+// While the window is visible, draw in step with the screen refresh (smoothest, least work).
+// When it is hidden or minimised, a background timer keeps the outputs and stream running.
+
+function rafTick(ts){
+  if(document.hidden)return;
+  if(ts-X.lastFrameAt()>=1000/X.targetFps()-4){X.set_lastFrameAt(ts);render();}
+  requestAnimationFrame(rafTick);
+}
+try{X.set_ticker(new Worker(URL.createObjectURL(new Blob(["let id=setInterval(()=>postMessage(0),1000/30),pid=0;onmessage=e=>{if(e.data&&e.data.ping){clearInterval(pid);const u=e.data.ping;const f=()=>fetch(u,{cache:'no-store'}).catch(()=>{});f();pid=setInterval(f,5000);return;}clearInterval(id);id=setInterval(()=>postMessage(0),1000/e.data);};"],{type:"text/javascript"}))));
+  X.ticker().onmessage=()=>{if(document.hidden)render();};}
+catch{X.set_fallbackTick(setInterval(()=>{if(document.hidden)render();},1000/30));}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)requestAnimationFrame(rafTick);});
+requestAnimationFrame(rafTick);
+function setFrameRate(fps){X.set_targetFps(fps);if(X.ticker())X.ticker().postMessage(fps);else{clearInterval(X.fallbackTick());X.set_fallbackTick(setInterval(()=>{if(document.hidden)render();},1000/fps));}}
+setInterval(()=>{{const on=!!X.rec().mr,bd=document.body;if(bd.classList.contains("is-rec")!==on){bd.classList.toggle("is-rec",on);$("#btnRec").classList.toggle("recing",on);}}$("#clock").textContent=new Date().toLocaleTimeString([], {hour12:false});if(X.rec().mr)$("#recPill").textContent="REC "+fmtTime((now()-X.rec().start)/1000)+(X.rec().bytes>1e6?" · "+(X.rec().bytes>1e9?(X.rec().bytes/1e9).toFixed(2)+" GB":Math.round(X.rec().bytes/1e6)+" MB"):"");},250);
+return {VU,readDb,updateMeters,setFrameRate};
+};
