@@ -453,6 +453,13 @@ NEW IN 1.31.2
  - Stability: the image-layers / cut-out model feature was taken out completely (it will come back later as a separate feature). The app no longer ships or loads the cut-out model files.
 
 
+NEW IN 1.35.0
+- System status board: now shows the live program picture on the right, and whether Auto gain is on (with the dB it is adding). Nothing was removed; the cards are just narrower.
+- Quotes (left menu): save sayings (typed, pasted, or with the star on a Bible suggestion), search them, and show them beside the camera the same way as Bible verses.
+- Pre-service check now also checks app storage and Whisper.
+- Streaming: when the picture is bigger than 1080p, it is lowered to Full HD when you go live (tick box in Stream settings turns this off).
+- GoStream Duet: pair it directly with TRMWO (Remote tab, no Companion needed). TRMWO follows the Duet's cameras and drives the Duet from its own buttons. Needs the Duet on the same network.
+
 NEW IN 1.34.0
 - Analyse a video (Virality): choose a service video and the app reads the words with Whisper on this computer, then picks strong preaching points, scripture, crowd response, testimonies and worship, ready to cut with captions.
 - Presets are now one Slide designs gallery (16 slides, 16 colour styles, 10 fonts, photo slots, premium motion). Slides are added as inputs (Presets, Add as input, or Add input) and play from the start when you cut to them. Camera frame is unchanged and still goes over the program.
