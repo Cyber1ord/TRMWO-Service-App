@@ -1611,6 +1611,7 @@ Finish what God started in you</textarea></div>
         <option value="software">Processor only (most compatible, heaviest)</option>
       </select></div>
     <div class="hint" id="qualityHint"></div>
+    <label class="check"><input type="checkbox" id="streamCap" checked> Keep the stream at 1080p or lower (recommended): if the picture is larger, it is lowered to Full HD automatically when you go live</label>
     <div class="fxsec" style="margin-top:6px">Standby picture</div>
     <label class="check"><input type="checkbox" id="sbAuto"> Show it automatically if the app's picture stops (window freezes, closes or crashes)</label>
     <div class="fxsec" style="margin-top:6px">Stream guard (heals by itself)</div>
@@ -6435,7 +6436,7 @@ $("#stFont").addEventListener("change",()=>fitCache.clear());
 const PERSIST=["ltName","ltTitle","tpLabel","tpText","tpProj","ptText","ptMode","ptProj","tkText",
   "stBg","stFg","stAccent","stAccFg","stOpacity","stFont","sbCustom","sbBg","sbFg","sbRef","sbOpacity",
   "theme","projIdle","vzSize","lzSize","ndiSize","ndiFps","ndiNamePgm","ndiNamePvw","idleText","optProj","optBar","verseMode","lyMode","optAuto","optPvwVerse","optBarHide","barHideSec","bbBlur","bbDim","txType","txDur","lang","afv",
-  "streamRes","streamFps","streamQ","streamKbps","streamEnc","streamEng","relayUrl","dYtOn","dYtUrl","dFbOn","dFbUrl","dCuOn","dCuUrl","dYtQ","dYtA","dFbQ","dFbA","dCuQ","dCuA","dNwOn","dNwMode","dNwPort","dNwHost","dNwQ","dNwA","streamAk","streamAch","sbAuto","sbText","sgBrb","sgBk","lyLines","lyProj","rcEng","rcEnc","rcHFmt","rcHDir","rcFmt","rcVq","rcAq","rcFps","rcName","tmWarn","tmAuto","tmRun","tmStageClock","tmStageMode","tmClockFmt","tmMsg","idleLogo"];
+  "streamRes","streamCap","streamFps","streamQ","streamKbps","streamEnc","streamEng","relayUrl","dYtOn","dYtUrl","dFbOn","dFbUrl","dCuOn","dCuUrl","dYtQ","dYtA","dFbQ","dFbA","dCuQ","dCuA","dNwOn","dNwMode","dNwPort","dNwHost","dNwQ","dNwA","streamAk","streamAch","sbAuto","sbText","sgBrb","sgBk","lyLines","lyProj","rcEng","rcEnc","rcHFmt","rcHDir","rcFmt","rcVq","rcAq","rcFps","rcName","tmWarn","tmAuto","tmRun","tmStageClock","tmStageMode","tmClockFmt","tmMsg","idleLogo"];
 const SECRETS=["dYtKey","dFbKey","dCuKey"];   // stream keys: this computer only, never in templates
 function readField(el){return el.type==="checkbox"?el.checked:el.value;}
 function writeField(el,v){if(!el)return;if(el.type==="checkbox")el.checked=!!v;else el.value=v;el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));}
@@ -11415,6 +11416,8 @@ function goLive(only){
   if(bad){toast(!bad.ok?`The ${bad.name} server address should start with rtmp:// or rtmps://.`:`Add the ${bad.name} stream key.`);streamOpen()||openStreamDlg();return;}
   if(!window.MediaRecorder||!pgm.captureStream){toast("Streaming needs Chrome or Edge on a computer.");return;}
   ensureAudio();if(!audio.dest){toast("Audio couldn't start, so the stream can't begin. Reload the page and try again.");return;}
+  if($("#streamCap")?.checked!==false&&Math.max(pgm.height,resHeight())>1080){   // 1440p/4K would make the computer fall behind and Facebook needs its own copy
+    const was=pgm.height+"p";$("#streamRes").value="1920x1080";fillRates();applyProgramRes();toast(`The picture was ${was}. It is now Full HD 1080p so the stream stays smooth.`,5000);}
   live.dests=d;live.ds={};d.forEach(x=>live.ds[x.id]={state:"connecting"});setLive("connecting");$("#streamStats").textContent="Connecting to the stream helper…";
   let ws;try{ws=liveSocket();}catch{failLive("The stream helper address isn't valid. It is usually ws://localhost:8090.");return;}
   const timer=setTimeout(()=>{if(live.state==="connecting")failLive("Can't reach the stream helper. Start it on this computer (see the setup guide), then press Go live again.");},6000);
@@ -11620,7 +11623,7 @@ function streamKbps(){return $("#streamQ").value==="custom"?Math.max(1000,Math.m
 function qualityUi(){
   $("#customWrap").hidden=$("#streamQ").value!=="custom";
   const kb=streamKbps(),h=resHeight(),notes=[`Needs an upload speed of at least ${Math.ceil(kb*1.3/1000)} Mbps.`];
-  if(h>1080)notes.push("Facebook only takes up to 1080p, so it automatically gets its own Full HD copy while YouTube gets the full picture.");
+  if(h>1080&&$("#streamCap")?.checked!==false)notes.push("Above 1080p: it will be lowered to 1080p when you go live (change this with the tick box below).");if(h>1080)notes.push("Facebook only takes up to 1080p, so it automatically gets its own Full HD copy while YouTube gets the full picture.");
   if(h>=1440)notes.push("2K and 4K need a powerful computer. Cameras below this resolution are scaled up.");
   if((+$("#streamFps").value)>30)notes.push("60 fps needs more computer power and bitrate.");
   $("#qualityHint").textContent=notes.join(" ");
