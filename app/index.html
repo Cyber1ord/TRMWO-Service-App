@@ -7848,10 +7848,23 @@ async function preRun(){
   // stream key
   {const ds=DESTS.filter(([k])=>$("#d"+k+"On")?.checked).map(([k,n])=>({n,d:destOf(k,n)}));const bad=ds.filter(x=>!x.d.ok);
     add("key","Stream key",!ds.length?Y:bad.length?R:G,!ds.length?"No stream destination ticked.":bad.length?bad.map(x=>x.n).join(", ")+": address or key missing.":ds.map(x=>x.n).join(", ")+" ready.",["Stream settings",()=>$("#btnStreamSet").click()]);}
-  // upload speed
+  // upload speed (every ticked destination is its own upload: two streams need twice as much)
+  const nDest=Math.max(1,DESTS.filter(([k])=>$("#d"+k+"On")?.checked).length);
+  const lower720=()=>{$("#streamRes").value="1280x720";$("#streamFps").value="30";fillRates();const o=[...$("#streamQ").options].find(x=>+x.value===4000);if(o)$("#streamQ").value="4000";else{$("#streamQ").value="custom";$("#streamKbps").value=4000;}qualityUi();try{applyProgramRes();}catch{}toast("Stream set to 720p at 4 Mbps. Check the pre-service list again.",4000);};
   {let sp=null;try{sp=await (await fetch((typeof recH!=="undefined"&&recH.base||"")+"/upspeed",{cache:"no-store"})).json();}catch{}
-    const need=((streamKbps?streamKbps():6000)+160)/1000*1.5;
-    add("up","Upload speed",!sp||!sp.ok?Y:sp.mbps<need?R:sp.mbps<need*1.5?Y:G,!sp||!sp.ok?"Could not measure (is the internet connected?).":`${sp.mbps} Mbps up${sp.ping?" · ping "+sp.ping+" ms":""}. The stream needs about ${need.toFixed(1)} Mbps.`);}
+    const one=((streamKbps?streamKbps():6000)+160)/1000,need=one*1.5*nDest;
+    const lowFx=resHeight()>720?["Lower to 720p",lower720]:["Stream settings",()=>$("#btnStreamSet").click()];
+    add("up","Upload speed",!sp||!sp.ok?Y:sp.mbps<need?R:sp.mbps<need*1.5?Y:G,!sp||!sp.ok?"Could not measure (is the internet connected?).":`${sp.mbps} Mbps up${sp.ping?" · ping "+sp.ping+" ms":""}. ${nDest>1?nDest+" streams (one upload each) need":"The stream needs"} about ${need.toFixed(1)} Mbps with a safety margin.${sp.mbps<need*1.5?" Lower the quality or send to fewer places.":""}`,sp&&sp.ok&&sp.mbps<need*1.5?lowFx:undefined);}
+  // computer: who does the encoding, and is the picture too big
+  {let hw="";try{hw=(await (await fetch(helperHttp()+"/health",{cache:"no-store"})).json()).hw||"";}catch{}
+    const h=resHeight(),fps=+$("#streamFps").value||30,enc=$("#streamEnc").value,cap=$("#streamCap")?.checked!==false;
+    const soft=enc==="software"||(enc==="auto"&&!hw);let c=G,m=`${h}p at ${fps} fps${nDest>1?" to "+nDest+" places":""}. `;
+    if(h>1080&&!cap){c=R;m+="Above 1080p with the cap off: the computer will fall behind. Turn the cap on or lower the picture.";}
+    else if(h>1080){c=Y;m+="Larger than 1080p; it will be lowered to 1080p when you go live.";}
+    else if(soft&&(h>=1080&&nDest>=2||fps>30&&h>=1080)){c=Y;m+="The processor does all the encoding"+(hw?" (a graphics card is available: "+hw+")":"")+" and may fall behind in a long service."+(hw?" Choose Graphics card in Stream settings.":" Use 720p, or one destination.");}
+    else if(enc==="hardware"&&!hw){c=Y;m+="Graphics-card encoding is chosen but none was found.";}
+    else m+=soft?"Processor encoding; fine at this size.":"Encoding is light enough.";
+    add("pc","Computer for streaming",c,m,c!==G?(hw&&soft?["Choose graphics card",()=>{$("#streamEnc").value="hardware";$("#streamEnc").dispatchEvent(new Event("change",{bubbles:true}));toast("Graphics-card encoding chosen.",2500);}]:resHeight()>720?["Lower to 720p",lower720]:["Stream settings",()=>$("#btnStreamSet").click()]):undefined);}
   // disk
   {const d=sj&&sj.disk;if(!d)add("dsk","Disk space",Y,"Not known.");else{const kb=(streamKbps?streamKbps():6000)+160,left=d.free*8/1000/kb;add("dsk","Disk space",left<1800?R:left<7200?Y:G,`${gb(d.free)} free: about ${hm(left)} of recording.`);}}
   // app storage (the same numbers as the Maintenance tool)
