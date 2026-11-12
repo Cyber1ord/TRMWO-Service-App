@@ -1093,6 +1093,7 @@ body:not(.lay-studio) .tbarcol{contain:size;min-height:176px}
   <button type="button" data-open="overlays" aria-expanded="false" title="Overlays"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5-10-5z"/><path d="m2 13 10 5 10-5"/><path d="m2 17.5 10 5 10-5" opacity=".5"/></svg><span>Overlays</span></button>
   <button type="button" data-open="graphics" aria-expanded="false" title="Graphics: logo, frames and other images"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg><span>Graphics</span></button>
   <button type="button" data-open="presets" aria-expanded="false" title="Presets: animated scenes for before, during and after the service"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg><span>Presets</span></button>
+  <button type="button" id="btnQuotes" title="Quotes: saved sayings you can put on screen beside the camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18v-5c0-4 2-7 6-8M14 18v-5c0-4 2-7 6-8"/><path d="M4 18h6v-5H4zM14 18h6v-5h-6z"/></svg><span>Quotes</span></button>
   <button type="button" data-open="lyrics" aria-expanded="false" title="Lyrics"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span>Lyrics</span></button>
   <button type="button" data-open="audio" aria-expanded="false" title="Audio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3"/><path d="M1 14h6M9 8h6M17 16h6"/></svg><span>Audio</span></button>
   <button type="button" data-open="display" aria-expanded="false" title="Projector"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span>Projector</span></button>
@@ -1920,6 +1921,17 @@ Finish what God started in you</textarea></div>
 .ezgrid{flex:1;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 1fr;gap:16px}.ezb{border:0;border-radius:22px;font:800 clamp(28px,5vw,64px) Inter,system-ui;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center}.ezb:active{transform:scale(.98)}
 .ezb.live{background:#1f8f4e}.ezb.live.on{background:#b3261e}.ezb.rec{background:#8a2a2a}.ezb.rec.on{background:#e0352b}.ezb.nxt{background:#2a5bd7}.ezb.clr{background:#4a5566}.ezb.mut{background:#7a1f1a;border:0;padding:0;font-size:inherit}.ezb.mut .mt{font:800 clamp(28px,5vw,64px) Inter,system-ui}.ezb.mut.on{background:#e0352b}
 .ezmeter{height:26px;display:flex;flex-direction:column;gap:4px}.ezmeter i{flex:1;background:linear-gradient(90deg,#2fbf71 60%,#f2c14e 85%,#ff5a4f);clip-path:inset(0 100% 0 0);border-radius:3px}</style>
+<dialog id="dlgQuotes" style="width:min(720px,calc(100vw - 32px))">
+  <div class="ph">Quotes <span class="spacer"></span><select class="inp" id="qtMode" aria-label="How a quote shows on the program" style="width:auto;height:28px;padding:0 6px;font-size:12px"><option value="bar">Lower bar</option><option value="full">Full screen</option><option value="sbs">Side by side: camera left, quote right</option><option value="sbsr">Side by side: quote left, camera right</option></select> <button class="btn sm" id="qtClose" type="button">Close</button></div>
+  <div class="pb">
+    <div class="qtadd"><textarea class="inp" id="qtText" rows="3" placeholder="Type or paste a quote…"></textarea>
+      <div class="line"><input class="inp" id="qtWho" placeholder="Who said it (optional)" style="flex:1"><input class="inp" id="qtTags" placeholder="Tags, e.g. faith, grace" style="flex:1"><button class="btn primary" id="qtSave" type="button">Save quote</button></div></div>
+    <div class="line"><input class="inp" id="qtFind" placeholder="Search quotes, names or tags…" style="flex:1"><span class="hint" id="qtCount"></span></div>
+    <div class="qtlist" id="qtList"></div>
+    <div class="hint">Quotes show the same way as Bible verses (the selector above is the same one as on the Bible screen). You can also save a verse with its ★ in the Bible suggestions.</div>
+  </div>
+</dialog>
+<style>.qtadd{display:grid;gap:8px;margin-bottom:12px}.qtadd textarea{resize:vertical}.qtlist{display:grid;gap:8px;max-height:46vh;overflow:auto;margin:10px 0}.qti{background:#171e2a;border:1px solid var(--line);border-radius:10px;padding:10px 12px}.qti.on{border-color:#d23a3a;background:#2a1618}.qti .qx{font:italic 15px/1.45 Georgia,serif;margin-bottom:6px}.qti .qw{font-size:12.5px;color:#f2c14e;font-weight:600}.qti .qtg{font-size:11.5px;color:#8b97a8;margin-left:8px}.qti .qb{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}</style>
 <dialog id="dlgPre" style="width:min(680px,calc(100vw - 32px))">
   <div class="ph">Pre-service check <span class="spacer"></span><span class="tm" id="preAt"></span></div>
   <div class="pb">
@@ -4946,7 +4958,7 @@ function makeSlides(ref){
   return verses.map(([v,t])=>({label:Bible.label(bi,c,v),text:t,parts:[[v,t]]}));
 }
 function rebuildLive(){
-  if(!S.live)return;
+  if(!S.live||S.live.quote)return;
   const sl=makeSlides(S.live);
   S.slides=sl.length?sl:[{label:Bible.label(S.live.bi,S.live.c,S.live.vs,S.live.ve),text:"",missing:true}];
   S.slide=Math.min(S.slide,S.slides.length-1);S.changedAt=now();renderLive();
@@ -4985,6 +4997,7 @@ function drawPendPreview(ctx,W,H){
 }
 function clearLive(){if(!S.live)return;S.live=null;S.clearedAt=now();renderLive();renderDetected();renderQueue();}
 function stepVerse(d){
+  if(S.live&&S.live.quote)return;
   if(!S.live){if(S.last&&d>0)showRef({...S.last,vs:S.last.ve+1,ve:S.last.ve+1});return;}
   const n=S.slide+d;
   if(n>=0&&n<S.slides.length){S.slide=n;S.changedAt=now();renderLive();return;}
@@ -4997,13 +5010,13 @@ function renderLive(){renderRelatedSoon();
   if(!S.live){box.innerHTML='<div class="live-empty">No verse on screen. Verses appear here when heard, searched or picked from the queue.</div>';$("#slideCount").textContent="";try{FOL&&folReset();}catch{}return;}
   const sl=S.slides[S.slide];
   box.innerHTML=`<div class="live-ref"></div><div class="live-text"></div>`;
-  box.querySelector(".live-ref").textContent=sl.label+" · "+translation.toUpperCase();
+  box.querySelector(".live-ref").textContent=sl.quote?"Quote"+(sl.label?" · "+sl.label:""):sl.label+" · "+translation.toUpperCase();
   box.querySelector(".live-text").textContent=sl.loading?`Loading ${translation.toUpperCase()}… The screens keep the reference until the text arrives.`:sl.missing?`Not available in ${translation.toUpperCase()}. Choose another version above.`:sl.text;
   $("#slideCount").textContent=S.slides.length>1?`${S.slide+1} / ${S.slides.length}`:"";
   try{FOL&&folReset();}catch{}
 }
 $("#btnPrev").onclick=()=>stepVerse(-1);$("#btnNext").onclick=()=>stepVerse(1);$("#btnClear").onclick=clearLive;
-$("#btnQueueLive").onclick=()=>{if(S.live)addQueue(S.live);};
+$("#btnQueueLive").onclick=()=>{if(S.live&&!S.live.quote)addQueue(S.live);};
 $("#lvGo").onclick=()=>{const r=lvFind()[0];if(r&&showRef(r))toast(Bible.label(r.bi,r.c,r.vs,r.ve)+" is on screen.",1600);};
 $("#relToggle").onclick=()=>{const rb=$(".relbox"),o=rb.hidden;rb.hidden=!o;$("#relToggle").setAttribute("aria-expanded",String(o));$("#relToggle").textContent=o?"Related ▾":"Related ▸";if(o)renderRelated();};
 document.addEventListener("pointerdown",e=>{const rb=$(".relbox");if(rb&&!rb.hidden&&!e.target.closest(".relbox,#relToggle")){rb.hidden=true;$("#relToggle").textContent="Related ▸";$("#relToggle").setAttribute("aria-expanded","false");}});
@@ -5137,7 +5150,7 @@ function drawScripture(ctx,w,h,t,kk){
       ctx.textAlign="center";ctx.globalAlpha=a;ctx.fillStyle=th.fg;}
     else f.lines.forEach((ln,i)=>ctx.fillText(ln,w/2,top+f.size*th.lh*(i+.5)+rise));}
   ctx.font=ftpl("ref",th.refFont).replace("{s}",54*k|0);ctx.fillStyle=th.ref;
-  ctx.fillText((sl.label+"  ·  "+translation.toUpperCase()).toUpperCase(),w/2,top+blockH+refH*.75+rise);
+  ctx.fillText((sl.quote?sl.label:sl.label+"  ·  "+translation.toUpperCase()).toUpperCase(),w/2,top+blockH+refH*.75+rise);
   ctx.globalAlpha=1;
 }
 
@@ -5204,7 +5217,7 @@ function drawBar(ctx,W,H,k,y,ba){
   ctx.globalAlpha=ba*OPA;ctx.fillStyle=bs.bg;ctx.fillRect(0,top+dy,W,bh);
   ctx.fillStyle=bs.ref;ctx.fillRect(0,top+dy,8*k,bh);
   ctx.textAlign="left";ctx.textBaseline="alphabetic";
-  ctx.font=bs.refFont.replace("{s}",22*k|0);ctx.fillStyle=bs.ref;ctx.fillText(sl.label.toUpperCase()+"  ·  "+translation.toUpperCase(),pad+8*k,top+32*k+dy);
+  ctx.font=bs.refFont.replace("{s}",22*k|0);ctx.fillStyle=bs.ref;ctx.fillText(sl.quote?sl.label.toUpperCase():sl.label.toUpperCase()+"  ·  "+translation.toUpperCase(),pad+8*k,top+32*k+dy);
   if(sl.text){ctx.font=bs.font.replace("{s}",f.size);ctx.fillStyle=bs.fg;
     if(S.live&&typeof FOL!=="undefined"&&FOL&&FOL.on&&FOL.p>0&&FOL.toks.length){   // follow along on the lower bar too
       let gi=0;const sp=ctx.measureText(" ").width;
@@ -5559,7 +5572,7 @@ function onAirList(){
   out.push({k:"pt",t:"Points"+(OV.pt.on&&pts.length?` ${Math.min(OV.pt.idx+1,pts.length)}/${pts.length}`:""),on:OV.pt.on,f:()=>toggleOv("pt")});
   out.push({k:"tk",t:"Ticker",on:OV.tk.on,f:()=>toggleOv("tk")});
   out.push({k:"ly",t:"Lyrics"+(OV.ly.on&&LY.song?": "+LY.song.title+(lyr&&lyr.label?" · "+lyr.label:""):""),on:OV.ly.on,f:()=>toggleOv("ly")});
-  out.push({k:"vs",t:"Verse"+(L?": "+Bible.label(L.bi,L.c,L.vs,L.ve):""),on:!!L,f:()=>{if(S.live)clearLive();else toast("Pick or say a verse to put it on screen.",2500);}});
+  out.push({k:"vs",t:(L&&L.quote?"Quote":"Verse")+(L&&!L.quote?": "+Bible.label(L.bi,L.c,L.vs,L.ve):""),on:!!L,f:()=>{if(S.live)clearLive();else toast("Pick or say a verse to put it on screen.",2500);}});
   if(LTX){const so=LTX.SO.items[LTX.SO.idx];
     out.push({k:"lso",t:"Social",on:LTX.SO.on,f:()=>$("#btnSO").click()});
     out.push({k:"lfr",t:"Camera frame",on:!!(PSHOW.on&&PSHOW.kind==="frame"),f:()=>presetToggle("frame")});
@@ -5929,7 +5942,7 @@ function drawVerseSbs(ctx,w,h,t){
   const th=bgTheme(THEMES[S.theme]||THEMES.midnight,"bible");bg(ctx,w,h,th,"bible");
   const k=h/1080,vm=txtM("v"),padX=w*.075,maxW=w-padX*2,a=Math.min(1,(now()-S.changedAt)/450),rise=(1-ease(a))*24*k;
   const vf=ftpl("verse",th.font),parts=sl.parts&&sl.parts.length?sl.parts:[[S.live.vs||"",sl.text]];
-  const toks=[];parts.forEach(([v,tx],pi)=>{toks.push({n:String(v)});for(const wd of String(tx).split(/\s+/).filter(Boolean))toks.push({w:wd});});
+  const toks=[];parts.forEach(([v,tx],pi)=>{if(v!=="")toks.push({n:String(v)});for(const wd of String(tx).split(/\s+/).filter(Boolean))toks.push({w:wd});});
   const lay=size=>{ctx.font=vf.replace("{s}",size|0);const sp=ctx.measureText(" ").width,sup=Math.max(10,size*.52);const lines=[[]];let x=0;
     for(const tk of toks){let wd,tw;if(tk.n!==undefined){ctx.font=vf.replace("{s}",sup|0);tw=ctx.measureText(tk.n).width+size*.1;ctx.font=vf.replace("{s}",size|0);wd=tk;}else{tw=ctx.measureText(tk.w).width;wd=tk;}
       const cur=lines[lines.length-1];if(x>0&&x+tw>maxW&&tk.n===undefined){lines.push([]);x=0;}else if(x>0&&x+tw>maxW){lines.push([]);x=0;}
@@ -5945,7 +5958,7 @@ function drawVerseSbs(ctx,w,h,t){
     else{ctx.font=vf.replace("{s}",size|0);let al=a,col=th.fg;if(folOn){const read=gi<FOL.p-2,cur=!read&&gi<FOL.p;al=a*(read?.42:1);col=cur?th.ref:th.fg;}gi++;ctx.globalAlpha=al;ctx.fillStyle=col;ctx.fillText(tk.w,padX+it.x,y);}}});
   ctx.globalAlpha=a*.9;ctx.fillStyle=th.fg;
   try{ctx.font=`italic 600 ${refS|0}px ${(ftpl("verse",th.font).match(/px\s+(.*)$/)||[0,"Georgia, serif"])[1]}`;}catch{}
-  ctx.textAlign="right";ctx.fillText(sl.label+" ("+String(translation).toUpperCase()+")",w-padX,top+blockH+refS*1.5+rise);
+  ctx.textAlign="right";ctx.fillText(sl.quote?sl.label:sl.label+" ("+String(translation).toUpperCase()+")",w-padX,top+blockH+refS*1.5+rise);
   ctx.textAlign="left";ctx.globalAlpha=1;
 }
 function drawVerseFrame(ctx,W,H,t,a){
@@ -6667,11 +6680,12 @@ function statGather(){
   g.up=NET.up||0;g.dn=NET.dn||0;const c=navigator.connection||{};g.ping=c.rtt||0;g.online=navigator.onLine;
   g.cpu=j&&j.cpu!=null?Math.round(j.cpu):null;g.ram=j&&j.mem?Math.round(100*(1-j.mem.free/j.mem.total)):null;g.fps=PERF.fps||0;g.temp=j&&j.gpu&&j.gpu.temp?j.gpu.temp:null;
   g.pgm=byId(programId)?.name||"—";g.pvw=byId(previewId)?.name||"—";
-  g.ap=AP.on?AP.left:null;g.lufs=SND.lufs;g.gr=SND.gr;
+  g.ap=AP.on?AP.left:null;g.lufs=SND.lufs;g.gr=SND.gr;g.agc=!!AGC.on;g.agcDb=+AGC.db||0;
   g.verse=S.live&&S.slides[S.slide]?S.slides[S.slide].label:"";g.listen=!!listen.on;
   g.dots=[["Helper",!!j],["Cameras "+inputs.filter(i=>i.type==="camera").length,inputs.some(i=>i.type==="camera")],["Mics "+(strips.size?[...strips.values()].filter(s=>s.kind==="mic").length||strips.size:0),strips.size>0],["Projector",!!(outWin.projector&&!outWin.projector.closed)],["Phone remote "+(RM.count||0),!!RM.count]];
   return g;
 }
+const STF={c:null,busy:0};
 function drawStatus(ctx,W,H,t){
   const k=W/1920,F=getComputedStyle(document.body).fontFamily,M='"JetBrains Mono",ui-monospace,monospace',g=statGather();
   ctx.fillStyle="#0a0e15";ctx.fillRect(0,0,W,H);ctx.textBaseline="alphabetic";
@@ -6680,7 +6694,7 @@ function drawStatus(ctx,W,H,t){
   tx("TRMWO",40,62,34,"#f2c14e",800);tx("SYSTEM STATUS",200,62,26,"#cbd5e1",600);
   tx(new Date().toLocaleTimeString([],{hour12:false}),1880,62,38,"#fff",600,"right",M);
   // tiles
-  const cols=4,tw=440,th=170,gx=20,x0=40,y0=100;
+  const cols=4,tw=330,th=170,gx=16,x0=40,y0=100;
   const tiles=[
    ["STREAM",g.liveTxt,g.live?G:D,g.live?`${g.kbps} kbps · dropped ${g.drops}`:"not streaming",g.drops>30?R:D],
    ["RECORDING",g.recTxt,g.rec?R:D,g.rec?(g.recSize+" saved"):"",D,g.disk?`${g.disk} · about ${g.left} left`:"",C(g.diskC)],
@@ -6688,7 +6702,7 @@ function drawStatus(ctx,W,H,t){
    ["COMPUTER",(g.cpu==null?"CPU --":"CPU "+g.cpu+"%"),g.cpu>85?R:g.cpu>70?A:G,(g.ram==null?"":"RAM "+g.ram+"% · ")+g.fps+" fps"+(g.temp?" · "+g.temp+" °C":""),D],
    ["PROGRAM",g.pgm,"#ff6b6b","Preview: "+g.pvw,"#7ef0ad"],
    ["AUTO-PILOT",g.ap==null?"OFF":"ON · next in "+g.ap+" s",g.ap==null?D:G,g.ap==null?"manual switching":"steps through the ticked inputs",D],
-   ["SOUND",g.lufs<=-69?"-- LUFS":g.lufs.toFixed(1)+" LUFS",g.lufs<=-69?D:g.lufs>-12?R:g.lufs>=-17?G:A,g.gr<-.3?"limiter working "+g.gr.toFixed(1)+" dB":"limiter idle · target −14 to −16",g.gr<-.3?A:D],
+   ["SOUND",g.lufs<=-69?"-- LUFS":g.lufs.toFixed(1)+" LUFS",g.lufs<=-69?D:g.lufs>-12?R:g.lufs>=-17?G:A,g.gr<-.3?"limiter working "+g.gr.toFixed(1)+" dB":"limiter idle · target −14 to −16",g.gr<-.3?A:D,g.agc?"● AUTO GAIN ON · "+(g.agcDb>=0?"+":"")+g.agcDb.toFixed(1)+" dB":"AUTO GAIN OFF",g.agc?G:D],
    ["BIBLE",g.verse||"no verse on screen",g.verse?"#fff":D,g.listen?"● listening":"listening off",g.listen?G:D]];
   tiles.forEach((T,i)=>{const cx=x0+(i%cols)*(tw+gx),cy=y0+Math.floor(i/cols)*(th+gx);
     ctx.fillStyle="#131a26";ctx.beginPath();ctx.roundRect(cx*k,cy*k,tw*k,th*k,14*k);ctx.fill();
@@ -6696,11 +6710,23 @@ function drawStatus(ctx,W,H,t){
     tx(T[0],cx+24,cy+38,18,D,700);
     let v=T[1],sz=44;ctx.font=`700 ${sz*k}px ${F}`;while(ctx.measureText(v).width>(tw-48)*k&&sz>20){sz-=2;ctx.font=`700 ${sz*k}px ${F}`;}
     tx(v,cx+24,cy+92,sz,T[2],700);
-    tx(T[3]||"",cx+24,cy+126,21,T[4]||D,500);if(T[5])tx(T[5],cx+24,cy+154,21,T[6]||D,500);});
+    const ln=(str,y,col,w=500)=>{let z=21;ctx.font=`${w} ${z*k}px ${F}`;while(ctx.measureText(str).width>(tw-40)*k&&z>12){z-=1;ctx.font=`${w} ${z*k}px ${F}`;}tx(str,cx+24,y,z,col,w);};
+    ln(T[3]||"",cy+126,T[4]||D);if(T[5])ln(T[5],cy+154,T[6]||D,T[0]==="SOUND"?700:500);});
+  // live program feed (what the audience sees)
+  {const fx=1424,fy=100,fw=456,fh=256,pw=Math.round(fw*k),ph=Math.round(fh*k);
+   if(!STF.c)STF.c=document.createElement("canvas");if(STF.c.width!==pw||STF.c.height!==ph){STF.c.width=pw;STF.c.height=ph;}
+   const fc=STF.c.getContext("2d"),pin=byId(programId);fc.fillStyle="#000";fc.fillRect(0,0,pw,ph);
+   if(pin&&pin.type!=="status"&&!STF.busy){STF.busy=1;try{renderSrc("inx:"+pin.id,fc,pw,ph,t);}catch{}STF.busy=0;}
+   ctx.save();ctx.beginPath();ctx.roundRect(fx*k,fy*k,fw*k,fh*k,12*k);ctx.clip();ctx.drawImage(STF.c,fx*k,fy*k,pw,ph);ctx.restore();
+   ctx.strokeStyle=g.live?"#ff5a4f":"#2a3445";ctx.lineWidth=3*k;ctx.beginPath();ctx.roundRect(fx*k,fy*k,fw*k,fh*k,12*k);ctx.stroke();
+   ctx.fillStyle="#d23a3a";ctx.beginPath();ctx.roundRect((fx+12)*k,(fy+12)*k,92*k,30*k,6*k);ctx.fill();tx("ON AIR",fx+58,fy+34,18,"#fff",800,"center");
+   tx("PROGRAM FEED · live picture, "+Math.round(g.fps)+" fps",fx,fy+fh+34,20,"#cbd5e1",600);
+   tx("Preview: "+g.pvw,fx,fy+fh+62,20,"#7ef0ad",500);}
   // dots + last event
   let dx=40;const dy=y0+2*(th+gx)+10;
   for(const [n,ok] of g.dots){ctx.fillStyle=ok?G:"#4a5566";ctx.beginPath();ctx.arc((dx+9)*k,(dy+8)*k,9*k,0,7);ctx.fill();tx(n,dx+28,dy+16,22,ok?"#e2e8f0":D,600);ctx.font=`600 ${22*k}px ${F}`;dx+=44+ctx.measureText(n).width/k+30;}
-  const ev=EVT.msg&&now()-EVT.at<600000?EVT.msg:"";tx(ev?"Last event · "+ev:"No problems reported",40,dy+62,22,ev?A:D,500);
+  const ev=EVT.msg&&now()-EVT.at<600000?EVT.msg:"";{let es=ev?"Last event · "+ev:"No problems reported";ctx.font=`500 ${22*k}px ${F}`;while(es.length>10&&ctx.measureText(es).width>1560*k)es=es.slice(0,-2);if(ev&&es.length<("Last event · "+ev).length)es=es.trimEnd()+"…";tx(es,40,dy+62,22,ev?A:D,500);}
+  tx(g.agc?"AUTO GAIN ON · "+(g.agcDb>=0?"+":"")+g.agcDb.toFixed(1)+" dB":"AUTO GAIN OFF",1880,dy+62,20,g.agc?G:D,700,"right");
   // sound meters, edge to edge across the bottom
   const rows=[{n:"MASTER L",db:SND.L,pk:SND.pkL,big:1},{n:"MASTER R",db:SND.R,pk:SND.pkR,big:1}];
   for(const s of SND.strips)if(s.key!=="master")rows.push({n:String(s.name||s.key).toUpperCase().slice(0,14),db:s.db,pk:s.pk});
@@ -8260,6 +8286,7 @@ function refRow(r,{showBtn=true,queueBtn=true,extra=""}={}){
   const b=el.querySelector(".b");
   if(showBtn){const s=document.createElement("button");s.className="btn sm "+(isLive?"red":"primary");s.textContent=isLive?"Hide":"Show";s.title=isLive?"On screen now: click to take it off":"Put this verse on screen";s.onclick=()=>isLive?clearLive():showRef(r);b.appendChild(s);}
   if(queueBtn){const q=document.createElement("button");q.className="btn sm";q.textContent="+ Queue";q.onclick=()=>addQueue(r);b.appendChild(q);}
+  if(queueBtn){const st=document.createElement("button");st.className="btn sm";st.textContent="★";st.title="Save this verse to Quotes";st.setAttribute("aria-label","Save to Quotes");st.onclick=()=>quoteFromRef(r);b.appendChild(st);}
   if(extra)b.insertAdjacentHTML("beforeend",extra);
   return el;
 }
@@ -8282,6 +8309,34 @@ function renderQueue(){
     box.appendChild(el);
   });
 }
+
+/* ---------- quotes: saved sayings shown beside the camera like a verse ---------- */
+let quotes=store.get("quotes",[]);
+function saveQuotes(){store.set("quotes",quotes);}
+function quoteAdd(text,who,tags){text=String(text||"").replace(/\s+/g," ").trim();if(!text)return null;
+  const dup=quotes.find(q=>q.text===text&&(q.who||"")===(who||""));if(dup)return dup;
+  const q={id:Math.random().toString(36).slice(2,9),text,who:String(who||"").trim(),tags:String(tags||"").split(",").map(x=>x.trim()).filter(Boolean),at:Date.now()};quotes.unshift(q);saveQuotes();quotesRender();return q;}
+function showQuote(q){S.live={bi:-1,c:0,vs:0,ve:0,quote:true,qid:q.id};S.slides=[{label:q.who?"— "+q.who:"",text:q.text,parts:[["",q.text]],quote:true}];S.slide=0;S.changedAt=now();renderLive();renderDetected();renderQueue();quotesRender();}
+function quotesRender(){
+  const box=$("#qtList");if(!box)return;const f=($("#qtFind").value||"").toLowerCase().trim();
+  const list=quotes.filter(q=>!f||(q.text+" "+q.who+" "+q.tags.join(" ")).toLowerCase().includes(f));
+  $("#qtCount").textContent=quotes.length?list.length+" of "+quotes.length:"";box.innerHTML="";
+  if(!list.length){box.innerHTML='<div class="hint">'+(quotes.length?"No quote matches that.":"No quotes saved yet. Type one above, or press ★ on a Bible suggestion.")+'</div>';return;}
+  for(const q of list){const on=S.live&&S.live.quote&&S.live.qid===q.id,el=document.createElement("div");el.className="qti"+(on?" on":"");
+    el.innerHTML='<div class="qx"></div><span class="qw"></span><span class="qtg"></span><div class="qb"><button class="btn sm '+(on?"red":"primary")+'" data-a="show" type="button">'+(on?"Hide":"Show on screen")+'</button><button class="btn sm" data-a="copy" type="button">Copy</button><button class="btn sm" data-a="del" type="button" aria-label="Delete quote">✕</button></div>';
+    el.querySelector(".qx").textContent="“"+q.text+"”";el.querySelector(".qw").textContent=q.who?"— "+q.who:"";el.querySelector(".qtg").textContent=q.tags.map(t=>"#"+t).join(" ");
+    el.querySelector('[data-a="show"]').onclick=()=>on?clearLive():showQuote(q);
+    el.querySelector('[data-a="copy"]').onclick=()=>{const t="“"+q.text+"”"+(q.who?" — "+q.who:"");try{navigator.clipboard.writeText(t);toast("Quote copied.",1400);}catch{toast("Could not copy.",1800);}};
+    el.querySelector('[data-a="del"]').onclick=()=>{if(S.live&&S.live.quote&&S.live.qid===q.id)clearLive();quotes=quotes.filter(x=>x.id!==q.id);saveQuotes();quotesRender();};
+    box.appendChild(el);}
+}
+$("#btnQuotes").onclick=()=>{$("#qtMode").value=$("#verseMode").value;quotesRender();$("#dlgQuotes").showModal();};
+$("#qtClose").onclick=()=>$("#dlgQuotes").close();
+$("#qtMode").onchange=()=>{$("#verseMode").value=$("#qtMode").value;$("#verseMode").dispatchEvent(new Event("change",{bubbles:true}));};
+$("#qtFind").oninput=quotesRender;
+$("#qtSave").onclick=()=>{const q=quoteAdd($("#qtText").value,$("#qtWho").value,$("#qtTags").value);if(!q){toast("Type or paste the quote first.",1800);return;}$("#qtText").value="";$("#qtWho").value="";$("#qtTags").value="";toast("Quote saved.",1400);};
+function quoteFromRef(r){const sl=makeSlides({...r,vs:r.vs||1,ve:r.ve||r.vs||1});if(!sl.length||!sl[0].text){toast("That verse isn't loaded yet.",1800);return;}
+  const text=sl.map(x=>x.text).join(" "),who=Bible.label(r.bi,r.c,r.vs,r.ve)+" ("+String(translation).toUpperCase()+")";const had=quotes.length;quoteAdd(text,who,"bible");toast(quotes.length>had?"Saved to Quotes: "+who:"Already in Quotes.",1800);}
 
 /* ---------- search ---------- */
 let searchT;
@@ -8317,7 +8372,7 @@ function storyCard(st){
 function searchInto(box,q,{jump=false,info=null}={}){
   box.innerHTML="";q=String(q||"").trim();const out=[];const note=t=>{if(info){info.textContent=t;return;}const h=document.createElement("div");h.className="hint";h.textContent=t;box.appendChild(h);};
   if(!q)return out;
-  const cur=S.live||S.last;
+  const cur=S.live&&!S.live.quote?S.live:S.last;
   const m=jump&&q.match(/^(?:v(?:erse|s)?\.?\s*)?(\d{1,3})(?:\s*(?:-|to)\s*(\d{1,3}))?$/i);
   if(m&&cur){const vs=+m[1],ve=m[2]?+m[2]:vs,nv=Bible.verses(cur.bi,cur.c);if(nv==null||vs<=nv){note("In "+Bible.label(cur.bi,cur.c));const r={bi:cur.bi,c:cur.c,vs,ve:nv?Math.min(ve,nv):ve};box.appendChild(refRow(r));out.push(r);return out;}}
   const refs=detectRefs(q,{final:true});
@@ -9106,7 +9161,7 @@ $("#btnSimClose").onclick=()=>{$("#simRow").hidden=true;$("#btnSimShow").classLi
 /* ---------- related verses (cross-references) and the whole chapter ---------- */
 // data/xrefs.json: cross-references from OpenBible.info (CC BY), most-voted first; data/kjv.json: the KJV text
 const REL={tab:store.get("relTab","xref"),xr:null,xrLoading:null,xrFailed:false,key:""};
-function relTarget(){if(S.live)return {bi:S.live.bi,c:S.live.c,vs:S.live.vs,ve:S.live.ve};const d=detected.find(x=>x.kind!=="story"&&x.kind!=="topic");return d?{bi:d.bi,c:d.c,vs:d.vs||1,ve:d.ve||d.vs||1}:null;}
+function relTarget(){if(S.live&&S.live.quote)return null;if(S.live)return {bi:S.live.bi,c:S.live.c,vs:S.live.vs,ve:S.live.ve};const d=detected.find(x=>x.kind!=="story"&&x.kind!=="topic");return d?{bi:d.bi,c:d.c,vs:d.vs||1,ve:d.ve||d.vs||1}:null;}
 function loadXrefs(){
   if(REL.xr||REL.xrFailed)return Promise.resolve(REL.xr);
   if(!REL.xrLoading)REL.xrLoading=fetch("data/xrefs.json").then(r=>{if(!r.ok)throw new Error(r.status);return r.json();}).then(j=>{REL.xr=j;return j;}).catch(()=>{REL.xrFailed=true;return null;});
@@ -9313,7 +9368,7 @@ function folRender(){
   const box=$("#folBox");if(!box)return;const sl=S.live&&S.slides&&S.slides[S.slide];
   if(!FOL.on||!sl||!FOL.toks.length){box.hidden=true;return;}
   box.hidden=false;box.textContent="";
-  const ref=document.createElement("span");ref.className="fref";ref.textContent=(sl.label||"")+" · "+translation.toUpperCase();box.appendChild(ref);
+  const ref=document.createElement("span");ref.className="fref";ref.textContent=sl.quote?(sl.label||""):(sl.label||"")+" · "+translation.toUpperCase();box.appendChild(ref);
   let cur=null;
   FOL.toks.forEach((k,i)=>{const sp=document.createElement("span");sp.textContent=k.t;
     if(FOL.p>0&&i<FOL.p-2)sp.className="fr";else if(FOL.p>0&&i<FOL.p){sp.className="fn";cur=sp;}
@@ -11102,7 +11157,7 @@ $("#secDrop")?.addEventListener("click",()=>{SEC.pending=null;SEC.n=Math.max(0,S
 setInterval(()=>{if(SEC.s!=null){SEC.src=secBase()||SEC.src;if(!rec.mr)secEnd();else secUi();}else if(rec.mr)SEC.src=secBase()||SEC.src;},1000);
 addEventListener("keydown",e=>{if(e.altKey&&e.code==="KeyM"&&!e.ctrlKey&&!e.metaKey){e.preventDefault();secToggle();}});
 try{prInit();}catch(e){console.error("presets",e);}
-window.TRMWO_DEBUG={smWords,SM,smAnalyse,smUi,smOpenReview,whFeed,WHS,WHSET,drawVerseSbs,drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get HL(){return HL;},get SM(){return SM;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,smBuild,smAnalyse,smFaceTick,smAna,smOpenReview,smLive,hlAdd,hlKey,hlNow,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
+window.TRMWO_DEBUG={quoteAdd,showQuote,get quotes(){return quotes;},drawStatus,AGC,smWords,SM,smAnalyse,smUi,smOpenReview,whFeed,WHS,WHSET,drawVerseSbs,drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get HL(){return HL;},get SM(){return SM;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,smBuild,smAnalyse,smFaceTick,smAna,smOpenReview,smLive,hlAdd,hlKey,hlNow,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
 /* ---------- templates ---------- */
 let templates=store.get("templates",{});
 const validRef=r=>r&&Number.isInteger(r.bi)&&r.bi>=0&&r.bi<66&&r.c>0&&r.vs>0;
