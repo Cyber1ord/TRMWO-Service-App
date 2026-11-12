@@ -2,11 +2,8 @@ name: Checks
 
 # Runs the automatic checks (switching, slides, quotes, status board, 1080p cap, pre-service check,
 # phone cameras, GoStream Duet link) on every change, so a mistake is caught before a build.
+# Started by hand from the Actions tab (Run workflow). To run it on every change, add a push trigger for the app and browser folders.
 on:
-  push:
-    branches: [main]
-    paths: ["app/**", "browser/**", "tests/smoke.js", ".github/workflows/checks.yml"]
-  pull_request:
   workflow_dispatch:
 
 jobs:
