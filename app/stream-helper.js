@@ -1458,6 +1458,13 @@ function crc16m(b) { let c = 0xFFFF; for (const x of b) { c ^= x; for (let i = 0
 function gsPack(o) { const d = Buffer.from(JSON.stringify(o), "utf8"), n = d.length + 7, p = Buffer.alloc(n); p[0] = 0xEB; p[1] = 0xA6; p[2] = 0; p.writeUInt16LE(n - 5, 3); d.copy(p, 5); p.writeUInt16LE(crc16m(p.subarray(0, n - 2)), n - 2); return p; }
 function gsSend(id, type, value) { if (!GS.sock || !GS.ok) return false; try { GS.sock.write(gsPack(value === undefined ? { id, type } : { id, type, value })); return true; } catch { return false; } }
 function gsTell() { tellHost({ type: "gs", on: GS.on, ok: GS.ok, host: GS.host, pgm: GS.pgm, pvw: GS.pvw, err: GS.err, model: GS.model }); }
+const gsSeen = new Map(); let gsBurst = [0, 0];
+function gsEvent(j) {   // every other thing the Duet reports (button presses, macros, keyers, stream, record...) goes to the app, which maps it to actions
+  const t = Date.now(), k = j.id + JSON.stringify(j.value), last = gsSeen.get(k) || 0; gsSeen.set(k, t); if (gsSeen.size > 600) gsSeen.clear();
+  if (t - last < 150) return;
+  if (t - gsBurst[0] > 1000) gsBurst = [t, 0]; if (++gsBurst[1] > 40) return;   // a flood (meters) is not a button press
+  tellHost({ type: "gs-ev", id: String(j.id).slice(0, 60), value: j.value.slice(0, 6).map(v => typeof v === "number" ? v : String(v).slice(0, 40)) });
+}
 function gsData(chunk) {
   GS.buf = Buffer.concat([GS.buf, chunk]); if (GS.buf.length > 1 << 20) GS.buf = Buffer.alloc(0);
   for (;;) {
@@ -1470,6 +1477,7 @@ function gsData(chunk) {
     if (j.id === "pgmIndex") { const v = Number(j.value[0]); if (v !== GS.pgm) { GS.pgm = v; GS.last = "Program " + v; gsTell(); } }
     else if (j.id === "pvwIndex") { const v = Number(j.value[0]); if (v !== GS.pvw) { GS.pvw = v; gsTell(); } }
     else if (j.id === "deviceName" || j.id === "deviceModel") GS.model = String(j.value[0] || "").slice(0, 40);
+    else gsEvent(j);
   }
 }
 function gsConnect() {

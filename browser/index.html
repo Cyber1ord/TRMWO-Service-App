@@ -1493,6 +1493,11 @@ Finish what God started in you</textarea></div>
         <label class="check"><input type="checkbox" id="gsDrive" checked> TRMWO drives the Duet: when you cut, take or change preview in TRMWO, the Duet switches to the matching camera</label>
         <div class="sub">Which TRMWO input goes with each Duet input</div>
         <div id="gsMap" style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px 10px"></div>
+        <div class="sub">Duet buttons → TRMWO actions</div>
+        <div class="hint">Press <b>Learn</b>, then press a button on the Duet (MEM1–8, KEY, DSK, FTB, STILL, record, stream…). Then choose what TRMWO should do. Buttons that also do something on the Duet itself still do it.</div>
+        <div class="line"><button class="btn sm primary" id="gsLearn" type="button">Learn a Duet button</button><span class="hint" id="gsLearnTxt"></span></div>
+        <div id="gsBtns" style="display:grid;gap:6px;margin-top:6px"></div>
+        <details><summary class="hint">What the Duet just sent (for checking)</summary><div class="hint" id="gsLog" style="font-family:var(--mono);font-size:11px;line-height:1.5"></div></details>
         <div class="line"><button class="btn sm" id="gsCut" type="button">Test: Cut on the Duet</button><button class="btn sm" id="gsAuto" type="button">Test: Auto on the Duet</button></div>
       </div>
     </div>
@@ -10833,6 +10838,7 @@ function rmConnect(){
     if(m.type==="remote-info"){RM.info=m;RM.count=m.count||0;if(m.joined)toast(`Phone remote connected (${m.joined}).`,2200);rmRender();}
     else if(m.type==="cmd"){if(m.ext){if(!RM.ext)return;dtCommand(m.action,m.arg);}else rmCommand(m.action,m.arg);}
     else if(m.type==="gs"){gsMsg(m);}
+    else if(m.type==="gs-ev"){gsEv(m);}
     else if(m.type==="cam-info"){PC.info=m;pcRender();}
     else if(m.type==="relay-info"){if(RM.info)RM.info.relay=m;rlRender();}
     else if(m.type==="cam-join")pcJoin(m);else if(m.type==="cam-sig")pcSig(m);else if(m.type==="cam-leave")pcLeave(m);
@@ -10891,7 +10897,7 @@ function dtRender(){
 /* ---------- GoStream Duet, direct: the helper holds the TCP link, this follows and drives it ---------- */
 const GSX=Object.assign({on:false,host:"",port:19010,follow:true,drive:true,map:[1,2,3,4]},store.get("gs",{}));
 GSX.st={ok:false,pgm:null,pvw:null,err:"",model:""};GSX.lastPgm=null;GSX.lastPvw=null;GSX.seen=false;
-function gsSave(){store.set("gs",{on:GSX.on,host:GSX.host,port:GSX.port,follow:GSX.follow,drive:GSX.drive,map:GSX.map});}
+function gsSave(){store.set("gs",{on:GSX.on,host:GSX.host,port:GSX.port,follow:GSX.follow,drive:GSX.drive,map:GSX.map,btn:GSX.btn});}
 function gsPush(){rmSend({type:"gs",on:GSX.on,host:GSX.host,port:GSX.port});}
 function gsInPos(id){return inputs.findIndex(i=>i.id===id)+1;}            // TRMWO input number (1 = first)
 function gsToTr(n){const p=GSX.map[n-1];return p?inputs[p-1]?.id??null:null;}  // Duet input -> TRMWO input id
@@ -10901,11 +10907,49 @@ function gsRender(){
   if($("#gsHost")!==document.activeElement)$("#gsHost").value=GSX.host;if($("#gsPort")!==document.activeElement)$("#gsPort").value=GSX.port;
   const st=GSX.st,ws=RM.ws&&RM.ws.readyState===1;
   setTxt($("#gsStat"),!GSX.on?"":!ws?"Starting the helper link…":st.ok?`Connected to the Duet${st.model?" ("+st.model+")":""} · program: input ${st.pgm??"?"} · preview: input ${st.pvw??"?"}`:st.err||(GSX.host?"Connecting to "+GSX.host+"…":"Type the Duet's address."));
+  gsRenderBtns();gsRenderLog();
   const box=$("#gsMap");const sig=inputs.map(i=>i.name).join("|")+GSX.map.join(",");if(box.dataset.sig===sig)return;box.dataset.sig=sig;box.innerHTML="";
   for(let k=0;k<4;k++){const lab=document.createElement("label");lab.className="field";lab.innerHTML=`<span>Duet input ${k+1}</span><select class="inp"><option value="0">Not used</option>${inputs.map((x,n)=>`<option value="${n+1}">TRMWO ${n+1}: ${x.name.replace(/[<&]/g,"")}</option>`).join("")}</select>`;
     const sel=lab.querySelector("select");sel.value=String(GSX.map[k]||0);sel.onchange=()=>{GSX.map[k]=+sel.value;gsSave();};box.appendChild(lab);}
 }
-function gsMsg(m){GSX.st={ok:!!m.ok,pgm:m.pgm,pvw:m.pvw,err:m.err||"",model:m.model||""};
+/* Duet buttons -> TRMWO actions */
+GSX.btn=Array.isArray(GSX.btn)?GSX.btn:[];GSX.log=[];GSX.learn=false;GSX.upAt=0;
+const GS_NOISY=/level|meter|volume|vu|bitrate|temp|time|fps|rate|signal|cpu|clock|ping|bandwidth|net|heart/i;
+function gsEvKey(id,v){return v.length===1&&(v[0]===0||v[0]===1)?id:id+JSON.stringify(v);}
+function gsEvName(id,v){const w=id.replace(/([A-Z])/g," $1").toLowerCase().replace(/^./,c=>c.toUpperCase());return v.length===1&&(v[0]===0||v[0]===1)?w+" (on or off)":w+" "+v.join(", ");}
+function gsActions(){const out=[["","Choose what it does…"]];
+  let g="";for(const a of KEY_ACTIONS){out.push(["act:"+a[0],a[2]+": "+a[1]]);}
+  out.push(["preset:frame","Presets: Camera frame (giving) on / off"],["preset:hide","Presets: hide the Camera frame"]);
+  for(const k of SD_LIST)out.push(["slide:"+k[0]||k.id,"Slides: put “"+(k[1]||k.name||k[0])+"” on Preview"]);
+  inputs.forEach((x,n)=>{out.push(["take:"+n,"Take "+x.name+" to program"]);out.push(["pvw:"+n,"Put "+x.name+" on Preview"]);});
+  quotes.forEach((q,n)=>out.push(["quote:"+q.id,"Quote: show “"+q.text.slice(0,40)+"…”"]));
+  out.push(["quoteHide","Quote: hide the quote"]);return out;}
+function gsRun(a){try{
+  const [t,v]=[a.split(":")[0],a.slice(a.indexOf(":")+1)];
+  if(t==="act"){const x=KEY_ACTIONS.find(y=>y[0]===v);if(x)x[4]();}
+  else if(t==="preset"){if(v==="hide")presetHide();else presetToggle(v);}
+  else if(t==="slide"){const si=addSlideInput(v);if(si)setPreview(si.id);}
+  else if(t==="take"){const i=inputs[+v];if(i)cutTo(i.id);}
+  else if(t==="pvw"){const i=inputs[+v];if(i)setPreview(i.id);}
+  else if(t==="quote"){const q=quotes.find(y=>y.id===v);if(q)showQuote(q);}
+  else if(a==="quoteHide")clearLive();
+}catch(e){console.warn(e);}}
+function gsEv(m){
+  const v=Array.isArray(m.value)?m.value:[];if(!GSX.on||Date.now()-GSX.upAt<3000)return;   // ignore the burst of state the Duet sends right after connecting
+  const key=gsEvKey(m.id,v);
+  GSX.log=GSX.log.filter(x=>x.key!==key);GSX.log.unshift({key,name:gsEvName(m.id,v),at:Date.now()});GSX.log.length=Math.min(GSX.log.length,14);
+  if(GSX.learn&&!GS_NOISY.test(m.id)){GSX.learn=false;if(!GSX.btn.some(b=>b.k===key)){GSX.btn.push({k:key,name:gsEvName(m.id,v),a:""});gsSave();toast("Duet button learned. Now choose what it does.",2600);}gsRender();return;}
+  for(const b of GSX.btn)if(b.a&&b.k===key){gsRun(b.a);toast("Duet: "+b.name,1200);}
+  gsRenderLog();
+}
+function gsRenderLog(){const l=$("#gsLog");if(l)l.textContent=GSX.log.length?GSX.log.map(x=>x.name).join("\n"):"Nothing yet. Press a button on the Duet.";}
+function gsRenderBtns(){const box=$("#gsBtns");if(!box)return;const acts=gsActions(),sig=GSX.btn.map(b=>b.k+b.a).join("|")+acts.length+GSX.learn;if(box.dataset.sig===sig)return;box.dataset.sig=sig;box.innerHTML="";
+  $("#gsLearn").textContent=GSX.learn?"Press a button on the Duet… (cancel)":"Learn a Duet button";$("#gsLearnTxt").textContent="";
+  GSX.btn.forEach((b,n)=>{const r=document.createElement("div");r.className="line";r.innerHTML='<span style="flex:0 0 38%"></span><select class="inp" style="flex:1"></select><button class="btn sm" type="button" data-a="t">Test</button><button class="btn sm" type="button" data-a="x" aria-label="Remove">✕</button>';
+    r.firstChild.textContent=b.name;const sel=r.querySelector("select");for(const [v,l] of acts){const o=document.createElement("option");o.value=v;o.textContent=l;sel.appendChild(o);}if(![...sel.options].some(o=>o.value===b.a))b.a="";sel.value=b.a;
+    sel.onchange=()=>{b.a=sel.value;gsSave();};r.querySelector('[data-a="t"]').onclick=()=>{if(b.a)gsRun(b.a);};r.querySelector('[data-a="x"]').onclick=()=>{GSX.btn.splice(n,1);gsSave();gsRender();};box.appendChild(r);});}
+$("#gsLearn").onclick=()=>{GSX.learn=!GSX.learn;gsRender();};
+function gsMsg(m){if(m.ok&&!GSX.st.ok)GSX.upAt=Date.now();GSX.st={ok:!!m.ok,pgm:m.pgm,pvw:m.pvw,err:m.err||"",model:m.model||""};
   if(GSX.follow&&GSX.st.ok){
     if(GSX.seen&&m.pgm!=null&&m.pgm!==GSX.lastPgm){const id=gsToTr(m.pgm);if(id!=null&&id!==programId&&byId(id)){cutTo(id);toast("Duet: program → "+byId(id).name,1500);}}
     if(GSX.seen&&m.pvw!=null&&m.pvw!==GSX.lastPvw){const id=gsToTr(m.pvw);if(id!=null&&id!==previewId&&byId(id))setPreview(id);}
