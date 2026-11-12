@@ -1,0 +1,94 @@
+// Automatic checks for the parts that matter most on a Sunday.
+// Run:  node tests/smoke.js        (needs: npm i playwright && npx playwright install chromium)
+// It starts the app's own helper, opens the app in a real browser and checks switching, slides, quotes, the status board,
+// the 1080p cap, the pre-service check, phone cameras with the same name, and the Duet link (against a pretend Duet).
+const { spawn } = require("child_process"), net = require("net"), path = require("path"), fs = require("fs"), os = require("os");
+const { chromium } = require("playwright");
+const ROOT = path.resolve(__dirname, "..", "app"), PORT = 18099;
+let pass = 0, fail = 0; const bad = [];
+const ok = (name, cond, extra) => { if (cond) { pass++; console.log("  ok   " + name); } else { fail++; bad.push(name); console.log("  FAIL " + name + (extra ? "  → " + extra : "")); } };
+
+// ---- a pretend GoStream Duet (same packet format as the real one) ----
+const crc = b => { let c = 0xFFFF; for (const x of b) { c ^= x; for (let i = 0; i < 8; i++) c = c & 1 ? (c >> 1) ^ 0xA001 : c >> 1; } return c & 0xFFFF; };
+const pack = o => { const d = Buffer.from(JSON.stringify(o)), n = d.length + 7, p = Buffer.alloc(n); p[0] = 0xEB; p[1] = 0xA6; p.writeUInt16LE(n - 5, 3); d.copy(p, 5); p.writeUInt16LE(crc(p.subarray(0, n - 2)), n - 2); return p; };
+let dpgm = 1, dpvw = 2, badCrc = 0; const dsocks = new Set();
+const duetAll = () => { for (const s of dsocks) { s.write(pack({ id: "pgmIndex", type: "pus", value: [dpgm] })); s.write(pack({ id: "pvwIndex", type: "pus", value: [dpvw] })); } };
+const duet = net.createServer(s => { dsocks.add(s); let buf = Buffer.alloc(0);
+  s.on("data", d => { buf = Buffer.concat([buf, d]); while (buf.length >= 5) { const len = buf.readUInt16LE(3), t = 5 + len; if (buf.length < t) break; const pk = buf.subarray(0, t); buf = buf.subarray(t);
+    if (crc(pk.subarray(0, t - 2)) !== pk.readUInt16LE(t - 2)) { badCrc++; continue; } const j = JSON.parse(pk.subarray(5, t - 2));
+    if (j.type === "get") { if (j.id === "pgmIndex") s.write(pack({ id: "pgmIndex", type: "pus", value: [dpgm] })); if (j.id === "pvwIndex") s.write(pack({ id: "pvwIndex", type: "pus", value: [dpvw] })); if (j.id === "deviceName") s.write(pack({ id: "deviceName", type: "pus", value: ["Test Duet"] })); }
+    if (j.type === "set") { if (j.id === "pgmIndex") { dpgm = j.value[0]; duetAll(); } if (j.id === "pvwIndex") { dpvw = j.value[0]; duetAll(); } if (j.id === "cutTransition") { [dpgm, dpvw] = [dpvw, dpgm]; duetAll(); } } } });
+  s.on("close", () => dsocks.delete(s)); s.on("error", () => {}); });
+
+const wait = ms => new Promise(r => setTimeout(r, ms));
+(async () => {
+  await new Promise(r => duet.listen(19010, "127.0.0.1", r));
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "trmwo-test-"));
+  const helper = spawn(process.execPath, [path.join(ROOT, "stream-helper.js")], { cwd: ROOT, env: { ...process.env, TRMWO_NO_LICENSE: "1", PORT: String(PORT), HOME: home, LOCALAPPDATA: home, APPDATA: home }, stdio: "ignore" });
+  await wait(2500);
+  const browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
+  const errors = []; page.on("pageerror", e => errors.push(e.message));
+  await page.goto("http://localhost:" + PORT + "/"); await page.waitForTimeout(5000);
+  const D = fn => page.evaluate(fn);
+
+  console.log("App");
+  ok("opens with no script errors", errors.length === 0, errors.join(" | "));
+  ok("debug hooks present", await D(() => !!window.TRMWO_DEBUG));
+
+  console.log("Switching");
+  await D(() => { const d = window.TRMWO_DEBUG; while (d.inputs.length < 3) d.addInput({ type: "color", name: "Cam " + (d.inputs.length + 1), color: "#" + (d.inputs.length * 3) + "44" }); });
+  const sw = await D(() => { const d = window.TRMWO_DEBUG; d.cutTo(d.inputs[2].id); return d.inputs.findIndex(i => i.id === d.programId) + 1; });
+  ok("cut to input 3 puts it on program", sw === 3, "program is " + sw);
+  const pv = await D(() => { const d = window.TRMWO_DEBUG; d.setPreview(d.inputs[1].id); return d.inputs.findIndex(i => i.id === d.previewId) + 1; });
+  ok("preview input 2", pv === 2);
+
+  console.log("Slides");
+  const slides = await D(() => { const d = window.TRMWO_DEBUG, bad = []; const c = document.createElement("canvas"); c.width = 640; c.height = 360; const x = c.getContext("2d");
+    for (const k of ["welcome-home", "new-here", "prayer-night", "sunday-worship", "midweek-study", "holy-communion", "baptism-sunday", "turn-off", "our-vision", "join-live", "got-questions", "ministry-team", "we-are-social", "follow-us", "scan-qr", "good-bye", "frame"]) { try { d.prFrame(x, 640, 360, 1, k, 3.4); } catch (e) { bad.push(k + ": " + e.message); } } return bad; });
+  ok("all 16 slide designs and the camera frame draw", slides.length === 0, slides.join("; "));
+
+  console.log("Quotes");
+  const qt = await D(() => { const d = window.TRMWO_DEBUG; const q = d.quoteAdd("Grace is God doing for us what we could never do.", "Test", "grace"); const dup = d.quoteAdd("Grace is God doing for us what we could never do.", "Test", ""); d.showQuote(q); return { saved: d.quotes.length, dup: dup === q }; });
+  ok("a quote saves once (no duplicates)", qt.saved >= 1 && qt.dup);
+  const sbs = await D(() => { const d = window.TRMWO_DEBUG, c = document.createElement("canvas"); c.width = 960; c.height = 1080; try { d.drawVerseSbs(c.getContext("2d"), 960, 1080, 1); return true; } catch (e) { return e.message; } });
+  ok("a quote draws on the side-by-side screen", sbs === true, String(sbs));
+
+  console.log("Status board");
+  const stb = await D(() => { const d = window.TRMWO_DEBUG; d.AGC.on = true; d.AGC.db = 2.4; const c = document.createElement("canvas"); c.width = 1920; c.height = 1080; try { d.drawStatus(c.getContext("2d"), 1920, 1080, 1); return true; } catch (e) { return e.message; } });
+  ok("status board draws (feed, cards, auto gain)", stb === true, String(stb));
+
+  console.log("Streaming");
+  const capOk = await D(async () => { const set = (id, v) => { const e = document.getElementById(id); if (e.type === "checkbox") e.checked = v; else e.value = v; e.dispatchEvent(new Event("change", { bubbles: true })); };
+    set("streamRes", "2560x1440"); set("streamCap", true); set("dYtOn", true); set("dYtUrl", "rtmp://a.rtmp.youtube.com/live2"); set("dYtKey", "abcd-1234");
+    document.getElementById("btnLive").click(); await new Promise(r => setTimeout(r, 400)); document.getElementById("preLive")?.click(); await new Promise(r => setTimeout(r, 800)); return document.getElementById("streamRes").value; });
+  ok("going live above 1080p lowers the picture to 1080p", capOk === "1920x1080", capOk);
+
+  console.log("Pre-service check");
+  await D(() => { document.getElementById("preClose")?.click(); document.querySelector("#btnPre").click(); }); await page.waitForTimeout(3500);
+  const rows = await D(() => [...document.querySelectorAll("#preList .prer")].map(r => r.querySelector("b").textContent));
+  for (const n of ["Camera", "Sound", "Upload speed", "Computer for streaming", "App storage", "Whisper"]) ok("pre-check row: " + n, rows.includes(n), rows.join(", "));
+
+  console.log("Phone cameras");
+  const pcs = await D(() => { const d = window.TRMWO_DEBUG, st = () => { const c = document.createElement("canvas"); c.width = 64; c.height = 36; c.getContext("2d").fillRect(0, 0, 9, 9); return c.captureStream(5); };
+    d.pcAttach({ id: "a", name: "Phone camera", inp: null }, st()); d.pcAttach({ id: "b", name: "Phone camera", inp: null }, st()); return d.inputs.filter(i => i.phoneName).map(i => i.name); });
+  ok("two phones with the same name stay as two inputs", pcs.length === 2 && pcs[0] !== pcs[1], pcs.join(", "));
+
+  console.log("GoStream Duet");
+  await D(() => { const e = document.getElementById("gsOn"); e.checked = true; e.dispatchEvent(new Event("change", { bubbles: true })); const h = document.getElementById("gsHost"); h.value = "127.0.0.1"; h.dispatchEvent(new Event("change", { bubbles: true })); }); await page.waitForTimeout(2500);
+  ok("connects and reads program and preview", /Connected.*program: input 1.*preview: input 2/.test(await D(() => document.getElementById("gsStat").textContent)));
+  await D(() => { const d = window.TRMWO_DEBUG; d.cutTo(d.inputs[1].id); }); await page.waitForTimeout(800);
+  ok("a cut in TRMWO switches the Duet", dpgm === 2, "Duet program " + dpgm);
+  await D(() => document.getElementById("gsCut").click()); await page.waitForTimeout(800);
+  const followed = await D(() => { const d = window.TRMWO_DEBUG; return d.inputs.findIndex(i => i.id === d.programId) + 1; });
+  ok("a cut on the Duet switches TRMWO", followed === dpgm, "TRMWO " + followed + " / Duet " + dpgm);
+  ok("every packet had a valid checksum", badCrc === 0);
+
+  console.log("Helper");
+  const h = await (await fetch("http://localhost:" + PORT + "/health")).json().catch(() => null);
+  ok("helper answers /health", !!h);
+  ok("no script errors during the whole run", errors.length === 0, errors.join(" | "));
+
+  await browser.close(); helper.kill(); duet.close();
+  console.log("\n" + pass + " passed, " + fail + " failed" + (fail ? ": " + bad.join("; ") : ""));
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(2); });

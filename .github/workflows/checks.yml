@@ -1,0 +1,37 @@
+name: Checks
+
+# Runs the automatic checks (switching, slides, quotes, status board, 1080p cap, pre-service check,
+# phone cameras, GoStream Duet link) on every change, so a mistake is caught before a build.
+on:
+  push:
+    branches: [main]
+    paths: ["app/**", "browser/**", "tests/smoke.js", ".github/workflows/checks.yml"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntax of the page and helper
+        run: |
+          node --check app/stream-helper.js
+          python3 - <<'PY'
+          import re,subprocess
+          s=open('app/index.html',encoding='utf-8').read()
+          open('/tmp/page.js','w').write(max(re.findall(r'<script>(.*?)</script>',s,re.S),key=len))
+          PY
+          node --check /tmp/page.js
+      - name: The app and browser copies are identical
+        run: cmp app/index.html browser/index.html && cmp app/stream-helper.js browser/stream-helper.js
+      - name: Install a test browser
+        run: |
+          npm install --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Smoke checks
+        run: node tests/smoke.js
