@@ -1482,6 +1482,19 @@ Finish what God started in you</textarea></div>
         <div class="hint" id="dtLast">Nothing received from the Duet yet.</div>
         <div class="hint">In Companion, make a button on the Duet's row and add the action <b>Generic HTTP → GET</b> with an address like the one above, for example <b>/ext/take/2</b> (cut to TRMWO input 2), <b>/ext/cut</b>, <b>/ext/auto</b>, <b>/ext/goLive</b>. The number is the input's position in TRMWO's list (1 = first). Same pairing code as the phone remote; “New code” above also changes this.</div>
       </div>
+      <div style="height:1px;background:var(--line);margin:14px 0"></div>
+      <div class="hint"><b>GoStream Duet, direct (no Companion).</b> TRMWO talks to the Duet itself over the network cable. Both must be on the same network. The Duet has no password, so use this only on your own church network.</div>
+      <label class="check rmtoggle"><input type="checkbox" id="gsOn"> Pair the Duet directly with TRMWO</label>
+      <div id="gsBody" hidden>
+        <div class="line"><input class="inp" id="gsHost" placeholder="Duet address, e.g. 192.168.1.50" aria-label="Duet network address" style="flex:1"><input class="inp" id="gsPort" value="19010" aria-label="Duet port" style="width:80px"></div>
+        <div class="hint">On the Duet: Settings → Network, read its IP address (set it to a fixed address so it never changes).</div>
+        <div class="hint" id="gsStat">Not connected.</div>
+        <label class="check"><input type="checkbox" id="gsFollow" checked> TRMWO follows the Duet: when the Duet's program or preview camera changes, TRMWO cuts or previews the matching input</label>
+        <label class="check"><input type="checkbox" id="gsDrive" checked> TRMWO drives the Duet: when you cut, take or change preview in TRMWO, the Duet switches to the matching camera</label>
+        <div class="sub">Which TRMWO input goes with each Duet input</div>
+        <div id="gsMap" style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px 10px"></div>
+        <div class="line"><button class="btn sm" id="gsCut" type="button">Test: Cut on the Duet</button><button class="btn sm" id="gsAuto" type="button">Test: Auto on the Duet</button></div>
+      </div>
     </div>
   </section>
 
@@ -10815,10 +10828,11 @@ function rmConnect(){
   if(RM.ws&&RM.ws.readyState<2)return;
   let ws;try{ws=new WebSocket(rmBase()+"/ctl");}catch{RM.retry=setTimeout(rmConnect,8000);return;}
   RM.ws=ws;
-  ws.onopen=()=>{if(RM.want)ws.send(JSON.stringify({type:"remote",on:true}));if(RM.ext)ws.send(JSON.stringify({type:"ext",on:true}));if(PC.on)ws.send(JSON.stringify({type:"cam",on:true}));if(RL.on)rlSend();rmRender();};
+  ws.onopen=()=>{if(RM.want)ws.send(JSON.stringify({type:"remote",on:true}));if(RM.ext)ws.send(JSON.stringify({type:"ext",on:true}));if(PC.on)ws.send(JSON.stringify({type:"cam",on:true}));if(RL.on)rlSend();if(GSX.on)gsPush();rmRender();};
   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch{return;}
     if(m.type==="remote-info"){RM.info=m;RM.count=m.count||0;if(m.joined)toast(`Phone remote connected (${m.joined}).`,2200);rmRender();}
     else if(m.type==="cmd"){if(m.ext){if(!RM.ext)return;dtCommand(m.action,m.arg);}else rmCommand(m.action,m.arg);}
+    else if(m.type==="gs"){gsMsg(m);}
     else if(m.type==="cam-info"){PC.info=m;pcRender();}
     else if(m.type==="relay-info"){if(RM.info)RM.info.relay=m;rlRender();}
     else if(m.type==="cam-join")pcJoin(m);else if(m.type==="cam-sig")pcSig(m);else if(m.type==="cam-leave")pcLeave(m);
@@ -10874,6 +10888,42 @@ function dtRender(){
   setTxt($("#dtUrl"),l);
   setTxt($("#dtLast"),RM.extLast?`${RM.extLast} (${Math.max(0,Math.round((Date.now()-RM.extLastAt)/1000))} s ago)`:"Nothing received from the Duet yet.");
 }
+/* ---------- GoStream Duet, direct: the helper holds the TCP link, this follows and drives it ---------- */
+const GSX=Object.assign({on:false,host:"",port:19010,follow:true,drive:true,map:[1,2,3,4]},store.get("gs",{}));
+GSX.st={ok:false,pgm:null,pvw:null,err:"",model:""};GSX.lastPgm=null;GSX.lastPvw=null;GSX.seen=false;
+function gsSave(){store.set("gs",{on:GSX.on,host:GSX.host,port:GSX.port,follow:GSX.follow,drive:GSX.drive,map:GSX.map});}
+function gsPush(){rmSend({type:"gs",on:GSX.on,host:GSX.host,port:GSX.port});}
+function gsInPos(id){return inputs.findIndex(i=>i.id===id)+1;}            // TRMWO input number (1 = first)
+function gsToTr(n){const p=GSX.map[n-1];return p?inputs[p-1]?.id??null:null;}  // Duet input -> TRMWO input id
+function gsToDuet(id){const p=gsInPos(id);if(!p)return null;const k=GSX.map.indexOf(p);return k<0?null:k+1;}
+function gsRender(){
+  const on=$("#gsOn");if(!on)return;on.checked=GSX.on;$("#gsBody").hidden=!GSX.on;$("#gsFollow").checked=GSX.follow;$("#gsDrive").checked=GSX.drive;
+  if($("#gsHost")!==document.activeElement)$("#gsHost").value=GSX.host;if($("#gsPort")!==document.activeElement)$("#gsPort").value=GSX.port;
+  const st=GSX.st,ws=RM.ws&&RM.ws.readyState===1;
+  setTxt($("#gsStat"),!GSX.on?"":!ws?"Starting the helper link…":st.ok?`Connected to the Duet${st.model?" ("+st.model+")":""} · program: input ${st.pgm??"?"} · preview: input ${st.pvw??"?"}`:st.err||(GSX.host?"Connecting to "+GSX.host+"…":"Type the Duet's address."));
+  const box=$("#gsMap");const sig=inputs.map(i=>i.name).join("|")+GSX.map.join(",");if(box.dataset.sig===sig)return;box.dataset.sig=sig;box.innerHTML="";
+  for(let k=0;k<4;k++){const lab=document.createElement("label");lab.className="field";lab.innerHTML=`<span>Duet input ${k+1}</span><select class="inp"><option value="0">Not used</option>${inputs.map((x,n)=>`<option value="${n+1}">TRMWO ${n+1}: ${x.name.replace(/[<&]/g,"")}</option>`).join("")}</select>`;
+    const sel=lab.querySelector("select");sel.value=String(GSX.map[k]||0);sel.onchange=()=>{GSX.map[k]=+sel.value;gsSave();};box.appendChild(lab);}
+}
+function gsMsg(m){GSX.st={ok:!!m.ok,pgm:m.pgm,pvw:m.pvw,err:m.err||"",model:m.model||""};
+  if(GSX.follow&&GSX.st.ok){
+    if(GSX.seen&&m.pgm!=null&&m.pgm!==GSX.lastPgm){const id=gsToTr(m.pgm);if(id!=null&&id!==programId&&byId(id)){cutTo(id);toast("Duet: program → "+byId(id).name,1500);}}
+    if(GSX.seen&&m.pvw!=null&&m.pvw!==GSX.lastPvw){const id=gsToTr(m.pvw);if(id!=null&&id!==previewId&&byId(id))setPreview(id);}
+    GSX.snapP=programId;GSX.snapV=previewId;}
+  if(GSX.st.ok&&m.pgm!=null&&m.pvw!=null)GSX.seen=true;if(!GSX.st.ok)GSX.seen=false;
+  GSX.lastPgm=m.pgm;GSX.lastPvw=m.pvw;gsRender();}
+setInterval(()=>{   // TRMWO -> Duet: any change of program or preview made here (cut, auto, take, keys, phone remote)
+  if(GSX.snapP===undefined){GSX.snapP=programId;GSX.snapV=previewId;}
+  if(!(GSX.on&&GSX.drive&&GSX.st.ok)){GSX.snapP=programId;GSX.snapV=previewId;return;}
+  if(programId!==GSX.snapP){const n=gsToDuet(programId);GSX.snapP=programId;if(n&&n!==GSX.st.pgm)rmSend({type:"gs-do",act:"pgm",arg:n});}
+  if(previewId!==GSX.snapV){const n=gsToDuet(previewId);GSX.snapV=previewId;if(n&&n!==GSX.st.pvw)rmSend({type:"gs-do",act:"pvw",arg:n});}
+},120);
+function gsStart(){gsRender();if(GSX.on){if(!(RM.ws&&RM.ws.readyState===1))rmConnect();else gsPush();}}
+$("#gsOn").onchange=e=>{GSX.on=e.target.checked;gsSave();if(!GSX.on)GSX.st={ok:false,pgm:null,pvw:null,err:"",model:""};gsStart();rmSend({type:"gs",on:GSX.on,host:GSX.host,port:GSX.port});};
+$("#gsHost").onchange=()=>{GSX.host=$("#gsHost").value.trim();gsSave();gsPush();};$("#gsPort").onchange=()=>{GSX.port=+$("#gsPort").value||19010;gsSave();gsPush();};
+$("#gsFollow").onchange=e=>{GSX.follow=e.target.checked;gsSave();};$("#gsDrive").onchange=e=>{GSX.drive=e.target.checked;gsSave();};
+$("#gsCut").onclick=()=>rmSend({type:"gs-do",act:"cut"});$("#gsAuto").onclick=()=>rmSend({type:"gs-do",act:"auto"});
+setInterval(()=>{try{if(!$("#drawer").hidden)gsRender();}catch{}},1500);
 $("#dtOn").onchange=e=>{RM.ext=e.target.checked;store.set("dtOn",RM.ext);rmSend({type:"ext",on:RM.ext});if(!RM.ext&&RM.info)RM.info.ext=false;RM.extLast="";dtRender();if(RM.ext&&!(RM.ws&&RM.ws.readyState===1))rmConnect();};
 $("#dtCopy").onclick=async()=>{const l=dtLink("take/2");if(!l)return;try{await navigator.clipboard.writeText(l);toast("Example link copied.",1500);}catch{toast(l,6000);}};
 $("#rmOn").onchange=e=>{RM.want=e.target.checked;store.set("rmOn",RM.want);rmSend({type:"remote",on:RM.want});if(!RM.want){RM.info&&(RM.info.on=false);}rmRender();
@@ -11158,7 +11208,7 @@ $("#secDrop")?.addEventListener("click",()=>{SEC.pending=null;SEC.n=Math.max(0,S
 setInterval(()=>{if(SEC.s!=null){SEC.src=secBase()||SEC.src;if(!rec.mr)secEnd();else secUi();}else if(rec.mr)SEC.src=secBase()||SEC.src;},1000);
 addEventListener("keydown",e=>{if(e.altKey&&e.code==="KeyM"&&!e.ctrlKey&&!e.metaKey){e.preventDefault();secToggle();}});
 try{prInit();}catch(e){console.error("presets",e);}
-window.TRMWO_DEBUG={quoteAdd,showQuote,get quotes(){return quotes;},drawStatus,AGC,smWords,SM,smAnalyse,smUi,smOpenReview,whFeed,WHS,WHSET,drawVerseSbs,drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get HL(){return HL;},get SM(){return SM;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,smBuild,smAnalyse,smFaceTick,smAna,smOpenReview,smLive,hlAdd,hlKey,hlNow,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
+window.TRMWO_DEBUG={addInput,cutTo,setPreview,get programId(){return programId;},get previewId(){return previewId;},get inputs(){return inputs;},quoteAdd,showQuote,get quotes(){return quotes;},drawStatus,AGC,smWords,SM,smAnalyse,smUi,smOpenReview,whFeed,WHS,WHSET,drawVerseSbs,drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get HL(){return HL;},get SM(){return SM;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,smBuild,smAnalyse,smFaceTick,smAna,smOpenReview,smLive,hlAdd,hlKey,hlNow,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
 /* ---------- templates ---------- */
 let templates=store.get("templates",{});
 const validRef=r=>r&&Number.isInteger(r.bi)&&r.bi>=0&&r.bi<66&&r.c>0&&r.vs>0;

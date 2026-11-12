@@ -19,7 +19,7 @@
 "use strict";
 const http = require("http"), https = require("https");
 const APP_VERSION = (() => { try { return require("fs").readFileSync(require("path").join(__dirname, "version.txt"), "utf8").trim(); } catch { return ""; } })();
-const fs = require("fs");
+const fs = require("fs"), net = require("net");
 const path = require("path");
 const crypto = require("crypto");
 const _cp = require("child_process");
@@ -1449,6 +1449,54 @@ function extHandler(req, res, u) {
   hostWs.json({ type: "cmd", action, arg: arg === null ? undefined : String(arg).slice(0, 40), ext: true, from: "ext:" + ip });
   send(200, { ok: true, action, arg });
 }
+/* ---- GoStream Duet, direct (no Companion): its own TCP protocol on port 19010 ----
+ * Packet: EB A6 00 <len LE16 = bytes after the 5-byte header> <JSON {id,type,value}> <CRC16-Modbus LE of everything before it>
+ * Commands used (the same ones Bitfocus Companion's open-source module sends): pgmIndex, pvwIndex, cutTransition, autoTransition, ftb.
+ * Off until switched on in TRMWO. Local network only; the Duet has no password, so only use it on the church network. */
+const GS = { on: false, host: "", port: 19010, sock: null, ok: false, pgm: null, pvw: null, err: "", buf: Buffer.alloc(0), timer: null, last: "", model: "" };
+function crc16m(b) { let c = 0xFFFF; for (const x of b) { c ^= x; for (let i = 0; i < 8; i++) c = c & 1 ? (c >> 1) ^ 0xA001 : c >> 1; } return c & 0xFFFF; }
+function gsPack(o) { const d = Buffer.from(JSON.stringify(o), "utf8"), n = d.length + 7, p = Buffer.alloc(n); p[0] = 0xEB; p[1] = 0xA6; p[2] = 0; p.writeUInt16LE(n - 5, 3); d.copy(p, 5); p.writeUInt16LE(crc16m(p.subarray(0, n - 2)), n - 2); return p; }
+function gsSend(id, type, value) { if (!GS.sock || !GS.ok) return false; try { GS.sock.write(gsPack(value === undefined ? { id, type } : { id, type, value })); return true; } catch { return false; } }
+function gsTell() { tellHost({ type: "gs", on: GS.on, ok: GS.ok, host: GS.host, pgm: GS.pgm, pvw: GS.pvw, err: GS.err, model: GS.model }); }
+function gsData(chunk) {
+  GS.buf = Buffer.concat([GS.buf, chunk]); if (GS.buf.length > 1 << 20) GS.buf = Buffer.alloc(0);
+  for (;;) {
+    const i = GS.buf.indexOf(Buffer.from([0xEB, 0xA6])); if (i < 0) { GS.buf = Buffer.alloc(0); return; } if (i > 0) GS.buf = GS.buf.subarray(i);
+    if (GS.buf.length < 5) return; const len = GS.buf.readUInt16LE(3), total = 5 + len; if (len < 2 || len > 8192) { GS.buf = GS.buf.subarray(2); continue; }
+    if (GS.buf.length < total) return; const pk = GS.buf.subarray(0, total); GS.buf = GS.buf.subarray(total);
+    if (crc16m(pk.subarray(0, total - 2)) !== pk.readUInt16LE(total - 2)) continue;
+    let j; try { j = JSON.parse(pk.subarray(5, total - 2).toString("utf8")); } catch { continue; }
+    if (!j || typeof j.id !== "string" || !Array.isArray(j.value)) continue;
+    if (j.id === "pgmIndex") { const v = Number(j.value[0]); if (v !== GS.pgm) { GS.pgm = v; GS.last = "Program " + v; gsTell(); } }
+    else if (j.id === "pvwIndex") { const v = Number(j.value[0]); if (v !== GS.pvw) { GS.pvw = v; gsTell(); } }
+    else if (j.id === "deviceName" || j.id === "deviceModel") GS.model = String(j.value[0] || "").slice(0, 40);
+  }
+}
+function gsConnect() {
+  clearTimeout(GS.timer); if (!GS.on || !GS.host || GS.sock) return;
+  const s = net.connect({ host: GS.host, port: GS.port, timeout: 6000 }); GS.sock = s; GS.err = "";
+  s.setNoDelay(true);
+  s.on("connect", () => { s.setTimeout(0); GS.ok = true; GS.err = ""; GS.buf = Buffer.alloc(0); log("GoStream Duet connected: " + GS.host);
+    for (const id of ["deviceName", "pgmIndex", "pvwIndex"]) gsSend(id, "get"); gsTell(); });
+  s.on("data", gsData);
+  const gone = e => { if (GS.sock !== s) return; GS.sock = null; const was = GS.ok; GS.ok = false; GS.pgm = null; GS.pvw = null; GS.err = e ? (e.code === "ECONNREFUSED" ? "The Duet refused the connection. Check its address." : e.code === "EHOSTUNREACH" || e.code === "ENETUNREACH" ? "Can't reach that address. Is the Duet on the same network?" : e.code === "ETIMEDOUT" ? "No answer from that address." : String(e.message || e.code)) : (was ? "Connection to the Duet was lost." : ""); try { s.destroy(); } catch {} gsTell(); if (GS.on) GS.timer = setTimeout(gsConnect, 3000); };
+  s.on("error", gone); s.on("close", () => gone(null)); s.on("timeout", () => gone({ code: "ETIMEDOUT" }));
+}
+function gsSet(m) {
+  const host = String(m.host || "").trim(); const okHost = /^[A-Za-z0-9.\-]{1,100}$/.test(host);
+  const wasOn = GS.on; GS.on = !!m.on && okHost; if (m.on && !okHost) GS.err = "Type the Duet's address, for example 192.168.1.50.";
+  const changed = host !== GS.host || (+m.port || 19010) !== GS.port; GS.host = host; GS.port = Math.min(65535, Math.max(1, +m.port || 19010));
+  if (!GS.on || changed) { clearTimeout(GS.timer); if (GS.sock) { const s = GS.sock; GS.sock = null; GS.ok = false; try { s.destroy(); } catch {} } GS.pgm = GS.pvw = null; }
+  if (GS.on) { GS.err = ""; gsConnect(); } else if (!m.on) GS.err = ""; log("GoStream Duet link " + (GS.on ? "on: " + GS.host : "off")); void wasOn; gsTell();
+}
+function gsDo(m) {
+  const n = Math.round(+m.arg), a = String(m.act || "");
+  if (a === "cut") return gsSend("cutTransition", "set");
+  if (a === "auto") return gsSend("autoTransition", "set");
+  if (a === "ftb") return gsSend("ftb", "set");
+  if ((a === "pgm" || a === "pvw") && n >= 0 && n <= 99999) return gsSend(a === "pgm" ? "pgmIndex" : "pvwIndex", "set", [n]);
+  return false;
+}
 function lanHandler(req, res) {
   const u0 = new URL(req.url, "http://x"), p = u0.pathname, f = REMOTE_FILES[p];
   if (p === "/ext" || p.startsWith("/ext/")) { if (!ACTIVATED) { res.writeHead(403, { "content-type": "text/plain" }); return res.end("Not activated."); } return extHandler(req, res, u0); }
@@ -1796,7 +1844,9 @@ server.on("upgrade", (req, socket) => {
             if (msg.type === "remote") { for (const r of remotes) { try { r.ws.json({ type: "bye", reason: "off" }); r.ws.s.end(); } catch {} } remotes.clear(); }
             stopLan(); ws.json(remoteInfo());
           }
-        } else if (msg.type === "relay") {
+        } else if (msg.type === "gs") { gsSet(msg); }
+        else if (msg.type === "gs-do") { const ok = gsDo(msg); ws.json({ type: "gs-ack", ok, act: msg.act }); }
+        else if (msg.type === "relay") {
           RELAY.on = !!msg.on; if (typeof msg.url === "string") RELAY.url = msg.url.trim().slice(0, 200); if (typeof msg.token === "string") RELAY.token = msg.token.slice(0, 100);
           relayStop(); if (RELAY.on) { RELAY.tries = 0; relayConnect(); } else RELAY.state = "off"; relayTell();
         } else if (msg.type === "cam") {
