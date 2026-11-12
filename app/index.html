@@ -1448,6 +1448,7 @@ Finish what God started in you</textarea></div>
       </div>
       <div style="height:1px;background:var(--line);margin:14px 0"></div>
       <div class="hint"><b>Remote relay (optional).</b> Lets the phone remote work from another network (home, another building). It needs a small relay server the church runs (the file <b>relay/relay-server.js</b> from the project). It is off until you switch it on, and it only carries the remote's small control messages, never video or sound.</div>
+      <div hidden id="oldRelay">
       <label class="check rmtoggle"><input type="checkbox" id="rlOn"> Reach the phone remote from other networks</label>
       <div id="rlBody" hidden>
         <div class="field"><span>Relay address</span><input class="inp" id="rlUrl" placeholder="wss://your-relay.example.com" autocomplete="off" spellcheck="false"></div>
@@ -1455,6 +1456,7 @@ Finish what God started in you</textarea></div>
         <div class="hint" id="rlSt"></div>
         <div class="rmurl" id="rlLink"></div>
         <div class="line"><button class="btn sm" id="rlCopy" type="button">Copy phone link</button></div>
+      </div>
       </div>
       <div style="height:1px;background:var(--line);margin:14px 0"></div>
       <div class="hint"><b>Phones as cameras (optional).</b> Switch this on to let Android or iPhone phones on the same Wi-Fi send their camera into TRMWO as an input. It is off until you switch it on.</div>
@@ -1473,6 +1475,7 @@ Finish what God started in you</textarea></div>
         <div class="hint">A phone appears as a new input (“Phone camera”) that you can cut to like any camera. If its Wi-Fi drops it reconnects by itself and takes the same input again. The picture travels straight from the phone to this computer.</div>
       </div>
       <div style="height:1px;background:var(--line);margin:14px 0"></div>
+      <div hidden id="oldCompanion">
       <div class="hint"><b>GoStream Duet / Bitfocus Companion (optional).</b> Switch this on only when you want the Duet to drive TRMWO. When it is off, TRMWO works on its own and nothing from the Duet is accepted.</div>
       <label class="check rmtoggle"><input type="checkbox" id="dtOn"> Let the Duet (via Companion) control TRMWO</label>
       <div id="dtBody" hidden>
@@ -1481,6 +1484,7 @@ Finish what God started in you</textarea></div>
         <div class="line"><button class="btn sm" id="dtCopy" type="button">Copy example link</button></div>
         <div class="hint" id="dtLast">Nothing received from the Duet yet.</div>
         <div class="hint">In Companion, make a button on the Duet's row and add the action <b>Generic HTTP → GET</b> with an address like the one above, for example <b>/ext/take/2</b> (cut to TRMWO input 2), <b>/ext/cut</b>, <b>/ext/auto</b>, <b>/ext/goLive</b>. The number is the input's position in TRMWO's list (1 = first). Same pairing code as the phone remote; “New code” above also changes this.</div>
+      </div>
       </div>
       <div style="height:1px;background:var(--line);margin:14px 0"></div>
       <div class="hint"><b>GoStream Duet, direct (no Companion).</b> TRMWO talks to the Duet itself over the network cable. Both must be on the same network. The Duet has no password, so use this only on your own church network.</div>
@@ -9856,7 +9860,7 @@ function pcLeave(m){const P=PC.peers.get(m.id);if(!P)return;try{P.pc&&P.pc.close
   if(P.inp){P.inp.ended=true;toast(`${P.name} disconnected. Its input stays, and it takes it again if the phone reconnects.`,4000);}}
 
 /* ---------- v1.29 remote relay settings ---------- */
-const RL={on:store.get("rlOn",false),url:store.get("rlUrl",""),tok:store.get("rlTok","")};
+const RL={on:false,url:store.get("rlUrl",""),tok:store.get("rlTok","")};
 function rlSend(){rmSend({type:"relay",on:RL.on,url:RL.url,token:RL.tok});}
 function rlRender(){
   const on=$("#rlOn");if(!on)return;on.checked=RL.on;$("#rlBody").hidden=!RL.on;if(document.activeElement!==$("#rlUrl"))$("#rlUrl").value=RL.url;if(document.activeElement!==$("#rlTok"))$("#rlTok").value=RL.tok;
@@ -10827,7 +10831,7 @@ function qrMatrix(text){
   apply(best);format(best);
   return M;
 }
-const RM={ws:null,info:null,count:0,want:store.get("rmOn",false),ext:store.get("dtOn",false),extLast:"",extLastAt:0,retry:null,lastState:"",lastStateAt:0,replaced:false};
+const RM={ws:null,info:null,count:0,want:store.get("rmOn",false),ext:false,extLast:"",extLastAt:0,retry:null,lastState:"",lastStateAt:0,replaced:false};
 // opened through the built-in server: talk to that same server; otherwise use the stream helper address
 function rmBase(){if(location.protocol==="http:"&&/^(localhost|127\.0\.0\.1)$/.test(location.hostname))return "ws://"+location.host;return ($("#relayUrl").value.trim()||"ws://localhost:8090").replace(/\/+$/,"");}
 function rmConnect(){
@@ -10835,7 +10839,7 @@ function rmConnect(){
   if(RM.ws&&RM.ws.readyState<2)return;
   let ws;try{ws=new WebSocket(rmBase()+"/ctl");}catch{RM.retry=setTimeout(rmConnect,8000);return;}
   RM.ws=ws;
-  ws.onopen=()=>{if(RM.want)ws.send(JSON.stringify({type:"remote",on:true}));if(RM.ext)ws.send(JSON.stringify({type:"ext",on:true}));if(PC.on)ws.send(JSON.stringify({type:"cam",on:true}));if(RL.on)rlSend();if(GSX.on)gsPush();rmRender();};
+  ws.onopen=()=>{if(RM.want)ws.send(JSON.stringify({type:"remote",on:true}));if(RM.ext)ws.send(JSON.stringify({type:"ext",on:true}));if(PC.on)ws.send(JSON.stringify({type:"cam",on:true}));if(RL.on)rlSend();if(GSX.on)gsPush();rmSend({type:"ext",on:false});rlSend();rmRender();};
   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch{return;}
     if(m.type==="remote-info"){RM.info=m;RM.count=m.count||0;if(m.joined)toast(`Phone remote connected (${m.joined}).`,2200);rmRender();}
     else if(m.type==="cmd"){if(m.ext){if(!RM.ext)return;dtCommand(m.action,m.arg);}else rmCommand(m.action,m.arg);}
