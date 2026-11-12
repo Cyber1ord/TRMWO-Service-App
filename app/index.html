@@ -3092,6 +3092,8 @@ if(typeof module!=="undefined")module.exports={BOOKS,normalize,detectRefs,Bible,
 <script src="js/slides.js"></script>
 <script src="js/quotes.js"></script>
 <script src="js/duet.js"></script>
+<script src="js/precheck.js"></script>
+<script src="js/status.js"></script>
 <script>
 (()=>{
 // "#id" lookups happen many times per frame, so remember the element (re-found if it was replaced)
@@ -6695,81 +6697,10 @@ function srcCanvas(key,t){
   if(e.f!==frame){e.f=frame;renderSrc(key,e.x,e.c.width,e.c.height,t??now());}
   return e.c;
 }
-/* ---------- system status board: one picture of everything going on, for any screen or as an input ---------- */
-const dbPos=d=>{d=Math.max(-60,Math.min(0,d));return d<-40?(d+60)/20*.2:d<-20?.2+(d+40)/20*.3:d<-6?.5+(d+20)/14*.35:.85+(d+6)/6*.15;};
-function statGather(){
-  const g={},j=SYS.ok?SYS.j:null;
-  g.live=live.state==="live";g.liveTxt=live.state==="live"?"LIVE "+fmtTime((now()-live.start)/1000):live.state==="off"?"OFF AIR":String(live.state).toUpperCase();
-  g.kbps=live.kbps||0;g.drops=Math.round((PERF.drops||[]).reduce((a,b)=>a+b,0));
-  g.rec=!!rec.mr;g.recTxt=rec.mr?fmtTime((now()-rec.start)/1000):"not recording";g.recSize=rec.mr&&rec.bytes?fmtBytes(rec.bytes):"";
-  if(j&&j.disk){const kb=(streamKbps?streamKbps():6000)+(+$("#streamAk")?.value||160),left=j.disk.free*8/1000/kb;g.disk=gb(j.disk.free)+" free";g.left=hm(left);g.diskC=left<1200?"bad":left<3600?"warn":"ok";}
-  g.up=NET.up||0;g.dn=NET.dn||0;const c=navigator.connection||{};g.ping=c.rtt||0;g.online=navigator.onLine;
-  g.cpu=j&&j.cpu!=null?Math.round(j.cpu):null;g.ram=j&&j.mem?Math.round(100*(1-j.mem.free/j.mem.total)):null;g.fps=PERF.fps||0;g.temp=j&&j.gpu&&j.gpu.temp?j.gpu.temp:null;
-  g.pgm=byId(programId)?.name||"—";g.pvw=byId(previewId)?.name||"—";
-  g.ap=AP.on?AP.left:null;g.lufs=SND.lufs;g.gr=SND.gr;g.agc=!!AGC.on;g.agcDb=+AGC.db||0;
-  g.verse=S.live&&S.slides[S.slide]?S.slides[S.slide].label:"";g.listen=!!listen.on;
-  g.dots=[["Helper",!!j],["Cameras "+inputs.filter(i=>i.type==="camera").length,inputs.some(i=>i.type==="camera")],["Mics "+(strips.size?[...strips.values()].filter(s=>s.kind==="mic").length||strips.size:0),strips.size>0],["Projector",!!(outWin.projector&&!outWin.projector.closed)],["Phone remote "+(RM.count||0),!!RM.count]];
-  return g;
-}
-const STF={c:null,busy:0};
-function drawStatus(ctx,W,H,t){
-  const k=W/1920,F=getComputedStyle(document.body).fontFamily,M='"JetBrains Mono",ui-monospace,monospace',g=statGather();
-  ctx.fillStyle="#0a0e15";ctx.fillRect(0,0,W,H);ctx.textBaseline="alphabetic";
-  const tx=(s,x,y,sz,col,w=600,al="left",f=F)=>{ctx.font=`${w} ${sz*k}px ${f}`;ctx.fillStyle=col;ctx.textAlign=al;ctx.fillText(s,x*k,y*k);};
-  const G="#2fbf71",A="#f2c14e",R="#ff5a4f",D="#8b97a8",C=lv=>lv==="bad"?R:lv==="warn"?A:G;
-  tx("TRMWO",40,62,34,"#f2c14e",800);tx("SYSTEM STATUS",200,62,26,"#cbd5e1",600);
-  tx(new Date().toLocaleTimeString([],{hour12:false}),1880,62,38,"#fff",600,"right",M);
-  // tiles
-  const cols=4,tw=330,th=170,gx=16,x0=40,y0=100;
-  const tiles=[
-   ["STREAM",g.liveTxt,g.live?G:D,g.live?`${g.kbps} kbps · dropped ${g.drops}`:"not streaming",g.drops>30?R:D],
-   ["RECORDING",g.recTxt,g.rec?R:D,g.rec?(g.recSize+" saved"):"",D,g.disk?`${g.disk} · about ${g.left} left`:"",C(g.diskC)],
-   ["INTERNET",g.online?"↑ "+fmtRate(g.up):"OFFLINE",g.online?G:R,"↓ "+fmtRate(g.dn)+(g.ping?" · ping "+g.ping+" ms":""),D],
-   ["COMPUTER",(g.cpu==null?"CPU --":"CPU "+g.cpu+"%"),g.cpu>85?R:g.cpu>70?A:G,(g.ram==null?"":"RAM "+g.ram+"% · ")+g.fps+" fps"+(g.temp?" · "+g.temp+" °C":""),D],
-   ["PROGRAM",g.pgm,"#ff6b6b","Preview: "+g.pvw,"#7ef0ad"],
-   ["AUTO-PILOT",g.ap==null?"OFF":"ON · next in "+g.ap+" s",g.ap==null?D:G,g.ap==null?"manual switching":"steps through the ticked inputs",D],
-   ["SOUND",g.lufs<=-69?"-- LUFS":g.lufs.toFixed(1)+" LUFS",g.lufs<=-69?D:g.lufs>-12?R:g.lufs>=-17?G:A,g.gr<-.3?"limiter working "+g.gr.toFixed(1)+" dB":"limiter idle · target −14 to −16",g.gr<-.3?A:D,g.agc?"● AUTO GAIN ON · "+(g.agcDb>=0?"+":"")+g.agcDb.toFixed(1)+" dB":"AUTO GAIN OFF",g.agc?G:D],
-   ["BIBLE",g.verse||"no verse on screen",g.verse?"#fff":D,g.listen?"● listening":"listening off",g.listen?G:D]];
-  tiles.forEach((T,i)=>{const cx=x0+(i%cols)*(tw+gx),cy=y0+Math.floor(i/cols)*(th+gx);
-    ctx.fillStyle="#131a26";ctx.beginPath();ctx.roundRect(cx*k,cy*k,tw*k,th*k,14*k);ctx.fill();
-    ctx.fillStyle=T[2];ctx.fillRect(cx*k,(cy+18)*k,5*k,40*k);
-    tx(T[0],cx+24,cy+38,18,D,700);
-    let v=T[1],sz=44;ctx.font=`700 ${sz*k}px ${F}`;while(ctx.measureText(v).width>(tw-48)*k&&sz>20){sz-=2;ctx.font=`700 ${sz*k}px ${F}`;}
-    tx(v,cx+24,cy+92,sz,T[2],700);
-    const ln=(str,y,col,w=500)=>{let z=21;ctx.font=`${w} ${z*k}px ${F}`;while(ctx.measureText(str).width>(tw-40)*k&&z>12){z-=1;ctx.font=`${w} ${z*k}px ${F}`;}tx(str,cx+24,y,z,col,w);};
-    ln(T[3]||"",cy+126,T[4]||D);if(T[5])ln(T[5],cy+154,T[6]||D,T[0]==="SOUND"?700:500);});
-  // live program feed (what the audience sees)
-  {const fx=1424,fy=100,fw=456,fh=256,pw=Math.round(fw*k),ph=Math.round(fh*k);
-   if(!STF.c)STF.c=document.createElement("canvas");if(STF.c.width!==pw||STF.c.height!==ph){STF.c.width=pw;STF.c.height=ph;}
-   const fc=STF.c.getContext("2d"),pin=byId(programId);fc.fillStyle="#000";fc.fillRect(0,0,pw,ph);
-   if(pin&&pin.type!=="status"&&!STF.busy){STF.busy=1;try{renderSrc("inx:"+pin.id,fc,pw,ph,t);}catch{}STF.busy=0;}
-   ctx.save();ctx.beginPath();ctx.roundRect(fx*k,fy*k,fw*k,fh*k,12*k);ctx.clip();ctx.drawImage(STF.c,fx*k,fy*k,pw,ph);ctx.restore();
-   ctx.strokeStyle=g.live?"#ff5a4f":"#2a3445";ctx.lineWidth=3*k;ctx.beginPath();ctx.roundRect(fx*k,fy*k,fw*k,fh*k,12*k);ctx.stroke();
-   ctx.fillStyle="#d23a3a";ctx.beginPath();ctx.roundRect((fx+12)*k,(fy+12)*k,92*k,30*k,6*k);ctx.fill();tx("ON AIR",fx+58,fy+34,18,"#fff",800,"center");
-   tx("PROGRAM FEED · live picture, "+Math.round(g.fps)+" fps",fx,fy+fh+34,20,"#cbd5e1",600);
-   tx("Preview: "+g.pvw,fx,fy+fh+62,20,"#7ef0ad",500);}
-  // dots + last event
-  let dx=40;const dy=y0+2*(th+gx)+10;
-  for(const [n,ok] of g.dots){ctx.fillStyle=ok?G:"#4a5566";ctx.beginPath();ctx.arc((dx+9)*k,(dy+8)*k,9*k,0,7);ctx.fill();tx(n,dx+28,dy+16,22,ok?"#e2e8f0":D,600);ctx.font=`600 ${22*k}px ${F}`;dx+=44+ctx.measureText(n).width/k+30;}
-  const ev=EVT.msg&&now()-EVT.at<600000?EVT.msg:"";{let es=ev?"Last event · "+ev:"No problems reported";ctx.font=`500 ${22*k}px ${F}`;while(es.length>10&&ctx.measureText(es).width>1560*k)es=es.slice(0,-2);if(ev&&es.length<("Last event · "+ev).length)es=es.trimEnd()+"…";tx(es,40,dy+62,22,ev?A:D,500);}
-  tx(g.agc?"AUTO GAIN ON · "+(g.agcDb>=0?"+":"")+g.agcDb.toFixed(1)+" dB":"AUTO GAIN OFF",1880,dy+62,20,g.agc?G:D,700,"right");
-  // sound meters, edge to edge across the bottom
-  const rows=[{n:"MASTER L",db:SND.L,pk:SND.pkL,big:1},{n:"MASTER R",db:SND.R,pk:SND.pkR,big:1}];
-  for(const s of SND.strips)if(s.key!=="master")rows.push({n:String(s.name||s.key).toUpperCase().slice(0,14),db:s.db,pk:s.pk});
-  const top=(dy+90)*k,bot=H-8*k,avail=bot-top,scaleH=26*k,lab=175*k,end=96*k;
-  let units=0;rows.forEach(r=>units+=r.big?2:1);const un=Math.min(110*k,(avail-scaleH)/Math.max(1,units)),mx0=lab,mx1=W-end;
-  let y=top;
-  rows.forEach(r=>{const h=un*(r.big?2:1),bh=Math.max(4*k,h-6*k);
-    ctx.font=`700 ${Math.min(20*k,bh*.8)}px ${F}`;ctx.fillStyle="#9fb0c6";ctx.textAlign="left";ctx.textBaseline="middle";ctx.fillText(r.n,16*k,y+bh/2);
-    const w=mx1-mx0;ctx.fillStyle="#18202d";ctx.fillRect(mx0,y,w,bh);
-    const gr=ctx.createLinearGradient(mx0,0,mx1,0);gr.addColorStop(0,"#2fbf71");gr.addColorStop(dbPos(-20),"#2fbf71");gr.addColorStop(dbPos(-12),"#e2c13a");gr.addColorStop(dbPos(-6),"#f2a03a");gr.addColorStop(dbPos(-3),"#ff5a4f");gr.addColorStop(1,"#ff3b30");
-    const lvl=dbPos(r.db);ctx.fillStyle=gr;ctx.save();ctx.beginPath();ctx.rect(mx0,y,w*lvl,bh);ctx.clip();ctx.fillRect(mx0,y,w,bh);ctx.restore();
-    if(r.pk>-59){ctx.fillStyle="#fff";ctx.fillRect(mx0+w*dbPos(r.pk)-2*k,y,3*k,bh);}
-    ctx.font=`600 ${Math.min(22*k,bh*.8)}px ${M}`;ctx.fillStyle=r.db>-3?R:"#cbd5e1";ctx.textAlign="right";ctx.fillText(r.db<=-59?"-∞":r.db.toFixed(0),W-14*k,y+bh/2);
-    y+=h;});
-  ctx.textBaseline="alphabetic";
-  for(const d of [-60,-50,-40,-30,-20,-12,-6,-3,0]){const px=mx0+(mx1-mx0)*dbPos(d);ctx.fillStyle="#2a3445";ctx.fillRect(px,top,1*k,y-top);ctx.font=`500 ${17*k}px ${M}`;ctx.fillStyle=D;ctx.textAlign="center";ctx.fillText(String(d),px,y+20*k);}
-}
+const {dbPos,drawStatus}=window.TRMWO_status({SYS,PERF,NET,AP,SND,S,strips,EVT,fmtTime:(...a)=>fmtTime(...a),now:(...a)=>now(...a),
+  fmtBytes:(...a)=>fmtBytes(...a),streamKbps:(...a)=>streamKbps(...a),$:(...a)=>$(...a),gb:(...a)=>gb(...a),hm:(...a)=>hm(...a),
+  byId:(...a)=>byId(...a),fmtRate:(...a)=>fmtRate(...a),renderSrc:(...a)=>renderSrc(...a),live:()=>live,rec:()=>rec,programId:()=>programId,
+  previewId:()=>previewId,AGC:()=>AGC,listen:()=>listen,inputs:()=>inputs,outWin:()=>outWin,RM:()=>RM});
 /* ---------- screen copy with magnify ---------- */
 const MAG={video:null,stream:null,disp:"",cx:.5,cy:.5,tx:.5,ty:.5,poll:0};
 function drawMag(ctx,W,H){
@@ -7575,79 +7506,11 @@ function ndiAddInput(source){
   ws.onclose=()=>{NDI.ins.delete(source);};
   const old=inp.close;inp.ndiWs=ws;toast("NDI: “"+source+"” added as an input.",2600);return inp;
 }
-/* ---------- pre-service check ---------- */
-const PRE={res:[],running:false};
-async function preRun(){
-  if(PRE.running)return;PRE.running=true;ensureAudio();const out=[],add=(id,name,c,msg,fix)=>out.push({id,name,c,msg,fix});
-  const R="bad",Y="warn",G="ok";
-  // camera
-  {const cams=inputs.filter(i=>i.type==="camera");if(!cams.length)add("cam","Camera",Y,"No camera added yet.",["Add a camera",()=>$("#railAdd").click()]);
-    else{const dead=cams.filter(c=>c.stream&&c.stream.getVideoTracks().every(t=>t.readyState!=="live"));add("cam","Camera",dead.length?R:G,dead.length?dead.map(c=>c.name).join(", ")+" lost its picture.":cams.length+" camera"+(cams.length>1?"s":"")+" working.");}}
-  // sound
-  {await new Promise(r=>setTimeout(r,700));const sig=SND.strips.some(s=>s.db>-70)||SND.L>-70;const hasMic=strips.size>0;
-    add("snd","Sound",!hasMic?R:sig?G:Y,!hasMic?"No sound input found.":sig?"Sound is coming in.":"Sound inputs found but quiet: say something into the microphone.",["Open audio",()=>openDrawer("audio")]);
-    add("loud","Loudness",SND.lufs<=-69?Y:SND.lufs>-12?R:G,SND.lufs<=-69?"Not measured yet (no sound).":SND.lufs.toFixed(1)+" LUFS (aim for -14 to -16).");}
-  // helper
-  const sj=await (async()=>{try{const r=await fetch((typeof recH!=="undefined"&&recH.base||"")+"/sys?detail=0",{cache:"no-store"});return r.ok?await r.json():null;}catch{return null;}})();
-  add("hlp","Helper (streaming engine)",sj?G:R,sj?"Running.":"Not answering. Streaming and recording need it. Restart the app.");
-  // screens
-  {const n=screenList.length;add("scr","Screens",n>=2?G:Y,n>=2?n+" screens found.":n===1?"Only one screen: the projector and stage timer can't be on separate screens.":"Screens not read yet.",["Open outputs",()=>openDrawer("outputs")]);}
-  // stream key
-  {const ds=DESTS.filter(([k])=>$("#d"+k+"On")?.checked).map(([k,n])=>({n,d:destOf(k,n)}));const bad=ds.filter(x=>!x.d.ok);
-    add("key","Stream key",!ds.length?Y:bad.length?R:G,!ds.length?"No stream destination ticked.":bad.length?bad.map(x=>x.n).join(", ")+": address or key missing.":ds.map(x=>x.n).join(", ")+" ready.",["Stream settings",()=>$("#btnStreamSet").click()]);}
-  // upload speed (every ticked destination is its own upload: two streams need twice as much)
-  const nDest=Math.max(1,DESTS.filter(([k])=>$("#d"+k+"On")?.checked).length);
-  const lower720=()=>{$("#streamRes").value="1280x720";$("#streamFps").value="30";fillRates();const o=[...$("#streamQ").options].find(x=>+x.value===4000);if(o)$("#streamQ").value="4000";else{$("#streamQ").value="custom";$("#streamKbps").value=4000;}qualityUi();try{applyProgramRes();}catch{}toast("Stream set to 720p at 4 Mbps. Check the pre-service list again.",4000);};
-  {let sp=null;try{sp=await (await fetch((typeof recH!=="undefined"&&recH.base||"")+"/upspeed",{cache:"no-store"})).json();}catch{}
-    const one=((streamKbps?streamKbps():6000)+160)/1000,need=one*1.5*nDest;
-    const lowFx=resHeight()>720?["Lower to 720p",lower720]:["Stream settings",()=>$("#btnStreamSet").click()];
-    add("up","Upload speed",!sp||!sp.ok?Y:sp.mbps<need?R:sp.mbps<need*1.5?Y:G,!sp||!sp.ok?"Could not measure (is the internet connected?).":`${sp.mbps} Mbps up${sp.ping?" · ping "+sp.ping+" ms":""}. ${nDest>1?nDest+" streams (one upload each) need":"The stream needs"} about ${need.toFixed(1)} Mbps with a safety margin.${sp.mbps<need*1.5?" Lower the quality or send to fewer places.":""}`,sp&&sp.ok&&sp.mbps<need*1.5?lowFx:undefined);}
-  // computer: who does the encoding, and is the picture too big
-  {let hw="";try{hw=(await (await fetch(helperHttp()+"/health",{cache:"no-store"})).json()).hw||"";}catch{}
-    const h=resHeight(),fps=+$("#streamFps").value||30,enc=$("#streamEnc").value,cap=$("#streamCap")?.checked!==false;
-    const soft=enc==="software"||(enc==="auto"&&!hw);let c=G,m=`${h}p at ${fps} fps${nDest>1?" to "+nDest+" places":""}. `;
-    if(h>1080&&!cap){c=R;m+="Above 1080p with the cap off: the computer will fall behind. Turn the cap on or lower the picture.";}
-    else if(h>1080){c=Y;m+="Larger than 1080p; it will be lowered to 1080p when you go live.";}
-    else if(soft&&(h>=1080&&nDest>=2||fps>30&&h>=1080)){c=Y;m+="The processor does all the encoding"+(hw?" (a graphics card is available: "+hw+")":"")+" and may fall behind in a long service."+(hw?" Choose Graphics card in Stream settings.":" Use 720p, or one destination.");}
-    else if(enc==="hardware"&&!hw){c=Y;m+="Graphics-card encoding is chosen but none was found.";}
-    else m+=soft?"Processor encoding; fine at this size.":"Encoding is light enough.";
-    add("pc","Computer for streaming",c,m,c!==G?(hw&&soft?["Choose graphics card",()=>{$("#streamEnc").value="hardware";$("#streamEnc").dispatchEvent(new Event("change",{bubbles:true}));toast("Graphics-card encoding chosen.",2500);}]:resHeight()>720?["Lower to 720p",lower720]:["Stream settings",()=>$("#btnStreamSet").click()]):undefined);}
-  // disk
-  {const d=sj&&sj.disk;if(!d)add("dsk","Disk space",Y,"Not known.");else{const kb=(streamKbps?streamKbps():6000)+160,left=d.free*8/1000/kb;add("dsk","Disk space",left<1800?R:left<7200?Y:G,`${gb(d.free)} free: about ${hm(left)} of recording.`);}}
-  // app storage (the same numbers as the Maintenance tool)
-  {let m=null;try{m=await (await fetch(helperHttp()+"/maint/scan",{cache:"no-store"})).json();}catch{}
-    if(!m||m.error)add("mnt","App storage",Y,"Not known (the helper didn't answer).");
-    else{const rec=(m.items||[]).filter(i=>i.def&&i.bytes>0).reduce((n,i)=>n+i.bytes,0),free=m.disk?m.disk.free:null,fx=["Open Maintenance",()=>{$("#btnMaint").click();}];
-      add("mnt","App storage",free!=null&&free<5*1073741824?R:(free!=null&&free<15*1073741824)||rec>=1073741824?Y:G,
-        (free!=null?mtMB(free)+" free on the app drive. ":"")+(rec>=50*1048576?mtMB(rec)+" of caches can be cleared safely.":"Nothing much to clean.")+(free!=null&&free<5*1073741824?" That is low: clear space before recording a long service.":""),fx);}}
-  // whisper (the listening engine that reads the words)
-  {let st=null;try{st=await (await fetch(helperHttp()+"/whisper/state",{cache:"no-store"})).json();}catch{}
-    const fx=["Open Whisper settings",()=>$("#btnWh").click()];
-    if(!st||st.error)add("whi","Whisper",Y,"Not known (the helper didn't answer).");
-    else if(!st.available)add("whi","Whisper",Y,"The Whisper engine isn't part of this installation. Offline and online speech still work.");
-    else{const have=Object.entries(st.models||{}).filter(([k,v])=>v.have).map(([k])=>k);
-      if(WHS.err&&!st.running)add("whi","Whisper",R,"It failed last time: "+WHS.err,fx);
-      else if(st.running)add("whi","Whisper",G,"Running with "+st.model+(st.gpuOn?" on the graphics card.":" on the processor."));
-      else if(!have.length)add("whi","Whisper",Y,"No Whisper model yet. It downloads once (about 180 MB) the first time you press Start listening, or choose one now.",fx);
-      else add("whi","Whisper",G,"Ready ("+have.join(", ")+"). It starts when you press Start listening.");}}
-  // bible / listening engine
-  {const full=Bible.loaded();add("bib","Bible and listening",!full?Y:G,!full?"Only sample verses: download the full Bible to detect any verse.":"Bible ready"+(listen.on?" and listening.":". Press Start listening when the service starts."),["Open Bible",()=>openDrawer("bible")]);}
-  PRE.res=out;PRE.running=false;PRE.at=new Date();preRender();return out;
-}
-function preRender(){
-  const L=$("#preList");L.innerHTML="";
-  for(const r of PRE.res){const el=document.createElement("div");el.className="prer "+r.c;
-    el.innerHTML='<i class="dot"></i><b></b><span></span>';el.querySelector("b").textContent=r.name;el.querySelector("span").textContent=r.msg;
-    if(r.fix&&r.c!=="ok"){const b=document.createElement("button");b.className="btn sm";b.textContent="Fix it: "+r.fix[0];b.onclick=()=>{$("#dlgPre").close();r.fix[1]();};el.append(b);}L.append(el);}
-  const bad=PRE.res.filter(r=>r.c==="bad").length,warn=PRE.res.filter(r=>r.c==="warn").length;$("#preLive").textContent=bad||warn?"Go live anyway":"Go live now";
-  const h=$("#preHead");h.className="prehead "+(bad?"bad":warn?"warn":"ok");h.textContent=!PRE.res.length?"Checking…":bad?bad+" problem"+(bad>1?"s":"")+" to fix before going live":warn?"Nearly ready: "+warn+" thing"+(warn>1?"s":"")+" to look at":"All good. Ready to go live.";
-  $("#preLive").className="btn "+(bad?"red":"primary");
-}
-function preOpen(){const d=$("#dlgPre");if(!d.open)d.showModal();$("#preHead").textContent="Checking…";$("#preHead").className="prehead";$("#preList").innerHTML="";preRun();}
-$("#btnPre").onclick=preOpen;$("#preAgain").onclick=()=>{$("#preHead").textContent="Checking…";preRun();};
-$("#preClose").onclick=()=>$("#dlgPre").close();
-$("#preLive").onclick=()=>{$("#dlgPre").close();PRE.go=true;try{$("#btnLive").click();}finally{PRE.go=false;}};
-$("#preSave").onclick=()=>{const t=["TRMWO pre-service check · "+new Date().toLocaleString(),"",...PRE.res.map(r=>(r.c==="ok"?"OK    ":r.c==="warn"?"CHECK ":"FIX   ")+r.name+": "+r.msg)].join("\n");saveBlob(new Blob([t],{type:"text/plain"}),"pre-service-check "+stamp()+".txt");};
+const {PRE,preRun,preOpen}=window.TRMWO_precheck({SND,strips,ensureAudio:(...a)=>ensureAudio(...a),$:(...a)=>$(...a),
+  openDrawer:(...a)=>openDrawer(...a),destOf:(...a)=>destOf(...a),fillRates:(...a)=>fillRates(...a),qualityUi:(...a)=>qualityUi(...a),
+  applyProgramRes:(...a)=>applyProgramRes(...a),toast:(...a)=>toast(...a),streamKbps:(...a)=>streamKbps(...a),resHeight:(...a)=>resHeight(...a),
+  helperHttp:(...a)=>helperHttp(...a),gb:(...a)=>gb(...a),hm:(...a)=>hm(...a),mtMB:(...a)=>mtMB(...a),saveBlob:(...a)=>saveBlob(...a),
+  stamp:(...a)=>stamp(...a),inputs:()=>inputs,recH:()=>recH,screenList:()=>screenList,DESTS:()=>DESTS,WHS:()=>WHS,Bible:()=>Bible,listen:()=>listen});
 /* log report: recent errors, stream drops and helper restarts in one small file */
 async function saveLogReport(){let h=null;for(const base of [recH.base||"",helperHttp()]){try{const r=await fetch(base+"/diag",{cache:"no-store"});if(r.ok){h=await r.json();break;}}catch{}}
   const t=["TRMWO log report · "+new Date().toLocaleString(),"App "+(h&&h.version||"?")+" · "+(h?h.platform:"helper not reachable")+" · "+navigator.userAgent,"","== App events (newest last) ==",...LOGB,"","== Problems the helper noted ==",...((h&&h.issues&&JSON.stringify(h.issues,null,1).split("\n"))||["(none or helper not reachable)"]),"","== Helper log (last lines) ==",...((h&&h.log)||[])].join("\n");
