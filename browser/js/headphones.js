@@ -124,7 +124,7 @@ function renderMixer(){
   const box=$("#mixList");if(!box)return;
   if(micSel.parentNode)micSel.remove();
   box.innerHTML="";
-  const rows=[["master","Master (stream and recording)",{kind:"master"}]];
+  const rows=[["master","Master (stream + recording)",{kind:"master"}]];
   if(strips.has("mic"))rows.push(["mic","Microphone",strips.get("mic")]);
   X.inputs().forEach(i=>{if(i.akey&&strips.has(i.akey))rows.push([i.akey,i.name,strips.get(i.akey)]);});
   [...strips.values()].filter(s=>s.kind==="snd").forEach(s=>rows.push([s.key,s.name,s]));
@@ -132,7 +132,7 @@ function renderMixer(){
     const cf=mixCfg(key),kind=st.kind,inp=st.inp;
     const camOff=kind==="cam"&&!(cf.a&&inp&&inp.aSrc);
     const el=document.createElement("div");el.className="mx"+(kind==="master"?" master":"")+(cf.m||camOff?" off":"");el.dataset.k=key;
-    el.innerHTML=`<div class="mxn"><b></b></div><div class="mxb"></div><div class="mxm"><i></i></div>
+    el.innerHTML=`<div class="mxn"><b></b><span class="mxsig">No sound</span></div><div class="mxb"></div><div class="mxm"><i></i></div><div class="mxscale"><span>-60</span><span>-40</span><span>-20</span><span>-10</span><span>0 dB</span></div>
       <span class="k">Vol</span><input type="range" class="vol" min="0" max="200" value="${cf.v}"><output>${cf.v}%</output>
       <span class="k">Bal</span><input type="range" class="bal" min="-100" max="100" step="5" value="${cf.p}"><output>${balTxt(cf.p)}</output>`;
     el.querySelector("b").textContent=name;
@@ -162,12 +162,12 @@ function renderMixer(){
       if(key==="master")applyMaster();else applyStrip(strips.get(key));try{mxApply(stOf(key));}catch{}renderMixer();renderInputs&&renderInputs();toast(name+" is back to normal.",1600);}));
     if(key!=="master"){const sb=document.createElement("button");sb.className="btn sm sobtn"+(SOLO.has(key)?" on":"");sb.dataset.soloK=key;sb.innerHTML="&#127911; Solo";sb.title="Hear only this input in the headphones. The stream and recording are not changed.";sb.onclick=()=>soloToggle(key);bx.appendChild(sb);}
     const mu=document.createElement("button");mu.className="btn sm"+(cf.m?" muted":"");mu.textContent=cf.m?"Muted":"Mute";mu.setAttribute("aria-pressed",String(!!cf.m));mu.onclick=()=>mixToggleMute(key);bx.appendChild(mu);
-    if(st.an)st.bar=el.querySelector(".mxm i");else if(kind==="master")MIXBAR.master=el.querySelector(".mxm i");
+    if(st.an){st.bar=el.querySelector(".mxm i");st.sig=el.querySelector(".mxsig");}else if(kind==="master"){MIXBAR.master=el.querySelector(".mxm i");MIXBAR.sig=el.querySelector(".mxsig");}
     box.appendChild(el);
   }
   if(!strips.has("mic")){const h=document.createElement("div");h.className="hint";h.textContent="Click anywhere in the app to start the sound engine.";box.prepend(h);}
 }
-const MIXBAR={master:null};
+const MIXBAR={master:null,sig:null};
 /* the effects window for one mixer channel */
 const FX_UI=[
   ["Input",[["trim","Trim (input gain)",-24,24,.5,"dB"]]],

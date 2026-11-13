@@ -9,6 +9,10 @@ const VU={L:{lvl:-90,peak:-90,pt:0},R:{lvl:-90,peak:-90,pt:0},clip:0};
 const vuBig=$("#vuBig");
 const fbuf=new Float32Array(1024);
 function readDb(an){an.getFloatTimeDomainData(fbuf);let pk=0,s=0;for(let i=0;i<fbuf.length;i++){const v=Math.abs(fbuf[i]);if(v>pk)pk=v;s+=v*v;}return {pk:pk>0?20*Math.log10(pk):-90,rms:s>0?20*Math.log10(Math.sqrt(s/fbuf.length)):-90};}
+// "Sound" / "No sound" / "Too loud" beside every mixer strip, so it is obvious whether sound is coming in
+function sigSet(o,lvl){if(!o||!o.sig||!o.sig.isConnected)return;const t=now();if(lvl>-55)o.sigT=t;
+  const k=lvl>-1.5?"hot":(o.sigT&&t-o.sigT<1500)?"on":"off";
+  if(o.sig._k!==k){o.sig._k=k;o.sig.className="mxsig "+k;o.sig.textContent=k==="hot"?"Too loud":k==="on"?"Sound":"No sound";}}
 function updateMeters(){
   const t=now();
   if(audio.anL){
@@ -23,9 +27,9 @@ function updateMeters(){
   if(!$("#drawer").hidden&&!$('[data-drawer="audio"]').hidden){
     drawVU(vuBig,true);
     const sc=db=>Math.max(0,Math.min(1,(db+60)/60)).toFixed(3);
-    for(const st of strips.values()){if(!st.bar||!st.bar.isConnected)continue;const r=readDb(st.an);st.lvl=r.pk>st.lvl?r.pk:Math.max(r.pk,st.lvl-1.6);const v=sc(st.lvl);if(st.bar._v!==v){st.bar._v=v;st.bar.style.transform=`scaleX(${v})`;}}
+    for(const st of strips.values()){if(!st.bar||!st.bar.isConnected)continue;const r=readDb(st.an);st.lvl=r.pk>st.lvl?r.pk:Math.max(r.pk,st.lvl-1.6);const v=sc(st.lvl);if(st.bar._v!==v){st.bar._v=v;st.bar.style.transform=`scaleX(${v})`;}sigSet(st,st.lvl);}
     if(audio.hpAn){const hb=$("#hpMeter i");if(hb){const r=readDb(audio.hpAn);X.HP().lvl=r.pk>X.HP().lvl?r.pk:Math.max(r.pk,X.HP().lvl-1.6);hb.style.transform=`scaleX(${sc(X.HP().lvl)})`;}}
-    const mb=X.MIXBAR().master;if(mb&&mb.isConnected){const v=sc(Math.max(VU.L.lvl,VU.R.lvl));if(mb._v!==v){mb._v=v;mb.style.transform=`scaleX(${v})`;}}
+    const mb=X.MIXBAR().master;if(mb&&mb.isConnected){const v=sc(Math.max(VU.L.lvl,VU.R.lvl));if(mb._v!==v){mb._v=v;mb.style.transform=`scaleX(${v})`;}sigSet(X.MIXBAR(),Math.max(VU.L.lvl,VU.R.lvl));}
   }
 }
 const dbx=(db,w0,w)=>w0+Math.max(0,Math.min(1,(db+60)/60))*w;
