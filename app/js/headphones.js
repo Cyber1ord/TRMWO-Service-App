@@ -59,7 +59,7 @@ async function hpList(){
 }
 function hpStatus(msg){const el=$("#hpStat");if(!el)return;
   el.className="hpstat"+(msg||HP.missing?" bad":HP.dev&&HP.on?" ok":"");
-  hpTopUi();el.textContent=msg||(HP.missing?"Not connected":!HP.dev||!HP.on?"Off":HP.fromMaster?"Hearing the full master mix":"Hearing the Headphones rows of each Matrix");}
+  hpTopUi();el.textContent=msg||(HP.missing?"Not connected":!HP.dev||!HP.on?"Off":HP.fromMaster?"Hearing the full master mix":"Hearing the channels you set to Solo");}
 $("#hpDev").addEventListener("change",async e=>{ensureAudio();HP.dev=e.target.value;HP.on=!!HP.dev;store.set("hpOn",HP.on);HP.label=outDevs.find(d=>d.deviceId===HP.dev)?.label||"";HP.missing=false;store.set("hpDev",HP.dev);store.set("hpLabel",HP.label);await hpStart();
   if(HP.dev&&!outDevs.some(d=>d.label))toast("Allow the microphone once so the headphone devices show their names.",4000);});
 $("#hpDev").addEventListener("focus",()=>hpList());
@@ -154,8 +154,11 @@ function renderMixer(){
     }
     if(kind==="snd"){const i=+key.split(":")[1];const pb=document.createElement("button");pb.className="btn sm "+(X.sndRt()[i].on?"red":"");pb.textContent=X.sndRt()[i].on?"■ Stop":"▶ Play";pb.onclick=()=>sndToggle(i);bx.appendChild(pb);}
     const fb=document.createElement("button");fb.className="btn sm fxb"+(fxActive(fxOf(key))?" fxon":"");fb.textContent="FX";fb.title="Audio effects: EQ, gate, compressor, reverb, delay"+(key==="master"?", limiter":"");fb.onclick=()=>openFx(key,name);bx.appendChild(fb);
-    {const mb=document.createElement("button");mb.className="btn sm mxbtn"+(mxCustom(key)?" fxon":"");mb.textContent="Matrix";mb.title="Channel Matrix: which sound channels go to the master (stream and recording) and to the headphones";mb.onclick=()=>openMx(key,name);bx.appendChild(mb);}
-    bx.appendChild(rstBtn("Reset "+name+": volume 100%, balance centre, not muted, normal channel matrix",()=>{const c=mixCfg(key);c.v=100;c.p=0;c.m=false;delete c.mx;mixSave();
+    {const sc=document.createElement("select");sc.className="inp mxsel"+(X.mxMode(key)!=="normal"?" fxon":"");sc.title="Sound comes from: fix a microphone that is only on the left or only on the right, mix to mono, or swap the sides";
+      [["normal","Both sides"],["left","Left only → both"],["right","Right only → both"],["mono","Mix to mono"],["swap","Swap L / R"]].forEach(([v,t])=>{const o=document.createElement("option");o.value=v;o.textContent=t;sc.appendChild(o);});
+      if(X.mxMode(key)==="custom"){const o=document.createElement("option");o.value="custom";o.textContent="Custom";sc.appendChild(o);}
+      sc.value=X.mxMode(key);sc.onchange=()=>{if(sc.value!=="custom")X.mxQuick(key,sc.value);renderMixer();toast(name+" sound from: "+sc.options[sc.selectedIndex].textContent+".",1800);};bx.appendChild(sc);}
+    bx.appendChild(rstBtn("Reset "+name+": volume 100%, balance centre, not muted, normal sound sides",()=>{const c=mixCfg(key);c.v=100;c.p=0;c.m=false;delete c.mx;mixSave();
       if(key==="master")applyMaster();else applyStrip(strips.get(key));try{mxApply(stOf(key));}catch{}renderMixer();renderInputs&&renderInputs();toast(name+" is back to normal.",1600);}));
     if(key!=="master"){const sb=document.createElement("button");sb.className="btn sm sobtn"+(SOLO.has(key)?" on":"");sb.dataset.soloK=key;sb.innerHTML="&#127911; Solo";sb.title="Hear only this input in the headphones. The stream and recording are not changed.";sb.onclick=()=>soloToggle(key);bx.appendChild(sb);}
     const mu=document.createElement("button");mu.className="btn sm"+(cf.m?" muted":"");mu.textContent=cf.m?"Muted":"Mute";mu.setAttribute("aria-pressed",String(!!cf.m));mu.onclick=()=>mixToggleMute(key);bx.appendChild(mu);

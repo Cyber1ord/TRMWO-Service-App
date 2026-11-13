@@ -592,7 +592,7 @@ svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 .hpbox .hpm i{display:block;height:100%;width:100%;transform-origin:left;transform:scaleX(0);background:linear-gradient(90deg,#2fbf71 0 65%,#f2b134 65% 86%,#e5484d 86%)}
 .hpbox .hpstat{grid-column:3/5;font-size:12px;color:var(--muted)}
 .hpstat.ok{color:#5fd466}.hpstat.bad{color:#ff8a8a}
-.mxbtn.fxon{border-color:#3cb043;color:#7fe486}
+.mxsel{height:26px;padding:0 6px;font-size:12px;width:auto;max-width:170px}.mxsel.fxon{border-color:#3cb043;color:#7fe486}.mxbtn.fxon{border-color:#3cb043;color:#7fe486}
 .mx.off{opacity:.62}
 .mx .mxn{grid-column:1/3;display:flex;align-items:center;gap:6px;min-width:0;font-weight:600;font-size:13px}
 .mx .mxn b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
@@ -939,6 +939,7 @@ dialog.addsel{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 40px)}
 .folsw.on{background:var(--gold);color:#111;border-color:var(--gold)}
 .lynow .lyl{display:block}.lynow .lyl.fr:after{content:" ✓"}.lynow .lyl.fn{display:block;background:var(--gold);color:#111;border-radius:3px;padding:0 3px}
 #lySlides .slide.sung{opacity:.5}
+.field:has(#streamAk),.field:has(#streamAch),.field:has(#sfSnd),#dYtA,#dFbA,#dCuA,#fxMx{display:none!important}
 </style>
 <script>
 /* If this browser is too old for the app, say so plainly instead of showing buttons that do nothing. */
@@ -1283,7 +1284,7 @@ Finish what God started in you</textarea></div>
         <span class="k">Vol</span><input type="range" id="hpVol" min="0" max="150" value="80" aria-label="Headphones volume"><output id="hpVolV">80%</output>
         <div class="mxm hpm" id="hpMeter"><i></i></div><span class="hpstat" id="hpStat">Off</span>
       </div>
-      <span class="hint">Pick your headset, a USB sound card or a second output. What goes to the headphones is set with <b>Matrix</b> on each mixer channel (Headphones L / R rows). It never changes the stream or the recording.</span>
+      <span class="hint">Pick your headset, a USB sound card or a second output. What you hear is set with <b>Solo</b> on each mixer channel (or the full master mix). It never changes the stream or the recording.</span>
       <div class="sub" id="sndSetup">Sound overlays</div>
       <div class="sndslots" id="sndSlots"></div>
       <input type="file" id="sndFile" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac" hidden>
@@ -3575,6 +3576,7 @@ function mxBuild(st,o){
 // how many channels the source has: 2 for normal stereo or mono; more for multi-channel audio interfaces
 function mxChannels(st,n){if(!st||!st.up)return;n=Math.max(2,Math.min(MXN,n|0||2));if(n===st.chN)return;st.chN=n;
   st.up.channelCount=n;st.up.channelInterpretation=n>2?"discrete":"speakers";if($("#dlgMx").open&&mxKey===st.key)renderMx();}
+function mxMode(key){const m=mxOf(key);for(const q of Object.keys(MX_QUICK)){const f=MX_QUICK[q][1];if([0,1].every(r=>m[r].every((v,c)=>!!v===!!f(r,c))))return q;}return "custom";}
 function mxApply(st){if(!st||!st.mg)return;const m=mxOf(st.key),t=audio.ctx.currentTime;st.mg.forEach((row,r)=>row.forEach((g,c)=>g.gain.setTargetAtTime(m[r][c]?1:0,t,.02)));hpFallback();}
 function mxSet(key,r,c,v){const m=mxOf(key);m[r][c]=v?1:0;mixSave();mxApply(stOf(key));}
 function mxQuick(key,q){const f=MX_QUICK[q][1],m=mxOf(key),rows=key==="master"&&!m[2].some(Boolean)&&!m[3].some(Boolean)?2:4;for(let r=0;r<rows;r++)for(let c=0;c<MXN;c++)m[r][c]=f(r,c);mixSave();mxApply(stOf(key));}
@@ -3615,7 +3617,7 @@ const M_headphones=window.TRMWO_headphones({store,audio,strips,micSel,FX_PRESETS
   pureUi:(...a)=>pureUi(...a),streamProtectApply:(...a)=>streamProtectApply(...a),pi:(...a)=>pi(...a),helperHttp:(...a)=>helperHttp(...a),
   camAudioSet:(...a)=>camAudioSet(...a),mixCfg:(...a)=>mixCfg(...a),mixToggleMute:(...a)=>mixToggleMute(...a),balTxt:(...a)=>balTxt(...a),
   mixSet:(...a)=>mixSet(...a),mixSave:(...a)=>mixSave(...a),sndToggle:(...a)=>sndToggle(...a),fxActive:(...a)=>fxActive(...a),fxOf:(...a)=>fxOf(...a),
-  mxCustom:(...a)=>mxCustom(...a),openMx:(...a)=>openMx(...a),rstBtn:(...a)=>rstBtn(...a),applyMaster:(...a)=>applyMaster(...a),
+  mxCustom:(...a)=>mxCustom(...a),mxQuick:(...a)=>mxQuick(...a),mxMode:key=>mxMode(key),openMx:(...a)=>openMx(...a),rstBtn:(...a)=>rstBtn(...a),applyMaster:(...a)=>applyMaster(...a),
   applyStrip:(...a)=>applyStrip(...a),mxApply:(...a)=>mxApply(...a),stOf:(...a)=>stOf(...a),renderInputs:(...a)=>renderInputs(...a),
   fxSet:(...a)=>fxSet(...a),decorateResets:(...a)=>decorateResets(...a),THEME:()=>THEME,live:()=>live,rec:()=>rec,inputs:()=>inputs,
   audioDevs:()=>audioDevs,sndRt:()=>sndRt,set_THEME:v=>THEME=v});
@@ -5406,6 +5408,8 @@ function initPersist(){
   PERSIST.forEach(id=>{const el=$("#"+id);if(!el)return;const v=store.get("f:"+id,undefined);if(v!==undefined&&v!==null)writeField(el,v);
     const save=()=>store.set("f:"+id,readField(el));el.addEventListener("input",save);el.addEventListener("change",save);});
   SECRETS.forEach(id=>{const el=$("#"+id);const v=store.get("k:"+id,"");if(v)el.value=v;el.addEventListener("input",()=>store.set("k:"+id,el.value));});
+  // the stream's sound has no settings: always 160 kbps stereo, the same for every destination (volume, balance and mute are in the mixer)
+  [["streamAk","160"],["streamAch","2"],["dYtA",""],["dFbA",""],["dCuA",""],["sfSnd","on"]].forEach(([id,v])=>{const el=$("#"+id);if(el&&el.value!==v)el.value=v;});
   opOut();updatePtPos();
 }
 
