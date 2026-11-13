@@ -453,6 +453,14 @@ NEW IN 1.31.2
  - Stability: the image-layers / cut-out model feature was taken out completely (it will come back later as a separate feature). The app no longer ships or loads the cut-out model files.
 
 
+NEW IN 1.37.0
+- Camera frame (Add input): a new kind of input that puts the live picture in a window of your own design. Choose Offering frame, Announcement frame or Blank frame, then press the gear on its tile to design it. The window always shows whatever was on the program before the frame, so the camera and its sound carry on.
+- Offering details: up to 3 bank accounts (side by side or taking turns), a QR code for your payment link, other ways to give (mobile money, USSD and so on), and an offering message. You can copy account details from the Presets camera frame when you start from the Offering template.
+- Announcements: a panel beside the camera that takes turns through your announcements (each can have a photo), and a bottom ticker that scrolls your notices.
+- Make it your own: move and resize every item by dragging it, change the window shape (rectangle, rounded, circle), colours, lettering, background colour, gradient or picture, and add text and logos. You can add as many frames as you like. Closing a frame asks first, because its design goes with it.
+- Projector is no longer in the left menu. Open Outputs and press "Projector look..." in the Projector row (and "Back to Outputs" to return).
+- Includes everything since 1.36.0: offline listening files are found again, the Auto camera director has a live reaction meter, Very high sensitivity, a wait time and a Test cut button, and Whisper now says so when it hears sound but no words and steps down to a smaller model if needed.
+
 NEW IN 1.36.0
 - The listener is better at loose wording: when a preacher says a verse in other words (for example "do not worry about anything" or "the old has gone, the new is here"), words that mean the same now count, so the right verse is offered in "Did they say...?" more often. Nothing goes on screen without your click.
 - Inside the app the code was reorganised into small files in the js folder (one per feature) so it is easier to look after. Nothing changes in how you use it.

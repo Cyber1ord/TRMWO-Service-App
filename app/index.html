@@ -1096,7 +1096,6 @@ body:not(.lay-studio) .tbarcol{contain:size;min-height:176px}
   <button type="button" id="btnQuotes" title="Quotes: saved sayings you can put on screen beside the camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18v-5c0-4 2-7 6-8M14 18v-5c0-4 2-7 6-8"/><path d="M4 18h6v-5H4zM14 18h6v-5h-6z"/></svg><span>Quotes</span></button>
   <button type="button" data-open="lyrics" aria-expanded="false" title="Lyrics"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span>Lyrics</span></button>
   <button type="button" data-open="audio" aria-expanded="false" title="Audio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3"/><path d="M1 14h6M9 8h6M17 16h6"/></svg><span>Audio</span></button>
-  <button type="button" data-open="display" aria-expanded="false" title="Projector"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span>Projector</span></button>
   <button type="button" data-open="bible" aria-expanded="false" title="Bible"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14z"/><path d="M20 17v4H6.5A2.5 2.5 0 0 1 4 18.5"/><path d="M12 6v7M9.5 8.5h5"/></svg><span id="railVer">Bible</span></button>
   <button type="button" data-open="timer" aria-expanded="false" title="Service timer"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6M12 2v3"/></svg><span>Timer</span></button>
   <button type="button" data-open="outputs" aria-expanded="false" title="Outputs and screens"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="4" width="13" height="9" rx="1.5"/><rect x="9.5" y="9" width="13" height="9" rx="1.5"/><path d="M5 17h5M16 21h3"/></svg><span>Outputs</span></button>
@@ -1294,6 +1293,7 @@ Finish what God started in you</textarea></div>
 
   <section data-drawer="display" hidden>
     <div class="pb">
+      <div class="field"><button class="btn sm" type="button" data-open="outputs">← Back to Outputs</button></div>
       <div class="field"><span>Dashboard layout</span><select class="inp" id="layoutSel"><option value="classic">Classic (default)</option><option value="studio">Studio (sources grid, bigger screens, service timeline)</option></select></div>
       <div class="proj"><div class="sub" style="border:0;padding:0">Projector preview <span class="pill live" id="projPgmBadge" hidden>Showing program</span></div><canvas id="projCanvas" width="1920" height="1080" aria-label="What the projector shows"></canvas></div>
       <div class="field"><span>When nothing is on the projector</span>
@@ -1528,7 +1528,7 @@ Finish what God started in you</textarea></div>
     <div class="pb outtab" data-ovp="oout" hidden>
       <label class="check" title="Each output window gets the picture straight from the graphics card (no video stream in between): lighter on the computer, no delay. Untick only if an output stays black."><input type="checkbox" id="outDirect" checked> Send outputs straight from the graphics card (recommended)</label>
       <div class="outrow"><div><b>Program</b><span class="hint">The mixed show with overlays</span></div><select class="inp" id="outScrProgram" aria-label="Screen for program"></select><button class="btn primary sm" id="btnOutProgram">Open</button><span class="ost" id="ostProgram"></span><div class="outcfg" data-out="program"></div></div>
-      <div class="outrow"><div><b>Projector</b><span class="hint">Verses, lyrics, points for the church</span></div><select class="inp" id="outScrProjector" aria-label="Screen for projector"></select><button class="btn primary sm" id="btnOutProjector">Open</button><span class="ost" id="ostProjector"></span><div class="outcfg" data-out="projector"></div></div>
+      <div class="outrow"><div><b>Projector</b><span class="hint">Verses, lyrics, points for the church</span></div><select class="inp" id="outScrProjector" aria-label="Screen for projector"></select><button class="btn primary sm" id="btnOutProjector">Open</button><span class="ost" id="ostProjector"></span><button class="btn sm" type="button" data-open="display" title="Projector look: dashboard layout, what shows when nothing is on, text style, background">Projector look…</button><div class="outcfg" data-out="projector"></div></div>
       <div class="outrow"><div><b>Stage timer</b><span class="hint">The service timer on its own screen, for the preacher. Never on the program or projector.</span></div><select class="inp" id="outScrStage" aria-label="Screen for stage timer"></select><button class="btn primary sm" id="btnOutStage">Open</button><span class="ost" id="ostStage"></span><div class="outcfg" data-out="stage"></div></div>
       <div class="outrow"><div><b>Status board</b><span class="hint">Everything going on in the system: stream, recording, internet, computer, sound meters. For a screen in the control room.</span></div><select class="inp" id="outScrStatus" aria-label="Screen for status board"></select><button class="btn primary sm" id="btnOutStatus">Open</button><span class="ost" id="ostStatus"></span><div class="outcfg" data-out="status"></div></div>
       <div id="xOuts"></div>
@@ -1740,6 +1740,7 @@ Finish what God started in you</textarea></div>
             <button class="btn sm" id="addBlack" data-builtin="black">Black</button>
             <button class="btn sm" id="addStatus" data-builtin="status">System status board</button>
             <span class="popsep" id="addSlideSep">Slides</span><div class="addslides" id="addSlides"></div>
+            <span class="popsep">Camera frame (your own design around the live picture)</span><div class="addslides" id="addFrames"><button class="btn sm" type="button" data-frame="offer">Offering frame</button><button class="btn sm" type="button" data-frame="announce">Announcement frame</button><button class="btn sm" type="button" data-frame="blank">Blank frame</button></div>
           </div>
         </div>
       </div>
@@ -3168,6 +3169,8 @@ if(typeof module!=="undefined")module.exports={BOOKS,normalize,detectRefs,Bible,
 
 <!-- ================= App ================= -->
 <script src="js/slides.js"></script>
+<script src="js/qr.js"></script>
+<script src="js/frames.js"></script>
 <script src="js/quotes.js"></script>
 <script src="js/duet.js"></script>
 <script src="js/templates.js"></script>
@@ -3682,9 +3685,9 @@ function removeInput(id){
   inputs=inputs.filter(i=>i.id!==id);
   if(programId===id)programId=null;                       // the program goes to black rather than jumping to another source
   if(previewId===id)previewId=inputs.find(i=>i.id!==programId)?.id??null;
-  if(BUILTINS[inp.type])saveBuiltins();if(inp.type==="slide")saveSlides();
+  if(BUILTINS[inp.type])saveBuiltins();if(inp.type==="slide")saveSlides();if(inp.type==="frame"){try{FRM.dropFrame(inp.fr);}catch{}saveFrames();}
   renderInputs();updateAudioRouting();
-  toast(`Closed “${inp.name}”.`+((BUILTINS[inp.type]||inp.type==="slide")?" Add it back any time from Add input.":""),2400);
+  toast(`Closed “${inp.name}”.`+((BUILTINS[inp.type]||inp.type==="slide")?" Add it back any time from Add input.":inp.type==="frame"?" Its design was removed.":""),2400);
 }
 const byId=id=>inputs.find(i=>i.id===id);
 const DRAGIN={id:null};
@@ -3719,19 +3722,21 @@ function renderInputs(){
       x.onclick=()=>{
         const live=inp.id===programId||(tx.active&&(tx.from===inp.id||tx.to===inp.id));
         if(live&&!x.dataset.armed){x.dataset.armed=1;x.textContent="Close live input?";x.classList.add("armed");setTimeout(()=>{if(x.isConnected){delete x.dataset.armed;x.innerHTML=ICO.close;x.classList.remove("armed");}},3000);return;}
+        if(inp.type==="frame"&&!confirm("Remove this camera frame and its design?"))return;
         removeInput(inp.id);
       };
       const au=tile.querySelector(".au");if(au)au.onclick=()=>inputAudioToggle(inp);
       const so=tile.querySelector(".so");if(so){so.dataset.k=inp.akey;so.onclick=e=>{e.stopPropagation();soloToggle(inp.akey);};}
       const cg=tile.querySelector(".cg");if(cg){cg.onclick=()=>openGrade(inp);cg.classList.toggle("on",!!(gradeActive(gradeOf(inp))||frameActive(frameOf(inp))));}
       tile.querySelector(".fold").onclick=e=>{e.stopPropagation();inFold[inp.name]=!tileMini(inp);store.set("inFold",inFold);renderInputs();};
-      const cfg=tile.querySelector(".cfg");if(cfg)cfg.onclick=()=>inp.type==="slide"?editSlide(inp):inp.type==="multi"?openMulti(inp):inp.type==="camera"?openCamCfg(inp):openOrient(inp);
+      const cfg=tile.querySelector(".cfg");if(cfg)cfg.onclick=()=>inp.type==="frame"?FRM.openEditor(inp):inp.type==="slide"?editSlide(inp):inp.type==="multi"?openMulti(inp):inp.type==="camera"?openCamCfg(inp):openOrient(inp);
       const pl=tile.querySelector(".pl");if(pl)pl.onclick=()=>{const m=inp.el||inp.media;if(m.paused){inp.userPaused=false;m.play();pl.innerHTML=ICO.pause;pl.title="Pause";}else{inp.userPaused=true;m.pause();pl.innerHTML=ICO.play;pl.title="Play";}};
     }
     tile.querySelector(".num").textContent=idx+1;
     {const mini=tileMini(inp);tile.classList.toggle("mini",mini);tile.querySelector(".mnum").textContent=idx+1;const f=tile.querySelector(".fold");f.innerHTML=mini?ICO.chevR:ICO.chevD;f.title=mini?"Open this input":"Collapse this input";f.setAttribute("aria-expanded",String(!mini));tile.title=mini?inp.name:"";}
     const cfg=tile.querySelector(".cfg");
-    if(cfg){if(inp.type==="slide"){cfg.innerHTML=ICO.gear;cfg.title="Edit this slide: words, photo, colours and fonts";}
+    if(cfg){if(inp.type==="frame"){cfg.innerHTML=ICO.gear;cfg.title="Design this camera frame: window, offering details, announcements, colours";}
+      else if(inp.type==="slide"){cfg.innerHTML=ICO.gear;cfg.title="Edit this slide: words, photo, colours and fonts";}
       else if(inp.type==="multi"){cfg.innerHTML=ICO.gear;cfg.title="Change the layout and which inputs it shows";}
       else if(inp.type==="camera"){const o=inp.orient||"normal";cfg.innerHTML=ICO.gear;cfg.classList.toggle("on",o!=="normal");cfg.title="Camera settings: camera, resolution, frame rate, picture, audio device";}
       else{const o=inp.orient||"normal";cfg.innerHTML=ICO.flip;cfg.classList.toggle("on",o!=="normal");cfg.title=`Picture: ${ORIENTS[o][0]}. Click for direct, mirror or upside down`;}
@@ -3760,7 +3765,7 @@ $("#inFold").onclick=()=>{const all=inputs.length&&inputs.every(tileMini);for(co
 function updateAudioRouting(){
   const afv=$("#afv").checked,live=new Set();
   const addLive=id=>{const i=byId(id);if(!i)return;live.add(id);if(i.type==="multi"&&i.mv)i.mv.slots.forEach(x=>x!=null&&live.add(x));};
-  addLive(programId);if(tx.active)addLive(tx.to);
+  {const pg=byId(programId);addLive(pg&&pg.type==="frame"?lastLiveId:programId);}if(tx.active)addLive(tx.to);
   inputs.forEach(i=>{if(!i.gain)return;
     let on=afv&&!i.alwaysOn?live.has(i.id):true;
     i.gain.gain.setTargetAtTime(on?1:0,audio.ctx.currentTime,0.08);
@@ -3864,6 +3869,7 @@ $("#fileVideo").onchange=e=>{const f=e.target.files[0];if(!f)return;const url=UR
 $("#addImage").onclick=()=>$("#fileImage").click();
 $("#fileImage").onchange=e=>{const f=e.target.files[0];if(!f)return;const url=URL.createObjectURL(f);const im=new Image();im.src=url;addInput({type:"image",name:f.name.replace(/\.[^.]+$/,"").slice(0,28),el:im,url});e.target.value="";};
 $("#addColor").onclick=()=>$("#dlgColor").showModal();
+$("#addFrames").onclick=e=>{const b=e.target.closest("[data-frame]");if(!b)return;const inp=addFrameInput(b.dataset.frame);if(inp){setPreview(inp.id);$("#addPop").hidden=true;toast("Camera frame added to Inputs and put in Preview. Press the gear on it to design it.",3500);}};
 $("#addSlides").onclick=e=>{const b=e.target.closest("[data-slide]");if(!b)return;const inp=addSlideInput(b.dataset.slide);if(inp){setPreview(inp.id);$("#addPop").hidden=true;toast("Slide added to Inputs and put in Preview. Press Cut to send it to the program.",3200);}};
 $$("[data-builtin]").forEach(b=>b.onclick=()=>{const inp=addBuiltin(b.dataset.builtin);if(inp)setPreview(inp.id);});
 $("#colOk").onclick=()=>{addInput({type:"color",name:$("#colName").value||"Colour",color:$("#colVal").value});$("#dlgColor").close();};
@@ -4119,6 +4125,18 @@ function drawSlideInput(ctx,inp,w,h){
   const e=onAir?(n-(inp._t0||n))/1000:pv?((n-(inp._p0||n))/1000)%11:3.4;
   try{sdFonts(P);}catch{}sdRender(ctx,w,h,inp.sd,P,Math.max(0,e),1);
 }
+/* ---------- camera frame inputs: the live picture in a window of your own design, with offering details and announcements (js/frames.js) ---------- */
+let lastLiveId=null;   // the last picture on the program that was not a frame: the frame's window always shows this
+const FRM=window.TRMWO_frames({idb:()=>idb,toast:(...a)=>toast(...a),hexA:(...a)=>hexA(...a),now:()=>now(),
+  save:()=>saveFrames(),renamed:()=>{renderInputs();saveFrames();},
+  drawLive:(ctx,w,h,t)=>{const s=byId(lastLiveId);if(!s||s.type==="frame"){ctx.fillStyle="#111";ctx.fillRect(0,0,w,h);return;}
+    const sw=Math.max(w,h*16/9),sh=sw*9/16;ctx.save();ctx.translate((w-sw)/2,(h-sh)/2);try{drawInput(ctx,s,sw,sh,t);}catch{}ctx.restore();},
+  giveDefaults:()=>{try{const c=PRS.cfg.frame,n=Math.max(1,Math.min(3,c.acN||1)),a=[{bank:c.bank,name:c.sub,num:c.extra},{bank:c.bank2,name:c.name2,num:c.num2},{bank:c.bank3,name:c.name3,num:c.num3}].slice(0,n);return a.every(x=>!x.bank&&!x.name&&!x.num)?[]:a;}catch{return [];}}});
+function addFrameInput(kind,saved){
+  const n=inputs.filter(i=>i.type==="frame").length+1,inp=addInput({type:"frame",name:saved?saved.name:(FRM.KINDS[kind]||"Camera frame")+(n>1?" "+n:""),fixed:true});
+  inp.fr=saved?saved.fr:FRM.newFrame(kind);if(!saved)saveFrames();return inp;
+}
+function saveFrames(){try{store.set("frInputs",inputs.filter(i=>i.type==="frame").map(i=>({name:i.name,fr:i.fr})));}catch{}}
 function addSlideInput(kind){
   let inp=inputs.find(i=>i.type==="slide"&&i.sd===kind);if(inp)return inp;
   const T=SDT[kind];if(!T)return null;
@@ -4139,6 +4157,7 @@ function drawInput(ctx,inp,w,h,t,fit,depth){
     case "status":drawStatus(ctx,w,h,t);break;
     case "scripture":drawScripture(ctx,w,h,t,true);break;
     case "slide":drawSlideInput(ctx,inp,w,h);break;
+    case "frame":FRM.drawFrame(ctx,inp.fr,w,h,now()/1000,{noWin:!!depth});break;
     case "black":break;
     default:if(inp.el){if(inp._grade===undefined){inp._grade=gradeOf(inp);if(gradeActive(inp._grade))inp.el.style.filter=gradeCss(inp._grade);}
       drawFramed(ctx,inp,(inp._grade&&gradeFrame(inp,inp.el))||inp.el,w,h,fit);}
@@ -5403,7 +5422,7 @@ function ecoApply(on){if(ECO.on===on)return;ECO.on=on;document.body.classList.to
 function ecoUi(){const p=$("#sysPill");if(p)sysUi();const s=$("#ecoSel");if(s&&s.value!==ECO.mode)s.value=ECO.mode;}
 const ECO_N=()=>ECO.on?4:1;   // thumbnails, meters and small previews draw 1 in N frames
 function render(){
-  const t0=performance.now(),t=now();frame++;let a=t0;const lap=k=>{const b=performance.now();pfAdd(k,b-a);a=b;};
+  const t0=performance.now(),t=now();frame++;let a=t0;{const p=byId(programId);if(p&&p.type!=="frame")lastLiveId=p.id;}const lap=k=>{const b=performance.now();pfAdd(k,b-a);a=b;};
   drawProgramBase(t);liveLooks(()=>drawOverlays(pgx,pgm.width,pgm.height,t));
   if(layEdit)drawGuides();
   lap("Program picture");
@@ -5419,7 +5438,7 @@ function render(){
   // input thumbnails: moving pictures about 15 times a second, still ones 5 times; folded or hidden tiles are skipped
   lap("Timer / stage / sources");
   {const live=frame%(2*ECO_N())===0,still=frame%(6*ECO_N())===0;if(live||still)inputs.forEach(i=>{const th=i.thumb;if(!th||!th.isConnected||!th.offsetParent)return;
-    const moving=!!i.el||i.type==="multi"||i.type==="scripture"||i.type==="pattern"||i.type==="status"||(i.type==="slide"&&(i.id===programId||i.id===previewId));if(!(moving?live:still))return;
+    const moving=!!i.el||i.type==="multi"||i.type==="scripture"||i.type==="pattern"||i.type==="status"||((i.type==="slide"||i.type==="frame")&&(i.id===programId||i.id===previewId));if(!(moving?live:still))return;
     if((i.type==="color"||i.type==="black")&&i._drawn)return;drawInput(th._c||(th._c=th.getContext("2d",{alpha:false})),i,320,180,t);i._drawn=1;});}
   lap("Input thumbnails");
   if(frame%(2*ECO_N())===0)updateMeters();
@@ -7599,7 +7618,7 @@ $("#secDrop")?.addEventListener("click",()=>{SEC.pending=null;SEC.n=Math.max(0,S
 setInterval(()=>{if(SEC.s!=null){SEC.src=secBase()||SEC.src;if(!rec.mr)secEnd();else secUi();}else if(rec.mr)SEC.src=secBase()||SEC.src;},1000);
 addEventListener("keydown",e=>{if(e.altKey&&e.code==="KeyM"&&!e.ctrlKey&&!e.metaKey){e.preventDefault();secToggle();}});
 try{prInit();}catch(e){console.error("presets",e);}
-window.TRMWO_DEBUG={pcAttach,pcLeave,addInput,cutTo,setPreview,get programId(){return programId;},get previewId(){return previewId;},get inputs(){return inputs;},quoteAdd,showQuote,get quotes(){return QT.list();},drawStatus,AGC,smWords,SM,smAnalyse,smUi,smOpenReview,whFeed,WHS,WHSET,drawVerseSbs,drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get HL(){return HL;},get SM(){return SM;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,smBuild,smAnalyse,smFaceTick,smAna,smOpenReview,smLive,hlAdd,hlKey,hlNow,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
+window.TRMWO_DEBUG={addFrameInput,FRM,pcAttach,pcLeave,addInput,cutTo,setPreview,get programId(){return programId;},get previewId(){return previewId;},get inputs(){return inputs;},quoteAdd,showQuote,get quotes(){return QT.list();},drawStatus,AGC,smWords,SM,smAnalyse,smUi,smOpenReview,whFeed,WHS,WHSET,drawVerseSbs,drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get HL(){return HL;},get SM(){return SM;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,smBuild,smAnalyse,smFaceTick,smAna,smOpenReview,smLive,hlAdd,hlKey,hlNow,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
 let templates=store.get("templates",{});
 const M_templates=window.TRMWO_templates({PERSIST,FCFG,OVS_DEF,store,OV,NM,TM,idb,KEYL,BUILTINS,$:(...a)=>$(...a),readField:(...a)=>readField(...a),
   nmHide:(...a)=>nmHide(...a),nmPanel:(...a)=>nmPanel(...a),writeField:(...a)=>writeField(...a),renderQueue:(...a)=>renderQueue(...a),
@@ -7671,6 +7690,7 @@ function engineUi(...a){return M_helperstart.engineUi(...a);}
 {const keep=store.get("builtins",["pattern","scripture","black"]);
   for(const k of Object.keys(BUILTINS))if(keep.includes(k))addInput({type:k,name:BUILTINS[k],fixed:true});
   try{for(const k of store.get("sdInputs",[]))addSlideInput(k);}catch{}
+  try{for(const f of store.get("frInputs",[]))if(f&&f.fr)addFrameInput(null,f);}catch{}
   programId=inputs[0]?.id??null;previewId=(inputs.find(i=>i.type==="scripture")||inputs[1]||inputs[0])?.id??null;renderInputs();}
 initPersist();ovButtons();tmRender();renderTmList();
 { // the left menu hides itself; the mouse at the left edge brings it back

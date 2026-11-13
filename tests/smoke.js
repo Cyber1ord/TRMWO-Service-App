@@ -92,6 +92,18 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
       ok("speech files are served as files (GET and HEAD)", r.status === 200 && r2.status === 200, r.status + "/" + r2.status);
       ok("speech commands still need the app's header", r3.status === 403, "status " + r3.status); }
     finally { try { fs2.unlinkSync(f); if (!had) fs2.rmdirSync(d); } catch {} } }
+  console.log("Camera frame");
+  { const r = await D(async () => { const d = window.TRMWO_DEBUG, w = ms => new Promise(r => setTimeout(r, ms));
+      const col = d.addInput({ type: "color", name: "SmokeGreen", color: "#22aa44" }); d.cutTo(col.id); await w(300);
+      const f = d.addFrameInput("blank"); d.cutTo(f.id); await w(900);
+      const c = document.getElementById("pgmCanvas"), g = c.getContext("2d"), px = g.getImageData(c.width / 2, c.height / 2, 1, 1).data;
+      const qr = window.TRMWO_QR("https://example.com/give");
+      const saved = JSON.parse(localStorage.getItem("smx:frInputs") || "[]").length;
+      return { rgb: [px[0], px[1], px[2]], programIsFrame: d.programId === f.id, qr: !!qr && qr.length >= 21, saved, rail: !!document.querySelector('.rail [data-open="display"]'), look: !!document.querySelector('[data-open="display"]'), type: f.type }; });
+    ok("a camera frame's window shows the live picture that was on the program", r.programIsFrame && r.rgb[1] > r.rgb[0] + 60, JSON.stringify(r.rgb));
+    ok("the QR code maker returns a code", r.qr);
+    ok("a camera frame is saved for the next start", r.saved >= 1);
+    ok("Projector is no longer in the left menu but is reachable from Outputs", !r.rail && r.look); }
   ok("no script errors during the whole run", errors.length === 0, errors.join(" | "));
 
   await browser.close(); helper.kill(); duet.close();
