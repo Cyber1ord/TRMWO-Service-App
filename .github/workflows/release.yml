@@ -32,6 +32,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          # when only some desktop apps are rebuilt, keep the release that already exists and add to it
+          if [ -n "${{ inputs.only }}" ] && gh api "repos/${{ github.repository }}/releases/tags/v${{ inputs.version }}" >/dev/null 2>&1; then echo "release exists: adding to it"; exit 0; fi
           gh release delete "v${{ inputs.version }}" --yes --repo "${{ github.repository }}" 2>/dev/null || true
           gh release create "v${{ inputs.version }}" --draft --target "${{ github.sha }}" --title "TRMWO Service App ${{ inputs.version }}" --notes "Building…" --repo "${{ github.repository }}"
   windows:
