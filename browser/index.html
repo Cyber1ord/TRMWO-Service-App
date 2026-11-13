@@ -6816,6 +6816,13 @@ async function whPartial(wav){
     if(j&&j.ok){const t=String(j.text||"").trim();if(t&&!/^(?:you|thank you\.?|thanks for watching!?|\.+)$/i.test(t))onSpeech(t,false);}}
   finally{WHS.pbusy=false;}
 }
+// several pieces in a row with no words: say why (instead of leaving "…" on screen), and when the engine is failing, step down to a lighter one
+function whWarn(isErr){
+  if((WHS.nw||0)<3)return;
+  if(isErr&&WHS.nw>=4&&/^whisper(turbo|best|acc)$/.test(engineMode())){WHS.nw=0;whStepDown("Whisper isn't answering ("+WHS.lastErr+")");return;}
+  if(now()-(WHS.warnAt||0)<45000)return;WHS.warnAt=now();
+  toast(isErr?"Whisper engine problem: "+WHS.lastErr+". If it keeps happening, choose a lighter Whisper (standard) in the Speech list.":
+    "Whisper hears sound but finds no words"+(WHS.lastRaw?" (the engine answered: "+WHS.lastRaw+")":"")+". Check the microphone level and that the speaker is close; if it continues, try the lighter Whisper.",9000);}
 async function whSend(wav){
   WHS.queue.push(wav);if(WHS.queue.length>3)WHS.queue.splice(0,WHS.queue.length-3);   // fall behind no more than a few pieces
   if(WHS.busy)return;WHS.busy=true;const gen=WHS.gen;
@@ -6824,8 +6831,10 @@ async function whSend(wav){
       let j=null;try{j=await (await fetch(helperHttp()+"/whisper/transcribe?beam="+whBeamN()+"&prompt="+encodeURIComponent(whHint(prev)),{method:"POST",headers:{"x-trmwo":"whisper","content-type":"audio/wav"},body:b})).json();}catch{}
       if(!WHS.on||WHS.gen!==gen)break;
       if(j&&j.ok){whPace(b.size,j.ms);const t=String(j.text||"").trim();const keep=listen.interim;
-        if(t&&!/^(?:you|thank you\.?|thanks for watching!?|\.+)$/i.test(t)){onSpeech(t,true);if(OFF.fast&&keep){listen.interim=keep;renderTranscript();}}else if(!OFF.fast)onSpeech("",false);}
-      else if(j&&j.error==="not-running"){toast("The Whisper engine stopped. Listening restarts it.",5000);onSpeech("",false);break;}}}
+        if(t&&!/^(?:you|thank you\.?|thanks for watching!?|\.+)$/i.test(t)){WHS.nw=0;onSpeech(t,true);if(OFF.fast&&keep){listen.interim=keep;renderTranscript();}}
+        else{WHS.nw=(WHS.nw||0)+1;WHS.lastRaw=j.raw||"";if(!OFF.fast)onSpeech("",false);whWarn(false);}}
+      else if(j&&j.error==="not-running"){toast("The Whisper engine stopped. Listening restarts it.",5000);onSpeech("",false);break;}
+      else{WHS.nw=(WHS.nw||0)+1;WHS.lastErr=(j&&j.error)||"no answer from the engine";if(!OFF.fast)onSpeech("",false);whWarn(true);}}}
   finally{WHS.busy=false;}
 }
 /* the app's helper (built-in server) is checked every few seconds: if it stops answering the operator is told, and listening

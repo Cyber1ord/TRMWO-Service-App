@@ -1278,7 +1278,7 @@ function anaInfer(wav, prompt, lang) {   // the engine, asked for timed sentence
     const q = http.request({ host: "127.0.0.1", port: WH.port, path: "/inference", method: "POST", headers: { "content-type": "multipart/form-data; boundary=" + b, "content-length": body.length }, timeout: 600000 }, rs => {
       let d = ""; rs.setEncoding("utf8"); rs.on("data", c => d += c);
       rs.on("end", () => { let j = null; try { j = JSON.parse(d); } catch {} resolve(j && Array.isArray(j.segments) ? { ok: true, segs: j.segments } : j && typeof j.text === "string" ? { ok: true, segs: [{ start: 0, end: 0, text: j.text }] } : { ok: false, error: "no answer" }); }); });
-    q.on("timeout", () => q.destroy(new Error("timeout"))); q.on("error", e => resolve({ ok: false, error: e.message }));
+    q.on("timeout", () => q.destroy(new Error("timeout"))); q.on("error", e => { const out = { ok: false, error: e.message }; whDiag(out, wav.length); resolve(out); });
     q.end(body);
   });
 }
@@ -2139,6 +2139,14 @@ function whisperAutoRestart() {
   WH.rs.push(t); const w = WH.want;
   WH.restarting = whisperStart(w.m, w.lang, w.gpu).then(r => { log("Whisper engine restart: " + (r.ok ? "ok" : r.error)); return r; }).catch(() => ({ ok: false })).finally(() => { WH.restarting = null; });
 }
+// what Whisper answered, in the log, so a "hears sound but writes nothing" problem can be seen (one line a minute at most)
+const WHD = { ok: 0, empty: 0, err: 0, at: 0 };
+function whDiag(r, bytes) {
+  if (r.ok && r.text) { WHD.ok++; return; }
+  if (r.ok) WHD.empty++; else WHD.err++;
+  if (Date.now() - WHD.at < 60000) return; WHD.at = Date.now();
+  log("Whisper: " + (r.ok ? "no words in a piece of " + (Math.max(0, bytes - 44) / 32000).toFixed(1) + " s; the engine answered " + JSON.stringify(r.raw || "") : "the engine gave an error: " + r.error) + " (words " + WHD.ok + ", empty " + WHD.empty + ", errors " + WHD.err + ", model " + (WH.model || "?") + ", " + (WH.gpu ? "graphics card" : "processor") + ")");
+}
 async function whisperTranscribe(wav, prompt, beam) {
   let r = await whisperTranscribeOnce(wav, prompt, beam);
   if (!r.ok && WH.want && (r.error === "not-running" || /ECONNREFUSED|ECONNRESET|socket hang up/i.test(String(r.error)))) {
@@ -2158,7 +2166,7 @@ function whisperTranscribeOnce(wav, prompt, beam) {
     const body = Buffer.concat(parts), t0 = Date.now();
     const q = http.request({ host: "127.0.0.1", port: WH.port, path: "/inference", method: "POST", headers: { "content-type": "multipart/form-data; boundary=" + b, "content-length": body.length }, timeout: 60000 }, rs => {
       let d = ""; rs.setEncoding("utf8"); rs.on("data", c => d += c);
-      rs.on("end", () => { let j = null; try { j = JSON.parse(d); } catch {} resolve(j && typeof j.text === "string" ? { ok: true, text: j.text.replace(/\[[A-Z _]+\]|\([a-z ]+\)/gi, " ").replace(/\s+/g, " ").trim(), ms: Date.now() - t0 } : { ok: false, error: (j && j.error) || "bad answer" }); });
+      rs.on("end", () => { let j = null; try { j = JSON.parse(d); } catch {} const ok = j && typeof j.text === "string"; const out = ok ? { ok: true, text: j.text.replace(/\[[A-Z _]+\]|\([a-z ]+\)/gi, " ").replace(/\s+/g, " ").trim(), raw: j.text.trim().slice(0, 80), ms: Date.now() - t0 } : { ok: false, error: (j && j.error) || ("bad answer (HTTP " + rs.statusCode + ")") }; whDiag(out, wav.length); resolve(out); });
     });
     q.on("timeout", () => q.destroy(new Error("timeout"))); q.on("error", e => resolve({ ok: false, error: e.message }));
     q.end(body);
