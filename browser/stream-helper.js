@@ -755,7 +755,8 @@ function buildArgs(o) {
     "-map", "0:v:0", "-map", "0:a:0?", ...v,
     // a safety limiter just under full scale (-1 dB): sound below that is not touched, but a too-hot peak can't clip into distortion
     // (YouTube plays it as it comes; Facebook quietly tames loud peaks, which is why a hot mix can sound fine there and harsh on YouTube)
-    ...((P.o && P.o.audioProtect === false) || !hasFilter(P.bin, "alimiter") ? [] : ["-af", "alimiter=limit=0.89:attack=5:release=60:level=disabled"]),
+    // the browser's sound arrives with slightly uneven timing; YouTube plays tiny gaps and overlaps as crackle (Facebook quietly repairs them), so the timing is made even first
+    ...["-af", [(P.o && P.o.audioSmooth === false) ? "" : "aresample=48000:async=1000:first_pts=0", (P.o && P.o.audioProtect === false) || !hasFilter(P.bin, "alimiter") ? "" : "alimiter=limit=0.89:attack=5:release=60:level=disabled"].filter(Boolean).join(",") || "anull"],
     "-c:a", "aac", "-b:a", P.ak + "k", "-ar", "48000", "-ac", String(P.ach),
     "-f", "mpegts", "-mpegts_flags", "+resend_headers", "-muxdelay", "0", "-flush_packets", "1", "pipe:1"];
   args.info = `${P.h}p: ${P.copy ? "passed through from the browser" : (HW_NAMES[P.encoder] || (P.encoder === "libopenh264" ? "processor (OpenH264)" : P.encoder === "h264_videotoolbox" ? "Apple encoder" : "processor (x264)"))}${P.engine === "lgpl" ? " · LGPL ffmpeg" : ""}`;

@@ -520,6 +520,9 @@ NEW IN 1.31.2
  - Stability: the image-layers / cut-out model feature was taken out completely (it will come back later as a separate feature). The app no longer ships or loads the cut-out model files.
 
 
+NEW IN 1.37.1
+- YouTube sound: the stream's audio timing is now made even before it is encoded, which removes tiny gaps that YouTube plays as crackle (Facebook hides them). Nothing to set; if the crackle remains, tell us what you hear and when.
+
 NEW IN 1.37.0
 - Camera frame (Add input): a new kind of input that puts the live picture in a window of your own design. Choose Offering frame, Announcement frame or Blank frame, then press the gear on its tile to design it. The window always shows whatever was on the program before the frame, so the camera and its sound carry on.
 - Offering details: up to 3 bank accounts (side by side or taking turns), a QR code for your payment link, other ways to give (mobile money, USSD and so on), and an offering message. You can copy account details from the Presets camera frame when you start from the Offering template.
