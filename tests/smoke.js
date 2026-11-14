@@ -110,6 +110,17 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
       return { strips: mx.length, sig: mx.every(e => e.querySelector(".mxsig")), sel: mx.every(e => e.querySelector("select.mxsel")), vmax: mx.every(e => e.querySelector(".vol").max === "100"), sc: !!document.getElementById("scBtn"), ly: !!document.getElementById("lyPanel") }; });
     ok("mixer strips are visible with a meter label, a Sound-from menu and volume up to 100", r.strips >= 1 && r.sig && r.sel && r.vmax, JSON.stringify(r));
     ok("Sound check button and lyrics preview panel exist", r.sc && r.ly); }
+  console.log("Voice commands");
+  { const r = await D(async () => { const d = window.TRMWO_DEBUG, w = ms => new Promise(r => setTimeout(r, ms));
+      const a = d.addInput({ type: "color", name: "Camera 1", color: "#aa0000" }), c = d.addInput({ type: "color", name: "Camera 2", color: "#0000aa" });
+      const send = t => { document.getElementById("simText").value = t; document.getElementById("btnSim").click(); };
+      d.cutTo(a.id); await w(100); send("Control, switch to camera two."); await w(200); const pn = d.inputs.find(i => i.id === d.programId); const cam2 = !!pn && pn.name === "Camera 2";
+      d.cutTo(a.id); await w(100); send("Self control is important"); await w(100); const ignored = d.programId === a.id;
+      send("Control, go live"); await w(200); const bar = document.getElementById("vcBar"); const asked = !!bar && !bar.hidden; send("no"); await w(200);
+      return { cam2, ignored, asked, cancelled: bar.hidden, prog: pn && pn.name, names: d.inputs.map(i => i.name).join("|"), vc: !!(document.getElementById("vcOn") && document.getElementById("vcOn").checked) }; });
+    ok("voice command Control, switch to camera two switches the camera", r.cam2, JSON.stringify(r));
+    ok("ordinary speech with the word control is left alone", r.ignored);
+    ok("risky voice commands ask first and can be cancelled", r.asked && r.cancelled); }
   ok("no script errors during the whole run", errors.length === 0, errors.join(" | "));
 
   await browser.close(); helper.kill(); duet.close();
