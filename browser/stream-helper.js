@@ -176,7 +176,7 @@ function apCheck() {
 }
 /* Tamper protection: release builds carry the fingerprints of the app's own files (filled in by scripts/seal.js).
    A changed file means the copy was altered, and the app refuses to run. Test switches are ignored in sealed builds. */
-const SEAL = null; /*SEAL*/
+const SEAL = {"camera.html":"d6a59339cd373b9f993ebd833dbd587deaf917255b57af9c6085313d783736c2","index.html":"7f00af08886497399ccea85f04045f82f00e1aba5f5ff3d4776311e75c643588","manifest.webmanifest":"d33682c4483770ccdae763c93e4b7b17fbbece9e7f7f832cc0eb61677c0cf5b2","remote.html":"e87cdcb2783c8ae8a19b62a4f04337e337d6facaf0343051130ba9cedb7b7e1f","remote.webmanifest":"da445a7ab6556b4ba0dabc90669f95c8d0682a1d97f66cbf95cf00b1536a8a86","sw.js":"88ef4ae403cfdbc17a8c448d84d62d90acd4b896abf0e7afc94bd9dc27ee82f7","js/announce.js":"5daf9f5d43ca1d2c15c78285527f62cfaa63d0bcda6e745161df98499ccf8acd","js/camsettings.js":"65fd92520dc50cae47ac3eec78eabf874614f996f0993784025649f4f5794e31","js/clock.js":"1890bf0a1507722704ff640b43cd2d157b2d1d751deb04ad22886dfb25b0c535","js/congregation.js":"a65d62b53e47c2fe667137f227099e4f709af3fca1dedeaf684b088ae732a097","js/dialogs.js":"8ecdb09e056776e8a2dc9664e9203ff2166a1480aff265e1750005c39bed9de5","js/directout.js":"ef305ae920bcd34a9ecad21e4fca62575145f884755219daead46f1ffcd0737d","js/duet.js":"80cd6cf5581484a8ccd677961e408944e7dd82cf09652c7261fab4c6ec2c41ca","js/frames.js":"941dc04752aa65af48f7de0654ea9b956e91b06b0be565dd86cc1c697ba7b5c5","js/grading.js":"d69a51cca135d0d006cc6491f8704ebc43e3cae371a4f186ad350057ccd364dc","js/graphics.js":"e5c57d1917cdf5936e683219b45e0d8b0869311f4a4830e470c9039b0cbfb8b7","js/headphones.js":"ac9cafabde27bdd4b652d6c4cbffb62d67b27e336aae9d1cb6643ffd83e004e9","js/helperstart.js":"88ee12c4883bbaa7f773632c74819bb0a2506a332d6db99fd2b2ae06a3d42730","js/highlights.js":"3c80a027f80a6c7c27b424b98efd5b10626d27520b4263e057e438f8912b7978","js/inputpick.js":"7363b49a8940b5efb9984d8419fca091822c643f255f2dd9e349fae5fe73539a","js/keys.js":"8700144edf5e726238f36c51e08604cdf40a1b2f91739809bf04abb8979a94af","js/layedit.js":"6486cc3df79141948143dc321010aa7d878957c3c2ceec9626ebc42e59869d63","js/listenmeter.js":"b35a793f104defd389a22ee0c51ba6860fcd884fa0a0fb9d8aae0d619ba22282","js/lyricsdraw.js":"1eb52bcfd602f3887bd34556b608fe6db28e5cefe38b29b475942db9e45c6dab","js/lyricsonline.js":"05d4bbafbbb289fed33c3eb130972020d3f5a63c5e2c16018c70d467da3343ba","js/meters.js":"082f3172f2e7f3caa566c603ea907b96262e5027976b54801b7118b675172713","js/multidialog.js":"9519b179139c50aae12487076d4fbf30e7e269e89083c3f239fba74a627c1aad","js/multiview.js":"987f5beb98d4bc957c1de20ea91b6f987481396618da7b81adf2f82aa3b458b8","js/phonecams.js":"33ea8a96f33c22f7ffa492d73a3ccbd829e2c45f3e6f94801358dfb05b5ec628","js/precheck.js":"714d083498e3e0dd2550620e632b9bff717fdd558345d667744bf02180d683cb","js/qr.js":"d7849d83c4584e9382adc9cbee60a1052b8b0bb05e6498b53670c2360a2296c2","js/quotes.js":"223b36825dba6419a15198312861bdec2a8d82235ef866894fb648f36eacfc66","js/recording.js":"dd8be4614b7170ddc8ec0b51a51a37ef395cb94c6e0eb7a0c87a4485b93adb84","js/recovery.js":"563f518cf3583bd2047ca37aceccb2c8376ad34528fe8dbdac3728a66113f1e5","js/related.js":"e05ac17711ff057afae8c27e0f3ad12c98d0b52e9b067ed101f6d1a4427eee2c","js/remote.js":"dafcc0192c3bf513de7a589588032a24ab8852637a0c07cfad9342a7ec0e629c","js/rtmp.js":"d358c991fa3f4dbab89ed0b1254608825a4dd247fe5017ccd80bc7b78b990696","js/search.js":"002a906b2dba22eb38bb37772d6b346592e108aab3e343b5a591a92db5e841ab","js/searchtab.js":"00cc06e67ccb609259ea2e920021e8bddbab87c30404dce44148168e741f4572","js/slides.js":"c5f4270258c97198c42e47b3157d5f6bd06f794db7ee1670e77e16f4bc756f9a","js/smartclips.js":"4d255c057c35f2682291e6f59e073ff176a4f83d4f4619e694d116c75cbed821","js/social.js":"5a665d0c3ab2d1ccd78ae01a3fbcfe46e6a81b837044e47eb9fc46633019e58a","js/songs.js":"a803e481f864ba2a1e9f82eaa1fb56bf9150aa6d650ba5088f2706b86230a469","js/sounds.js":"81d36ce6ed9257dbd53ab17acb42e707f9d2a24f75f464319e43d55fe9297bf9","js/status.js":"c866dff860367e6073a45341a25ed724ed3f128c830eeb02c68ef8f91af567fc","js/streaming.js":"be8f481c63d33cb98afbb5dd57b75fbc6417bda3312062ed2bfd405c083ba4ab","js/sysmon.js":"1ec28864417cfd49b752357d075681e6dd78c8385d5c8922c737092a93b42b2e","js/templates.js":"3130690996971e4ee7ca21b75fdeaa67699d66218f6ac1dda44ff3d4094436ea","js/timer.js":"6e8348aea665d68268b07fc4b0da2eea33a97ad8b4bbb47fb64a0480a4edb1e0","js/topics.js":"07c0cef254ab3bcb30f75de2fa4136a1b543032acf2e726ccebe81ca7c9f379e","js/transcript.js":"241972cd6f5e261a28531156d4b5ec0d38fec2e39e27e14d7fef91edc24e35b4","js/voice.js":"80572a66365ba7a22b72213521bf521f88e3739a5f74e85b43ea1f0a6bcbd6d7"};
 const sealHash = buf => crypto.createHash("sha256").update(buf).digest("hex");
 function sealOk(rel, buf) { if (!SEAL || !(rel in SEAL)) return true; try { return sealHash(buf || fs.readFileSync(path.join(ROOT, rel))) === SEAL[rel]; } catch { return false; } }
 const TAMPERED = !!SEAL && Object.keys(SEAL).some(rel => !sealOk(rel));
@@ -745,21 +745,40 @@ function streamPlan(o) {
   const sw = lg ? (LGPL.openh264 ? "libopenh264" : LGPL.videotoolbox ? "h264_videotoolbox" : (hwEncoder || "libopenh264")) : "libx264";   // the processor (software) encoder of that engine
   const encoder = mode === "software" ? sw : (hwEncoder || sw);
   const ak = [96, 128, 160, 192, 256, 320].includes(+o.audioKbps) ? +o.audioKbps : 160, ach = +o.audioCh === 1 ? 1 : 2;
-  return { vb, fps, h, copy, encoder, sw, bin: lg ? FFMPEG_LGPL : FFMPEG, engine: lg ? "lgpl" : "std", ak, ach, o };
+  const bin = lg ? FFMPEG_LGPL : FFMPEG;
+  const aac = o.aacEncoder !== "native" && aacMf.get(bin) === true ? "aac_mf" : "aac";   // Windows' own AAC encoder when it works, otherwise ffmpeg's
+  return { vb, fps, h, copy, encoder, sw, bin, engine: lg ? "lgpl" : "std", ak, ach, aac, direct: !!o.direct, o };
 }
-function buildArgs(o) {
+/* Better AAC: Windows has an AAC encoder built in (Media Foundation, ffmpeg name aac_mf). ffmpeg's own "aac" is good but a little rougher
+ * at 192 kbps. It is used only if a short test encode works on this computer; if it ever fails the helper falls back by itself. */
+const aacMf = new Map();                            // ffmpeg program -> true / false (checked)
+function detectAac(bin) {
+  if (aacMf.has(bin)) return Promise.resolve(aacMf.get(bin));
+  if (process.platform !== "win32") { aacMf.set(bin, false); return Promise.resolve(false); }
+  return new Promise(res => {
+    let p; try { p = spawn(bin, ["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "sine=f=440:r=48000:d=1", "-ac", "2", "-c:a", "aac_mf", "-b:a", "192k", "-ar", "48000", "-f", "null", "-"], { stdio: "ignore", ...NOWIN }); }
+    catch { aacMf.set(bin, false); return res(false); }
+    const tm = setTimeout(() => { try { p.kill(); } catch {} aacMf.set(bin, false); res(false); }, 8000);
+    p.on("error", () => { clearTimeout(tm); aacMf.set(bin, false); res(false); });
+    p.on("close", c => { clearTimeout(tm); aacMf.set(bin, c === 0); res(c === 0); });
+  });
+}
+const aacArgs = P => P.aac === "aac_mf" ? ["-c:a", "aac_mf", "-b:a", P.ak + "k"] : ["-c:a", "aac", "-aac_coder", "twoloop", "-b:a", P.ak + "k"];
+function buildArgs(o, audioPort) {
   const P = streamPlan(o);
   const v = P.copy ? ["-c:v", "copy"] : encArgs(P.encoder, P.vb, P.fps, P.h, o);
   const args = ["-hide_banner", "-loglevel", "info", "-stats_period", "1",
-    "-fflags", "+genpts", "-thread_queue_size", "1024", "-i", "pipe:0",
-    "-map", "0:v:0", "-map", "0:a:0?", ...v,
+    "-fflags", "+genpts", "-flags", "low_delay", "-thread_queue_size", "1024", "-i", "pipe:0",
+    // Direct sound route: the page sends raw sound (no Opus step) on its own line; it is encoded to AAC once, here
+    ...(P.direct && audioPort ? ["-thread_queue_size", "1024", "-f", "f32le", "-ar", String(+o.directRate || 48000), "-ac", "2", "-itsoffset", String(Math.max(-0.5, Math.min(0.5, (+o.directMs || 0) / 1000))), "-i", "tcp://127.0.0.1:" + audioPort] : []),
+    "-map", "0:v:0", "-map", P.direct && audioPort ? "1:a:0" : "0:a:0?", ...v,
     // a safety limiter just under full scale (-1 dB): sound below that is not touched, but a too-hot peak can't clip into distortion
     // (YouTube plays it as it comes; Facebook quietly tames loud peaks, which is why a hot mix can sound fine there and harsh on YouTube)
     // the browser's sound arrives with slightly uneven timing; YouTube plays tiny gaps and overlaps as crackle (Facebook quietly repairs them), so the timing is made even first
-    ...["-af", [(P.o && P.o.audioSmooth === false) ? "" : "aresample=48000:async=1000:first_pts=0", (P.o && P.o.audioProtect === false) || !hasFilter(P.bin, "alimiter") ? "" : "alimiter=limit=0.89:attack=5:release=60:level=disabled"].filter(Boolean).join(",") || "anull"],
-    "-c:a", "aac", "-b:a", P.ak + "k", "-ar", "48000", "-ac", String(P.ach),
-    "-f", "mpegts", "-mpegts_flags", "+resend_headers", "-muxdelay", "0", "-flush_packets", "1", "pipe:1"];
-  args.info = `${P.h}p: ${P.copy ? "passed through from the browser" : (HW_NAMES[P.encoder] || (P.encoder === "libopenh264" ? "processor (OpenH264)" : P.encoder === "h264_videotoolbox" ? "Apple encoder" : "processor (x264)"))}${P.engine === "lgpl" ? " · LGPL ffmpeg" : ""}`;
+    ...["-af", [(P.o && P.o.audioSmooth === false) ? "" : (P.direct ? "aresample=48000:async=1:first_pts=0" : "aresample=48000:async=1000:first_pts=0"), (P.o && P.o.audioProtect === false) || !hasFilter(P.bin, "alimiter") ? "" : "alimiter=limit=0.89:attack=5:release=60:level=disabled"].filter(Boolean).join(",") || "anull"],
+    ...aacArgs(P), "-ar", "48000", "-ac", String(P.ach),
+    "-f", "mpegts", "-mpegts_flags", "+resend_headers", "-muxdelay", "0", "-muxpreload", "0", "-pcr_period", "20", "-flush_packets", "1", "pipe:1"];
+  args.info = `${P.h}p: ${P.copy ? "passed through from the browser" : (HW_NAMES[P.encoder] || (P.encoder === "libopenh264" ? "processor (OpenH264)" : P.encoder === "h264_videotoolbox" ? "Apple encoder" : "processor (x264)"))}${P.engine === "lgpl" ? " · LGPL ffmpeg" : ""} · sound: ${P.direct ? "direct" : "standard"}, ${P.aac === "aac_mf" ? "Windows AAC encoder" : "AAC"}`;
   return args;
 }
 // each destination copies the main stream, unless it asked for a smaller picture, a lower bitrate or other audio
@@ -773,9 +792,9 @@ function senderArgs(P, out) {
   const a = out.akbps && out.akbps !== P.ak ? ["-c:a", "aac", "-b:a", out.akbps + "k", "-ar", "48000"] : ["-c:a", "copy"];
   const srt = /^srt:\/\//i.test(out.url);
   return ["-hide_banner", "-loglevel", "info", "-stats_period", "1",
-    "-fflags", "+genpts+discardcorrupt", "-f", "mpegts", "-i", "pipe:0",
+    "-fflags", "+genpts+discardcorrupt+nobuffer", "-flags", "low_delay", "-f", "mpegts", "-i", "pipe:0",
     "-map", "0:v:0", "-map", "0:a:0?", ...v, ...a,
-    ...(srt ? ["-f", "mpegts", "-mpegts_flags", "+resend_headers"] : ["-f", "flv", "-flvflags", "no_duration_filesize"]), out.url];
+    ...(srt ? ["-f", "mpegts", "-mpegts_flags", "+resend_headers"] : ["-f", "flv", "-flvflags", "no_duration_filesize", "-flush_packets", "1", "-max_interleave_delta", "1000000"]), out.url];
 }
 function normOutput(u) { return typeof u === "string" ? { id: u, url: u, maxH: 0 } : (u && typeof u === "object" ? { id: String(u.id || u.url), name: String(u.name || ""), url: u.url, maxH: +u.maxH || 0, h: +u.h || 0, kbps: +u.kbps || 0, akbps: +u.akbps || 0 } : null); }
 function validOutput(o) { const u = o && o.url; return typeof u === "string" && (/^rtmps?:\/\/[^\s]+$/i.test(u) || /^srt:\/\/[\w.\-\[\]:]+(\?[\w=&%.\-]*)?$/i.test(u) || (process.env.ALLOW_FILE_OUTPUT && /^[\w./-]+\.(flv|ts)$/.test(u))); }
@@ -802,7 +821,8 @@ function tsAligned(s, key, chunk) {   // keep whole 188-byte MPEG-TS packets per
 function startEncoder(s) {
   const gen = (s.encGen || 0) + 1; s.encGen = gen;
   let ff;
-  try { ff = spawn(streamPlan(s.o).bin, buildArgs(s.o), { stdio: ["pipe", "pipe", "pipe"], ...NOWIN }); }
+  s.aQ = []; s.aWait = !!(s.o.direct && s.aPort); s.aSock = null; s.encT0 = Date.now();
+  try { ff = spawn(streamPlan(s.o).bin, buildArgs(s.o, s.aPort), { stdio: ["pipe", "pipe", "pipe"], ...NOWIN }); }
   catch (e) { sjson(s, { type: "log", level: "warn", message: "Could not start the encoder: " + e.message }); return null; }
   s.enc = ff; s.encCarry = null; s.encTail = []; trackProc(ff, "Stream encoder");
   ff.on("error", e => sjson(s, { type: "error", message: e.code === "ENOENT" ? "ffmpeg is not installed. Install it, or put ffmpeg.exe in the same folder as this helper." : "ffmpeg error: " + e.message }));
@@ -839,6 +859,7 @@ function startEncoder(s) {
   ff.on("close", code => {
     if (s.encGen !== gen) return;                     // an older encoder that was replaced
     s.enc = null;
+    if (code !== 0 && streamPlan(s.o).aac === "aac_mf" && Date.now() - s.encT0 < 15000) { aacMf.set(streamPlan(s.o).bin, false); log("The Windows AAC encoder didn't work here, so the standard AAC encoder is used instead"); }
     if (s.stopping || s.ended) { finishSession(s); return; }
     // the encoder stopped by itself: viewers get the standby picture; it restarts with the app's next data
     if (code !== 0) log("The encoder stopped (" + (s.encTail.filter(l => /error|invalid|failed/i.test(l)).slice(-2).join(" · ") || "code " + code) + "); starting it again");
@@ -871,14 +892,32 @@ async function startSession(ws, o) {
   const outputs = (o.outputs || []).map(normOutput).filter(validOutput);
   if (o.encoder !== "software" && o.encoder !== "browser") await detectHw();
   if (o.encoder === "hardware" && !hwEncoder) ws.json({ type: "log", level: "warn", message: "No graphics-card encoder was found, so the processor is encoding instead." });
+  await detectAac(streamPlan(o).bin);
   const P = streamPlan(o); P.w = +o.width || Math.round(P.h * 16 / 9); P.w -= P.w % 2;
   const s = session = { ws, o, P, started: Date.now(), ended: false, dests: new Map(), source: "app", lastData: Date.now(), header: null, needHeader: true, autoStandby: !!o.autoStandby, manualStandby: false };
-  ws.json({ type: "info", message: buildArgs(o).info });
+  if (o.direct) { try { await listenAudio(s); } catch (e) { session = null; ws.json({ type: "error", message: "The direct sound route couldn't start (" + e.message + "). Choose Sound route: Standard and try again." }); return; } }
+  ws.json({ type: "info", message: buildArgs(o, s.aPort).info });
   if (!startEncoder(s)) { session = null; return; }
   s.watch = setInterval(() => { if (!s.ended && !s.stopping && s.source === "app" && Date.now() - s.lastData > 4000) goStandby(s); }, 1000);
   log(`Quality: ${o.width || "?"}x${o.height || "?"} @ ${o.fps || 30} fps, ${o.videoKbps} kbps`);
   ws.json({ type: "ready", started: s.started });
   for (const out of outputs) startDest(s, out);
+}
+// Direct sound route: raw sound from the page arrives here and goes to the encoder over a private local line (never leaves this computer)
+function listenAudio(s) {
+  return new Promise((res, rej) => {
+    const srv = net.createServer(sock => {
+      if (s.aSock) { try { s.aSock.destroy(); } catch {} }
+      s.aSock = sock; sock.setNoDelay(true); sock.on("error", () => {}); sock.on("close", () => { if (s.aSock === sock) s.aSock = null; });
+      s.aWait = false; for (const b of s.aQ || []) sock.write(b); s.aQ = [];
+    });
+    srv.on("error", rej);
+    srv.listen(0, "127.0.0.1", () => { s.aSrv = srv; s.aPort = srv.address().port; res(); });
+  });
+}
+function sessionAudio(s, pcm) {
+  if (s.aSock && !s.aSock.destroyed) { if (s.aSock.writableLength < 4e6) s.aSock.write(pcm); return; }
+  if (s.aWait && s.enc && s.aQ.length < 120) s.aQ.push(Buffer.from(pcm));   // the encoder is still connecting: keep up to a few seconds
 }
 // video from the app
 function sessionData(s, data) {
@@ -893,7 +932,7 @@ function resumeSession(s, ws) {
   s.ws = ws; s.needHeader = true; s.header = null;
   const old = s.enc; if (old) { s.encGen++; s.enc = null; try { old.stdin.end(); } catch {} setTimeout(() => { try { old.kill(); } catch {} }, 3000); }
   if (s.source === "app") goStandby(s);
-  ws.json({ type: "resumed", standby: s.source === "standby", manualStandby: s.manualStandby, started: s.started, dests: [...s.dests.values()].map(d => ({ id: d.id, name: d.name, state: d.state, health: d.health || "good", since: d.since || 0 })) });
+  ws.json({ type: "resumed", direct: !!s.o.direct, standby: s.source === "standby", manualStandby: s.manualStandby, started: s.started, dests: [...s.dests.values()].map(d => ({ id: d.id, name: d.name, state: d.state, health: d.health || "good", since: d.since || 0 })) });
   log("The app reconnected to the running stream");
 }
 function destMsg(s, d, extra) { sjson(s, { type: "dest", id: d.id, state: d.state, health: d.health || "good", ...extra }); }
@@ -955,6 +994,7 @@ function stopDest(s, id, quiet) {
 function finishSession(s) {
   if (s.ended) return; s.ended = true; if (session === s) session = null;
   clearInterval(s.watch); stopSlate(s);
+  if (s.aSrv) { try { s.aSrv.close(); } catch {} if (s.aSock) { try { s.aSock.destroy(); } catch {} } }
   for (const d of s.dests.values()) stopDest(s, d.id, true);
   sjson(s, { type: "ended", code: 0, message: "" }); log("Stream ended");
 }
@@ -1898,7 +1938,10 @@ server.on("upgrade", (req, socket) => {
       return;
     }
     if (recS) { recData(recS, data); return; }
-    if (mine && !mine.ended && mine.ws === ws) sessionData(mine, data);
+    if (mine && !mine.ended && mine.ws === ws) {
+      if (mine.o.direct) { const pay = data.subarray(1); if (data[0] === 1) sessionAudio(mine, pay); else sessionData(mine, pay); }   // direct route: first byte 0 = picture, 1 = sound
+      else sessionData(mine, data);
+    }
   }, () => {
     // the app window went away: the stream carries on with the standby picture until the app comes back or Stop is pressed
     if (mine && mine.ws === ws) { mine.ws = null; if (mine.enc) { const e = mine.enc; mine.encGen++; mine.enc = null; try { e.stdin.end(); } catch {} } goStandby(mine); }

@@ -111,7 +111,7 @@ function setLive(state){
 function liveCleanup(){
   try{if(live.mr&&live.mr.state!=="inactive")live.mr.stop();}catch{}
   try{if(live.ws){live.ws.onclose=null;live.ws.close();}}catch{}
-  live.ws=null;live.mr=null;live.stats=null;live.warn="";live.info="";
+  live.ws=null;live.mr=null;pcmStop();live.stats=null;live.warn="";live.info="";
 }
 function failLive(msg){liveCleanup();setLive("off");$("#streamStats").textContent=msg;toast(msg,7000);}
 function endedLive(note){liveCleanup();setLive("off");$("#streamStats").textContent="Stream ended.";toast(note||"The stream has ended.");}
@@ -136,7 +136,7 @@ function goLive(only){
   let ws;try{ws=liveSocket();}catch{failLive("The stream helper address isn't valid. It is usually ws://localhost:8090.");return;}
   const timer=setTimeout(()=>{if(live.state==="connecting")failLive("Can't reach the stream helper. Start it on this computer (see the setup guide), then press Go live again.");},6000);
   live.timer=timer;live.mime=pickStreamMime();
-  ws.onopen=()=>ws.send(JSON.stringify({type:"start",encoder:$("#streamEnc").value,engine:$("#streamEng").value,inputH264:live.mime.h264&&canKeyframe(),autoStandby:$("#sbAuto").checked,outputs:d.map(destOut),audioProtect:store.get("streamProtect",true)!==false,audioKbps:+$("#streamAk").value||160,audioCh:+$("#streamAch").value||2,videoKbps:streamKbps(),fps:+$("#streamFps").value||30,width:pgm.width,height:pgm.height}));
+  live.direct=routeDirect();ws.onopen=()=>ws.send(JSON.stringify({type:"start",encoder:$("#streamEnc").value,engine:$("#streamEng").value,inputH264:live.mime.h264&&canKeyframe(),autoStandby:$("#sbAuto").checked,outputs:d.map(destOut),audioProtect:store.get("streamProtect",true)!==false,audioKbps:+$("#streamAk").value||160,direct:live.direct,aacEncoder:$("#streamAac").value,directMs:+$("#streamDms").value||0,directRate:audio.ctx?audio.ctx.sampleRate:48000,audioCh:+$("#streamAch").value||2,videoKbps:streamKbps(),fps:+$("#streamFps").value||30,width:pgm.width,height:pgm.height}));
 }
 const relayAddr=()=>$("#relayUrl").value.trim()||"ws://localhost:8090";
 function liveSocket(){const ws=new WebSocket(relayAddr());live.ws=ws;ws.onmessage=e=>{if(typeof e.data!=="string")return;let m;try{m=JSON.parse(e.data);}catch{return;}if(live.ws===ws)liveMsg(m);};ws.onclose=()=>{if(live.ws===ws)liveClosed();};return ws;}
@@ -147,7 +147,7 @@ function liveMsg(m){
     const off=Date.now()-now();live.resuming=false;clearTimeout(live.timer);
     live.ds={};(m.dests||[]).forEach(d=>{live.ds[d.id]={state:d.state==="stopped"?"off":d.state,health:d.health,since:d.since?d.since-off:0};
       if(!live.dests.some(x=>x.id===d.id)){const k=d.id[0].toUpperCase()+d.id.slice(1),e=DESTS.find(x=>x[0]===k);live.dests.push(e?destOf(k,e[1]):{id:d.id,name:d.name||d.id});}});
-    live.standby=!!m.manualStandby||!!m.standby;live.mime=live.mime||pickStreamMime();
+    live.standby=!!m.manualStandby||!!m.standby;live.mime=live.mime||pickStreamMime();live.direct=!!m.direct;
     sendStandbyImage();startEncoder(m.started?m.started-off:0);
   }
   else if(m.type==="stats"){live.stats=m;renderStats();}
@@ -174,7 +174,7 @@ function liveClosed(){
   if(live.state==="ending"){endedLive();return;}
   if(live.state==="connecting"&&!live.resuming){failLive("Can't reach the stream helper. Start it on this computer (see the setup guide), then press Go live again.");return;}
   if(live.state==="off")return;
-  try{if(live.mr&&live.mr.state!=="inactive"){live.mr.ondataavailable=null;live.mr.stop();}}catch{}live.mr=null;live.ws=null;
+  try{if(live.mr&&live.mr.state!=="inactive"){live.mr.ondataavailable=null;live.mr.stop();}}catch{}live.mr=null;live.ws=null;pcmStop();
   if(!live.resuming){live.resuming=true;live.lostAt=now();toast("Lost touch with the stream helper. Reconnecting; the stream keeps running.",5000);}
   $("#streamStats").textContent="Reconnecting to the stream helper… The stream keeps running"+($("#sbAuto").checked?" (viewers see the standby picture meanwhile).":".");
   clearTimeout(live.rcTimer);live.rcTimer=setTimeout(liveReconnect,2000);
@@ -237,6 +237,22 @@ function sfSet(v,quiet){$("#streamSrc").value=v;$("#streamSrc2").value=v;$("#str
 $("#streamSrc").onchange=()=>sfSet($("#streamSrc").value);$("#streamSrc2").onchange=()=>sfSet($("#streamSrc2").value);
 $("#sfSnd").onchange=()=>{ensureAudio();if(audio.sGain)audio.sGain.gain.setTargetAtTime($("#sfSnd").value==="off"?0:1,audio.ctx.currentTime,.05);toast($("#sfSnd").value==="off"?"The stream is silent now. The sound in church is unchanged.":"The stream has the program sound again.",3000);};
 setInterval(sfOptions,1000);setTimeout(sfOptions,300);
+/* Direct sound route: an AudioWorklet (its own thread, so the busy page can't make it stutter) hands raw 32-bit sound to the helper in small blocks.
+ * Every message carries one tag byte first: 0 = picture (WebM), 1 = sound. */
+const routeDirect=()=>$("#streamRoute").value==="direct"&&!!(audio.ctx&&audio.ctx.audioWorklet)&&!!audio.sTap;
+const PCM_CODE=`class P extends AudioWorkletProcessor{constructor(){super();this.n=2048;this.k=0;this.b=new Float32Array(this.n*2);}
+process(i){const x=i[0]||[],a=x[0],c=x[1]||a,L=128;for(let j=0;j<L;j++){this.b[(this.k+j)*2]=a?a[j]:0;this.b[(this.k+j)*2+1]=c?c[j]:0;}this.k+=L;
+if(this.k>=this.n){const o=this.b;this.b=new Float32Array(this.n*2);this.k=0;this.port.postMessage(o.buffer,[o.buffer]);}return true;}}registerProcessor("trmwo-pcm",P);`;
+async function pcmStart(){
+  pcmStop();const ctx=audio.ctx;
+  if(!live.pcmReady){const url=URL.createObjectURL(new Blob([PCM_CODE],{type:"text/javascript"}));try{await ctx.audioWorklet.addModule(url);live.pcmReady=ctx;}finally{URL.revokeObjectURL(url);}}
+  const node=new AudioWorkletNode(ctx,"trmwo-pcm",{numberOfInputs:1,numberOfOutputs:1,channelCount:2,channelCountMode:"explicit",outputChannelCount:[1]});
+  const mute=ctx.createGain();mute.gain.value=0;
+  node.port.onmessage=e=>{const ws=live.ws;if(!ws||ws.readyState!==1)return;
+    try{ws.send(new Blob([new Uint8Array([1]),e.data]));}catch{}};
+  audio.sTap.connect(node);node.connect(mute);mute.connect(ctx.destination);live.pcm={node,mute};
+}
+function pcmStop(){const p=live.pcm;live.pcm=null;if(!p)return;try{p.node.port.onmessage=null;audio.sTap.disconnect(p.node);p.node.disconnect();p.mute.disconnect();}catch{}}
 function pickStreamMime(){
   const enc=$("#streamEnc").value;
   const types=(enc==="software"||enc==="hardware"?["video/webm;codecs=vp8,opus","video/webm;codecs=h264,opus","video/webm"]:["video/webm;codecs=h264,opus","video/webm;codecs=vp8,opus","video/webm"])
@@ -245,16 +261,18 @@ function pickStreamMime(){
 }
 // Chrome and Edge 128+ honour a keyframe interval for recordings; YouTube needs one at least every 4 s
 function canKeyframe(){const m=navigator.userAgent.match(/(?:Chrome|Edg)\/(\d+)/);return !!m&&+m[1]>=128;}   // Safari: the helper re-encodes
-function startEncoder(resumedAt){
-  const tracks=[...streamVideo().getVideoTracks(),...(audio.sDest||audio.dest).stream.getAudioTracks()];
-  const type=live.mime.type,pass=live.mime.h264&&canKeyframe()&&$("#streamEnc").value!=="software"&&$("#streamEnc").value!=="hardware";
+async function startEncoder(resumedAt){
+  const direct=live.direct!==undefined?live.direct:routeDirect();live.direct=direct;
+  if(direct){try{await pcmStart();}catch(e){try{live.ws.send(JSON.stringify({type:"stop"}));}catch{}failLive("The Direct sound route couldn't start: "+e.message+". Choose Sound route: Standard.");return;}}
+  const tracks=[...streamVideo().getVideoTracks(),...(direct?[]:(audio.sDest||audio.dest).stream.getAudioTracks())];
+  const type=direct?live.mime.type.replace(/,\s*opus/,""):live.mime.type,pass=live.mime.h264&&canKeyframe()&&$("#streamEnc").value!=="software"&&$("#streamEnc").value!=="hardware";
   // when the helper passes the video straight on, the browser's bitrate is what viewers get; otherwise send extra so re-encoding stays clean
   const vbps=pass?streamKbps()*1000:Math.min(80e6,Math.max(5e6,streamKbps()*1500));
-  let mr;try{mr=new MediaRecorder(new MediaStream(tracks),{mimeType:type,videoBitsPerSecond:vbps,audioBitsPerSecond:192000,videoKeyFrameIntervalDuration:2000});}
+  let mr;try{mr=new MediaRecorder(new MediaStream(tracks),{mimeType:type,videoBitsPerSecond:vbps,...(direct?{}:{audioBitsPerSecond:192000}),videoKeyFrameIntervalDuration:2000});}
   catch(e){try{live.ws.send(JSON.stringify({type:"stop"}));}catch{}failLive("The browser couldn't start the stream encoder: "+e.message);return;}
   live.bytes=0;live.kbps=0;
-  mr.ondataavailable=e=>{if(e.data.size&&live.ws&&live.ws.readyState===1){live.ws.send(e.data);live.bytes+=e.data.size;}};
-  mr.start(250);live.mr=mr;live.start=resumedAt||now();setLive("live");$("#streamStats").textContent="On air to "+live.dests.map(d=>d.name).join(" + ")+". Waiting for the first figures…";
+  mr.ondataavailable=e=>{if(e.data.size&&live.ws&&live.ws.readyState===1){live.ws.send(direct?new Blob([new Uint8Array([0]),e.data]):e.data);live.bytes+=e.data.size;}};
+  mr.start(100);live.mr=mr;live.start=resumedAt||now();setLive("live");$("#streamStats").textContent="On air to "+live.dests.map(d=>d.name).join(" + ")+". Waiting for the first figures…";
   if(resumedAt)toast("Back in touch with the stream helper. The program is on the stream again.",4000);
   else toast("You're live on "+live.dests.map(d=>d.name).join(" and ")+". It can take 10–20 seconds to appear.",5000);
 }
