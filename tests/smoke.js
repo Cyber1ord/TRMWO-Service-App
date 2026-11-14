@@ -104,6 +104,12 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     ok("the QR code maker returns a code", r.qr);
     ok("a camera frame is saved for the next start", r.saved >= 1);
     ok("Projector is no longer in the left menu but is reachable from Outputs", !r.rail && r.look); }
+  console.log("Mixer and lyrics panel");
+  { const r = await D(async () => { document.querySelector('.rail [data-open="audio"]').click(); await new Promise(r => setTimeout(r, 1500));
+      const mx = [...document.querySelectorAll('[data-drawer="audio"] .mx')].filter(e => e.offsetParent !== null);
+      return { strips: mx.length, sig: mx.every(e => e.querySelector(".mxsig")), sel: mx.every(e => e.querySelector("select.mxsel")), vmax: mx.every(e => e.querySelector(".vol").max === "100"), sc: !!document.getElementById("scBtn"), ly: !!document.getElementById("lyPanel") }; });
+    ok("mixer strips are visible with a meter label, a Sound-from menu and volume up to 100", r.strips >= 1 && r.sig && r.sel && r.vmax, JSON.stringify(r));
+    ok("Sound check button and lyrics preview panel exist", r.sc && r.ly); }
   ok("no script errors during the whole run", errors.length === 0, errors.join(" | "));
 
   await browser.close(); helper.kill(); duet.close();

@@ -388,6 +388,21 @@ svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 .btn.onair kbd{background:#0003;border-color:#0004;color:#fff}
 .lyrow{display:flex;gap:8px;align-items:stretch;padding:4px 12px 12px;flex-wrap:wrap}
 .lynow{flex:1;min-width:200px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;background:#0a0d12;border:1px solid var(--line);border-radius:8px;padding:6px 10px;color:var(--fg)}
+.lypanel{flex:1;min-width:220px;display:flex;flex-direction:column;background:#0a0d12;border:1px solid var(--line);border-radius:8px;overflow:hidden;max-height:168px;min-height:84px}
+.lyph{display:flex;align-items:baseline;gap:8px;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--line);padding:5px 10px;color:var(--fg);cursor:pointer}
+.lyph b{font:700 13px var(--cond);letter-spacing:.06em;text-transform:uppercase;color:var(--gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lyph span{font-size:11.5px;color:var(--faint);margin-left:auto;white-space:nowrap}
+.lyps{overflow-y:auto;padding:4px 6px;display:flex;flex-direction:column;gap:3px;scrollbar-width:thin}
+.lyps .lyb{display:block;text-align:left;width:100%;background:transparent;border:0;border-left:3px solid transparent;border-radius:4px;padding:3px 8px;color:var(--muted);font-size:13px;line-height:1.3;cursor:pointer}
+.lyps .lyb:hover{background:#121821}
+.lyps .lyb .lbl{display:block;font:700 10.5px var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
+.lyps .lyb .lyl{display:block}
+.lyps .lyb.sung{opacity:.5}
+.lyps .lyb.cur{background:#1a2230;border-left-color:var(--gold);color:var(--fg)}
+.lyps .lyb.cur .lyl.fr{opacity:.55}.lyps .lyb.cur .lyl.fr:after{content:" ✓"}
+.lyps .lyb.cur .lyl.fn{background:var(--gold);color:#111;border-radius:3px;padding:0 3px}
+.lyps .lyb.nx{color:var(--fg)}
+.lyps .lyempty{padding:8px;color:var(--faint);font-size:12.5px}
 .lynow b{font:700 13px var(--cond);letter-spacing:.06em;text-transform:uppercase;color:var(--gold)}
 .lynow span{font-size:13px;color:var(--muted);white-space:pre-line;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .lynow .nx{font-size:11.5px;color:var(--faint)}
@@ -1272,6 +1287,8 @@ Finish what God started in you</textarea></div>
       <canvas id="vuBig" class="vubig" width="800" height="96" aria-label="Program audio level"></canvas>
       <div class="sfrow" id="sfRow"><button type="button" class="muteall" aria-pressed="false" title="Mute everything that goes to the stream, the recording and the screens"><span class="mt">MUTE ALL</span></button><span class="sflufs" id="sfLufs" title="Loudness of the program. For streaming aim for -14 to -16 LUFS.">-- LUFS</span><span class="sfgr" id="sfGr">Limiter idle</span><button type="button" class="btn sm agcbtn" id="agcBtn" aria-pressed="false" title="Auto gain: keeps the final mix at your target level">Auto gain</button><span class="sfhint">Streaming target −14 to −16 LUFS · limiter ceiling −1 dB</span></div>
       <div class="sub">Mixer</div>
+      <div class="line"><button type="button" class="btn sm" id="scBtn" title="Listens to every input for about 20 seconds and tells you which one is dropping out or crackling">Sound check (20 s)</button><span class="hint" id="scNote">Finds which input is crackling or dropping out.</span></div>
+      <pre class="hint" id="scOut" hidden style="white-space:pre-wrap;margin:6px 0 10px;font-family:inherit"></pre>
       <label class="check" title="Per-input effects (EQ, gate, compressor, reverb, delay) are hidden so nobody changes them by accident. Every effect is off until you switch it on."><input type="checkbox" id="mxAdv"> Advanced: show per-input effects</label>
       <div class="mixlist" id="mixList"></div>
       <span class="hint">Volume: drag the slider, double-click it for 100%. Balance: left ◀ ▶ right, double-click it for the centre. Camera sound is off until you switch it on (🔈 on the input or here).</span>
@@ -1758,7 +1775,8 @@ Finish what God started in you</textarea></div>
       </div>
       <div class="lyrow">
         <div class="grp"><button class="btn" id="btnLY" type="button" aria-pressed="false">Lyrics <kbd>Y</kbd></button><button class="btn sm" id="lyPrev" aria-label="Previous lyric">▲</button><span class="tm" id="lyPos"></span><button class="btn sm" id="lyNext" aria-label="Next lyric">▼</button><button class="btn sm folsw" id="folLy" type="button" aria-pressed="true" title="Follow along: mark the lines already sung">Follow</button></div>
-        <button class="lynow" id="lyNow" type="button" data-open="lyrics"><b>No song loaded</b><span>Open Lyrics to pick a song</span></button>
+        <button class="lynow" hidden id="lyNow" type="button" data-open="lyrics"><b>No song loaded</b><span>Open Lyrics to pick a song</span></button>
+        <div class="lypanel" id="lyPanel"><button class="lyph" type="button" data-open="lyrics" title="Open Lyrics to pick or edit a song"><b id="lyPT">No song loaded</b><span id="lyPS">Open Lyrics to pick a song</span></button><div class="lyps" id="lyPL" aria-label="Lyrics of the loaded song. Click a part to go to it."></div></div>
         <div class="lyq"><input class="inp" id="lyQuick" placeholder="🔍 Search songs…" aria-label="Search saved songs" autocomplete="off"><div class="lyqres" id="lyQuickRes" hidden></div></div>
       </div>
       <div class="gsrow">
@@ -3325,7 +3343,7 @@ const audio={ctx:null,master:null,mPan:null,mFader:null,dest:null,analyser:null,
 function ensureAudio(){
   if(audio.ctx)return audio.ctx;
   try{
-    let ctx;try{ctx=new (window.AudioContext||window.webkitAudioContext)({sampleRate:48000,latencyHint:"interactive"});}catch{ctx=new (window.AudioContext||window.webkitAudioContext)();}   // 48 kHz like the stream, so nothing is converted twice
+    let ctx;try{ctx=new (window.AudioContext||window.webkitAudioContext)({sampleRate:48000,latencyHint:"playback"});}catch{ctx=new (window.AudioContext||window.webkitAudioContext)();}   // 48 kHz like the stream, so nothing is converted twice
     audio.ctx=ctx;audio.master=ctx.createGain();
     audio.master.channelCount=2;audio.master.channelCountMode="explicit";audio.master.channelInterpretation="speakers";
     audio.mPan=ctx.createStereoPanner();audio.mFader=ctx.createGain();audio.mfx=fxChain(ctx);audio.pure=store.get("pure",false);audio.master.connect(audio.mfx.in);audio.mfx.out.connect(audio.mPan);audio.mPan.connect(audio.mFader);fxApply({fx:audio.mfx},fxOf("master"));fxLoadGate(ctx);
@@ -5475,6 +5493,9 @@ const M_meters=window.TRMWO_meters({audio,strips,$:(...a)=>$(...a),now:(...a)=>n
   set_lastFrameAt:v=>lastFrameAt=v,set_ticker:v=>ticker=v,set_fallbackTick:v=>fallbackTick=v,set_targetFps:v=>targetFps=v});
 const {VU}=M_meters;
 function readDb(...a){return M_meters.readDb(...a);}
+$("#scBtn").onclick=()=>{const b=$("#scBtn"),o=$("#scOut");if(b.disabled)return;try{ensureAudio();}catch{}b.disabled=true;o.hidden=false;
+  let n=20;o.textContent="Listening… keep the service sound or your voice going for "+n+" seconds.";const tk=setInterval(()=>{n--;if(n>0)o.textContent="Listening… "+n+" seconds left. Keep sound going.";},1000);
+  M_meters.soundCheck(r=>{clearInterval(tk);b.disabled=false;o.textContent=M_meters.soundCheckText(r);});};
 function updateMeters(...a){return M_meters.updateMeters(...a);}
 function setFrameRate(...a){return M_meters.setFrameRate(...a);}
 
@@ -7037,7 +7058,9 @@ function folRender(){
     box.appendChild(sp);box.appendChild(document.createTextNode(" "));});
   if(cur)try{const b=box.getBoundingClientRect(),c=cur.getBoundingClientRect();if(c.bottom>b.bottom||c.top<b.top)box.scrollTop+=c.top-b.top-20;}catch{}
 }
-function folLyRender(){
+function lyPanelRender(...a){return M_songs.lyPanelRender(...a);}
+function folLyRender(){folLyRender0();try{lyPanelRender();}catch{}}
+function folLyRender0(){
   const el=$("#lyNow"),sp=el&&el.querySelector("span:not(.nx)");
   $$("#lySlides .slide").forEach(b=>b.classList.toggle("sung",FOL.on&&+b.dataset.i<LY.idx));
   if(!sp||!LY.song)return;const c=LY.slides[LY.idx];if(!c)return;
@@ -7732,7 +7755,7 @@ initPersist();ovButtons();tmRender();renderTmList();
   tabs.forEach((b,i)=>b.addEventListener("click",()=>pick(i)));pick(+store.get("pg:ly",0)||0);
   window._lyTab=pick;
 }
-groupTabs('[data-drawer="audio"] .pb',[["Mixer",[0,1,2,3,4,5]],["Headphones",[6,7,8]],["Sound overlays",[9,10,11,12]]],{style:"pills",key:"audio"});
+groupTabs('[data-drawer="audio"] .pb',[["Mixer",[0,1,2,3,4,5,6,7]],["Headphones",[8,9,10]],["Sound overlays",[11,12,13,14]]],{style:"pills",key:"audio"});
 groupTabs('[data-drawer="timer"] .pb',[["Order of service",[0,1,2,3]],["Stage screen settings",[4,5,6,7,8,9]]],{style:"pills",key:"timer"});
 groupTabs('[data-ovp="minister"]',[["People",[0,1,2]],["Style",[3,4,5,6]],["Text &amp; position",[7,8,9,10,11]],["Colour &amp; animation",[12,13,14]]],{style:"pills",key:"nm"});
 { // Stream → Destinations: one service at a time; "+ Add server" adds another RTMP server

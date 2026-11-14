@@ -74,6 +74,7 @@ function qualityUi(){
   if(h>1080&&$("#streamCap")?.checked!==false)notes.push("Above 1080p: it will be lowered to 1080p when you go live (change this with the tick box below).");if(h>1080)notes.push("Facebook only takes up to 1080p, so it automatically gets its own Full HD copy while YouTube gets the full picture.");
   if(h>=1440)notes.push("2K and 4K need a powerful computer. Cameras below this resolution are scaled up.");
   if((+$("#streamFps").value)>30)notes.push("60 fps needs more computer power and bitrate.");
+  {const e=$("#streamEnc").value;if(e==="hardware"||e==="software")notes.push("For the cleanest sound choose \"Browser encodes, helper passes it on\": with the graphics card or processor the helper has to decode and re-encode the picture too, and when it falls behind the sound can crackle.");}
   $("#qualityHint").textContent=notes.join(" ");
 }
 let appliedRes="";
@@ -88,6 +89,7 @@ function applyProgramRes(){
 $("#streamRes").addEventListener("change",()=>{fillRates();applyProgramRes();});
 $("#streamFps").addEventListener("change",()=>{fillRates();applyProgramRes();});
 $("#streamQ").addEventListener("change",qualityUi);$("#streamKbps").addEventListener("input",qualityUi);
+$("#streamEnc").addEventListener("change",qualityUi);qualityUi();
 fillRates();applyProgramRes();
 
 function helperHttp(){const v=($("#relayUrl").value.trim()||"ws://localhost:8090");

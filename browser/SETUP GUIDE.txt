@@ -522,6 +522,10 @@ NEW IN 1.31.2
 
 NEW IN 1.37.1
 - Sound is simpler: the stream's audio settings (quality, channels, "Stream sound" and each destination's audio box) are gone; the stream always uses 160 kbps stereo. Volume, balance and Mute are in the mixer. The Matrix window is replaced by one menu on every mixer strip, "Sound from": Both sides, Left only → both, Right only → both, Mix to mono, Swap L / R.
+- Lyrics preview panel: the box between Lyrics and Search songs now shows every part of the loaded song. The part on screen is highlighted, Follow marks the lines already sung, and clicking a part jumps to it.
+- Sound check (Audio, Mixer): listens to every input for 20 seconds and tells you which one is dropping out, too loud or silent, whether the screen froze, and whether the audio clock is steady.
+- The sound engine now uses larger, safer buffers, so busy moments cause fewer crackles.
+- Stream tip: with the graphics card or processor the helper must decode and re-encode the picture as well, and when it falls behind the sound can crackle. "Browser encodes, helper passes it on" gives the cleanest sound; the Stream screen now says so.
 - Volume sliders now stop at 100% (no boosting above normal). Older saved settings above 100% are brought back to 100%.
 - Every mixer strip has a clearer sound meter with a scale and a label: "Sound" (green), "No sound" (grey) or "Too loud" (red), so you can see at a glance whether sound is coming in.
 - YouTube sound: the stream's audio timing is now made even before it is encoded, which removes tiny gaps that YouTube plays as crackle (Facebook hides them). Nothing to set; if the crackle remains, tell us what you hear and when.

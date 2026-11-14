@@ -101,6 +101,26 @@ function renderLyrics(){
   }
   renderLyricsLive();
 }
+/* the preview panel above the lyrics search: every part of the loaded song, current one highlighted, click to go there */
+function lyPanelRender(){
+  const box=$("#lyPL");if(!box)return;
+  $("#lyPT").textContent=LY.song?LY.song.title:"No song loaded";
+  $("#lyPS").textContent=LY.song?(LY.slides.length?`${LY.idx+1} / ${LY.slides.length}`:"no words"):"Open Lyrics to pick a song";
+  if(!LY.song||!LY.slides.length){box._sl=null;box.innerHTML='<div class="lyempty">'+(LY.song?"This song has no words yet.":"Pick a song with the search box, or open Lyrics.")+'</div>';return;}
+  if(box._sl!==LY.slides||box._n!==LY.slides.length||box._id!==LY.song.id){
+    box._sl=LY.slides;box._n=LY.slides.length;box._id=LY.song.id;box.textContent="";
+    LY.slides.forEach((x,i)=>{const b=document.createElement("button");b.type="button";b.className="lyb";b.dataset.i=i;
+      const lb=x.label&&(i===0||LY.slides[i-1].label!==x.label)?x.label:"";if(lb){const e=document.createElement("span");e.className="lbl";e.textContent=lb;b.appendChild(e);}
+      x.lines.forEach(ln=>{const d=document.createElement("span");d.className="lyl";d.textContent=ln;b.appendChild(d);});
+      b.onclick=()=>gotoLyric(i);box.appendChild(b);});
+  }
+  let cur=null;const fol=X.FOL&&X.FOL();
+  box.querySelectorAll(".lyb").forEach(b=>{const i=+b.dataset.i,on=i===LY.idx;
+    b.classList.toggle("cur",on);b.classList.toggle("nx",i===LY.idx+1);b.classList.toggle("sung",!!(fol&&fol.on&&i<LY.idx));
+    if(on){cur=b;const done=fol&&fol.on?(fol.lyDone||0):-1;b.querySelectorAll(".lyl").forEach((l,k)=>{l.classList.toggle("fr",k<done);l.classList.toggle("fn",k===done);});}
+    else b.querySelectorAll(".lyl").forEach(l=>l.classList.remove("fr","fn"));});
+  if(cur){const top=cur.offsetTop-box.offsetTop-6;if(Math.abs(box.scrollTop-top)>8)box.scrollTop=top;}
+}
 function renderLyricsLive(){
   const n=LY.slides.length;$("#lyPos").textContent=n?`${LY.idx+1}/${n}`:"–";$("#lyCount").textContent=n?`${n} slides`:"";
   const now_=$("#lyNow");
@@ -110,8 +130,9 @@ function renderLyricsLive(){
     now_.querySelector("b").textContent=LY.song.title+(c?.label?" · "+c.label:"");
     now_.querySelector("span").textContent=c?c.lines.join("\n"):"";
     now_.querySelector(".nx").textContent=nx?"Next: "+nx.lines[0]:"End of song";}
+  lyPanelRender();
   $$("#lySlides .slide").forEach(b=>{const on=+b.dataset.i===LY.idx;b.classList.toggle("cur",on);if(on&&!$("#drawer").hidden)b.scrollIntoView({block:"nearest"});});
   try{X.FOL()&&folLyRender();}catch{}
 }
-return {SECTION_RE,songSlides,LY,saveSongs,per,loadSong,stepLyric,gotoLyric,songMatches,renderLyrics};
+return {lyPanelRender,SECTION_RE,songSlides,LY,saveSongs,per,loadSong,stepLyric,gotoLyric,songMatches,renderLyrics};
 };

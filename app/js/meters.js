@@ -13,6 +13,40 @@ function readDb(an){an.getFloatTimeDomainData(fbuf);let pk=0,s=0;for(let i=0;i<f
 function sigSet(o,lvl){if(!o||!o.sig||!o.sig.isConnected)return;const t=now();if(lvl>-55)o.sigT=t;
   const k=lvl>-1.5?"hot":(o.sigT&&t-o.sigT<1500)?"on":"off";
   if(o.sig._k!==k){o.sig._k=k;o.sig.className="mxsig "+k;o.sig.textContent=k==="hot"?"Too loud":k==="on"?"Sound":"No sound";}}
+/* Sound check: listens to every input and the master for about 20 seconds and reports what it found:
+   dropouts (short stretches of digital silence in the middle of sound), clipping, how late the screen was drawn (which starves the sound), and the audio clock. */
+const SC={run:false};
+function soundCheck(done){
+  if(SC.run)return;const ctx=audio.ctx;if(!ctx){done&&done({err:"Sound is not started yet. Click anywhere in the app, switch a microphone on, then try again."});return;}
+  SC.run=true;const dur=20000,t0=performance.now(),c0=ctx.currentTime,rows=new Map();let stalls=0,worst=0,last=t0,id=0;
+  const watch=(key,name,an)=>{if(an&&!rows.has(key))rows.set(key,{name,an,pk:-90,gaps:0,clip:0,live:0,buf:new Float32Array(an.fftSize||2048)});};
+  strips.forEach(st=>watch(st.key,st.name||st.key,st.an));
+  if(audio.anL)watch("master","Master (what the stream gets)",audio.anL);
+  const step=()=>{
+    const t=performance.now(),dt=t-last;last=t;if(dt>90){stalls++;worst=Math.max(worst,dt);}
+    for(const r of rows.values()){const b=r.buf;if(b.length!==(r.an.fftSize||2048))r.buf=new Float32Array(r.an.fftSize||2048);r.an.getFloatTimeDomainData(r.buf);
+      let pk=0,zr=0,n=r.buf.length,seen=false,hole=false;
+      for(let i=0;i<n;i++){const v=Math.abs(r.buf[i]);if(v>pk)pk=v;
+        if(v===0){zr++;}else{if(v>.02){if(seen&&zr>=48)hole=true;seen=true;}zr=0;}}
+      // a hole = exact digital silence with sound on both sides of it (sound, nothing, sound again)
+      const db=pk>0?20*Math.log10(pk):-90;if(db>r.pk)r.pk=db;if(db>-50)r.live++;if(pk>=.99)r.clip++;
+      if(hole)r.gaps++;}
+    if(t-t0<dur){id=requestAnimationFrame(step);return;}
+    SC.run=false;const secs=(performance.now()-t0)/1000,drift=((ctx.currentTime-c0)-secs)/secs*1e6;
+    const out={secs,stalls,worst,drift,rate:ctx.sampleRate,latency:ctx.baseLatency||0,outLatency:ctx.outputLatency||0,state:ctx.state,rows:[...rows.values()].map(r=>({name:r.name,pk:r.pk,gaps:r.gaps,clip:r.clip,live:r.live}))};
+    done&&done(out);};
+  id=requestAnimationFrame(step);
+}
+function soundCheckText(o){
+  if(o.err)return o.err;const L=[];
+  L.push(`Checked for ${o.secs.toFixed(0)} seconds at ${o.rate} Hz.`);
+  L.push(o.stalls?`The screen froze ${o.stalls} time${o.stalls>1?"s":""} (longest ${Math.round(o.worst)} ms). Freezes like this starve the sound and cause crackle: close other programs, lower the stream size, or use "Browser encodes, helper passes it on".`:"The app never froze: good.");
+  L.push(Math.abs(o.drift)>200?`The audio clock runs ${Math.round(o.drift)} ppm away from the computer clock. In Windows Sound settings set every input to the same format (48000 Hz) and switch off Audio enhancements.`:"The audio clock is steady: good.");
+  o.rows.forEach(r=>{const bits=[];
+    if(r.live<3)bits.push("no sound heard");else{bits.push("loudest "+Math.round(r.pk)+" dB");if(r.gaps)bits.push(r.gaps+" hole"+(r.gaps>1?"s":"")+" in the sound (that input is dropping out)");if(r.clip)bits.push("too loud "+r.clip+" time"+(r.clip>1?"s":""));if(!r.gaps&&!r.clip)bits.push("clean");}
+    L.push("• "+r.name+": "+bits.join(", "));});
+  return L.join("\n");
+}
 function updateMeters(){
   const t=now();
   if(audio.anL){
@@ -98,5 +132,5 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)requestAni
 requestAnimationFrame(rafTick);
 function setFrameRate(fps){X.set_targetFps(fps);if(X.ticker())X.ticker().postMessage(fps);else{clearInterval(X.fallbackTick());X.set_fallbackTick(setInterval(()=>{if(document.hidden)render();},1000/fps));}}
 setInterval(()=>{{const on=!!X.rec().mr,bd=document.body;if(bd.classList.contains("is-rec")!==on){bd.classList.toggle("is-rec",on);$("#btnRec").classList.toggle("recing",on);}}$("#clock").textContent=new Date().toLocaleTimeString([], {hour12:false});if(X.rec().mr)$("#recPill").textContent="REC "+fmtTime((now()-X.rec().start)/1000)+(X.rec().bytes>1e6?" · "+(X.rec().bytes>1e9?(X.rec().bytes/1e9).toFixed(2)+" GB":Math.round(X.rec().bytes/1e6)+" MB"):"");},250);
-return {VU,readDb,updateMeters,setFrameRate};
+return {VU,readDb,updateMeters,setFrameRate,soundCheck,soundCheckText};
 };
