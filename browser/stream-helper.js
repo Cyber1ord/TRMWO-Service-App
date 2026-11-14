@@ -1137,6 +1137,22 @@ function startRecording(ws, o) {
 }
 function recData(r, data) { if (r && !r.ended && !r.stopping) r.ff.stdin.write(data); }
 function stopRecording(r) { if (!r || r.ended || r.stopping) return; r.stopping = true; try { r.ff.stdin.end(); } catch {} setTimeout(() => { if (!r.ended) try { r.ff.kill("SIGKILL"); } catch {} }, 20000); }
+/* ---------------- lossless sound backup: the programme sound saved as a FLAC file next to the recording ---------------- */
+function startBackup(ws, o) {
+  const dir = o.folder && String(o.folder).trim() ? String(o.folder).trim() : defaultRecDir();
+  try { fs.mkdirSync(dir, { recursive: true }); fs.accessSync(dir, fs.constants.W_OK); } catch (e) { ws.json({ type: "bak-error", message: "Can't save in “" + dir + "”: " + e.message }); return null; }
+  const name = String(o.name || "TRMWO Service").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 80) || "TRMWO Service";
+  let out = path.join(dir, name + " (sound, lossless).flac");
+  for (let i = 2; fs.existsSync(out) && i < 1000; i++) out = path.join(dir, `${name} (sound, lossless) (${i}).flac`);
+  const rate = Math.max(8000, Math.min(192000, +o.rate || 48000));
+  let ff; try { ff = spawn(FFMPEG, ["-hide_banner", "-loglevel", "error", "-f", "f32le", "-ar", String(rate), "-ac", "2", "-i", "pipe:0", "-c:a", "flac", "-sample_fmt", "s32", "-bits_per_raw_sample", "24", "-compression_level", "5", "-y", out], { stdio: ["pipe", "ignore", "pipe"], ...NOWIN }); }
+  catch (e) { ws.json({ type: "bak-error", message: "Couldn't start the sound backup: " + e.message }); return null; }
+  const r = { ws, ff, out, ended: false, stopping: false, tail: [] }; trackProc(ff, "Sound backup");
+  ff.stdin.on("error", () => {}); ff.on("error", () => {}); ff.stderr.setEncoding("utf8"); ff.stderr.on("data", c => { r.tail.push(c.trim()); if (r.tail.length > 10) r.tail.shift(); });
+  ff.on("close", code => { r.ended = true; const ok = code === 0 || r.stopping; if (!ws.closed) ws.json({ type: "bak-ended", ok, path: out, message: ok ? "" : r.tail.join(" ").slice(0, 200) }); log(`Sound backup ${ok ? "saved" : "stopped with a problem"}: ${out}`); });
+  log(`Lossless sound backup to ${out}`); ws.json({ type: "bak-ready", path: out }); return r;
+}
+function stopBackup(r) { if (!r || r.ended || r.stopping) return; r.stopping = true; try { r.ff.stdin.end(); } catch {} setTimeout(() => { if (!r.ended) try { r.ff.kill("SIGKILL"); } catch {} }, 20000); }
 /* ---------------- sections: cut a marked part out of the recording (the Mark button) ---------------- */
 function sectionCut(o) {
   return new Promise((resolve, reject) => {
@@ -1666,12 +1682,12 @@ server.on("upgrade", (req, socket) => {
   if (!key || (req.headers.upgrade || "").toLowerCase() !== "websocket") { socket.destroy(); return; }
   socket.setNoDelay(true);
   socket.write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + wsAccept(key) + "\r\n\r\n");
-  let mine = null, recS = null;
+  let mine = null, recS = null, bakS = null;
   const ws = new WsConn(socket, (data, isText) => {
     if (isText) {
       let msg; try { msg = JSON.parse(data.toString("utf8")); } catch { return; }
       if (msg.type === "hello") ws.json({ type: "hello", version: 2, busy: !!session, live: !!(session && !session.ended), started: session ? session.started : 0 });
-      else if ((msg.type === "start" || msg.type === "resume" || msg.type === "rec-start") && !ACTIVATED) ws.json({ type: "error", message: "This computer isn't approved yet. Open the app from its icon to activate it." });
+      else if ((msg.type === "start" || msg.type === "resume" || msg.type === "rec-start" || msg.type === "bak-start") && !ACTIVATED) ws.json({ type: "error", message: "This computer isn't approved yet. Open the app from its icon to activate it." });
       else if (msg.type === "start") { startSession(ws, msg).then(() => { mine = session && session.ws === ws ? session : null; }); }
       else if (msg.type === "resume") { if (session && !session.ended && !session.stopping) { mine = session; resumeSession(session, ws); } else ws.json({ type: "ended", code: 0, message: "" }); }
       else if (msg.type === "stop") { stopSession(mine || session); }
@@ -1682,8 +1698,11 @@ server.on("upgrade", (req, socket) => {
       else if (msg.type === "standby-image" && typeof msg.png === "string" && msg.png.length < 6e6) { try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(path.join(DATA_DIR, "standby.png"), Buffer.from(msg.png.replace(/^data:image\/png;base64,/, ""), "base64")); } catch {} }
       else if (msg.type === "rec-start") { recS = startRecording(ws, msg); }
       else if (msg.type === "rec-stop") { stopRecording(recS); }
+      else if (msg.type === "bak-start") { bakS = startBackup(ws, msg); }
+      else if (msg.type === "bak-stop") { stopBackup(bakS); }
       return;
     }
+    if (bakS) { if (!bakS.ended && !bakS.stopping) { try { bakS.ff.stdin.write(data); } catch {} } return; }
     if (recS) { recData(recS, data); return; }
     if (mine && !mine.ended && mine.ws === ws) {
       if (mine.o.direct) { const pay = data.subarray(1); if (data[0] === 1) sessionAudio(mine, pay); else sessionData(mine, pay); }   // direct route: first byte 0 = picture, 1 = sound
@@ -1693,6 +1712,7 @@ server.on("upgrade", (req, socket) => {
     // the app window went away: the stream carries on with the standby picture until the app comes back or Stop is pressed
     if (mine && mine.ws === ws) { mine.ws = null; if (mine.enc) { const e = mine.enc; mine.encGen++; mine.enc = null; try { e.stdin.end(); } catch {} } goStandby(mine); }
     if (recS) stopRecording(recS);
+    if (bakS) stopBackup(bakS);
   });
 });
 

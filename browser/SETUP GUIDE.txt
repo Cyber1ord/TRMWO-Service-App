@@ -588,3 +588,5 @@ NEW (not released yet): PRESETS
  - Show each full screen or as an overlay on the picture. Also on the phone remote (On air tab).
 
 SET LIST: in Lyrics press + Set list on each song to line up several songs. They show in order under the Lyrics button (NOW marks the song on screen, sung songs fade, click one to load it, arrows reorder, x removes). Pressing Next on a song's last slide opens the next song in the set list. The set list is saved when you close the app.
+
+LOSSLESS SOUND BACKUP: in Recording settings tick "Also save the sound as a lossless FLAC file". With the built-in recorder, every recording then also saves the programme sound as a 24-bit FLAC file next to it (same name, plus "(sound, lossless)"). FLAC loses nothing, and is about half the size of an uncompressed WAV.

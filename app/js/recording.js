@@ -55,7 +55,7 @@ $("#rcDir").onclick=async()=>{
   try{const h=await showDirectoryPicker({id:"trmwo-rec",mode:"readwrite",startIn:"videos"});X.set_recDir(h);await X.idb().put("recDir",h).catch(()=>{});recDirUi();toast("Recordings will be saved in “"+h.name+"”.",2500);}catch(e){if(e.name!=="AbortError")toast("Couldn't use that folder: "+e.message,4000);}};
 $("#rcDirClear").onclick=async()=>{if(recUseHelper()){$("#rcHDir").value="";$("#rcHDir").dispatchEvent(new Event("change"));recDirUi();return;}X.set_recDir(null);await X.idb().put("recDir",null).catch(()=>{});recDirUi();};
 $("#btnRecCfg").onclick=()=>{$("#rcSize").textContent=`${pgm.width}×${pgm.height}`;if(!rec.mr)recInfo().then(recFill);recDirUi();$("#dlgRec").showModal();};
-function recFinish(btn){rec.mr=null;rec.hws=null;btn.textContent="● Record";btn.classList.add("red");$("#recPill").classList.remove("rec");$("#recPill").textContent="REC 00:00:00";$("#recPill").hidden=true;if(rec.vs){rec.vs.getTracks().forEach(t=>t.stop());rec.vs=null;}}
+function recFinish(btn){bakStop();rec.mr=null;rec.hws=null;btn.textContent="● Record";btn.classList.add("red");$("#recPill").classList.remove("rec");$("#recPill").textContent="REC 00:00:00";$("#recPill").hidden=true;if(rec.vs){rec.vs.getTracks().forEach(t=>t.stop());rec.vs=null;}}
 $("#btnRec").onclick=async()=>{
   const btn=$("#btnRec");
   if(rec.mr){if(rec.hws&&rec.stopping)return;rec.stopping=true;try{rec.mr.stop();}catch{}return;}
@@ -88,6 +88,31 @@ $("#btnRec").onclick=async()=>{
   toast(`Recording the program${rec.writer?" to “"+X.recDir().name+"”":""}.`,2500);
 };
 // one file from Record to Stop, written by the helper
+/* ---------- lossless sound backup (FLAC, saved next to the recording by the built-in recorder) ---------- */
+const BAK_CODE=`class B extends AudioWorkletProcessor{constructor(){super();this.n=4096;this.k=0;this.b=new Float32Array(this.n*2);}
+process(i){const x=i[0]||[],a=x[0],c=x[1]||a,L=128;for(let j=0;j<L;j++){this.b[(this.k+j)*2]=a?a[j]:0;this.b[(this.k+j)*2+1]=c?c[j]:0;}this.k+=L;
+if(this.k>=this.n){const o=this.b;this.b=new Float32Array(this.n*2);this.k=0;this.port.postMessage(o.buffer,[o.buffer]);}return true;}}registerProcessor("trmwo-bak",B);`;
+const BAK={ws:null,node:null,mute:null,ready:null};
+async function bakStart(folder,name){
+  const ctx=audio.ctx;if(!ctx||!audio.mOut||!$("#rcBak")||!$("#rcBak").checked)return;
+  let ws;try{ws=new WebSocket(X.relayAddr()());}catch{return;}ws.binaryType="arraybuffer";BAK.ws=ws;
+  ws.onopen=()=>ws.send(JSON.stringify({type:"bak-start",folder,name,rate:ctx.sampleRate}));
+  ws.onmessage=async e=>{let m;try{m=JSON.parse(e.data);}catch{return;}
+    if(m.type==="bak-ready"){
+      try{if(BAK.ready!==ctx){const url=URL.createObjectURL(new Blob([BAK_CODE],{type:"text/javascript"}));try{await ctx.audioWorklet.addModule(url);BAK.ready=ctx;}finally{URL.revokeObjectURL(url);}}
+        const node=new AudioWorkletNode(ctx,"trmwo-bak",{numberOfInputs:1,numberOfOutputs:1,channelCount:2,channelCountMode:"explicit",outputChannelCount:[1]});
+        const mute=ctx.createGain();mute.gain.value=0;
+        node.port.onmessage=ev=>{if(BAK.ws===ws&&ws.readyState===1&&ws.bufferedAmount<64e6)ws.send(ev.data);};
+        audio.mOut.connect(node);node.connect(mute);mute.connect(ctx.destination);BAK.node=node;BAK.mute=mute;
+        toast("Lossless sound backup is recording: "+m.path.split(/[\\/]/).pop(),4000);
+      }catch(err){toast("The lossless sound backup couldn't start: "+err.message,6000);bakStop();}}
+    else if(m.type==="bak-error"){toast("Lossless sound backup: "+m.message,7000);bakStop(true);}
+    else if(m.type==="bak-ended"){try{ws.onclose=null;ws.close();}catch{}if(BAK.ws===ws)BAK.ws=null;
+      toast(m.ok?"Lossless sound saved: "+m.path:"The lossless sound backup ended with a problem. What was saved is at "+m.path,m.ok?7000:9000);}};
+  ws.onclose=()=>{if(BAK.ws===ws){bakDetach();BAK.ws=null;}};
+}
+function bakDetach(){const n=BAK.node,m=BAK.mute;BAK.node=BAK.mute=null;try{if(n){n.port.onmessage=null;audio.mOut.disconnect(n);n.disconnect();}if(m)m.disconnect();}catch{}}
+function bakStop(now_){bakDetach();const ws=BAK.ws;if(!ws)return;if(now_||ws.readyState!==1){BAK.ws=null;try{ws.close();}catch{}return;}try{ws.send(JSON.stringify({type:"bak-stop"}));}catch{}setTimeout(()=>{if(BAK.ws===ws){BAK.ws=null;try{ws.close();}catch{}}},30000);}
 function recHelper(btn){
   const id=$("#rcFmt").value,pr=recH.info.presets.find(x=>x.id===id);
   if(!pr||!pr.ok){toast("That format isn't available on this computer. Pick another in Recording settings.");return;}
@@ -107,11 +132,11 @@ function recHelper(btn){
   const t=setTimeout(()=>{if(!rec.mr)fail("The built-in recorder didn't answer. Try again, or switch Recorder to Browser in Recording settings.");},8000);
   ws.onopen=()=>ws.send(JSON.stringify({type:"rec-start",encoder:$("#rcEnc").value,preset:id,folder:$("#rcHDir").value.trim(),name,inputH264:pass,videoKbps:vq,audioBps:+$("#rcAq").value||192000,fps:+$("#rcFps").value||30,height:pgm.height}));
   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch{return;}
-    if(m.type==="rec-ready"){clearTimeout(t);rec.hpath=m.path;
+    if(m.type==="rec-ready"){clearTimeout(t);rec.hpath=m.path;bakStart($("#rcHDir").value.trim(),m.path.split(/[\\/]/).pop().replace(/\.[^.]+$/,""));
       let mr;try{mr=new MediaRecorder(new MediaStream(tracks),{mimeType:type,...(audioOnly?{}:{videoBitsPerSecond:vbps,videoKeyFrameIntervalDuration:2000}),audioBitsPerSecond:audioOnly?256000:Math.max(192000,+$("#rcAq").value||192000)});}
       catch(err){try{ws.send(JSON.stringify({type:"rec-stop"}));}catch{}fail("Recording couldn't start: "+err.message);return;}
       mr.ondataavailable=ev=>{if(ev.data.size&&ws.readyState===1){ws.send(ev.data);rec.bytes+=ev.data.size;}};
-      mr.onstop=()=>{rec.stopping=true;btn.textContent="Saving…";setTimeout(()=>{try{ws.send(JSON.stringify({type:"rec-stop"}));}catch{}},700);
+      mr.onstop=()=>{rec.stopping=true;bakStop();btn.textContent="Saving…";setTimeout(()=>{try{ws.send(JSON.stringify({type:"rec-stop"}));}catch{}},700);
         setTimeout(()=>{if(rec.hws===ws){toast("The recording is taking long to finish. It's saved at "+rec.hpath,7000);try{ws.close();}catch{}recFinish(btn);}},30000);};
       mr.start(1000);rec.mr=mr;rec.start=now();btn.textContent="■ Stop";btn.classList.remove("red");$("#recPill").classList.add("rec");$("#recPill").hidden=false;
       toast(`Recording to ${m.path}`,4000);}
