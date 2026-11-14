@@ -1071,7 +1071,7 @@ body:not(.lay-studio) .tbarcol{contain:size;min-height:176px}
   <div class="clock" id="clock">00:00:00</div>
   <span class="pill" id="livePill" title="Live stream status">OFF AIR</span>
   <span class="pill" id="recPill" hidden>REC 00:00:00</span>
-  <label class="mvol" title="Master volume: what goes to the stream and recording. Double-click for 100%."><span>Vol</span><input type="range" id="mVolTop" min="0" max="200" value="100" aria-label="Master volume"><output id="mVolTopV">100%</output></label>
+  <label class="mvol" title="Master volume: what goes to the stream and recording. Double-click for 100%."><span>Vol</span><input type="range" id="mVolTop" min="0" max="100" value="100" aria-label="Master volume"><output id="mVolTopV">100%</output></label>
   <button type="button" class="muteall mini" id="muteTop" aria-pressed="false" title="Mute all sound"><span class="mt">MUTE</span></button><button class="btn hpbtn" id="hpTop" type="button" aria-pressed="false" title="Headphones: hear the program sound through your headphones. Off by default."><span aria-hidden="true">🎧</span><span class="hps">Off</span></button>
   <button class="btn" id="updTop" type="button" hidden title="A new version is ready. Click for details." aria-label="Update ready">⬆</button>
   <button class="btn" id="themeBtn" type="button" title="Theme: dark, light or automatic (follows the computer)"><span aria-hidden="true">🌙</span> <span class="hps">Dark</span></button>
@@ -3357,7 +3357,7 @@ document.addEventListener("pointerdown",()=>{ensureAudio();audio.ctx&&audio.ctx.
 const MIX=store.get("mix",{});
 // v1.28: every sound input starts flat (no equaliser, compressor, gate, reverb or echo). Effects are switched on per channel when wanted.
 if(!store.get("fxFlat1",false)){for(const k of Object.keys(MIX))if(MIX[k]&&MIX[k].fx)delete MIX[k].fx;store.set("mix",MIX);store.set("fxFlat1",true);}
-const mixCfg=k=>MIX[k]||(MIX[k]={v:100,p:0,m:false});
+const mixCfg=k=>{const c=MIX[k]||(MIX[k]={v:100,p:0,m:false});if(c.v>100)c.v=100;return c;};
 // once: videos remembered from before start muted too
 if(!store.get("vidMuted1",false)){for(const k of Object.keys(MIX))if(k.startsWith("vid:"))MIX[k].m=true;store.set("mix",MIX);store.set("vidMuted1",true);}
 let mixSaveT;const mixSave=()=>{clearTimeout(mixSaveT);mixSaveT=setTimeout(()=>store.set("mix",MIX),300);};

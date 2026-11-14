@@ -133,7 +133,7 @@ function renderMixer(){
     const camOff=kind==="cam"&&!(cf.a&&inp&&inp.aSrc);
     const el=document.createElement("div");el.className="mx"+(kind==="master"?" master":"")+(cf.m||camOff?" off":"");el.dataset.k=key;
     el.innerHTML=`<div class="mxn"><b></b><span class="mxsig">No sound</span></div><div class="mxb"></div><div class="mxm"><i></i></div><div class="mxscale"><span>-60</span><span>-40</span><span>-20</span><span>-10</span><span>0 dB</span></div>
-      <span class="k">Vol</span><input type="range" class="vol" min="0" max="200" value="${cf.v}"><output>${cf.v}%</output>
+      <span class="k">Vol</span><input type="range" class="vol" min="0" max="100" value="${cf.v}"><output>${cf.v}%</output>
       <span class="k">Bal</span><input type="range" class="bal" min="-100" max="100" step="5" value="${cf.p}"><output>${balTxt(cf.p)}</output>`;
     el.querySelector("b").textContent=name;
     const vol=el.querySelector(".vol"),bal=el.querySelector(".bal");

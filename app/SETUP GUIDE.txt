@@ -455,6 +455,7 @@ NEW IN 1.31.2
 
 NEW IN 1.37.1
 - Sound is simpler: the stream's audio settings (quality, channels, "Stream sound" and each destination's audio box) are gone; the stream always uses 160 kbps stereo. Volume, balance and Mute are in the mixer. The Matrix window is replaced by one menu on every mixer strip, "Sound from": Both sides, Left only → both, Right only → both, Mix to mono, Swap L / R.
+- Volume sliders now stop at 100% (no boosting above normal). Older saved settings above 100% are brought back to 100%.
 - Every mixer strip has a clearer sound meter with a scale and a label: "Sound" (green), "No sound" (grey) or "Too loud" (red), so you can see at a glance whether sound is coming in.
 - YouTube sound: the stream's audio timing is now made even before it is encoded, which removes tiny gaps that YouTube plays as crackle (Facebook hides them). Nothing to set; if the crackle remains, tell us what you hear and when.
 
