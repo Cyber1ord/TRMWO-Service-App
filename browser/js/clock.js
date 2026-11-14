@@ -116,8 +116,8 @@ function cdLookInit(){
   $("#cdMediaDel").onclick=async()=>{try{await idb.del("file:cdbg");}catch{}try{if(CDM.media&&CDM.media.url)URL.revokeObjectURL(CDM.media.url);}catch{}CDM.media=null;ui();};
   (async()=>{try{const r=await idb.get("file:cdbg");if(r&&r.blob){CDM.media=prMediaMake(r.blob,r.type);if(CDM.media)CDM.media.name=r.name||"";ui();}}catch{}})();
   $("#clkMore").addEventListener("click",ui);
-  let ps=0;setInterval(()=>{if(!$("#dlgClk").open||CD.look==="classic")return;const c=$("#cdPrev"),x=c.getContext("2d");if(!ps)ps=now();let e=(now()-ps)/1000;if(e>14){ps=now();e=0;}
-    x.fillStyle="#0b0f14";x.fillRect(0,0,c.width,c.height);try{const P=Object.assign(cdScene(),{count:"min",mins:10});prFrame(x,c.width,c.height,"start",P,e,1,true);}catch(er){}},70);
+  let ps=0;window.TRMWO_gate(()=>{const c=$("#cdPrev"),x=c.getContext("2d");if(!ps)ps=now();let e=(now()-ps)/1000;if(e>14){ps=now();e=0;}
+    x.fillStyle="#0b0f14";x.fillRect(0,0,c.width,c.height);try{const P=Object.assign(cdScene(),{count:"min",mins:10});prFrame(x,c.width,c.height,"start",P,e,1,true);}catch(er){}},70,()=>$("#dlgClk").open&&CD.look!=="classic");
   ui();
 }
 try{cdLookInit();}catch(e){console.error("cd look",e);}

@@ -62,10 +62,10 @@ $("#annTitle").value=ANN.title;$("#annText").value=ANN.text;$("#annDur").value=A
 $("#annTpl").innerHTML=ANN_TPL.map(([v,n],i)=>`<option value="${v}">${i+1}. ${n}</option>`).join("");$("#annTpl").value=ANN.tpl;
 $("#annShow").onclick=annShow;$("#annHide").onclick=annHide;
 // a small moving preview of the chosen template
-{const c=$("#annPrev"),x=c.getContext("2d");let ps=0;setInterval(()=>{if($("#drawer").hidden||X.drawerKey()!=="graphics")return;const sv={on:ANN.on,start:ANN.start,until:ANN.until,out:ANN.out,tpl:ANN.tpl,title:ANN.title,text:ANN.text};
+{const c=$("#annPrev"),x=c.getContext("2d");let ps=0;window.TRMWO_gate(()=>{const sv={on:ANN.on,start:ANN.start,until:ANN.until,out:ANN.out,tpl:ANN.tpl,title:ANN.title,text:ANN.text};
   const e=((now()-ps)/1000)%(5.5);if(e<.05||!ps)ps=now();x.fillStyle="#222a36";x.fillRect(0,0,c.width,c.height);
   Object.assign(ANN,{on:true,start:now()-e*1000,until:now()+99999,out:0,tpl:$("#annTpl").value,title:$("#annTitle").value||"Title",text:$("#annText").value});
-  ctxPrev(x,c.width,c.height);Object.assign(ANN,sv);},60);}
+  ctxPrev(x,c.width,c.height);Object.assign(ANN,sv);},60,()=>!$("#drawer").hidden&&X.drawerKey()==="graphics");}
 function ctxPrev(x,W,H){try{drawAnn(x,W,H,0);}catch(e){}}
 return {eo,clamp01,drawAnn};
 };
