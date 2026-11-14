@@ -856,6 +856,7 @@ function startEncoder(s) {
       s.encTail.push(line); if (s.encTail.length > 30) s.encTail.shift();
     }
   });
+  if (process.platform === "win32") { try { os.setPriority(ff.pid, os.constants.priority.PRIORITY_ABOVE_NORMAL); } catch {} }   // the stream encoder is served before everything else
   ff.on("close", code => {
     if (s.encGen !== gen) return;                     // an older encoder that was replaced
     s.enc = null;

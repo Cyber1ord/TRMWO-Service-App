@@ -5398,6 +5398,8 @@ function initPersist(){
     const save=()=>store.set("f:"+id,readField(el));el.addEventListener("input",save);el.addEventListener("change",save);});
   SECRETS.forEach(id=>{const el=$("#"+id);const v=store.get("k:"+id,"");if(v)el.value=v;el.addEventListener("input",()=>store.set("k:"+id,el.value));});
   // the stream's sound has no settings: always 192 kbps stereo, the same for every destination (volume, balance and mute are in the mixer)
+/* keep the screen and computer awake while this page is open (the desktop app does this by itself too) */
+{let wl=null;const wake=async()=>{try{if(navigator.wakeLock&&document.visibilityState==="visible"&&!wl){wl=await navigator.wakeLock.request("screen");wl.addEventListener("release",()=>{wl=null;});}}catch{}};document.addEventListener("visibilitychange",wake);wake();}
 /* Virality was removed: clear anything it saved on this computer */
 try{for(const k of Object.keys(localStorage))if(/^smx:(hlMoments|hlSrc|hl_|smFollow|smLen|smMin|smN|smLive|smScan)/.test(k))localStorage.removeItem(k);}catch{}
   [["streamAk","192"],["streamAch","2"],["dYtA",""],["dFbA",""],["dCuA",""],["sfSnd","on"]].forEach(([id,v])=>{const el=$("#"+id);if(el&&el.value!==v)el.value=v;});

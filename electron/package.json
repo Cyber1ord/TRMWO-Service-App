@@ -21,6 +21,7 @@
     "asar": false,
     "files": [
       "main.js",
+      "perf.js",
       "package.json",
       "app/**/*"
     ],

@@ -1,9 +1,10 @@
 /* TRMWO Service App – desktop (Electron).
    The same app as the browser version, in its own window: the built-in server (stream-helper.js) runs inside this
    program, screens and permissions are handled here, and output windows go fullscreen on their screen by themselves. */
-const { app, BrowserWindow, session, screen, Tray, Menu, desktopCapturer, nativeImage, shell } = require("electron");
+const { app, BrowserWindow, session, screen, Tray, Menu, desktopCapturer, nativeImage, shell, powerSaveBlocker } = require("electron");
 const path = require("path"), fs = require("fs"), http = require("http");
 
+const PERF = require("./perf.js");
 const APP_DIR = path.join(__dirname, "app");
 const URL0 = "http://localhost:" + (process.env.PORT || 8090) + "/";
 const BACKGROUND = process.argv.includes("--background");
@@ -190,6 +191,8 @@ function updInstall() { if (!au || UPD.state !== "ready") return false; quitting
 global.TRMWO_UPDATE = { get state() { return { ...UPD }; }, check: updCheck, install: updInstall };
 app.whenReady().then(() => { updInit(); if (UPD.state === "dev") return; setTimeout(updCheck, 20000); setInterval(updCheck, 4 * 3600e3); });
 app.on("before-quit", () => { quitting = true; });
+app.on("will-quit", () => { try { PERF.stop(powerSaveBlocker); } catch {} });
+app.whenReady().then(() => { try { PERF.start(app, powerSaveBlocker, { log: m => { try { global.TRMWO_HELPER.log(m); } catch {} } }); } catch {} });
 app.on("activate", () => { if (app.isReady()) openWindow(); });
 
 app.whenReady().then(() => {
