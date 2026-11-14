@@ -475,6 +475,16 @@ svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 /* graphics */
 .gfxrow{display:flex;align-items:center;gap:8px;padding:0 12px 10px;flex-wrap:wrap}
 /* lyrics row: search above the Lyrics button; graphics + sounds fill the right box, 4 per row */
+.lysetbox{flex:1 1 0;min-height:0;contain:size;display:flex;flex-direction:column;background:#0a0d12;border:1px solid var(--line);border-radius:8px;overflow:hidden;min-height:46px}
+.lysethd{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:3px 8px;border-bottom:1px solid var(--line);flex:none}
+.lysetl{flex:1;min-height:0;overflow:auto;padding:2px}
+.lysetempty{color:var(--muted);font-size:11.5px;padding:6px}
+.lyset{display:flex;align-items:center;gap:3px;border-radius:5px;padding:1px 2px}
+.lyset .n{width:16px;text-align:center;font-size:11px;color:var(--muted);flex:none}
+.lyset .t{flex:1;min-width:0;text-align:left;background:none;border:0;color:var(--fg);font-size:12.5px;padding:3px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.lyset .t em{font-style:normal;font-size:9.5px;font-weight:700;margin-left:6px;padding:1px 5px;border-radius:4px;background:var(--accent,#3b82f6);color:#fff}
+.lyset .x{flex:none;background:none;border:0;color:var(--muted);font-size:10px;padding:2px 4px;cursor:pointer;border-radius:4px}.lyset .x:hover{background:#2a3442;color:var(--fg)}
+.lyset.now{background:#1b2a40}.lyset.done{opacity:.4}
 .lyleft{display:flex;flex-direction:column;gap:8px;flex:0 0 auto;min-width:200px}.lyleft .lyq{flex:none;width:100%}.lyleft .lyq .inp{height:36px}
 .lygs{flex:1 1 300px;min-width:260px;display:flex;flex-direction:column;gap:6px;border:1px solid var(--line-2);border-radius:8px;padding:8px;background:rgba(255,255,255,.02)}
 .lygs .gfxrow{padding:0!important;flex-wrap:nowrap;align-items:flex-start;gap:6px}
@@ -1800,6 +1810,7 @@ Finish what God started in you</textarea></div>
         <div class="lyleft">
           <div class="lyq"><input class="inp" id="lyQuick" placeholder="🔍 Search songs…" aria-label="Search saved songs" autocomplete="off"><div class="lyqres" id="lyQuickRes" hidden></div></div>
           <div class="grp"><button class="btn" id="btnLY" type="button" aria-pressed="false">Lyrics <kbd>Y</kbd></button><button class="btn sm" id="lyPrev" aria-label="Previous lyric">▲</button><span class="tm" id="lyPos"></span><button class="btn sm" id="lyNext" aria-label="Next lyric">▼</button><button class="btn sm folsw" id="folLy" type="button" aria-pressed="true" title="Follow along: mark the lines already sung">Follow</button></div>
+          <div class="lysetbox"><div class="lysethd">Set list <span id="lySetCount"></span></div><div class="lysetl" id="lySetList" aria-label="Set list: songs in the order they will be sung"></div></div>
         </div>
         <button class="lynow" hidden id="lyNow" type="button" data-open="lyrics"><b>No song loaded</b><span>Open Lyrics to pick a song</span></button>
         <div class="lypanel" id="lyPanel"><button class="lyph" type="button" data-open="lyrics" title="Open Lyrics to pick or edit a song"><b id="lyPT">No song loaded</b><span id="lyPS">Open Lyrics to pick a song</span></button><div class="lyps" id="lyPL" aria-label="Lyrics of the loaded song. Click a part to go to it."></div></div>

@@ -586,3 +586,5 @@ NEW (not released yet): PRESETS
  - Backgrounds: liquid gradient, silk waves, cinematic light, bokeh lights, starfield, embers, golden dust, plain colour, or your own picture or video.
  - Title effects: rack focus, letters rise, word by word, gold shine sweep, reveal wipe, letter flip, typewriter, cinematic zoom, fade and rise, slide in.
  - Show each full screen or as an overlay on the picture. Also on the phone remote (On air tab).
+
+SET LIST: in Lyrics press + Set list on each song to line up several songs. They show in order under the Lyrics button (NOW marks the song on screen, sung songs fade, click one to load it, arrows reorder, x removes). Pressing Next on a song's last slide opens the next song in the set list. The set list is saved when you close the app.

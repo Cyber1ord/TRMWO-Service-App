@@ -60,12 +60,36 @@ const LY={song:null,slides:[],idx:0,changed:-1e9};
 
 const saveSongs=()=>store.set("songs",X.songs());
 const per=()=>+$("#lyLines").value||2;
+/* ---------- set list: several songs in the order they will be sung ---------- */
+let SET=[];try{SET=(store.get("lySet",[])||[]).filter(x=>typeof x==="string");}catch{}
+const saveSet=()=>store.set("lySet",SET);
+const inSet=id=>SET.includes(id);
+function setNext(){const i=LY.song?SET.indexOf(LY.song.id):-1;if(i<0)return null;for(let k=i+1;k<SET.length;k++)if(X.songs().some(s=>s.id===SET[k]))return SET[k];return null;}
+function setToggle(id){const i=SET.indexOf(id);if(i<0)SET.push(id);else SET.splice(i,1);saveSet();renderSet();renderLyrics();}
+function setMove(i,d){const j=i+d;if(j<0||j>=SET.length)return;[SET[i],SET[j]]=[SET[j],SET[i]];saveSet();renderSet();}
+function renderSet(){
+  const box=$("#lySetList");if(!box)return;
+  const songs=X.songs();SET=SET.filter(id=>songs.some(s=>s.id===id));
+  const cur=LY.song?SET.indexOf(LY.song.id):-1;
+  box.textContent="";const hd=$("#lySetCount");if(hd)hd.textContent=SET.length?"("+SET.length+")":"";
+  if(!SET.length){const h=document.createElement("div");h.className="lysetempty";h.textContent="Empty. In Lyrics, press + Set list on each song.";box.appendChild(h);return;}
+  let nowEl=null;
+  SET.forEach((id,i)=>{const s=songs.find(x=>x.id===id);const r=document.createElement("div");r.className="lyset"+(i===cur?" now":"")+(cur>=0&&i<cur?" done":"");
+    const n=document.createElement("span");n.className="n";n.textContent=i+1;const t=document.createElement("button");t.type="button";t.className="t";t.title="Load this song";
+    t.textContent=s.title;if(i===cur){const b=document.createElement("em");b.textContent="NOW";t.appendChild(b);nowEl=r;}
+    t.onclick=()=>loadSong(id,{quiet:true});
+    r.append(n,t);
+    [["▲",-1,"Move up"],["▼",1,"Move down"],["✕",0,"Remove from set list"]].forEach(([c,d,ti])=>{const b=document.createElement("button");b.type="button";b.className="x";b.textContent=c;b.title=ti;b.setAttribute("aria-label",ti);
+      b.onclick=e=>{e.stopPropagation();if(d)setMove(i,d);else setToggle(id);};r.appendChild(b);});
+    box.appendChild(r);});
+  if(nowEl){const top=nowEl.offsetTop-box.offsetTop-4;if(Math.abs(box.scrollTop-top)>6)box.scrollTop=top;}
+}
 function loadSong(id,{quiet=false}={}){
   const s=X.songs().find(x=>x.id===id);if(!s)return;
   LY.song=s;LY.slides=songSlides(s.lyrics,per());LY.idx=0;LY.changed=now();store.set("lyCur",id);
-  renderLyrics();if(!quiet)toast(`“${s.title}” is loaded. Press Lyrics (Y) to put it on screen.`,2600);
+  renderLyrics();renderSet();if(!quiet)toast(`“${s.title}” is loaded. Press Lyrics (Y) to put it on screen.`,2600);
 }
-function stepLyric(d){if(!LY.slides.length)return;const i=Math.max(0,Math.min(LY.slides.length-1,LY.idx+d));if(i!==LY.idx){LY.idx=i;LY.changed=now();renderLyricsLive();}}
+function stepLyric(d){if(d>0&&LY.song&&LY.idx>=LY.slides.length-1){const nx=setNext();if(nx){loadSong(nx,{quiet:true});return;}}if(!LY.slides.length)return;const i=Math.max(0,Math.min(LY.slides.length-1,LY.idx+d));if(i!==LY.idx){LY.idx=i;LY.changed=now();renderLyricsLive();}}
 function gotoLyric(i){LY.idx=i;LY.changed=now();renderLyricsLive();}
 $("#lyPrev").onclick=()=>stepLyric(-1);$("#lyNext").onclick=()=>stepLyric(1);
 $("#lyLines").addEventListener("change",()=>{
@@ -81,9 +105,10 @@ function renderLyrics(){
   list.forEach(([s])=>{
     const el=document.createElement("div");el.className="song"+(LY.song&&LY.song.id===s.id?" cur":"");
     const first=(s.lyrics.split("\n").find(l=>l.trim()&&!SECTION_RE.test(l.trim())&&!/^\[.*\]$/.test(l.trim()))||"").trim();
-    el.innerHTML='<span class="st"></span><span class="sb"></span><span class="b"><button class="btn sm primary" data-a="load"></button><button class="btn sm" data-a="edit">Edit</button></span>';
+    el.innerHTML='<span class="st"></span><span class="sb"></span><span class="b"><button class="btn sm primary" data-a="load"></button><button class="btn sm" data-a="set"></button><button class="btn sm" data-a="edit">Edit</button></span>';
     el.querySelector(".st").textContent=s.title;el.querySelector(".sb").textContent=(s.by?s.by+" · ":"")+first;
     const lb=el.querySelector('[data-a="load"]');const isCur=LY.song&&LY.song.id===s.id;lb.textContent=isCur?"Loaded":"Load";if(isCur)lb.classList.remove("primary");
+    const sb=el.querySelector('[data-a="set"]');sb.textContent=inSet(s.id)?"✓ In set list":"+ Set list";sb.onclick=()=>setToggle(s.id);
     lb.onclick=()=>{loadSong(s.id);window._lyTab&&window._lyTab(1);};el.querySelector('[data-a="edit"]').onclick=()=>openEditor(s);
     box.appendChild(el);
   });
@@ -99,7 +124,7 @@ function renderLyrics(){
       b.querySelector(".tx").textContent=x.lines.join("\n");b.onclick=()=>gotoLyric(i);sl.appendChild(b);
     });
   }
-  renderLyricsLive();
+  renderLyricsLive();renderSet();
 }
 /* the preview panel above the lyrics search: every part of the loaded song, current one highlighted, click to go there */
 function lyPanelRender(){
@@ -134,5 +159,6 @@ function renderLyricsLive(){
   $$("#lySlides .slide").forEach(b=>{const on=+b.dataset.i===LY.idx;b.classList.toggle("cur",on);if(on&&!$("#drawer").hidden)b.scrollIntoView({block:"nearest"});});
   try{X.FOL()&&folLyRender();}catch{}
 }
-return {lyPanelRender,SECTION_RE,songSlides,LY,saveSongs,per,loadSong,stepLyric,gotoLyric,songMatches,renderLyrics};
+renderSet();
+return {renderSet,setToggle,lyPanelRender,SECTION_RE,songSlides,LY,saveSongs,per,loadSong,stepLyric,gotoLyric,songMatches,renderLyrics};
 };
