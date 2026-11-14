@@ -482,6 +482,14 @@ svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 .lygs .gfxhd .btn.sm.ic{padding:2px 6px}
 .lygs .gfxchips,.lygs .sndchips{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:5px!important;flex:1;min-width:0}
 .lygs .gfxchips>*,.lygs .sndchips>*{width:100%!important;min-width:0!important;height:36px!important}
+/* lyrics preview fills the row height and never makes the row taller (it scrolls inside) */
+.lyrow{align-items:stretch}.lypanel{max-height:none!important;min-height:84px;contain:size;align-self:stretch}
+/* Quick buttons: one line only */
+.lygs .qkrow{align-items:center}.lygs .qkrow .gfxhd{padding-top:0}
+.qkbtns{display:flex;flex-wrap:nowrap;gap:5px;flex:1;min-width:0;overflow:hidden}.qkbtns .btn{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:32px}
+.qkbtns .btn[aria-pressed="true"]{background:var(--accent,#f2b030);color:#111;border-color:transparent}
+/* Verse controls: the jump-to-verse box is removed to give the live scripture more room */
+.lvsearch.vc2{display:none!important}
 .gsrow{display:flex;align-items:center;gap:10px;padding:0 12px 10px;flex-wrap:wrap;row-gap:8px}
 .gsrow .gfxrow{padding:0;flex-wrap:nowrap;gap:6px;min-width:0}
 .gsrow .gfxchips>*,.gsrow .sndchips>*{width:52px!important;min-width:0!important;height:40px!important}
@@ -1809,6 +1817,9 @@ Finish what God started in you</textarea></div>
         <div class="gfxhd"><span class="gfxlbl">Sounds</span><button class="btn sm ic" type="button" id="sndSetupBtn" title="Set up the sounds" aria-label="Set up the sounds">⚙</button></div>
         <div class="sndchips" id="sndChips"></div>
         
+      </div><div class="gfxrow qkrow">
+        <div class="gfxhd"><span class="gfxlbl">Quick</span></div>
+        <div class="qkbtns"><button class="btn sm" type="button" id="qkQuote" title="Quotes: saved sayings you can put on screen">❝ Quote</button><button class="btn sm" type="button" id="qkVoice" aria-pressed="false" title="Voice commands on or off. Say Control, then the command">🎙 Voice</button><button class="btn sm" type="button" id="qkMute" aria-pressed="false" title="Mute all sound">🔇 Mute</button></div>
       </div>
 
         </div>
@@ -5206,6 +5217,13 @@ $("#lsSearch").addEventListener("input",()=>{clearTimeout(lsT);lsT=setTimeout(ls
 $("#lsSearch").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();const r=searchInto($("#lsRes"),$("#lsSearch").value)[0];$("#lsRes").hidden=false;if(r&&showRef(r))toast(Bible.label(r.bi,r.c,r.vs,r.ve)+" is on screen.",1600);}else if(e.key==="Escape"){$("#lsSearch").value="";$("#lsRes").hidden=true;}});
 document.addEventListener("pointerdown",e=>{if(!e.target.closest(".lssearch"))$("#lsRes").hidden=true;});
 $("#lsSearch").addEventListener("focus",()=>{if($("#lsSearch").value.trim())lsRun();});
+/* Quick buttons beside the graphics and sounds */
+(()=>{const q=$("#qkQuote"),v=$("#qkVoice"),m=$("#qkMute"),vc=$("#vcOn"),mt=$("#muteTop");
+ q.onclick=()=>$("#btnQuotes").click();
+ const sv=()=>v.setAttribute("aria-pressed",String(!!(vc&&vc.checked)));v.onclick=()=>{if(!vc)return;vc.checked=!vc.checked;vc.dispatchEvent(new Event("change",{bubbles:true}));sv();toast(vc.checked?"Voice commands on. Say “Control …”":"Voice commands off",1800);};
+ if(vc)vc.addEventListener("change",sv);setTimeout(sv,500);
+ const sm=()=>m.setAttribute("aria-pressed",mt.getAttribute("aria-pressed")||"false");m.onclick=()=>mt.click();
+ new MutationObserver(sm).observe(mt,{attributes:true,attributeFilter:["aria-pressed"]});sm();})();
 let lvT=0;$("#lvSearch").addEventListener("input",()=>{clearTimeout(lvT);lvT=setTimeout(lvFind,150);});
 $("#lvSearch").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();const r=lvFind()[0];if(r&&showRef(r)){toast(Bible.label(r.bi,r.c,r.vs,r.ve)+" is on screen.",1600);}}else if(e.key==="Escape"){$("#lvSearch").value="";$("#lvRes").innerHTML="";}});$("#pendDrop").onclick=dropPend;
 /* Teach the listener: words it mishears in this church, learned once and used from then on */
