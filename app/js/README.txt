@@ -35,6 +35,7 @@ remote.js       the phone remote
 rtmp.js         more RTMP servers and stream quality
 search.js       verse search
 searchtab.js    the Search tab
+dialogs.js      pop-up windows can be moved and resized (remembers where you leave them)
 frames.js       camera frame inputs: the live picture in a window of your own design, offering details, announcements
 qr.js           QR code maker (used by camera frames)
 slides.js       slide designs (palettes, fonts, the 16 slide layouts and how they are drawn)
