@@ -1673,9 +1673,9 @@ Finish what God started in you</textarea></div>
         <option value="software">Processor only (most compatible, heaviest)</option>
       </select></div>
     <div class="field"><span>Sound route</span>
-      <select id="streamRoute" title="Standard: the browser packs the sound and picture together. Direct: the sound goes to the helper as raw sound and is turned into AAC only once, with no extra Opus step. Try Direct on an unlisted YouTube stream if the sound crackles.">
-        <option value="standard" selected>Standard</option>
-        <option value="direct">Direct (raw sound, encoded once): try this if YouTube crackles</option>
+      <select id="streamRoute" title="Standard: the browser packs the sound and picture together. Direct: the sound goes to the helper as raw sound and is turned into AAC only once, with no extra Opus step. Direct is the default because it avoids the crackle some YouTube streams had.">
+        <option value="direct" selected>Direct (raw sound, encoded once): cleanest sound, recommended</option>
+        <option value="standard">Standard (the browser packs sound and picture together)</option>
       </select></div>
     <div class="field"><span>AAC encoder</span>
       <select id="streamAac" title="Automatic uses this computer's own AAC encoder (Windows or Apple) when it works, otherwise ffmpeg's. Standard always uses ffmpeg's.">
@@ -5406,6 +5406,7 @@ function writeField(el,v){if(!el)return;if(el.type==="checkbox")el.checked=!!v;e
 // 1.24: Fade (a cross-fade) is the transition for Auto, Enter and the T-bar; set once, the operator can still change it
 if(!store.get("fadeDefault124",false)){store.set("f:txType","fade");store.set("fadeDefault124",true);}
 function initPersist(){
+  if(!store.get("routeDirect1",false)){store.set("routeDirect1",true);try{store.set("f:streamRoute","direct");}catch{}}   // one time: move everyone to the Direct sound route; they can still pick Standard later
   PERSIST.forEach(id=>{const el=$("#"+id);if(!el)return;const v=store.get("f:"+id,undefined);if(v!==undefined&&v!==null)writeField(el,v);
     const save=()=>store.set("f:"+id,readField(el));el.addEventListener("input",save);el.addEventListener("change",save);});
   SECRETS.forEach(id=>{const el=$("#"+id);const v=store.get("k:"+id,"");if(v)el.value=v;el.addEventListener("input",()=>store.set("k:"+id,el.value));});
