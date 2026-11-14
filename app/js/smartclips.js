@@ -6,7 +6,7 @@ const store=X.store,SND=X.SND,ECO=X.ECO,pgm=X.pgm;
 const toast=(...a)=>X.toast(...a),$=X.$,setTxt=(...a)=>X.setTxt(...a),hlPost=(...a)=>X.hlPost(...a),hlCaps=(...a)=>X.hlCaps(...a),hlPoll=(...a)=>X.hlPoll(...a);
 /* ---------- v1.30 smart clips: scores the strongest moments (live and after the service), you confirm, the speaker stays centred ---------- */
 const SM={lvl:[],pos:[],sug:[],dis:new Set(),cands:[],src:"",maxT:0,fa:null,faBusy:false,faT:0,prev:null,mot:{},cur:null,sw:0,
-  cfg:{live:store.get("smLive","1"),scan:store.get("smScan","1"),min:+store.get("smMin",65),n:+store.get("smN",8),len:+store.get("smLen",45),follow:store.get("smFollow","1")}};
+  cfg:{live:"0",scan:"0",/*Virality removed from the app: no live suggestions, no after-recording scan*/min:+store.get("smMin",65),n:+store.get("smN",8),len:+store.get("smLen",45),follow:store.get("smFollow","1")}};
 const smClampLen=v=>Math.max(30,Math.min(3600,v|0||45));
 SM.file=null;SM.useFile=false;
 const smCtx=()=>SM.file&&SM.useFile?{lvl:SM.file.lvl,pos:SM.file.pos,ms:SM.file.ms||[],sents:SM.file.sents||[],T:SM.file.dur,file:true}:{lvl:SM.lvl,pos:SM.pos,ms:smMoments(),sents:smSents(),T:SM.maxT};

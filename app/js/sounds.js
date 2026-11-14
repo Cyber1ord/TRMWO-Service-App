@@ -4,11 +4,13 @@
 window.TRMWO_sounds=function(X){
 const store=X.store,idb=X.idb,audio=X.audio,strips=X.strips;
 const ensureAudio=(...a)=>X.ensureAudio(...a),mkStrip=(...a)=>X.mkStrip(...a),openDrawer=(...a)=>X.openDrawer(...a),toast=(...a)=>X.toast(...a),$=X.$,renderMixerSoon=(...a)=>X.renderMixerSoon(...a),setTxt=(...a)=>X.setTxt(...a);
-/* ---------- sound overlays: up to 3 sounds played into the program ---------- */
-const SND_N=3;
+/* ---------- sound overlays: up to 4 sounds played into the program ---------- */
+const SND_N=4;
 const sndDefault=()=>({name:"",has:false,file:"",loop:true,link:-1,fade:1.5});
 
-if(!Array.isArray(X.snd())||X.snd().length!==SND_N)X.set_snd(Array.from({length:SND_N},sndDefault));
+if(!Array.isArray(X.snd()))X.set_snd([]);
+if(X.snd().length<SND_N)X.set_snd([...X.snd(),...Array.from({length:SND_N-X.snd().length},sndDefault)]);   // keeps the sounds already set up, adds the new slot
+if(X.snd().length>SND_N)X.set_snd(X.snd().slice(0,SND_N));
 X.set_snd(X.snd().map(g=>({...sndDefault(),...g})));
 const sndRt=Array.from({length:SND_N},()=>({el:null,url:"",strip:null,src:null,on:false,stopT:0}));
 const sndSave=()=>store.set("snd",X.snd());

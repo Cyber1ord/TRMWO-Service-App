@@ -474,6 +474,14 @@ svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 #projPgmBadge{margin-left:6px}
 /* graphics */
 .gfxrow{display:flex;align-items:center;gap:8px;padding:0 12px 10px;flex-wrap:wrap}
+/* lyrics row: search above the Lyrics button; graphics + sounds fill the right box, 4 per row */
+.lyleft{display:flex;flex-direction:column;gap:8px;flex:0 0 auto;min-width:200px}.lyleft .lyq{flex:none;width:100%}.lyleft .lyq .inp{height:36px}
+.lygs{flex:1 1 300px;min-width:260px;display:flex;flex-direction:column;gap:6px;border:1px solid var(--line-2);border-radius:8px;padding:8px;background:rgba(255,255,255,.02)}
+.lygs .gfxrow{padding:0!important;flex-wrap:nowrap;align-items:flex-start;gap:6px}
+.lygs .gfxhd{width:64px;flex:none;display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding-top:2px}
+.lygs .gfxhd .btn.sm.ic{padding:2px 6px}
+.lygs .gfxchips,.lygs .sndchips{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:5px!important;flex:1;min-width:0}
+.lygs .gfxchips>*,.lygs .sndchips>*{width:100%!important;min-width:0!important;height:36px!important}
 .gsrow{display:flex;align-items:center;gap:10px;padding:0 12px 10px;flex-wrap:wrap;row-gap:8px}
 .gsrow .gfxrow{padding:0;flex-wrap:nowrap;gap:6px;min-width:0}
 .gsrow .gfxchips>*,.gsrow .sndchips>*{width:52px!important;min-width:0!important;height:40px!important}
@@ -939,6 +947,8 @@ dialog.addsel{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 40px)}
 .tmcue{display:flex;gap:6px;align-items:center;margin:-2px 0 8px 22px;font-size:12px;color:var(--muted);flex-wrap:wrap}.tmcue .inp{height:28px;font-size:12px;flex:1;min-width:120px}
 .vrhero{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px;margin-bottom:10px;border-radius:10px;background:linear-gradient(135deg,#f2b03022,#e5484d18);border:1px solid #f2b03055}.vrbig{display:flex;gap:8px;flex-wrap:wrap;flex:1;min-width:220px}.vrbig .primary{flex:1;min-height:44px;font-size:15px}.vrlen{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}.vrlen .inp{width:80px}
 .vrtabs{display:flex;gap:4px;border-bottom:1px solid var(--line-2);margin-bottom:10px;overflow-x:auto}.vrtabs button{background:none;border:0;color:var(--muted);padding:8px 12px;font:600 13px system-ui,sans-serif;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}.vrtabs button.on{color:var(--gold);border-bottom-color:var(--gold)}.vrp[hidden]{display:none}
+/* Virality removed: its button, pop-up and windows are never shown (the hidden elements stay only so other code has something to attach to) */
+#hlBtn,#hlMore,#smPop,#dlgHl,#dlgSm{display:none!important}
 .hlb{padding:0 8px}#hlBtn.hlwork{animation:hlp 1.6s ease-in-out infinite}@keyframes hlp{50%{opacity:.55}}#hlBtn{color:var(--gold);border-color:#f2b03066}#hlMore{padding:0 5px}
 .smring{width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none}.smring i{width:36px;height:36px;border-radius:50%;background:var(--panel);display:flex;align-items:center;justify-content:center;font:700 15px system-ui,sans-serif;font-style:normal}
 .smrow{display:grid;grid-template-columns:auto auto 1fr auto;gap:10px;align-items:center;padding:9px 12px;background:var(--panel-2);border:1px solid var(--line-2);border-radius:8px;margin-bottom:7px}.smrow .n{font-size:12px;color:var(--muted)}.smrow b{font-size:14px}.smrow.sel{border-color:#f2b030}
@@ -1785,22 +1795,23 @@ Finish what God started in you</textarea></div>
         <button class="btn" id="btnTP" type="button" aria-pressed="false">Topic <kbd>O</kbd></button>
       </div>
       <div class="lyrow">
-        <div class="grp"><button class="btn" id="btnLY" type="button" aria-pressed="false">Lyrics <kbd>Y</kbd></button><button class="btn sm" id="lyPrev" aria-label="Previous lyric">▲</button><span class="tm" id="lyPos"></span><button class="btn sm" id="lyNext" aria-label="Next lyric">▼</button><button class="btn sm folsw" id="folLy" type="button" aria-pressed="true" title="Follow along: mark the lines already sung">Follow</button></div>
+        <div class="lyleft">
+          <div class="lyq"><input class="inp" id="lyQuick" placeholder="🔍 Search songs…" aria-label="Search saved songs" autocomplete="off"><div class="lyqres" id="lyQuickRes" hidden></div></div>
+          <div class="grp"><button class="btn" id="btnLY" type="button" aria-pressed="false">Lyrics <kbd>Y</kbd></button><button class="btn sm" id="lyPrev" aria-label="Previous lyric">▲</button><span class="tm" id="lyPos"></span><button class="btn sm" id="lyNext" aria-label="Next lyric">▼</button><button class="btn sm folsw" id="folLy" type="button" aria-pressed="true" title="Follow along: mark the lines already sung">Follow</button></div>
+        </div>
         <button class="lynow" hidden id="lyNow" type="button" data-open="lyrics"><b>No song loaded</b><span>Open Lyrics to pick a song</span></button>
         <div class="lypanel" id="lyPanel"><button class="lyph" type="button" data-open="lyrics" title="Open Lyrics to pick or edit a song"><b id="lyPT">No song loaded</b><span id="lyPS">Open Lyrics to pick a song</span></button><div class="lyps" id="lyPL" aria-label="Lyrics of the loaded song. Click a part to go to it."></div></div>
-        <div class="lyq"><input class="inp" id="lyQuick" placeholder="🔍 Search songs…" aria-label="Search saved songs" autocomplete="off"><div class="lyqres" id="lyQuickRes" hidden></div></div>
-      </div>
-      <div class="gsrow">
-      <div class="gfxrow">
-        <span class="gfxlbl">Graphics</span>
+        <div class="lygs"><div class="gfxrow">
+        <div class="gfxhd"><span class="gfxlbl">Graphics</span><button class="btn sm ic" type="button" data-open="graphics" title="Set up the graphics" aria-label="Set up the graphics">⚙</button></div>
         <div class="gfxchips" id="gfxChips"></div>
-        <button class="btn sm ic" type="button" data-open="graphics" title="Set up the graphics" aria-label="Set up the graphics">⚙</button>
-      </div><span class="gssep" aria-hidden="true"></span>
-      <div class="gfxrow sndrow">
-        <span class="gfxlbl">Sounds</span>
+        
+      </div><div class="gfxrow sndrow">
+        <div class="gfxhd"><span class="gfxlbl">Sounds</span><button class="btn sm ic" type="button" id="sndSetupBtn" title="Set up the sounds" aria-label="Set up the sounds">⚙</button></div>
         <div class="sndchips" id="sndChips"></div>
-        <button class="btn sm ic" type="button" id="sndSetupBtn" title="Set up the sounds" aria-label="Set up the sounds">⚙</button>
+        
       </div>
+
+        </div>
       </div>
       <div class="tmrow" id="tmRow">
         <button class="tmclock" id="tmClock" type="button" data-open="timer" title="Edit the order of service"><span class="tmsec" id="tmSec">No sections</span><b id="tmTime">00:00</b><span class="tmnext" id="tmNext"></span></button>
