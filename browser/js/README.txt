@@ -15,7 +15,6 @@ grading.js      colour grading and LUTs per input (WebGL)
 graphics.js     graphics over the program
 headphones.js   headphone output and the mixer
 helperstart.js  starting the stream helper
-highlights.js   sermon highlights: moments to clip, and clips cut in the background
 inputpick.js    the Add input window
 keys.js         keyboard shortcuts
 layedit.js      moving and resizing overlays on the program monitor
@@ -40,7 +39,6 @@ dialogs.js      pop-up windows can be moved and resized (remembers where you lea
 frames.js       camera frame inputs: the live picture in a window of your own design, offering details, announcements
 qr.js           QR code maker (used by camera frames)
 slides.js       slide designs (palettes, fonts, the 16 slide layouts and how they are drawn)
-smartclips.js   smart clips
 social.js       Social media and Offering lower thirds
 songs.js        the song lyrics library
 sounds.js       sound overlays
