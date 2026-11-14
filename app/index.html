@@ -490,6 +490,8 @@ svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 .qkbtns .btn[aria-pressed="true"]{background:var(--accent,#f2b030);color:#111;border-color:transparent}
 /* Verse controls: the jump-to-verse box is removed to give the live scripture more room */
 .lvsearch.vc2{display:none!important}
+/* the Voice button under the sounds replaces the check box in the Listen panel */
+label.check:has(#vcOn){display:none!important}
 .gsrow{display:flex;align-items:center;gap:10px;padding:0 12px 10px;flex-wrap:wrap;row-gap:8px}
 .gsrow .gfxrow{padding:0;flex-wrap:nowrap;gap:6px;min-width:0}
 .gsrow .gfxchips>*,.gsrow .sndchips>*{width:52px!important;min-width:0!important;height:40px!important}
