@@ -8,7 +8,15 @@ function saveQuotes(){store.set("quotes",quotes);}
 function quoteAdd(text,who,tags){text=String(text||"").replace(/\s+/g," ").trim();if(!text)return null;
   const dup=quotes.find(q=>q.text===text&&(q.who||"")===(who||""));if(dup)return dup;
   const q={id:Math.random().toString(36).slice(2,9),text,who:String(who||"").trim(),tags:String(tags||"").split(",").map(x=>x.trim()).filter(Boolean),at:Date.now()};quotes.unshift(q);saveQuotes();quotesRender();return q;}
-function showQuote(q){S.live={bi:-1,c:0,vs:0,ve:0,quote:true,qid:q.id};S.slides=[{label:q.who?"— "+q.who:"",text:q.text,parts:[["",q.text]],quote:true}];S.slide=0;S.changedAt=now();renderLive();renderDetected();renderQueue();quotesRender();}
+/* Quote quick button: puts the last quote you used (or your newest) on the program straight away; press again to take it off. Shift-click opens the Quotes setup. */
+function quickQuote(e){
+  if(e&&e.shiftKey){$("#btnQuotes").click();return;}
+  if(S.live&&S.live.quote){clearLive();quotesRender();syncQk();return;}
+  if(!quotes.length){toast("No quotes saved yet. Add one in Quotes first.",2200);$("#btnQuotes").click();return;}
+  const q=quotes.find(x=>x.id===store.get("qLast",""))||quotes[0];showQuote(q);syncQk();toast("Quote on screen: “"+q.text.slice(0,50)+(q.text.length>50?"…":"")+"”",1800);
+}
+function syncQk(){const b=$("#qkQuote");if(b)b.setAttribute("aria-pressed",String(!!(S.live&&S.live.quote)));}
+function showQuote(q){store.set("qLast",q.id);S.live={bi:-1,c:0,vs:0,ve:0,quote:true,qid:q.id};S.slides=[{label:q.who?"— "+q.who:"",text:q.text,parts:[["",q.text]],quote:true}];S.slide=0;S.changedAt=now();renderLive();renderDetected();renderQueue();quotesRender();syncQk();}
 function quotesRender(){
   const box=$("#qtList");if(!box)return;const f=($("#qtFind").value||"").toLowerCase().trim();
   const list=quotes.filter(q=>!f||(q.text+" "+q.who+" "+q.tags.join(" ")).toLowerCase().includes(f));
@@ -30,5 +38,5 @@ $("#qtSave").onclick=()=>{const q=quoteAdd($("#qtText").value,$("#qtWho").value,
 function quoteFromRef(r){const sl=makeSlides({...r,vs:r.vs||1,ve:r.ve||r.vs||1});if(!sl.length||!sl[0].text){toast("That verse isn't loaded yet.",1800);return;}
   const text=sl.map(x=>x.text).join(" "),who=Bible.label(r.bi,r.c,r.vs,r.ve)+" ("+String(X.translation()).toUpperCase()+")";const had=quotes.length;quoteAdd(text,who,"bible");toast(quotes.length>had?"Saved to Quotes: "+who:"Already in Quotes.",1800);}
 
-return {quoteAdd,showQuote,quoteFromRef,list:()=>quotes};
+return {quickQuote,syncQk,quoteAdd,showQuote,quoteFromRef,list:()=>quotes};
 };

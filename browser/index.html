@@ -492,6 +492,8 @@ svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 .lvsearch.vc2{display:none!important}
 /* the Voice button under the sounds replaces the check box in the Listen panel */
 label.check:has(#vcOn){display:none!important}
+/* Verse controls: Prev, Next, Clear, Queue and Follow stay on one line */
+.panel .vc1{display:flex;flex-wrap:nowrap!important;gap:5px;align-items:center}.panel .vc1 .btn{flex:0 1 auto;min-width:0;padding-left:9px;padding-right:9px;white-space:nowrap}.panel .vc1 .btn kbd{margin-left:3px}
 .gsrow{display:flex;align-items:center;gap:10px;padding:0 12px 10px;flex-wrap:wrap;row-gap:8px}
 .gsrow .gfxrow{padding:0;flex-wrap:nowrap;gap:6px;min-width:0}
 .gsrow .gfxchips>*,.gsrow .sndchips>*{width:52px!important;min-width:0!important;height:40px!important}
@@ -1821,7 +1823,7 @@ Finish what God started in you</textarea></div>
         
       </div><div class="gfxrow qkrow">
         <div class="gfxhd"><span class="gfxlbl">Quick</span></div>
-        <div class="qkbtns"><button class="btn sm" type="button" id="qkQuote" title="Quotes: saved sayings you can put on screen">❝ Quote</button><button class="btn sm" type="button" id="qkVoice" aria-pressed="false" title="Voice commands on or off. Say Control, then the command">🎙 Voice</button><button class="btn sm" type="button" id="qkMute" aria-pressed="false" title="Mute all sound">🔇 Mute</button></div>
+        <div class="qkbtns"><button class="btn sm" type="button" id="qkQuote" title="Put your last quote on the program now (press again to take it off). Shift-click opens the Quotes setup.">❝ Quote</button><button class="btn sm" type="button" id="qkVoice" aria-pressed="false" title="Voice commands on or off. Say Control, then the command">🎙 Voice</button><button class="btn sm" type="button" id="qkMute" aria-pressed="false" title="Mute all sound">🔇 Mute</button></div>
       </div>
 
         </div>
@@ -5221,7 +5223,7 @@ document.addEventListener("pointerdown",e=>{if(!e.target.closest(".lssearch"))$(
 $("#lsSearch").addEventListener("focus",()=>{if($("#lsSearch").value.trim())lsRun();});
 /* Quick buttons beside the graphics and sounds */
 (()=>{const q=$("#qkQuote"),v=$("#qkVoice"),m=$("#qkMute"),vc=$("#vcOn"),mt=$("#muteTop");
- q.onclick=()=>$("#btnQuotes").click();
+ q.onclick=e=>QT.quickQuote(e);setInterval(()=>{try{QT.syncQk();}catch{}},700);
  const sv=()=>v.setAttribute("aria-pressed",String(!!(vc&&vc.checked)));v.onclick=()=>{if(!vc)return;vc.checked=!vc.checked;vc.dispatchEvent(new Event("change",{bubbles:true}));sv();toast(vc.checked?"Voice commands on. Say “Control …”":"Voice commands off",1800);};
  if(vc)vc.addEventListener("change",sv);setTimeout(sv,500);
  const sm=()=>m.setAttribute("aria-pressed",mt.getAttribute("aria-pressed")||"false");m.onclick=()=>mt.click();
