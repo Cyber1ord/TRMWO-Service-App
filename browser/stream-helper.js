@@ -572,7 +572,7 @@ const server = http.createServer((req, res) => {
     ING.clients.add(res); req.on("close", () => ING.clients.delete(res));
     return;
   }
-  if (p === "/section") {
+  if (p === "/section" || p.startsWith("/backup-")) {
     const o = req.headers.origin || "", okOrigin = !o || o === "null" || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(o);
     const cors = okOrigin && o ? { "access-control-allow-origin": o, "access-control-allow-headers": "content-type, x-trmwo", "access-control-allow-methods": "POST, GET, OPTIONS" } : {};
     const send = (code, j) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", ...cors }); res.end(JSON.stringify(j)); };
@@ -580,8 +580,9 @@ const server = http.createServer((req, res) => {
     if (!okOrigin) return send(403, { error: "no" });
     if (req.method !== "POST" || req.headers["x-trmwo"] !== "section") return send(403, { error: "no" });
     if (!ACTIVATED) return send(403, { error: "This computer isn't approved yet." });
-    let body = ""; req.on("data", c => { body += c; if (body.length > 3e6) req.destroy(); });
+    let body = ""; req.on("data", c => { body += c; if (body.length > 25e6) req.destroy(); });
     req.on("end", () => { let j = {}; try { j = JSON.parse(body || "{}"); } catch {}
+      if (p.startsWith("/backup-")) return send(200, backupRoute(p, j));
       if (p === "/section") return sectionCut(j).then(r => send(200, r), e => send(200, { error: String(e && e.message || e) }));
       send(404, { error: "Not found" }); });
     return;
@@ -1153,6 +1154,31 @@ function startBackup(ws, o) {
   log(`Lossless sound backup to ${out}`); ws.json({ type: "bak-ready", path: out }); return r;
 }
 function stopBackup(r) { if (!r || r.ended || r.stopping) return; r.stopping = true; try { r.ff.stdin.end(); } catch {} setTimeout(() => { if (!r.ended) try { r.ff.kill("SIGKILL"); } catch {} }, 20000); }
+/* ---------------- daily backup of the app's settings, songs and set lists (kept outside the app, so a reinstall or a cleared browser cannot lose them) ---------------- */
+const BACKUP_DIR = path.join(DATA_DIR, "backups");
+function backupRoute(p, j) {
+  try {
+    if (p === "/backup-save") {
+      const text = typeof j.text === "string" ? j.text : ""; if (text.length < 2 || text.length > 24e6) return { error: "Nothing to back up." };
+      JSON.parse(text); fs.mkdirSync(BACKUP_DIR, { recursive: true });
+      const tag = String(j.tag || "").replace(/[^a-z0-9-]/gi, "").slice(0, 20), d = new Date(), z = n => String(n).padStart(2, "0");
+      const name = `TRMWO-backup-${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}${tag ? "-" + tag : ""}.json`;
+      fs.writeFileSync(path.join(BACKUP_DIR, name + ".tmp"), text); fs.renameSync(path.join(BACKUP_DIR, name + ".tmp"), path.join(BACKUP_DIR, name));
+      const all = fs.readdirSync(BACKUP_DIR).filter(f => /^TRMWO-backup-.*\.json$/.test(f)).map(f => ({ f, t: fs.statSync(path.join(BACKUP_DIR, f)).mtimeMs })).sort((a, b) => b.t - a.t);
+      for (const x of all.slice(14)) try { fs.unlinkSync(path.join(BACKUP_DIR, x.f)); } catch {}
+      return { ok: true, name, dir: BACKUP_DIR };
+    }
+    if (p === "/backup-list") {
+      let list = []; try { list = fs.readdirSync(BACKUP_DIR).filter(f => /^TRMWO-backup-.*\.json$/.test(f)).map(f => { const st = fs.statSync(path.join(BACKUP_DIR, f)); return { name: f, size: st.size, time: st.mtimeMs }; }).sort((a, b) => b.time - a.time); } catch {}
+      return { list, dir: BACKUP_DIR };
+    }
+    if (p === "/backup-get") {
+      const n = String(j.name || ""); if (!/^TRMWO-backup-[A-Za-z0-9-]+\.json$/.test(n)) return { error: "Bad name." };
+      return { text: fs.readFileSync(path.join(BACKUP_DIR, n), "utf8") };
+    }
+  } catch (e) { return { error: String(e && e.message || e) }; }
+  return { error: "Not found" };
+}
 /* ---------------- sections: cut a marked part out of the recording (the Mark button) ---------------- */
 function sectionCut(o) {
   return new Promise((resolve, reject) => {
