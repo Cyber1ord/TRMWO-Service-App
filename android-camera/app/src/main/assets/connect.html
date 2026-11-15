@@ -25,7 +25,7 @@ const parse=t=>{t=String(t||"").trim();let m=t.match(/^(?:https?:\/\/)?([\w.\-]+
 const fixCode=c=>{c=String(c||"").toUpperCase().replace(/[^A-Z0-9]/g,"");return c.length===8?c.slice(0,4)+"-"+c.slice(4):c;};
 function go(host,port,code,name){
   const c=fixCode(code);if(!/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(c)){$("#e").textContent="The pairing code looks like ABCD-2345.";return;}
-  $("#e").textContent="";N.connect("https://"+host+":"+port+"/",name||"Phone camera",JSON.stringify({host,port,code:c,name:name||"Phone camera"}));
+  $("#e").textContent="";N.connect("https://"+host+":"+port+"/#"+c,name||"Phone camera",JSON.stringify({host,port,code:c,name:name||"Phone camera"}));
 }
 if(saved.host){$("#rc").hidden=false;$("#re").innerHTML="Reconnect to "+saved.host+"<small>"+(saved.name||"Phone camera")+"</small>";$("#re").onclick=()=>go(saved.host,saved.port||"8443",saved.code,saved.name);
   $("#addr").value=saved.host+":"+(saved.port||"8443");$("#code").value=saved.code||"";$("#nm").value=saved.name||"Phone camera";}

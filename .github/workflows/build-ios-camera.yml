@@ -1,0 +1,55 @@
+name: Build Revival Studio Camera (iPhone IPA, unsigned)
+
+# The phone camera as an iPhone app. The file is NOT signed: install it with Sideloadly or AltStore (free Apple ID, re-install every 7 days).
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version number, e.g. 1.38.0"
+        required: true
+        default: "1.38.0"
+      upload_to:
+        description: "Add the IPA to this release (e.g. v1.38.0); empty = keep as a run artifact"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  ipa:
+    runs-on: macos-14
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Make the Xcode project
+        working-directory: ios-camera
+        run: |
+          sed -i '' "s/MARKETING_VERSION: \"1.38.0\"/MARKETING_VERSION: \"${{ inputs.version }}\"/" project.yml
+          xcodegen generate
+      - name: Build (no signing)
+        working-directory: ios-camera
+        run: |
+          xcodebuild -project RevivalStudioCamera.xcodeproj -scheme RevivalStudioCamera -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | tail -60
+      - name: Pack the IPA
+        run: |
+          APP=$(find ios-camera/build/Build/Products -name "RevivalStudioCamera.app" -maxdepth 3 | head -1)
+          test -n "$APP"
+          rm -rf Payload && mkdir Payload && cp -R "$APP" Payload/
+          zip -qry "Revival-Studio-Camera-${{ inputs.version }}.ipa" Payload
+          ls -la *.ipa
+      - uses: actions/upload-artifact@v4
+        if: inputs.upload_to == ''
+        with:
+          name: Revival-Studio-Camera-ipa
+          path: Revival-Studio-Camera-*.ipa
+          if-no-files-found: error
+      - name: Add to the release
+        if: inputs.upload_to != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "${{ inputs.upload_to }}" "Revival-Studio-Camera-${{ inputs.version }}.ipa" --clobber --repo "${{ github.repository }}"

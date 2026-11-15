@@ -1,0 +1,38 @@
+name: RevivalStudioCamera
+options:
+  bundleIdPrefix: org.trmwo
+  deploymentTarget:
+    iOS: "15.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.38.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  RevivalStudioCamera:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+      - Resources
+    info:
+      path: Sources/Info.plist
+      properties:
+        CFBundleDisplayName: Revival Studio Camera
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: {}
+        UIRequiredDeviceCapabilities: [arm64]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        NSCameraUsageDescription: Revival Studio Camera sends this phone's camera to Revival Studio on your church Wi-Fi.
+        NSMicrophoneUsageDescription: Revival Studio Camera can send this phone's microphone to Revival Studio.
+        NSLocalNetworkUsageDescription: Revival Studio Camera looks for Revival Studio on your Wi-Fi and sends the camera picture to it.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.trmwo.camera
+        PRODUCT_NAME: RevivalStudioCamera
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: NO
