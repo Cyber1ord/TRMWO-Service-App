@@ -5,11 +5,11 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version number, e.g. 1.37.1"
+        description: "Version number, e.g. 1.38.0"
         required: true
-        default: "1.37.1"
+        default: "1.38.0"
       upload_to:
-        description: "Add the APK to this release (e.g. v1.37.1); empty = keep as a run artifact"
+        description: "Add the APK to this release (e.g. v1.38.0); empty = keep as a run artifact"
         required: false
         default: ""
 

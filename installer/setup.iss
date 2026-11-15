@@ -2,7 +2,7 @@
 ; Built by build.ps1, which first gathers everything into ..\build\app
 
 #ifndef AppVer
-  #define AppVer "1.37.1"
+  #define AppVer "1.38.0"
 #endif
 #define AppName "Revival Studio"
 #define AppExe "TRMWO.exe"
