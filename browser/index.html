@@ -1656,6 +1656,7 @@ Finish what God started in you</textarea></div>
         </div>
         <div class="pb" data-ovp="sdest">
     <div class="banner" id="helperBanner"><span id="helperMsg">Checking for the stream helper…</span></div>
+    <div class="line"><button class="btn sm primary" id="btnPreflight" type="button" title="Tests the stream address and runs a short test encode with your settings. Nothing is sent to YouTube or Facebook.">✓ Pre-flight check</button><span class="hint" style="margin:0">Tests the address and your encoder before you go live. Nothing is sent to the stream.</span></div>
     <label class="check" title="The helper runs in the background from when the computer starts, so streaming, recording and the app installed from Chrome always work"><input type="checkbox" id="hlpAuto"> Start the helper with the computer</label>
     <div class="dest" data-dest="yt">
       <div class="sdctl"><span class="sdst" data-sdst="yt">Off</span><button class="btn sm" type="button" data-sdbtn="yt">▶ Start</button></div>
@@ -6500,7 +6501,8 @@ const {PRE,preRun,preOpen}=window.TRMWO_precheck({SND,strips,ensureAudio:(...a)=
   openDrawer:(...a)=>openDrawer(...a),destOf:(...a)=>destOf(...a),fillRates:(...a)=>fillRates(...a),qualityUi:(...a)=>qualityUi(...a),
   applyProgramRes:(...a)=>applyProgramRes(...a),toast:(...a)=>toast(...a),streamKbps:(...a)=>streamKbps(...a),resHeight:(...a)=>resHeight(...a),
   helperHttp:(...a)=>helperHttp(...a),gb:(...a)=>gb(...a),hm:(...a)=>hm(...a),mtMB:(...a)=>mtMB(...a),saveBlob:(...a)=>saveBlob(...a),
-  stamp:(...a)=>stamp(...a),inputs:()=>inputs,recH:()=>recH,screenList:()=>screenList,DESTS:()=>DESTS,WHS:()=>WHS,Bible:()=>Bible,listen:()=>listen});
+  stamp:(...a)=>stamp(...a),live:()=>live,inputs:()=>inputs,recH:()=>recH,screenList:()=>screenList,DESTS:()=>DESTS,WHS:()=>WHS,Bible:()=>Bible,listen:()=>listen});
+$("#btnPreflight").onclick=()=>preOpen();
 /* log report: recent errors, stream drops and helper restarts in one small file */
 async function saveLogReport(){let h=null;for(const base of [recH.base||"",helperHttp()]){try{const r=await fetch(base+"/diag",{cache:"no-store"});if(r.ok){h=await r.json();break;}}catch{}}
   const t=["TRMWO log report · "+new Date().toLocaleString(),"App "+(h&&h.version||"?")+" · "+(h?h.platform:"helper not reachable")+" · "+navigator.userAgent,"","== App events (newest last) ==",...LOGB,"","== Problems the helper noted ==",...((h&&h.issues&&JSON.stringify(h.issues,null,1).split("\n"))||["(none or helper not reachable)"]),"","== Helper log (last lines) ==",...((h&&h.log)||[])].join("\n");

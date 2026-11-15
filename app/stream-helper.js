@@ -399,6 +399,14 @@ const server = http.createServer((req, res) => {
   if (p === "/ndi/sources") { ndiFind().then(r => { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" }); res.end(JSON.stringify(r)); }); return; }
   if (p === "/diag") { let tail = ""; try { const st = fs.statSync(logFile), fd = fs.openSync(logFile, "r"), n = Math.min(st.size, 60000), b = Buffer.alloc(n); fs.readSync(fd, b, 0, n, st.size - n); fs.closeSync(fd); tail = b.toString("utf8"); } catch {}
     res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ version: APP_VERSION, platform: process.platform + " " + os.release(), node: process.version, issues: issueReport(), log: tail.split(/\r?\n/).slice(-300) })); }
+  // pre-flight for a stream: can this computer reach the destination, and does the chosen encoder keep up? (the stream key is never sent here)
+  if (p === "/preflight") {
+    const send = (code, j) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" }); res.end(JSON.stringify(j)); };
+    if (req.headers["x-trmwo"] !== "preflight") return send(403, { error: "forbidden" });
+    const qs = new URL(req.url, "http://x").searchParams;
+    if (qs.get("what") === "dest") preflightDest(String(qs.get("url") || "")).then(send.bind(null, 200)); else preflightEnc(Object.fromEntries(qs)).then(send.bind(null, 200));
+    return;
+  }
   if (p === "/upspeed") { speedTest().then(r => { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" }); res.end(JSON.stringify(r)); }); return; }
   if (p === "/health") { res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ ok: true, app: "trmwo", root: ROOT, version: APP_VERSION, activated: ACTIVATED, machine: MACHINE_ID, ips: lanIps().map(x => x.address || x).slice(0, 3), speech: fs.existsSync(path.join(ROOT, "speech", "model-en.tar.gz")), ffmpeg: FFMPEG, live: !!session, desktop: DESKTOP, aliveAgo: lastAlive ? Date.now() - lastAlive : null, hw: hwEncoder === undefined ? "checking" : hwEncoder ? HW_NAMES[hwEncoder] : "", issues: issueReport(), watch: !!(cdp && cdp.ok), background: BACKGROUND, autostart: startWithComputer(), approvedDaysLeft: ACT_BY === "approved" ? apDaysLeft() : null, lgpl: LGPL, licenceEnds: LIC_INFO.expires, whisper: !!WHISPER_BIN })); }
   // lyrics search for the Lyrics panel (LRCLIB, a free online lyrics library); done here so the browser isn't blocked
@@ -789,6 +797,51 @@ function buildArgs(o, audioPort) {
   return args;
 }
 // each destination copies the main stream, unless it asked for a smaller picture, a lower bitrate or other audio
+/* ---------------- stream pre-flight ---------------- */
+// the address only (no key): looks it up, opens a connection to it, and for rtmps checks the secure handshake. No video is sent.
+function preflightDest(url) {
+  return new Promise(done => {
+    const m = /^(rtmps?):\/\/([^\/:]+)(?::(\d+))?/i.exec(url || "");
+    if (!m) return done({ ok: false, error: "The address must start with rtmp:// or rtmps://" });
+    const proto = m[1].toLowerCase(), host = m[2], port = +m[3] || (proto === "rtmps" ? 443 : 1935), out = { ok: false, host, port, proto, dns: null, tcp: null, tls: null };
+    const t0 = Date.now(); let fin = false; const end = r => { if (!fin) { fin = true; done({ ...out, ...r }); } };
+    require("dns").lookup(host, (err, addr) => {
+      if (err) return end({ error: "The name " + host + " was not found. Check the spelling and the internet connection." });
+      out.dns = Date.now() - t0; out.addr = addr; const t1 = Date.now();
+      const sock = require("net").connect({ host: addr, port, timeout: 8000 });
+      sock.on("timeout", () => { sock.destroy(); end({ error: "No answer from " + host + ":" + port + " (timed out). A firewall or the internet connection may be blocking it." }); });
+      sock.on("error", e => end({ error: "Could not connect to " + host + ":" + port + " (" + (e.code || e.message) + ")." }));
+      sock.on("connect", () => {
+        out.tcp = Date.now() - t1;
+        if (proto !== "rtmps") { sock.destroy(); return end({ ok: true }); }
+        sock.destroy(); const t2 = Date.now();
+        const ts = require("tls").connect({ host: addr, port, servername: host, timeout: 8000 }, () => { out.tls = Date.now() - t2; ts.destroy(); end({ ok: true }); });
+        ts.on("timeout", () => { ts.destroy(); end({ error: "The secure connection to " + host + " timed out." }); });
+        ts.on("error", e => end({ error: "The secure connection to " + host + " failed (" + (e.code || e.message) + "). Check the computer's date and time." }));
+      });
+    });
+  });
+}
+// four seconds of busy test picture, encoded exactly as the stream would be, timed
+async function preflightEnc(q) {
+  const h = Math.max(240, Math.min(2160, +q.height || 720)), w = Math.round(h * 16 / 9 / 2) * 2, fps = +q.fps || 30, kb = Math.max(800, Math.min(60000, +q.kbps || 4000)), sec = 4;
+  await detectHw().catch(() => {});
+  const P = streamPlan({ videoKbps: kb, fps, height: h, encoder: ["auto", "hardware", "software"].includes(q.encoder) ? q.encoder : "auto", engine: q.engine });
+  const name = HW_NAMES[P.encoder] || (P.encoder === "libopenh264" ? "processor (OpenH264)" : P.encoder === "h264_videotoolbox" ? "Apple encoder" : "processor (x264)");
+  const hw = !!HW_NAMES[P.encoder] && P.encoder !== P.sw;
+  return new Promise(done => {
+    const args = ["-hide_banner", "-loglevel", "error", "-stats", "-f", "lavfi", "-i", `testsrc2=size=${w}x${h}:rate=${fps}:duration=${sec}`, "-f", "lavfi", "-i", `sine=f=440:r=48000:d=${sec}`,
+      ...encArgs(P.encoder, kb, fps, h, {}), ...aacOpts("aac", P.ak), "-f", "null", "-"];
+    const t0 = Date.now(); let err = "", p;
+    try { p = spawn(P.bin, args, { stdio: ["ignore", "ignore", "pipe"], ...NOWIN }); } catch (e) { return done({ ok: false, error: "couldn't start ffmpeg: " + e.message, encoder: name }); }
+    const tm = setTimeout(() => { try { p.kill(); } catch {} done({ ok: false, error: "The test took longer than 40 seconds: this computer cannot encode " + h + "p at " + fps + " fps.", encoder: name, h, fps, slow: true }); }, 40000);
+    p.stderr.on("data", d => { err = (err + d).slice(-800); });
+    p.on("error", e => { clearTimeout(tm); done({ ok: false, error: e.message, encoder: name }); });
+    p.on("close", c => { clearTimeout(tm); const took = (Date.now() - t0) / 1000;
+      if (c !== 0) return done({ ok: false, error: "The " + name + " could not start (" + (err.split("\n").filter(Boolean).pop() || "code " + c) + ").", encoder: name, hw });
+      done({ ok: true, encoder: name, hw, h, fps, kbps: kb, took: +took.toFixed(2), speed: +(sec / took).toFixed(2) }); });
+  });
+}
 function senderArgs(P, out) {
   let th = out.h && out.h < P.h ? out.h : P.h;
   if (out.maxH && out.maxH < th) th = out.maxH;

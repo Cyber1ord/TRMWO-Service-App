@@ -24,6 +24,11 @@ async function preRun(){
   // stream key
   {const ds=X.DESTS().filter(([k])=>$("#d"+k+"On")?.checked).map(([k,n])=>({n,d:destOf(k,n)}));const bad=ds.filter(x=>!x.d.ok);
     add("key","Stream key",!ds.length?Y:bad.length?R:G,!ds.length?"No stream destination ticked.":bad.length?bad.map(x=>x.n).join(", ")+": address or key missing.":ds.map(x=>x.n).join(", ")+" ready.",["Stream settings",()=>$("#btnStreamSet").click()]);}
+  // can this computer reach each stream address? (opens a connection only: no video is sent and the key never leaves the app)
+  {const ds=X.DESTS().filter(([k])=>$("#d"+k+"On")?.checked).map(([k,n])=>({n,d:destOf(k,n)})).filter(x=>x.d.ok&&/^rtmps?:/i.test(x.d.url));
+    for(const x of ds){let j=null;try{j=await (await fetch(helperHttp()+"/preflight?what=dest&url="+encodeURIComponent(x.d.url),{headers:{"x-trmwo":"preflight"},cache:"no-store"})).json();}catch{}
+      const slow=j&&j.ok&&(j.tcp||0)>400;
+      add("dst"+x.d.id,x.n+" reachable",!j?Y:!j.ok?R:slow?Y:G,!j?"The helper didn't answer.":!j.ok?j.error:`Reached ${j.host}${j.proto==="rtmps"?" (secure connection works)":""} in ${j.tcp} ms.${slow?" That is slow: expect delay and dropped frames.":" Only the connection was tested: the key is checked when you go live."}`,["Stream settings",()=>$("#btnStreamSet").click()]);}}
   // upload speed (every ticked destination is its own upload: two streams need twice as much)
   const nDest=Math.max(1,X.DESTS().filter(([k])=>$("#d"+k+"On")?.checked).length);
   const lower720=()=>{$("#streamRes").value="1280x720";$("#streamFps").value="30";fillRates();const o=[...$("#streamQ").options].find(x=>+x.value===4000);if(o)$("#streamQ").value="4000";else{$("#streamQ").value="custom";$("#streamKbps").value=4000;}qualityUi();try{applyProgramRes();}catch{}toast("Stream set to 720p at 4 Mbps. Check the pre-service list again.",4000);};
@@ -41,6 +46,12 @@ async function preRun(){
     else if(enc==="hardware"&&!hw){c=Y;m+="Graphics-card encoding is chosen but none was found.";}
     else m+=soft?"Processor encoding; fine at this size.":"Encoding is light enough.";
     add("pc","Computer for streaming",c,m,c!==G?(hw&&soft?["Choose graphics card",()=>{$("#streamEnc").value="hardware";$("#streamEnc").dispatchEvent(new Event("change",{bubbles:true}));toast("Graphics-card encoding chosen.",2500);}]:resHeight()>720?["Lower to 720p",lower720]:["Stream settings",()=>$("#btnStreamSet").click()]):undefined);}
+  // a short test encode with the chosen settings: does this computer keep up, and does the chosen encoder start at all?
+  if(X.live&&X.live().state==="live")add("enc","Test encode",Y,"Skipped while you are live (it would take power from the stream).");
+  else{let e=null;const h=resHeight(),fps=+$("#streamFps").value||30;
+    try{e=await (await fetch(helperHttp()+"/preflight?what=enc&height="+h+"&fps="+fps+"&kbps="+(streamKbps?streamKbps():4000)+"&encoder="+encodeURIComponent($("#streamEnc").value)+"&engine="+encodeURIComponent($("#streamEng")?.value||""),{headers:{"x-trmwo":"preflight"},cache:"no-store"})).json();}catch{}
+    const lowFx=h>720?["Lower to 720p",lower720]:["Stream settings",()=>$("#btnStreamSet").click()];
+    add("enc","Test encode",!e?Y:!e.ok?R:e.speed<1.1?R:e.speed<1.6?Y:G,!e?"The helper didn't answer.":!e.ok?e.error:`${e.encoder}: 4 seconds of ${h}p at ${fps} fps took ${e.took} s (${e.speed}× live speed). ${e.speed<1.1?"Too slow: the stream would stutter and drop frames.":e.speed<1.6?"It only just keeps up: with the cameras and overlays running it may fall behind.":"Plenty of room."}`,(!e||e.ok&&e.speed>=1.6)?undefined:lowFx);}
   // disk
   {const d=sj&&sj.disk;if(!d)add("dsk","Disk space",Y,"Not known.");else{const kb=(streamKbps?streamKbps():6000)+160,left=d.free*8/1000/kb;add("dsk","Disk space",left<1800?R:left<7200?Y:G,`${gb(d.free)} free: about ${hm(left)} of recording.`);}}
   // app storage (the same numbers as the Maintenance tool)
