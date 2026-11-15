@@ -90,9 +90,22 @@ async function inputsRestore(list){
   saveBuiltins();renderInputs();updateAudioRouting();renderMixerSoon();
   return failed;
 }
-async function snapshotFull(){const s=snapshot();const r=await inputsSnapshot();s.inputs=r.list;if(r.skipped.length)toast(`Not kept in the template: ${r.skipped.join(", ")} (screen captures must be chosen again each time).`,5000);return s;}
-async function loadTemplate(n,{quiet=false}={}){
-  const t=X.templates()[n];if(!t)return;applySnapshot(t);store.set("tplLast",n);
+/* "everything": every setting the app keeps on this computer (stream quality, mixer, Duet and keyboard buttons, lyrics library, set list, sounds, outputs...).
+ * Left out: stream keys, the templates themselves, backups and one-off markers. */
+const ALL_SKIP=/^smx:(templates|tplLast|tplAuto|tplReload|bkLast|lpSaved|secSrc|k:.*)$/;
+function collectAll(){const o={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^smx:/.test(k)&&!ALL_SKIP.test(k))o[k]=localStorage.getItem(k);}}catch{}return o;}
+async function snapshotFull(){const s=snapshot();const r=await inputsSnapshot();s.inputs=r.list;if($("#tplAll")?.checked!==false)s.all=collectAll();if(r.skipped.length)toast(`Not kept in the template: ${r.skipped.join(", ")} (screen captures must be chosen again each time).`,5000);return s;}
+async function loadTemplate(n,{quiet=false,noAll=false}={}){
+  const t=X.templates()[n];if(!t)return;
+  if(t.all&&!noAll){
+    if(!confirm("Load “"+n+"”? It brings back everything saved in it (stream settings, mixer, buttons, lyrics library, set list) in place of what is set now, then restarts the app. Your current setup is backed up first."))return;
+    Promise.resolve(X.bkNow?X.bkNow("before-template",true):0).catch(()=>{}).finally(()=>{try{
+      const rm=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^smx:/.test(k)&&!ALL_SKIP.test(k))rm.push(k);}
+      rm.forEach(k=>localStorage.removeItem(k));for(const [k,v] of Object.entries(t.all))if(/^smx:/.test(k)&&!ALL_SKIP.test(k))localStorage.setItem(k,v);
+      store.set("tplLast",n);store.set("tplReload",n);}catch(e){toast("Could not load the template: "+e.message,6000);return;}
+      location.reload();});
+    return;}
+  applySnapshot(t);store.set("tplLast",n);
   if(Array.isArray(t.inputs)&&t.inputs.length){if(!quiet)toast(`Loading “${n}”: opening its inputs…`,2500);
     const failed=await inputsRestore(t.inputs);
     toast(failed.length?`Loaded “${n}”, but couldn't open: ${failed.join(", ")}. Check the camera or file, then add it again.`:`Loaded “${n}” with ${t.inputs.length} input${t.inputs.length>1?"s":""}.`,failed.length?6000:2500);}
@@ -105,9 +118,9 @@ function renderTpl(){
   names.forEach(n=>{
     const t=X.templates()[n];const el=document.createElement("div");el.className="tpl";
     el.innerHTML='<span class="n"></span><span class="tm"></span><button class="btn sm primary" data-a="load">Load</button><button class="btn sm" data-a="upd">Update</button><button class="btn sm" data-a="del">Delete</button>';
-    el.querySelector(".n").textContent=n;el.querySelector(".tm").textContent=t.saved?new Date(t.saved).toLocaleDateString([], {day:"numeric",month:"short"}):"";
+    el.querySelector(".n").textContent=n;el.querySelector(".tm").textContent=(t.saved?new Date(t.saved).toLocaleDateString([], {day:"numeric",month:"short"}):"")+(t.all?" · everything":"");
     el.querySelector('[data-a="load"]').onclick=()=>{$("#dlgTpl").close();loadTemplate(n);};
-    el.querySelector('[data-a="upd"]').onclick=async()=>{X.templates()[n]=await snapshotFull();saveTemplates();store.set("tplLast",n);toast("Updated “"+n+"” with the current setup and inputs.");};
+    el.querySelector('[data-a="upd"]').onclick=async()=>{X.templates()[n]=await snapshotFull();saveTemplates();store.set("tplLast",n);toast("Updated “"+n+"” with the current setup"+(X.templates()[n].all?", inputs and all settings":" and inputs")+".");};
     const del=el.querySelector('[data-a="del"]');
     del.onclick=()=>{if(del.dataset.armed){delete X.templates()[n];saveTemplates();toast("Deleted “"+n+"”.",1800);}else{del.dataset.armed=1;del.textContent="Confirm";del.classList.add("red");setTimeout(()=>{if(del.isConnected){delete del.dataset.armed;del.textContent="Delete";del.classList.remove("red");}},3000);}};
     box.appendChild(el);
@@ -116,7 +129,9 @@ function renderTpl(){
 $("#btnTemplates").onclick=()=>{renderTpl();$("#dlgTpl").showModal();$("#tplName").focus();};
 $("#tplSave").onclick=()=>{
   const n=$("#tplName").value.trim();if(!n){toast("Type a name for the template first.");$("#tplName").focus();return;}
-  const existed=!!X.templates()[n];snapshotFull().then(sn=>{X.templates()[n]=sn;saveTemplates();store.set("tplLast",n);$("#tplName").value="";toast((existed?"Updated “":"Saved “")+n+"” with "+(sn.inputs||[]).length+" inputs.");});
+  const existed=!!X.templates()[n];snapshotFull().then(sn=>{X.templates()[n]=sn;saveTemplates();store.set("tplLast",n);$("#tplName").value="";
+    if(sn.all&&!(store.get("templates",{})[n]||{}).all){delete sn.all;saveTemplates();toast("Saved “"+n+"” without the full settings: there was not enough room on this computer. Use Safety → Save a backup file for those.",7000);return;}
+    toast((existed?"Updated “":"Saved “")+n+"” with "+(sn.inputs||[]).length+" inputs"+(sn.all?" and all settings":"")+".");});
 };
 $("#tplName").addEventListener("keydown",e=>{if(e.key==="Enter")$("#tplSave").click();});
 $("#tplAuto").checked=!!store.get("tplAuto",false);$("#tplAuto").onchange=e=>store.set("tplAuto",e.target.checked);

@@ -2294,7 +2294,8 @@ Finish what God started in you</textarea></div>
 <dialog id="dlgTpl">
   <div class="ph">Service templates</div>
   <div class="pb">
-    <div class="hint">A template keeps every input (cameras, videos, pictures, slideshows, audio, titles, colours, stream links, Zoom input, multiview; the files are kept on this computer), which input is on preview and program, the preacher, topic, points, ticker, colours, themes, transition, Bible version, verse queue and stream destinations (not the keys).</div>
+    <div class="hint">A template keeps every input (cameras, videos, pictures, slideshows, audio, titles, colours, stream links, Zoom input, multiview; the files are kept on this computer), which input is on preview and program, the preacher, topic, points, ticker, colours, themes, transition, Bible version, verse queue and stream destinations (not the keys). With "Keep everything" ticked it also keeps all other settings of the program, so you can come back to this exact setup later.</div>
+    <label class="check"><input type="checkbox" id="tplAll" checked> Keep everything: also the stream quality, mixer, Duet and keyboard buttons, lyrics library, set list and sounds (loading it restarts the app)</label>
     <div class="line"><input class="inp grow" id="tplName" placeholder="Template name, e.g. Sunday First Service" aria-label="Template name"><button class="btn primary" id="tplSave">Save current setup</button></div>
     <div class="list" id="tplList"></div>
     <label class="check"><input type="checkbox" id="tplAuto"> Open the last loaded or saved template when the app starts</label>
@@ -7841,7 +7842,7 @@ addEventListener("keydown",e=>{if(e.altKey&&e.code==="KeyM"&&!e.ctrlKey&&!e.meta
 try{prInit();}catch(e){console.error("presets",e);}
 window.TRMWO_DEBUG={qpApply,qpFill,QPU,HL,hlGo,DUCK,duckSet,STG,get live(){return live;},get SND(){return SND;},SA,saWatch,healthWatch,saLock,bkNow,bkCollect,bkRestore,saCfg,LP,lpApply,lpWatch,lpDetect,PERF,SYS,ECO,rec,get audio(){return audio;},addFrameInput,FRM,pcAttach,pcLeave,addInput,cutTo,setPreview,get programId(){return programId;},get previewId(){return previewId;},get inputs(){return inputs;},quoteAdd,showQuote,get quotes(){return QT.list();},drawStatus,AGC,whFeed,WHS,WHSET,drawVerseSbs,drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
 let templates=store.get("templates",{});
-const M_templates=window.TRMWO_templates({PERSIST,FCFG,OVS_DEF,store,OV,NM,TM,idb,KEYL,BUILTINS,$:(...a)=>$(...a),readField:(...a)=>readField(...a),
+const M_templates=window.TRMWO_templates({bkNow:(...a)=>bkNow(...a),PERSIST,FCFG,OVS_DEF,store,OV,NM,TM,idb,KEYL,BUILTINS,$:(...a)=>$(...a),readField:(...a)=>readField(...a),
   nmHide:(...a)=>nmHide(...a),nmPanel:(...a)=>nmPanel(...a),writeField:(...a)=>writeField(...a),renderQueue:(...a)=>renderQueue(...a),
   setVersion:(...a)=>setVersion(...a),loadSong:(...a)=>loadSong(...a),gfxApply:(...a)=>gfxApply(...a),layFix:(...a)=>layFix(...a),
   renderLayList:(...a)=>renderLayList(...a),tmId:(...a)=>tmId(...a),tmSave:(...a)=>tmSave(...a),tmGo:(...a)=>tmGo(...a),
@@ -7959,7 +7960,8 @@ groupTabs('[data-ovp="minister"]',[["People",[0,1,2]],["Style",[3,4,5,6]],["Text
   window._sdTab=id=>{if(!g)return;g.pick(id==="yt"?0:id==="fb"?1:2);};
 }
 // open the last template when the app starts, if asked to
-if(store.get("tplAuto",false)){const n=store.get("tplLast","");if(n&&templates[n])setTimeout(async()=>{try{await refreshTrans();}catch{}loadTemplate(n,{quiet:true});},2500);}
+{const rl=store.get("tplReload","");if(rl){store.set("tplReload","");if(templates[rl])setTimeout(async()=>{try{await refreshTrans();}catch{}loadTemplate(rl,{quiet:true,noAll:true});},2500);}   // just restarted by a full template: now open its inputs
+else if(store.get("tplAuto",false)){const n=store.get("tplLast","");if(n&&templates[n])setTimeout(async()=>{try{await refreshTrans();}catch{}loadTemplate(n,{quiet:true,noAll:true});},2500);}}
 // when served by the desktop program, tell it the window is still open (it quits a little after the window closes)
 if(location.protocol==="http:"&&/^(localhost|127\.0\.0\.1)$/.test(location.hostname)){
   // the background worker keeps checking in even when the window is minimised (normal timers slow down then)

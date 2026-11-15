@@ -538,3 +538,7 @@ Quality presets for different networks
 
 Video encoder default
 - Video encoding now starts as "Graphics card" (NVIDIA, Intel, AMD, Apple). Only when the app finds no dedicated graphics card does it start as "Automatic: lightest that works". If the graphics card cannot be used, the helper falls back to the processor by itself. You can change it any time in Stream settings, Quality & standby.
+
+Templates keep everything
+- Templates (left menu) now also keep every other setting of the program when "Keep everything" is ticked: stream quality and encoder, mixer, Duet and keyboard buttons, lyrics library, set list, sounds, outputs. Stream keys are never kept in a template.
+- Loading such a template asks first, backs up your current setup, brings its settings back and restarts the app, then opens its inputs again. Templates saved before this still load as they did.
