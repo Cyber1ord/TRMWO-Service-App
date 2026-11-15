@@ -68,6 +68,7 @@
       "identity": null,
       "minimumSystemVersion": "11.0",
       "extendInfo": {
+        "NSQuitAlwaysKeepsWindows": false,
         "NSCameraUsageDescription": "TRMWO uses the camera as a video input.",
         "NSMicrophoneUsageDescription": "TRMWO uses the microphone for sound and for listening for Bible verses."
       },
