@@ -976,7 +976,7 @@ dialog.addsel{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 40px)}
 .mkpop .rd b{font-size:19px;color:var(--gold)}
 .mkpop select.inp{min-width:140px}
 .tmcue{display:flex;gap:6px;align-items:center;margin:-2px 0 8px 22px;font-size:12px;color:var(--muted);flex-wrap:wrap}.tmcue .inp{height:28px;font-size:12px;flex:1;min-width:120px}
-.hlb{padding:0 8px}#hlBtn.hlwork{animation:hlp 1.6s ease-in-out infinite}@keyframes hlp{50%{opacity:.55}}#hlBtn{color:var(--gold);border-color:#f2b03066}#smBtn{background:#f2b030;color:#1a1200;font-weight:700}
+.hlb{padding:0 8px}#btnVr.hlwork{animation:hlp 1.6s ease-in-out infinite}@keyframes hlp{50%{opacity:.55}}#hlBtn{color:var(--gold);border-color:#f2b03066}#smBtn{background:#f2b030;color:#1a1200;font-weight:700}
 /* Virality: phone-shaped screens (Set up, Working, Shorts, Settings) */
 dialog.vr{width:min(480px,calc(100vw - 16px));max-height:calc(100vh - 24px);padding:0;display:none;flex-direction:column;border-radius:22px}dialog.vr[open]{display:flex}
 .vrh{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line-2);font-size:16px}.vrh b{font-weight:800}.vrb{background:none;border:0;color:var(--muted);font-size:20px;line-height:1;padding:4px 8px;cursor:pointer;border-radius:8px}.vrb:hover{background:var(--panel-2);color:var(--text,#fff)}
@@ -1150,7 +1150,7 @@ body:not(.lay-studio) .tbarcol{contain:size;min-height:176px}
   <button class="btn" id="btnInstall" type="button" hidden title="Install TRMWO Service App on this computer, with its own icon">⤓ Install app</button>
   <span class="sdbtns" id="sdTop" aria-label="Start or stop each stream"></span><select class="inp" id="streamSrc" title="What the live stream viewers see. The screens in church keep showing the program." aria-label="Stream shows"><option value="program">Stream: program</option></select><button class="btn sm" id="btnStandby" hidden title="Show the standby picture to viewers instead of the program (press again to go back)">Standby</button>
   <button class="btn primary" id="btnLive" title="Start every ticked stream at once">Go live</button>
-  <span class="recgrp"><button class="btn red" id="btnRec">● Record</button><button class="btn hlb" id="hlBtn" type="button" title="Virality: turn the best moments into phone-shaped Shorts with captions. Made in the background, so the stream is never slowed.">⚡ Virality</button><button class="btn hlb" id="smBtn" type="button" hidden title="Strong moments found in this service. Click to see them.">★ <span id="smCount">0</span></button><button class="btn" id="btnRecCfg" type="button" title="Recording settings: quality, format, where to save" aria-label="Recording settings">⚙</button></span>
+  <span class="recgrp"><button class="btn red" id="btnRec">● Record</button><button class="btn hlb" id="smBtn" type="button" hidden title="Strong moments found in this service. Click to see them.">★ <span id="smCount">0</span></button><button class="btn" id="btnRecCfg" type="button" title="Recording settings: quality, format, where to save" aria-label="Recording settings">⚙</button></span>
   <button class="btn" type="button" data-open="outputs" title="Send program, projector and stage timer to your screens"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="4" width="13" height="9" rx="1.5"/><rect x="9.5" y="9" width="13" height="9" rx="1.5"/><path d="M5 17h5M16 21h3"/></svg> <span class="olbl">Outputs</span></button>
   <button class="btn" id="btnSnap" title="Save a still picture of the program" aria-label="Snapshot">📷</button><button class="btn" id="btnMaint" title="Maintenance: clear caches and temporary files safely" aria-label="Maintenance">🧹</button><button class="btn" id="topMoreBtn" type="button" hidden aria-haspopup="true" title="More buttons">⋯ More</button>
   <span class="winbtns" id="winBtns" hidden><button type="button" id="winMin" title="Minimise the app window" aria-label="Minimise">&#x2013;</button><button type="button" id="winMax" title="Maximise or full screen" aria-label="Maximise">&#x25A2;</button><button type="button" class="wclose" id="winClose" title="Close TRMWO Service App" aria-label="Close the app">&#x2715;</button></span>
@@ -1163,7 +1163,7 @@ body:not(.lay-studio) .tbarcol{contain:size;min-height:176px}
   <button type="button" data-open="overlays" aria-expanded="false" title="Overlays"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5-10-5z"/><path d="m2 13 10 5 10-5"/><path d="m2 17.5 10 5 10-5" opacity=".5"/></svg><span>Overlays</span></button>
   <button type="button" data-open="graphics" aria-expanded="false" title="Graphics: logo, frames and other images"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg><span>Graphics</span></button>
   <button type="button" data-open="presets" aria-expanded="false" title="Presets: animated scenes for before, during and after the service"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg><span>Presets</span></button>
-  <button type="button" id="btnVr" title="Virality: turn a long video or your recording into Shorts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg><span>Shorts</span></button>
+  <button type="button" id="btnVr" title="Virality: turn a long video or your recording into Shorts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg><span>Virality</span></button>
   <button type="button" id="btnQuotes" title="Quotes: saved sayings you can put on screen beside the camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18v-5c0-4 2-7 6-8M14 18v-5c0-4 2-7 6-8"/><path d="M4 18h6v-5H4zM14 18h6v-5h-6z"/></svg><span>Quotes</span></button>
   <button type="button" id="btnStreamSet" title="Stream"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5"/></svg><span>Stream</span></button>
   <button type="button" data-open="lyrics" aria-expanded="false" title="Lyrics"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span>Lyrics</span></button>
@@ -1332,8 +1332,10 @@ Finish what God started in you</textarea></div>
         <label class="check"><input type="checkbox" id="lyProj" checked> Also on projector</label>
         <label class="field" style="flex:1;min-width:240px" title="Make the lyrics bigger or smaller"><span>Lyrics text size <output id="lzOut">100%</output></span><input type="range" id="lzSize" min="50" max="300" step="10" value="100"></label>
       </div>
-      <div class="line"><button class="btn sm" id="lyExport">Export songs to a file</button><button class="btn sm" id="lyImport">Import songs…</button><input type="file" id="lyFile" accept=".json,.txt,application/json,text/plain" multiple hidden></div>
+      <div class="line"><button class="btn sm" id="lyExport">Export songs to a file</button><button class="btn sm" id="lyImport">Import songs…</button><input type="file" id="lyFile" accept=".json,.txt,application/json,text/plain" multiple hidden><button class="btn sm primary" id="ewImport" type="button" title="Bring songs in from EasyWorship">Import from EasyWorship…</button><input type="file" id="ewFile" accept=".db,.rtf,.txt,.sqlite" multiple hidden></div>
+      <div class="hint" id="ewStat" style="min-height:0"></div>
       <div class="hint">Import a songs file exported from this app, or plain .txt files (first line = title).</div>
+<div class="hint"><b>From EasyWorship:</b> select <b>Songs.db</b> and <b>SongWords.db</b> together (EasyWorship keeps them in its Databases/Data folder), or any song files saved as .rtf or .txt. Your EasyWorship files are only read, never changed. Songs with the same title are updated, not doubled.</div>
     </div>
   </section>
 
@@ -3307,6 +3309,7 @@ if(typeof module!=="undefined")module.exports={BOOKS,normalize,detectRefs,Bible,
 <script src="js/timer.js"></script>
 <script src="js/recovery.js"></script>
 <script src="js/songs.js"></script>
+<script src="js/ewimport.js"></script>
 <script src="js/transcript.js"></script>
 <script src="js/recording.js"></script>
 <script src="js/meters.js"></script>
@@ -7392,6 +7395,7 @@ let lyEditing=null;
 const M_songs=window.TRMWO_songs({store,$:(...a)=>$(...a),now:(...a)=>now(...a),toast:(...a)=>toast(...a),setTxt:(...a)=>setTxt(...a),
   openEditor:(...a)=>openEditor(...a),$$:(...a)=>$$(...a),folLyRender:(...a)=>folLyRender(...a),songs:()=>songs,FOL:()=>FOL,set_songs:v=>songs=v});
 const {SECTION_RE,LY,saveSongs,per}=M_songs;
+const M_ew=window.TRMWO_ewimport({$:(...a)=>$(...a),toast:(...a)=>toast(...a),songs:()=>songs,saveSongs:()=>saveSongs(),renderLyrics:()=>renderLyrics()});
 function songSlides(...a){return M_songs.songSlides(...a);}
 function loadSong(...a){return M_songs.loadSong(...a);}
 function stepLyric(...a){return M_songs.stepLyric(...a);}
@@ -7934,7 +7938,6 @@ const {KEY_ACTIONS}=M_keys;
 const escH=s=>String(s==null?"":s).replace(/[<&>"]/g,c=>({"<":"&lt;","&":"&amp;",">":"&gt;",'"':"&quot;"}[c]));
 const IC_STATIC=[
   ["#hpTop>span[aria-hidden]","head",16],["#pureBtn>span[aria-hidden]","sliders",16],["#btnSnap","cam",17],
-  ["#hlBtn","cut",14,"Virality"],
   ["#topMoreBtn","more",16,"More"],["#btnOvPvw","eye",14,"Preview first"],["#btnLayout","move",14,"Move &amp; resize"],
   ["#tmPrev","back",14],["#tmNextBtn","fwd",14],["#tmReset","reset",14,"Reset"],["#ptPrev","cleft",14],["#ptNext","cright",14],
   ["#lyPrev","cup",14],["#lyNext","cdown",14],["#btnPrev","cleft",14,"Prev"],["#btnQueueLive","plus",14,"Queue"],

@@ -40,7 +40,6 @@ async function hlNow(){
   const dur=+$("#hlDur").value||45,m={id:"now-"+Date.now(),kind:"now",t,text:"Captured moment",score:0,src:rec.hpath||""};
   if(await hlCutOne(m,dur)){toast("Queued: it is made in the background at low priority.",3500);hlPoll(true);}
 }
-$("#hlBtn").onclick=()=>X.vrOpen();
 $("#hlNow").onclick=hlNow;
 HL.ms=null;
 function hlMarkUi(){const b=$("#hlMark");if(!b)return;if(HL.ms!=null&&hlT()==null)HL.ms=null;b.textContent=HL.ms==null?"+ Mark":"■ End mark ("+hms(HL.ms)+")";b.classList.toggle("red",HL.ms!=null);}
@@ -84,7 +83,7 @@ let hlPollT=0;
 async function hlPoll(force){
   if(hlInfo.busy)return;hlInfo.busy=true;
   try{const r=await fetch(hlHelper()+"/clips",{cache:"no-store"});if(r.ok){const j=await r.json();HL.jobs=j.jobs||[];hlInfo.note=j.ffass===false?"This ffmpeg can't burn captions in, so videos will have none.":"";if($("#dlgVr").open)hlJobsUi();
-      const act=HL.jobs.some(x=>["queued","waiting","cutting"].includes(x.state));$("#hlBtn").classList.toggle("hlwork",act);$("#hlBtn").title=act?"Videos are being made in the background (low priority)":$("#hlBtn").title;}}catch{}
+      const act=HL.jobs.some(x=>["queued","waiting","cutting"].includes(x.state));$("#btnVr").classList.toggle("hlwork",act);$("#btnVr").title=act?"Videos are being made in the background (low priority)":"Virality: turn a long video or your recording into Shorts";}}catch{}
   hlInfo.busy=false;
 }
 setInterval(()=>{const act=HL.jobs.some(x=>["queued","waiting","cutting"].includes(x.state));if($("#dlgVr").open||act)hlPoll();if($("#dlgVr").open)setTxt($("#hlRec"),hlT()==null?"Not recording":"Recording "+hms(hlT()));},ECO.on?4000:1500);

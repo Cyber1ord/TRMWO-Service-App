@@ -559,3 +559,7 @@ Recording settings, "Picture": the default is Clean feed, a recording of the pic
 
 PREVIEW FIRST NOW CONTROLS EVERYTHING (v1.37.1)
 The "Preview first" button (overlay bar) now covers every overlay: Now ministering, Topic, Points, Ticker, Lyrics, Social, Offering, Books, Captions, Camera frame, graphics, key layers and Bible verses. While it is on, switching any of them on (button, chip, shortcut or remote) puts it on the Preview screen only, with its normal animation. Press Take to send everything on Preview to the program. Something already on the program is simply switched off. Turn Preview first off and everything goes straight to the program again. Clock, timer, countdown and announcements are not covered.
+
+EASYWORSHIP IMPORT AND VIRALITY MENU (v1.37.1)
+Lyrics, Songs tab, "Import from EasyWorship…": pick Songs.db and SongWords.db together (from EasyWorship's Databases/Data folder), or song files saved as .rtf or .txt. Songs with the same title and author are updated instead of doubled. Your EasyWorship files are only read. Tested with test databases built to EasyWorship's layout, not yet with a real EasyWorship library: if a real one does not import, send me the two files.
+The left-menu "Shorts" button is now called Virality, and the Virality button in the top bar is gone.
