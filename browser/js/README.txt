@@ -53,6 +53,9 @@ transcript.js   the sermon transcript
 Rules when changing a feature
 - Edit the feature's own file. If it needs something new from the app, add it to the call in index.html
   (search for window.TRMWO_<name>( ) and use it in the file as X.<name>.
+highlights.js   moments to clip and the Short maker queue
+smartclips.js   scoring of the strongest moments, video analysis, speaker finder
+virality.js     the Virality screens (Set up, Working, Shorts, Settings)
 - Keep app/ and browser/ identical (index.html, stream-helper.js, js/).
 - Before sending out a build run:  node tests/names.js   (finds any name that is used but not defined)
                                    node tests/smoke.js   (opens the app and checks the main things)

@@ -621,3 +621,11 @@ Templates keep everything
 
 Templates and stream keys
 - "Include the stream keys" (ticked by default) saves your YouTube, Facebook and custom stream keys inside the template, together with the stream settings, and puts them back when the template is loaded. Untick it to leave keys out. A template file you export then contains your keys, so keep it private.
+
+Virality is back (new phone-style screens)
+- Open it with the ⚡ Virality button beside Record, or the Shorts button in the left menu. Four screens: Set up, Making your Shorts, Your Shorts, and Settings (the gear).
+- Set up: choose a Video file (or use This recording, or paste a Link), drag the From and To sliders to choose the part, pick a caption style (Clean, Glow, BOLD, Pop, Karaoke), how long each Short should be (Auto, under 30 s, 30-60 s, 60-90 s, 90 s-3 min, or your own length from 10 seconds), and optionally type moments you want, for example "the testimony, the altar call". Press Find my Shorts. The app reads the words with Whisper on this computer (tick box), scores the strongest moments and follows the speaker's face so the vertical picture stays on them.
+- Your Shorts: each card shows a frame from the video, the score, why it was picked and the caption. Choose, Trim (move the start and end, or type a length) and Make. "Make N Shorts" makes the chosen ones in the background at low priority, so a live stream is never slowed. Tabs: All, Best first, Chosen, Made (open the folder, cancel) and Marks (moments you marked or captured while recording).
+- While recording: ⚡ Capture the last moment and + Mark (This recording). Live suggestions and a ★ count in the top bar can be switched off in Settings.
+- Shorts are saved in a Clips folder beside the video. Nothing is posted automatically: share them yourself.
+- Only the part you choose is listed, but the whole video is analysed once. A 2-hour service with the words read takes about 10 to 25 minutes.

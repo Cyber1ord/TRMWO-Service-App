@@ -3,7 +3,7 @@
  * Plain values are passed as they are; things that change later are passed as small functions (X.name()). */
 window.TRMWO_congregation=function(X){
 const store=X.store,tx=X.tx,audio=X.audio;
-const $=X.$,now=(...a)=>X.now(...a),byId=(...a)=>X.byId(...a),toast=(...a)=>X.toast(...a),cutTo=(...a)=>X.cutTo(...a),renderInputs=(...a)=>X.renderInputs(...a),auto=(...a)=>X.auto(...a),setTxt=(...a)=>X.setTxt(...a),ensureAudio=(...a)=>X.ensureAudio(...a),updateAudioRouting=(...a)=>X.updateAudioRouting(...a),finishTx=(...a)=>X.finishTx(...a);
+const $=X.$,now=(...a)=>X.now(...a),byId=(...a)=>X.byId(...a),toast=(...a)=>X.toast(...a),cutTo=(...a)=>X.cutTo(...a),renderInputs=(...a)=>X.renderInputs(...a),auto=(...a)=>X.auto(...a),hlAdd=(...a)=>X.hlAdd(...a),setTxt=(...a)=>X.setTxt(...a),ensureAudio=(...a)=>X.ensureAudio(...a),updateAudioRouting=(...a)=>X.updateAudioRouting(...a),finishTx=(...a)=>X.finishTx(...a);
 /* ---------- v1.28 Congregation button + auto camera director ---------- */
 X.CG().run=null;X.CG().base=-60;X.CG().hold=0;X.CG().cool=0;if(!X.CG().wait)X.CG().wait=15;X.CG().dbg={};
 function cgSave(){store.set("cg",{cam:X.CG().cam,pastor:X.CG().pastor,secs:X.CG().secs,auto:X.CG().auto,sens:X.CG().sens,wait:X.CG().wait});}
@@ -40,7 +40,7 @@ function cgTick(){
   X.CG().dbg={lvl,rise,thr,flat,flatMin,hold:X.CG().hold,cool:Math.max(0,X.CG().cool-now()),onAir,fire};
   if(fire)X.CG().hold++;else{X.CG().hold=Math.max(0,X.CG().hold-1);if(rise<thr)X.CG().base+=(lvl-X.CG().base)*.01;}
   if(lvl<X.CG().base)X.CG().base+= (lvl-X.CG().base)*.05;
-  if(X.CG().hold>=8){X.CG().hold=0;X.CG().cool=now()+Math.max(5,X.CG().wait||15)*1000;if(cgGo())toast("Congregation: reacting to applause or laughter",2000);}
+  if(X.CG().hold>=8){X.CG().hold=0;X.CG().cool=now()+Math.max(5,X.CG().wait||15)*1000;try{hlAdd("crowd","Applause / reaction",86);}catch{}if(cgGo())toast("Congregation: reacting to applause or laughter",2000);}
 }
 function cgOpen(force){let p=$("#cgPop");
   if(!p){p=document.createElement("div");p.id="cgPop";p.className="mkpop";p.hidden=true;

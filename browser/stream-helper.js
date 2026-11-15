@@ -572,18 +572,24 @@ const server = http.createServer((req, res) => {
     ING.clients.add(res); req.on("close", () => ING.clients.delete(res));
     return;
   }
-  if (p === "/section" || p.startsWith("/backup-")) {
+  if (/^\/ana-(state|frame|pick|file|url|cancel|frames|info)$/.test(p)) return anaRoute(p, req, res);
+  if (p === "/section" || p === "/clip" || p === "/clips" || p === "/clip-open" || p === "/clip-cancel" || p.startsWith("/backup-")) {
     const o = req.headers.origin || "", okOrigin = !o || o === "null" || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(o);
     const cors = okOrigin && o ? { "access-control-allow-origin": o, "access-control-allow-headers": "content-type, x-trmwo", "access-control-allow-methods": "POST, GET, OPTIONS" } : {};
     const send = (code, j) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", ...cors }); res.end(JSON.stringify(j)); };
     if (req.method === "OPTIONS") { res.writeHead(okOrigin ? 204 : 403, cors); return res.end(); }
     if (!okOrigin) return send(403, { error: "no" });
-    if (req.method !== "POST" || req.headers["x-trmwo"] !== "section") return send(403, { error: "no" });
+    if (p === "/clips") return send(200, { jobs: clipView(), ffass: hasFilter(FFMPEG, "subtitles") || hasFilter(FFMPEG, "ass"), hw: hwEncoder || "" });
+    if (req.method !== "POST" || req.headers["x-trmwo"] !== (p.startsWith("/clip") ? "clip" : "section")) return send(403, { error: "no" });
     if (!ACTIVATED) return send(403, { error: "This computer isn't approved yet." });
     let body = ""; req.on("data", c => { body += c; if (body.length > 25e6) req.destroy(); });
     req.on("end", () => { let j = {}; try { j = JSON.parse(body || "{}"); } catch {}
       if (p.startsWith("/backup-")) return send(200, backupRoute(p, j));
       if (p === "/section") return sectionCut(j).then(r => send(200, r), e => send(200, { error: String(e && e.message || e) }));
+      if (p === "/clip") return send(200, clipAdd(j));
+      const job = CLIPS.jobs.find(x => x.id === +j.id); if (!job) return send(404, { error: "Not found" });
+      if (p === "/clip-cancel") { job.cancel = true; if (job.ff) try { job.ff.kill(); } catch {} if (job.state === "queued" || job.state === "waiting") job.state = "cancelled"; return send(200, { ok: true }); }
+      if (job.out && fs.existsSync(job.out)) { const ex = require("child_process"); try { if (process.platform === "win32") ex.spawn("explorer", ["/select," + job.out], NOWIN).unref(); else if (process.platform === "darwin") ex.spawn("open", ["-R", job.out]).unref(); else ex.spawn("xdg-open", [path.dirname(job.out)]).unref(); } catch {} return send(200, { ok: true }); }
       send(404, { error: "Not found" }); });
     return;
   }
@@ -1179,6 +1185,102 @@ function backupRoute(p, j) {
   } catch (e) { return { error: String(e && e.message || e) }; }
   return { error: "Not found" };
 }
+/* ---------------- sermon clips ----------------
+ * A clip is cut from the recording file that is already being written (no extra encoding while live).
+ * Clips are made one at a time at the lowest priority, and wait while the computer is busy, so the stream and the
+ * recording are never slowed. Vertical clips (9:16) can have the captions and the verse burned in. */
+const CLIPS = { jobs: [], busy: false, seq: 0 };
+function clipsDir(src) { return path.join(path.dirname(src), "Clips"); }
+function assTime(s) { s = Math.max(0, s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, c = Math.round((s % 60) * 100); return `${h}:${String(m).padStart(2, "0")}:${String(Math.floor(c / 100)).padStart(2, "0")}.${String(c % 100).padStart(2, "0")}`; }
+function assWrap(t, n) { const w = String(t).replace(/[{}\\\r\n]+/g, " ").trim().split(/\s+/), out = []; let l = ""; for (const x of w) { if ((l + " " + x).trim().length > n && l) { out.push(l); l = x; } else l = (l + " " + x).trim(); } if (l) out.push(l); return out.join("\\N"); }
+function clipAss(job) {
+  const W = job.vertical ? 1080 : 1920, H = job.vertical ? 1920 : 1080, fs_ = job.vertical ? 74 : 56, wrap = job.vertical ? 22 : 42;
+  let s = `[Script Info]\nScriptType: v4.00+\nPlayResX: ${W}\nPlayResY: ${H}\nWrapStyle: 2\n\n[V4+ Styles]\nFormat: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding\n`;
+  // caption looks: clean (white), glow (cyan), bold (big yellow capitals), pop (pink edge, bounces in), karaoke (words light up as they are said)
+  const st = ["glow", "bold", "pop", "karaoke"].includes(job.style) ? job.style : "clean", mv = job.vertical ? 330 : 90;
+  const CS = {
+    clean:   [fs_, "&H00FFFFFF", "&H00FFFFFF", "&H00000000", 6, 2],
+    glow:    [fs_, "&H00FFD36F", "&H00FFFFFF", "&H00804000", 7, 0],
+    bold:    [Math.round(fs_ * 1.22), "&H004DD3FF", "&H00FFFFFF", "&H00000000", 9, 3],
+    pop:     [Math.round(fs_ * 1.05), "&H00FFFFFF", "&H00FFFFFF", "&H009A4FFF", 8, 2],
+    karaoke: [Math.round(fs_ * 1.05), "&H004DD3FF", "&H00FFFFFF", "&H00000000", 7, 2]
+  }[st];
+  s += `Style: Cap,Arial,${CS[0]},${CS[1]},${CS[2]},${CS[3]},&H80000000,-1,0,0,0,100,100,0,0,1,${CS[4]},${CS[5]},2,60,60,${mv},1\n`;
+  s += `Style: Top,Arial,${Math.round(fs_ * .5)},&H0030B0F2,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,2,0,1,3,1,8,40,40,${job.vertical ? 140 : 50},1\n`;
+  s += `Style: Ref,Arial,${Math.round(fs_ * .62)},&H0030B0F2,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,4,1,2,40,40,${job.vertical ? 170 : 40},1\n\n[Events]\nFormat: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text\n`;
+  const end = assTime(job.dur);
+  if (job.title) s += `Dialogue: 0,${assTime(0)},${end},Top,,0,0,0,,${assWrap(job.title, 40)}\n`;
+  if (job.ref) s += `Dialogue: 0,${assTime(0)},${end},Ref,,0,0,0,,${assWrap(job.ref, 40)}\n`;
+  if (job.captions) for (const c of job.caps) { const a = c.s - job.start, b = Math.min(job.dur, c.e - job.start); if (b <= 0 || a >= job.dur || !String(c.t || "").trim()) continue; const b2 = Math.max(a + .6, b); let tx = assWrap(c.t, wrap);
+    if (st === "bold") tx = tx.toUpperCase();
+    if (st === "glow") tx = "{\\blur4}" + tx;
+    if (st === "pop") tx = "{\\fad(80,60)\\fscx70\\fscy70\\t(0,170,\\fscx100\\fscy100)}" + tx;
+    if (st === "karaoke") { const ws = String(c.t).replace(/[{}\\\r\n]+/g, " ").trim().split(/\s+/).filter(Boolean), cs = Math.max(8, Math.round((b2 - a) * 100 / Math.max(1, ws.length))); let ln = 0; tx = ws.map(w => { const br = ln + w.length > wrap && ln > 0; ln = br ? w.length : ln + w.length + 1; return (br ? "\\N" : "") + `{\\k${cs}}${w}`; }).join(" ").replace(/ \\N/g, "\\N"); }
+    s += `Dialogue: 0,${assTime(a)},${assTime(b2)},Cap,,0,0,0,,${tx}\n`; }
+  return s;
+}
+// the speaker's position (0 to 1 across the picture) noted while recording becomes a smooth crop for vertical clips
+function clipTrackExpr(track, start, dur) {
+  let pts = (track || []).map(q => [q[0] - start, Math.min(1, Math.max(0, q[1]))]).filter(q => q[0] >= -3 && q[0] <= dur + 3).sort((a, b) => a[0] - b[0]);
+  if (pts.length < 3) return null;
+  const sm = pts.map((p, i) => { let a = 0, n = 0; for (let k = Math.max(0, i - 2); k <= Math.min(pts.length - 1, i + 2); k++) { a += pts[k][1]; n++; } return [p[0], a / n]; });
+  const key = [[0, sm[0][1]]];
+  for (const p of sm) { const l = key[key.length - 1]; if (p[0] <= 0) { key[0][1] = p[1]; continue; } if (Math.abs(p[1] - l[1]) > .035 || p[0] - l[0] >= 6) { if (p[0] - l[0] > 1.2) key.push([p[0], p[1]]); } }
+  const L = key[key.length - 1]; if (L[0] < dur) key.push([dur + 1, L[1]]);
+  const f = (v, n) => v.toFixed(n);
+  let ex = f(key[key.length - 1][1], 4);
+  for (let i = key.length - 2; i >= 0; i--) { const [t0, x0] = key[i], [t1, x1] = key[i + 1]; ex = `if(lt(t,${f(t1, 2)}),(${f(x0, 4)}+(${f(x1 - x0, 5)})*(t-${f(t0, 2)})/${f(Math.max(.05, t1 - t0), 2)}),${ex})`; }
+  return ex;
+}
+function clipRun(job) {
+  return new Promise(async res => {
+    const note = (st, extra) => Object.assign(job, { state: st }, extra || {});
+    const lim = os.cpus().length;
+    while (!job.cancel) {   // wait while the computer is busy, longest while a stream or recording is running
+      const live = (session && !session.ended) || activeRecs.size > 0, c = cpuTotal() || 0;
+      if (c < (live ? 65 : 92)) break;
+      note("waiting", { why: live ? "the stream is busy" : "the computer is busy" }); await new Promise(r => setTimeout(r, 4000));
+    }
+    if (job.cancel) { note("cancelled"); return res(); }
+    const dir = clipsDir(job.src); try { fs.mkdirSync(dir, { recursive: true }); } catch (e) { note("failed", { err: "Can't make the Clips folder: " + e.message }); return res(); }
+    let out = path.join(dir, job.name + ".mp4"); for (let i = 2; fs.existsSync(out) && i < 500; i++) out = path.join(dir, `${job.name} (${i}).mp4`);
+    const wantAss = job.captions || job.title || job.ref, assOk = hasFilter(FFMPEG, "subtitles") || hasFilter(FFMPEG, "ass");
+    let ass = null; if (wantAss && assOk) { ass = path.join(dir, ".clip-" + job.id + ".ass"); try { fs.writeFileSync(ass, clipAss(job), "utf8"); } catch { ass = null; } }
+    else if (wantAss) job.note = "This ffmpeg can't burn captions in, so the clip has none.";
+    const vf = [];
+    const trackEx = job.vertical ? clipTrackExpr(job.track, job.start, job.dur) : null;
+    if (trackEx) job.note = (job.note ? job.note + " · " : "") + "following the speaker";
+    if (job.vertical) vf.push(trackEx ? `crop=w='min(iw,ih*9/16)':h=ih:x='clip((${trackEx})*iw-ow/2,0,iw-ow)':y=0` : "crop='min(iw,ih*9/16)':ih", "scale=1080:1920:flags=bilinear,setsar=1"); else vf.push("scale=1920:1080:force_original_aspect_ratio=decrease:flags=bilinear,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1");
+    if (ass) vf.push("subtitles=" + path.basename(ass));
+    const hwOk = job.enc === "hardware" && hwEncoder, v = hwOk ? encArgs(hwEncoder, 6000, 30, 1920, {}) : ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-threads", String(Math.max(1, Math.min(2, lim >> 2)))];
+    const args = ["-hide_banner", "-loglevel", "error", "-progress", "pipe:1", "-nostats", "-ss", String(Math.max(0, job.start)), "-t", String(job.dur), "-i", job.src, "-vf", vf.join(","), ...v, "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-movflags", "+faststart", "-y", out];
+    let ff; try { ff = spawn(FFMPEG, args, { stdio: ["ignore", "pipe", "pipe"], cwd: dir, ...NOWIN }); } catch (e) { note("failed", { err: e.message }); return res(); }
+    try { os.setPriority(ff.pid, os.constants.priority.PRIORITY_LOW); } catch {}   // lowest priority: everything else goes first
+    job.ff = ff; note("cutting", { pct: 0, out });
+    let err = ""; ff.stderr.on("data", c => { err += c; if (err.length > 4000) err = err.slice(-2000); });
+    ff.stdout.on("data", c => { const m = String(c).match(/out_time_(?:us|ms)=(\d+)/g); if (m) { const us = +m[m.length - 1].split("=")[1]; job.pct = Math.max(0, Math.min(99, Math.round(100 * us / 1e6 / job.dur))); } });
+    ff.on("error", e => { note("failed", { err: e.message }); });
+    ff.on("close", code => { try { ass && fs.unlinkSync(ass); } catch {} job.ff = null;
+      if (job.cancel) { try { fs.unlinkSync(out); } catch {} note("cancelled"); }
+      else if (code === 0 && fs.existsSync(out)) note("ready", { pct: 100, out, size: fs.statSync(out).size });
+      else note("failed", { err: err.split(/\n/).filter(Boolean).slice(-2).join(" ") || "ffmpeg stopped (code " + code + ")" });
+      res(); });
+  });
+}
+async function clipPump() {
+  if (CLIPS.busy) return; CLIPS.busy = true;
+  try { for (let j; (j = CLIPS.jobs.find(x => x.state === "queued" || x.state === "waiting")); ) await clipRun(j); } finally { CLIPS.busy = false; }
+}
+function clipAdd(o) {
+  const src = String(o.src || ""); if (!src || !fs.existsSync(src)) return { error: "The recording file wasn't found. Clips are cut from the recording made with the built-in recorder." };
+  const dur = Math.max(5, Math.min(3600, +o.dur || 45)), start = Math.max(0, +o.start || 0);
+  const name = String(o.name || "Clip").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 60) || "Clip";
+  const caps = (Array.isArray(o.caps) ? o.caps : []).slice(0, 2000).map(c => ({ s: +c.s || 0, e: +c.e || 0, t: String(c.t || "").slice(0, 300) }));
+  const track = (Array.isArray(o.track) ? o.track : []).slice(0, 4000).map(q => [+q[0], +q[1]]).filter(q => isFinite(q[0]) && isFinite(q[1]));
+  const job = { track, id: ++CLIPS.seq, src, start, dur, name, state: "queued", pct: 0, vertical: o.vertical !== false, captions: o.captions !== false, title: String(o.title || "").slice(0, 80), ref: String(o.ref || "").slice(0, 80), style: String(o.style || "clean"), enc: o.enc === "hardware" ? "hardware" : "software", caps, at: Date.now() };
+  CLIPS.jobs.push(job); if (CLIPS.jobs.length > 60) CLIPS.jobs = CLIPS.jobs.filter(j => j.state === "queued" || j.state === "waiting" || j.state === "cutting" || j === job).slice(-60);
+  clipPump(); return { id: job.id };
+}
 /* ---------------- sections: cut a marked part out of the recording (the Mark button) ---------------- */
 function sectionCut(o) {
   return new Promise((resolve, reject) => {
@@ -1201,11 +1303,184 @@ function sectionCut(o) {
     run(["-hide_banner", "-loglevel", "error", "-y", "-ss", String(start), "-i", src, "-t", String(dur), "-c", "copy", "-avoid_negative_ts", "make_zero", out], false);
   });
 }
+const clipView = () => CLIPS.jobs.map(j => ({ id: j.id, name: j.name, state: j.state, pct: j.pct, why: j.why || "", err: j.err || "", note: j.note || "", out: j.out || "", dur: j.dur, vertical: j.vertical, size: j.size || 0 }));
 
+/* ---------- smart clips: analyse a video file or a downloaded link ---------- */
+const ANA = { jobs: new Map(), seq: 0 };
+function anaBin(name) { return path.join(DATA_DIR, "bin", name + (process.platform === "win32" ? ".exe" : "")); }
 function anaDuration(file) {
   return new Promise(res => { let err = ""; let ff; try { ff = spawn(FFMPEG, ["-hide_banner", "-i", file], { stdio: ["ignore", "ignore", "pipe"], ...NOWIN }); } catch { return res(0); }
     ff.stderr.on("data", c => err += c); ff.on("error", () => res(0));
     ff.on("close", () => { const m = err.match(/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/); res(m ? +m[1] * 3600 + +m[2] * 60 + +m[3] : 0); }); });
+}
+function anaLevels(job) {   // loudness for every second of the file (decoded quietly at the lowest priority)
+  return new Promise(res => {
+    let ff; try { ff = spawn(FFMPEG, ["-hide_banner", "-loglevel", "error", "-i", job.path, "-vn", "-ac", "1", "-ar", "8000", "-f", "s16le", "pipe:1"], { stdio: ["ignore", "pipe", "ignore"], ...NOWIN }); } catch { return res(false); }
+    try { os.setPriority(ff.pid, os.constants.priority.PRIORITY_LOW); } catch {}
+    job.ff = ff; const lv = []; let acc = 0, n = 0, left = Buffer.alloc(0);
+    ff.stdout.on("data", c => { let b = left.length ? Buffer.concat([left, c]) : c; const cnt = b.length >> 1;
+      for (let i = 0; i < cnt; i++) { const v = b.readInt16LE(i * 2) / 32768; acc += v * v; if (++n >= 8000) { const r = Math.sqrt(acc / n); lv.push(r > 1e-5 ? Math.round(20 * Math.log10(r) * 10) / 10 : -90); acc = 0; n = 0; } }
+      left = b.subarray(cnt * 2); if (job.dur) job.pct = Math.min(99, Math.round(100 * lv.length / job.dur)); });
+    ff.on("error", () => res(false)); ff.on("close", code => { job.ff = null; if (n > 2000) lv.push(Math.round(20 * Math.log10(Math.sqrt(acc / n) + 1e-9) * 10) / 10); job.levels = lv; res(code === 0 || lv.length > 0); });
+  });
+}
+async function anaDownload(job, url) {
+  let bin = anaBin("yt-dlp");
+  if (!fs.existsSync(bin)) {
+    job.stage = "Getting the download tool (once)…";
+    const name = process.platform === "win32" ? "yt-dlp.exe" : process.platform === "darwin" ? "yt-dlp_macos" : "yt-dlp_linux";
+    const ok = await new Promise(res => { const get = (u, hops) => { https.get(u, { headers: { "user-agent": "TRMWO Service App" }, timeout: 20000 }, r => {
+      if ([301, 302, 303, 307, 308].includes(r.statusCode) && r.headers.location && hops < 6) { r.resume(); return get(r.headers.location, hops + 1); }
+      if (r.statusCode !== 200) { r.resume(); return res(false); }
+      try { fs.mkdirSync(path.dirname(bin), { recursive: true }); } catch {}
+      const tmp = bin + ".part", w = fs.createWriteStream(tmp); r.pipe(w); w.on("finish", () => { try { fs.renameSync(tmp, bin); fs.chmodSync(bin, 0o755); res(true); } catch { res(false); } }); w.on("error", () => res(false));
+    }).on("error", () => res(false)).on("timeout", function () { this.destroy(); res(false); }); }; get("https://github.com/yt-dlp/yt-dlp/releases/latest/download/" + name, 0); });
+    if (!ok) throw new Error("Couldn't get the download tool (needs internet). You can also download the video yourself and choose the file.");
+  }
+  const dir = path.join(DATA_DIR, "downloads"); fs.mkdirSync(dir, { recursive: true });
+  job.stage = "Downloading the video…";
+  return new Promise((res, rej) => {
+    const args = ["--no-playlist", "--no-warnings", "--newline", "-f", "bv*[height<=720]+ba/b[height<=720]/b", "--merge-output-format", "mp4", ...(path.dirname(FFMPEG) === "." ? [] : ["--ffmpeg-location", FFMPEG]), "-o", path.join(dir, "%(title).80B [%(id)s].%(ext)s"), "--print", "after_move:filepath", "--", url];
+    let ff; try { ff = spawn(bin, args, { stdio: ["ignore", "pipe", "pipe"], ...NOWIN }); } catch (e) { return rej(e); }
+    job.ff = ff; let out = "", err = "";
+    ff.stdout.on("data", c => { const t = String(c); for (const l of t.split(/\r?\n/)) { const m = l.match(/\[download\]\s+([\d.]+)%/); if (m) job.pct = Math.min(99, Math.round(+m[1])); else if (l.trim() && !l.startsWith("[")) out = l.trim(); } });
+    ff.stderr.on("data", c => { err += c; if (err.length > 3000) err = err.slice(-1500); });
+    ff.on("error", rej);
+    ff.on("close", code => { job.ff = null; if (job.cancel) return rej(new Error("Cancelled")); if (code === 0 && out && fs.existsSync(out)) return res(out);
+      rej(new Error((err.split(/\n/).filter(Boolean).pop() || "The download failed.").replace(/^ERROR:\s*/, "").slice(0, 200))); });
+  });
+}
+async function anaRun(job, url, words, lang) {
+  try {
+    if (url) { job.path = await anaDownload(job, url); job.pct = 0; }
+    job.stage = "Listening to the sound…"; job.state = "working"; job.dur = await anaDuration(job.path);
+    if (!job.dur) throw new Error("This file couldn't be read as a video.");
+    if (!await anaLevels(job)) throw new Error("This file has no sound track to analyse.");
+    job.dur = Math.max(job.dur, job.levels.length);
+    if (words) { job.state = "working"; await anaWords(job, lang); }
+    job.state = "ready"; job.pct = 100; job.stage = "Ready";
+  } catch (e) { job.state = job.cancel ? "cancelled" : "failed"; job.err = String(e.message || e); }
+}
+// ---- reading the words of an uploaded video (Whisper on this computer) ----
+function anaPcm(file, s, t) {   // one stretch of the file as 16 kHz mono WAV, for Whisper
+  return new Promise(res => {
+    let ff; try { ff = spawn(FFMPEG, ["-hide_banner", "-loglevel", "error", "-ss", String(s), "-t", String(t), "-i", file, "-vn", "-ac", "1", "-ar", "16000", "-f", "wav", "pipe:1"], { stdio: ["ignore", "pipe", "ignore"], ...NOWIN }); } catch { return res(null); }
+    try { os.setPriority(ff.pid, os.constants.priority.PRIORITY_LOW); } catch {}
+    const bufs = []; ff.stdout.on("data", c => bufs.push(c)); ff.on("error", () => res(null));
+    ff.on("close", () => { const b = Buffer.concat(bufs); res(b.length > 4000 ? b : null); });
+    res.ff = ff; });
+}
+function anaInfer(wav, prompt, lang) {   // the engine, asked for timed sentences
+  return new Promise(resolve => {
+    if (!WH.proc || WH.proc.exitCode != null) return resolve({ ok: false, error: "not-running" });
+    const b = "----trmwo" + Date.now().toString(16), parts = [];
+    const field = (k, v) => parts.push(Buffer.from(`--${b}\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}\r\n`));
+    parts.push(Buffer.from(`--${b}\r\nContent-Disposition: form-data; name="file"; filename="a.wav"\r\nContent-Type: audio/wav\r\n\r\n`), wav, Buffer.from("\r\n"));
+    field("response_format", "verbose_json"); field("temperature", "0.0"); field("temperature_inc", "0.2"); field("suppress_non_speech", "false"); if (prompt) field("prompt", prompt);
+    parts.push(Buffer.from(`--${b}--\r\n`));
+    const body = Buffer.concat(parts);
+    const q = http.request({ host: "127.0.0.1", port: WH.port, path: "/inference", method: "POST", headers: { "content-type": "multipart/form-data; boundary=" + b, "content-length": body.length }, timeout: 600000 }, rs => {
+      let d = ""; rs.setEncoding("utf8"); rs.on("data", c => d += c);
+      rs.on("end", () => { let j = null; try { j = JSON.parse(d); } catch {} resolve(j && Array.isArray(j.segments) ? { ok: true, segs: j.segments } : j && typeof j.text === "string" ? { ok: true, segs: [{ start: 0, end: 0, text: j.text }] } : { ok: false, error: "no answer" }); }); });
+    q.on("timeout", () => q.destroy(new Error("timeout"))); q.on("error", e => { const out = { ok: false, error: e.message }; whDiag(out, wav.length); resolve(out); });
+    q.end(body);
+  });
+}
+const ANA_JUNK = /^(thank you\.?|thanks for watching\.?|you|bye\.?|\.+|please subscribe\.?)$/i;
+function anaClean(raw, off, out) {
+  for (const g of raw) {
+    let x = String(g.text || "").replace(/\s+/g, " ").trim(); if (!x) continue;
+    let kind = ""; const low = x.toLowerCase();
+    if (/^[\[(*♪\s]*(music|singing|instrumental|song|humming)[\])*♪\s.]*$/.test(low) || /^[♪♫\s]+$/.test(x) || /^[♪♫]/.test(x)) kind = "music";
+    else if (/^[\[(*\s]*(applause|clapping|cheering|laughter|audience)[\])*\s.]*$/.test(low)) kind = "applause";
+    else if (/^[\[(*].*[\])*]$/.test(x) && x.length < 40) continue;      // other sound notes: skip
+    if (!kind && ANA_JUNK.test(x)) continue;
+    const s0 = off + (+g.start || 0), e0 = off + (+g.end || 0);
+    const prev = out[out.length - 1];
+    if (!kind && prev && !prev.k && prev.x === x && x.length > 14) continue;               // the same line twice in a row is a stutter of the engine
+    out.push({ s: Math.round(s0 * 10) / 10, e: Math.round(Math.max(e0, s0 + 0.5) * 10) / 10, x: kind ? "" : x, k: kind || undefined });
+  }
+}
+async function anaWords(job, lang) {
+  job.stage = "Preparing Whisper…"; job.pct = 0;
+  const st = whisperState();
+  if (!st.available) throw new Error("The Whisper engine isn't part of this installation, so the words can't be read. Untick “Read the words” to use the sound only.");
+  let ownEngine = false;
+  if (!(WH.proc && WH.proc.exitCode == null)) {
+    const pref = ["small.en-q5_1", "small.en", "small-q5_1", "small", "base.en-q5_1", "base.en", "base-q5_1", "base", "medium.en-q5_0", "medium-q5_0", "medium.en", "medium", "large-v3-turbo-q5_0"];
+    let m = pref.find(x => st.models[x] && st.models[x].have);
+    if (!m) {
+      m = "small.en-q5_1"; job.stage = "Getting the Whisper model (once, about 180 MB)…";
+      whisperDownload(m);
+      while (WH.dl && WH.dl.m === m && !WH.dl.done && !WH.dl.error) { if (job.cancel) throw new Error("Cancelled"); job.pct = WH.dl.pct; await new Promise(r => setTimeout(r, 500)); }
+      if (!whisperState().models[m].have) throw new Error("Couldn't get the Whisper model" + (WH.dl && WH.dl.error ? " (" + WH.dl.error + ")" : "") + ". It needs internet once; or copy a model into the Whisper folder.");
+    }
+    job.stage = "Starting Whisper…"; job.pct = 0;
+    const r = await whisperStart(m, lang || "en", false);
+    if (!r.ok) throw new Error("Whisper didn't start: " + r.error);
+    ownEngine = true;
+  }
+  try {
+    const lv = job.levels || [], total = Math.floor(job.dur), segs = [], CH = 120;
+    let pos = 0, n = 0; const t0 = Date.now();
+    while (pos < total - 1) {
+      if (job.cancel) throw new Error("Cancelled");
+      let end = Math.min(total, pos + CH);                                  // cut at the quietest second near the end of the piece
+      if (end < total - 20 && lv.length > end + 20) { let best = end, bv = 1e9; for (let i = end - 20; i <= end + 20; i++) if (lv[i] != null && lv[i] < bv) { bv = lv[i]; best = i; } end = best; }
+      if (end - pos < 5) end = Math.min(total, pos + CH);
+      job.stage = "Reading the words… " + hmsShort(pos) + " of " + hmsShort(total) + (n >= 1 ? " · about " + Math.max(1, Math.round((Date.now() - t0) / 60000 * (total - pos) / Math.max(pos, 1))) + " min left" : "");
+      job.pct = Math.min(99, Math.round(100 * pos / total));
+      const pend = anaPcm(job.path, pos, end - pos); const wav = await pend; if (!wav) { pos = end; n++; continue; }
+      const prompt = segs.slice(-3).map(x => x.x).filter(Boolean).join(" ").slice(-400) || "A church service: a sermon with scripture, worship and testimonies.";
+      let r = await anaInfer(wav, prompt, lang);
+      if (!r.ok && WH.want == null && (!WH.proc || WH.proc.exitCode != null)) throw new Error("Whisper stopped while reading the words.");
+      if (!r.ok) { log("Analysis: a stretch couldn't be read (" + r.error + ")"); } else anaClean(r.segs, pos, segs);
+      pos = end; n++;
+    }
+    job.segs = segs;
+  } finally { if (ownEngine && !WH.want) whisperStop(); }
+}
+function hmsShort(t) { t = Math.max(0, Math.round(t)); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60); return h ? h + ":" + String(m).padStart(2, "0") + " h" : m + " min"; }
+function anaFrames(src, s, e) {   // stills for the face finder: one every 1.5 s of the chosen stretch, small
+  return new Promise(res => {
+    const id = "f" + (++ANA.seq) + "-" + Date.now().toString(36), dir = path.join(DATA_DIR, "frames", id); try { fs.mkdirSync(dir, { recursive: true }); } catch { return res(null); }
+    let ff; try { ff = spawn(FFMPEG, ["-hide_banner", "-loglevel", "error", "-ss", String(Math.max(0, s)), "-t", String(Math.max(2, e - s)), "-i", src, "-an", "-vf", "fps=1/1.5,scale=384:216:force_original_aspect_ratio=decrease,pad=384:216:(ow-iw)/2:(oh-ih)/2", "-q:v", "6", path.join(dir, "f%04d.jpg")], { stdio: "ignore", ...NOWIN }); } catch { return res(null); }
+    try { os.setPriority(ff.pid, os.constants.priority.PRIORITY_LOW); } catch {}
+    ff.on("error", () => res(null)); ff.on("close", () => { let n = 0; try { n = fs.readdirSync(dir).filter(f => /\.jpg$/.test(f)).length; } catch {} res({ id, n, dir }); });
+  });
+}
+const ANA_FR = new Map();
+function pickVideoFile() {
+  return new Promise(res => { const { execFile } = require("child_process");
+    if (process.platform === "win32") execFile("powershell.exe", ["-NoProfile", "-STA", "-Command", "Add-Type -AssemblyName System.Windows.Forms; $f=New-Object System.Windows.Forms.OpenFileDialog; $f.Filter='Video files|*.mp4;*.mov;*.mkv;*.webm;*.avi;*.m4v;*.ts|All files|*.*'; if($f.ShowDialog() -eq 'OK'){ $f.FileName }"], { timeout: 600000, ...NOWIN }, (e, out) => res(e ? null : String(out).trim() || null));
+    else if (process.platform === "darwin") execFile("/usr/bin/osascript", ["-e", 'POSIX path of (choose file with prompt "Choose a video to analyse")'], { timeout: 600000 }, (e, out) => res(e ? null : String(out).trim() || null));
+    else execFile("zenity", ["--file-selection"], { timeout: 600000 }, (e, out) => res(e ? null : String(out).trim() || null)); });
+}
+function anaRoute(p, req, res) {
+  const o = req.headers.origin || "", okOrigin = !o || o === "null" || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(o);
+  const cors = okOrigin && o ? { "access-control-allow-origin": o, "access-control-allow-headers": "content-type, x-trmwo", "access-control-allow-methods": "POST, GET, OPTIONS" } : {};
+  const send = (code, j) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", ...cors }); res.end(JSON.stringify(j)); };
+  if (req.method === "OPTIONS") { res.writeHead(okOrigin ? 204 : 403, cors); return res.end(); }
+  if (!okOrigin || req.headers["x-trmwo"] !== "analyse") return send(403, { error: "no" });
+  if (!ACTIVATED) return send(403, { error: "This computer isn't approved yet." });
+  const q = new URL(req.url, "http://x").searchParams;
+  if (p === "/ana-state") { const j = ANA.jobs.get(q.get("id")); if (!j) return send(404, { error: "Not found" }); return send(200, { state: j.state, pct: j.pct || 0, stage: j.stage || "", err: j.err || "", dur: j.dur || 0, path: j.path || "", name: j.path ? path.basename(j.path) : "", levels: j.state === "ready" && q.get("levels") === "1" ? j.levels : undefined, segs: j.state === "ready" && q.get("levels") === "1" ? j.segs : undefined, words: !!j.segs }); }
+  if (p === "/ana-frame") { const f = ANA_FR.get(q.get("id")); const i = Math.max(1, +q.get("i") || 1); if (!f) { res.writeHead(404, cors); return res.end(); }
+    const file = path.join(f.dir, "f" + String(i).padStart(4, "0") + ".jpg"); fs.readFile(file, (e, b) => { if (e) { res.writeHead(404, cors); return res.end(); } res.writeHead(200, { "content-type": "image/jpeg", "cache-control": "no-store", ...cors }); res.end(b); }); return; }
+  if (req.method !== "POST") return send(403, { error: "no" });
+  let body = ""; req.on("data", c => { body += c; if (body.length > 1e5) req.destroy(); });
+  req.on("end", async () => { let j = {}; try { j = JSON.parse(body || "{}"); } catch {}
+    if (p === "/ana-pick") return send(200, { path: await pickVideoFile() });
+    if (p === "/ana-info") { const f = String(j.path || "").trim().replace(/^["']|["']$/g, ""); if (!f || !fs.existsSync(f) || !fs.statSync(f).isFile()) return send(200, { error: "That file wasn't found." }); return send(200, { name: path.basename(f), dur: await anaDuration(f) }); }
+    if (p === "/ana-file") { const f = String(j.path || "").trim().replace(/^["']|["']$/g, ""); if (!f || !fs.existsSync(f) || !fs.statSync(f).isFile()) return send(200, { error: "That file wasn't found." });
+      const job = { id: "a" + (++ANA.seq), state: "working", pct: 0, stage: "Starting…", path: f }; ANA.jobs.set(job.id, job); anaRun(job, null, !!j.words, String(j.lang || "en").slice(0, 8)); return send(200, { id: job.id }); }
+    if (p === "/ana-url") { const u = String(j.url || "").trim(); if (!/^https?:\/\/[^\s]+$/i.test(u)) return send(200, { error: "Paste a full link that starts with http." });
+      const job = { id: "a" + (++ANA.seq), state: "working", pct: 0, stage: "Starting…", path: "" }; ANA.jobs.set(job.id, job); anaRun(job, u, !!j.words, String(j.lang || "en").slice(0, 8)); return send(200, { id: job.id }); }
+    if (p === "/ana-cancel") { const job = ANA.jobs.get(String(j.id)); if (job) { job.cancel = true; if (job.ff) try { job.ff.kill(); } catch {} } return send(200, { ok: true }); }
+    if (p === "/ana-frames") { const src = String(j.src || ""); if (!src || !fs.existsSync(src)) return send(200, { error: "no file" });
+      const r = await anaFrames(src, +j.s || 0, +j.e || 0); if (!r) return send(200, { error: "frames failed" }); ANA_FR.set(r.id, r); if (ANA_FR.size > 24) { const k = ANA_FR.keys().next().value; const old = ANA_FR.get(k); try { fs.rmSync(old.dir, { recursive: true, force: true }); } catch {} ANA_FR.delete(k); }
+      return send(200, { id: r.id, n: r.n }); }
+    send(404, { error: "Not found" }); });
 }
 
 // a folder picker from the system, for "Save recordings in"
@@ -1752,12 +2027,13 @@ if (DESKTOP) {
 
 
 /* ---------------- maintenance: show what can be cleared safely, clear it, and tidy by itself ----------------
- * Only temporary and rebuildable things are ever touched: caches of the speech window and of the app window, old copies of the log, and (only when asked) unused Whisper models.
+ * Only temporary and rebuildable things are ever touched: picture frames made for Virality analysis, analysis downloads,
+ * caches of the speech window and of the app window, old copies of the log, and (only when asked) unused Whisper models.
  * Settings, saved looks, pictures, licence, recordings, Bible and the active Whisper model are never touched. */
 const MAINT_FILE = path.join(DATA_DIR, "maint.json");
 function maintCfg() { try { return Object.assign({ auto: true }, JSON.parse(fs.readFileSync(MAINT_FILE, "utf8"))); } catch { return { auto: true }; } }
 function dirSize(d, depth) { let n = 0; depth = depth || 0; try { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); try { if (e.isDirectory()) { if (depth < 8) n += dirSize(f, depth + 1); } else if (e.isFile()) n += fs.statSync(f).size; } catch {} } } catch {} return n; }
-function maintBusy() { return !!((typeof session !== "undefined" && session && !session.ended) || activeRecs.size); }
+function maintBusy() { return !!((typeof session !== "undefined" && session && !session.ended) || activeRecs.size || [...ANA.jobs.values()].some(j => j && j.status !== "done" && j.status !== "error")); }
 const CACHE_NAMES = ["Cache", "Code Cache", "GPUCache", "DawnCache", "GrShaderCache", "ShaderCache", "GraphiteDawnCache", "component_crx_cache"];
 function cacheDirs(root) { const out = []; for (const base of [root, path.join(root, "Default")]) for (const n of CACHE_NAMES) { const d = path.join(base, n); try { if (fs.statSync(d).isDirectory()) out.push(d); } catch {} } return out; }
 const EL = (() => { try { return require("electron"); } catch { return null; } })();
@@ -1766,6 +2042,8 @@ function modelFiles() { try { return fs.readdirSync(whisperDir()).filter(f => /^
 async function maintItems() {
   const items = [];
   const dd = n => path.join(DATA_DIR, n);
+  items.push({ id: "frames", name: "Virality picture frames", note: "Small pictures made while Virality looks for the best moments. Made again when needed.", bytes: dirSize(dd("frames")), def: true });
+  items.push({ id: "downloads", name: "Downloaded videos for analysis", note: "Copies of videos fetched for Virality analysis. Your recordings are not here.", bytes: dirSize(dd("downloads")), def: true });
   items.push({ id: "speechcache", name: "Speech window cache", note: "Temporary files of the online speech window. Rebuilt on its own.", bytes: [dd("SpeechBrowser"), dd("Browser")].reduce((a, r) => a + cacheDirs(r).reduce((x, d) => x + dirSize(d), 0), 0), def: true });
   let ec = 0; try { if (EL && EL.session) ec = await EL.session.defaultSession.getCacheSize(); } catch {}
   const ud = elUser(); if (ud) ec += cacheDirs(ud).reduce((x, d) => x + dirSize(d), 0);

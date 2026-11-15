@@ -3,7 +3,7 @@
  * Plain values are passed as they are; things that change later are passed as small functions (X.name()). */
 window.TRMWO_transcript=function(X){
 const store=X.store,listen=X.listen;
-const now=(...a)=>X.now(...a),$=X.$,toast=(...a)=>X.toast(...a),helperHttp=(...a)=>X.helperHttp(...a),$$=(...a)=>X.$$(...a),folRender=(...a)=>X.folRender(...a),stopListening=(...a)=>X.stopListening(...a),startListening=(...a)=>X.startListening(...a),renderTranscript=(...a)=>X.renderTranscript(...a),handleText=(...a)=>X.handleText(...a);
+const hlAdd=(...a)=>X.hlAdd(...a),hlKey=(...a)=>X.hlKey(...a),now=(...a)=>X.now(...a),$=X.$,toast=(...a)=>X.toast(...a),helperHttp=(...a)=>X.helperHttp(...a),$$=(...a)=>X.$$(...a),folRender=(...a)=>X.folRender(...a),stopListening=(...a)=>X.stopListening(...a),startListening=(...a)=>X.startListening(...a),renderTranscript=(...a)=>X.renderTranscript(...a),handleText=(...a)=>X.handleText(...a);
 /* ---------- sermon transcript: every line heard, with the time of day and the time into the recording; saved as the service goes ---------- */
 const TR=store.get("trCur",null)||{};
 const trNew=()=>{const d=new Date(),day=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
@@ -14,7 +14,7 @@ let trKeepT=0;function trKeep(){clearTimeout(trKeepT);trKeepT=setTimeout(()=>{tr
 function trAdd(k,x){
   x=String(x||"").trim();if(!x||store.get("trOn",true)===false)return;
   if(!TR.lines||!TR.t0||Date.now()-((TR.lines.at(-1)||{}).t||TR.t0)>6*3600e3||new Date(TR.t0).toDateString()!==new Date().toDateString())trNew();
-  
+  try{if(k==="verse")hlAdd("verse",x,72);else if(k==="speech")hlKey(x);}catch{}
   const ln={t:Date.now(),k,x};
   if(X.rec().mr&&X.rec().start)ln.r=Math.max(0,(now()-X.rec().start)/1000);
   if(X.live().state==="live"&&X.live().start)ln.s=Math.max(0,(now()-X.live().start)/1000);

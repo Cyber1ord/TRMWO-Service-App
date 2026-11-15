@@ -976,7 +976,29 @@ dialog.addsel{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 40px)}
 .mkpop .rd b{font-size:19px;color:var(--gold)}
 .mkpop select.inp{min-width:140px}
 .tmcue{display:flex;gap:6px;align-items:center;margin:-2px 0 8px 22px;font-size:12px;color:var(--muted);flex-wrap:wrap}.tmcue .inp{height:28px;font-size:12px;flex:1;min-width:120px}
-.hlb{padding:0 8px}
+.hlb{padding:0 8px}#hlBtn.hlwork{animation:hlp 1.6s ease-in-out infinite}@keyframes hlp{50%{opacity:.55}}#hlBtn{color:var(--gold);border-color:#f2b03066}#smBtn{background:#f2b030;color:#1a1200;font-weight:700}
+/* Virality: phone-shaped screens (Set up, Working, Shorts, Settings) */
+dialog.vr{width:min(480px,calc(100vw - 16px));max-height:calc(100vh - 24px);padding:0;display:none;flex-direction:column;border-radius:22px}dialog.vr[open]{display:flex}
+.vrh{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line-2);font-size:16px}.vrh b{font-weight:800}.vrb{background:none;border:0;color:var(--muted);font-size:20px;line-height:1;padding:4px 8px;cursor:pointer;border-radius:8px}.vrb:hover{background:var(--panel-2);color:var(--text,#fff)}
+.vrbody{padding:12px 16px;overflow:auto;flex:1;min-height:0}.vrlab{font-weight:700;font-size:14px;margin:14px 0 7px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.vrlab .hint{font-weight:400}
+.vrseg{display:flex;gap:6px;margin-bottom:10px}.vrseg button{flex:1;height:38px;border-radius:11px;border:1px solid var(--line-2);background:var(--panel-2);color:var(--muted);font:700 13px system-ui,sans-serif;cursor:pointer}.vrseg button.on{border-color:#f2b030;color:#f2b030}
+.vrbox{display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid var(--line-2);border-radius:14px;background:var(--panel-2)}.vrbox[hidden]{display:none}
+.vrwave{position:relative;height:64px;border-radius:12px;background:var(--panel-2);border:2px solid #f2b030;overflow:hidden}.vrwave canvas{width:100%;height:100%;display:block}.vrsel{position:absolute;top:0;bottom:0;left:0;right:0;border-left:6px solid #f2b030;border-right:6px solid #f2b030;box-shadow:0 0 0 999px #0009;pointer-events:none}
+.vrrange{display:flex;gap:10px;margin-top:6px;font-size:12px;color:var(--muted)}.vrrange label{flex:1;display:flex;gap:6px;align-items:center}.vrrange input{flex:1;accent-color:#f2b030}
+.vrchips{display:flex;gap:7px;overflow-x:auto;padding-bottom:2px}.vrchips.wrap{flex-wrap:wrap;overflow:visible}.vrchips button{flex:none;min-height:40px;min-width:60px;padding:0 12px;border-radius:12px;border:2px solid transparent;background:var(--panel-2);color:var(--text,#fff);font:700 13px system-ui,sans-serif;cursor:pointer}.vrchips button.on{border-color:#f2b030;color:#f2b030}
+.vrfoot{padding:10px 16px 14px;border-top:1px solid var(--line-2);background:var(--panel)}.vrmeta{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin-bottom:8px;flex-wrap:wrap}.vrmeta .pill{background:#2a2112;color:#f2b030;font-weight:700}.vrbig{width:100%;height:48px;font-size:15px;font-weight:800;border-radius:14px}
+.vrfile{font-weight:700;margin-bottom:10px;word-break:break-word}.vrpl{display:flex;justify-content:space-between;margin:4px 0 6px;font-size:13px}.prog{height:8px;border-radius:5px;background:var(--panel-2);overflow:hidden}.prog i{display:block;height:100%;background:#f2b030;transition:width .4s}
+.vrsteps{list-style:none;padding:0;margin:14px 0}.vrsteps li{display:flex;gap:10px;align-items:center;font-size:13px;margin:11px 0;color:var(--muted)}.vrsteps li i{width:20px;height:20px;border-radius:50%;background:var(--panel-2);display:flex;align-items:center;justify-content:center;font:600 11px system-ui,sans-serif;font-style:normal}.vrsteps li.done{color:var(--text,#fff)}.vrsteps li.done i{background:#2e8b57;color:#fff}.vrsteps li.now{color:var(--text,#fff);font-weight:700}.vrsteps li.now i{background:#f2b030;color:#111}
+.vrnote{background:var(--panel-2);border-radius:14px;padding:12px;margin-top:10px}.vrnote b{display:block;margin-bottom:3px}
+.vrtabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:8px}.vrtabs button{flex:none;border:0;background:var(--panel-2);color:var(--muted);padding:6px 12px;border-radius:18px;font:700 12px system-ui,sans-serif;cursor:pointer}.vrtabs button.on{background:#f2b030;color:#111}
+.vrcard{display:flex;gap:12px;padding:10px;background:var(--panel-2);border:2px solid transparent;border-radius:16px;margin-bottom:10px}.vrcard.sel{border-color:#f2b03088}
+.vrcard .th{width:84px;height:134px;border-radius:12px;flex:none;position:relative;overflow:hidden;background:linear-gradient(160deg,#6a3df0,#f2b030)}.vrcard .th s{position:absolute;right:5px;top:5px;font-size:10px;background:#000a;padding:2px 6px;border-radius:6px;text-decoration:none;color:#fff}
+.vrcard .th u{position:absolute;left:4px;right:4px;bottom:12px;text-decoration:none;text-align:center;font-weight:900;font-size:12px;line-height:1.1;color:#fff;text-shadow:0 2px 0 #000,0 0 6px #000}.vrcard .th u em{color:#ffd34d;font-style:normal}
+.vrcard .ci{flex:1;min-width:0;font-size:12px;color:var(--muted)}.vrcard .ci b{display:block;color:var(--text,#fff);font-size:14px;margin-bottom:3px}.vrcard .sc{color:#f2b030;font-weight:800}.vrcard .why{margin-top:2px;overflow-wrap:anywhere}
+.vrcard .st{margin-top:4px;font-weight:700}.vrcard .st.ready{color:#2fbf71}.vrcard .st.failed{color:#e5484d}.vrcard .mini{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.vrcard .mini span{background:#222838;border-radius:8px;padding:6px 9px;font-size:12px;font-weight:700;color:var(--text,#fff);cursor:pointer}.vrcard .mini span:hover{background:#2c3550}
+.smed{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;padding-top:6px;border-top:1px dashed var(--line-2)}.smed .v{font:600 13px "JetBrains Mono",monospace;color:#f2b030}
+.hlrow{display:grid;grid-template-columns:auto 1fr auto;gap:2px 10px;align-items:center;padding:8px 10px;background:var(--panel-2);border-radius:10px;margin-bottom:6px}.hlrow .n{font-size:12px;color:var(--muted)}.hlrow b{font-size:13px;overflow-wrap:anywhere}.hlrow .hlbar{grid-column:1/-1;height:5px;border-radius:3px;background:var(--panel);overflow:hidden}.hlrow .hlbar i{display:block;height:100%;background:#f2b030}.hlsc{font-size:12px;color:#f2b030;font-weight:700}
+@media (max-width:520px){dialog.vr{width:100vw;max-width:100vw;max-height:100vh;height:100vh;border-radius:0}}
 .top.tight .bname,.top.tight .cgl,.top.tight .olbl{display:none!important}
 .agcbtn.on{background:var(--pvw);color:#04180d;border-color:var(--pvw)}
 .folbox{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 9px;margin:0 0 6px;max-height:8.5em;overflow:auto;font:500 14px/1.45 "Lora",Georgia,serif}
@@ -1128,7 +1150,7 @@ body:not(.lay-studio) .tbarcol{contain:size;min-height:176px}
   <button class="btn" id="btnInstall" type="button" hidden title="Install TRMWO Service App on this computer, with its own icon">⤓ Install app</button>
   <span class="sdbtns" id="sdTop" aria-label="Start or stop each stream"></span><select class="inp" id="streamSrc" title="What the live stream viewers see. The screens in church keep showing the program." aria-label="Stream shows"><option value="program">Stream: program</option></select><button class="btn sm" id="btnStandby" hidden title="Show the standby picture to viewers instead of the program (press again to go back)">Standby</button>
   <button class="btn primary" id="btnLive" title="Start every ticked stream at once">Go live</button>
-  <span class="recgrp"><button class="btn red" id="btnRec">● Record</button><button class="btn" id="btnRecCfg" type="button" title="Recording settings: quality, format, where to save" aria-label="Recording settings">⚙</button></span>
+  <span class="recgrp"><button class="btn red" id="btnRec">● Record</button><button class="btn hlb" id="hlBtn" type="button" title="Virality: turn the best moments into phone-shaped Shorts with captions. Made in the background, so the stream is never slowed.">⚡ Virality</button><button class="btn hlb" id="smBtn" type="button" hidden title="Strong moments found in this service. Click to see them.">★ <span id="smCount">0</span></button><button class="btn" id="btnRecCfg" type="button" title="Recording settings: quality, format, where to save" aria-label="Recording settings">⚙</button></span>
   <button class="btn" type="button" data-open="outputs" title="Send program, projector and stage timer to your screens"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="4" width="13" height="9" rx="1.5"/><rect x="9.5" y="9" width="13" height="9" rx="1.5"/><path d="M5 17h5M16 21h3"/></svg> <span class="olbl">Outputs</span></button>
   <button class="btn" id="btnSnap" title="Save a still picture of the program" aria-label="Snapshot">📷</button><button class="btn" id="btnMaint" title="Maintenance: clear caches and temporary files safely" aria-label="Maintenance">🧹</button><button class="btn" id="topMoreBtn" type="button" hidden aria-haspopup="true" title="More buttons">⋯ More</button>
   <span class="winbtns" id="winBtns" hidden><button type="button" id="winMin" title="Minimise the app window" aria-label="Minimise">&#x2013;</button><button type="button" id="winMax" title="Maximise or full screen" aria-label="Maximise">&#x25A2;</button><button type="button" class="wclose" id="winClose" title="Close TRMWO Service App" aria-label="Close the app">&#x2715;</button></span>
@@ -1141,6 +1163,7 @@ body:not(.lay-studio) .tbarcol{contain:size;min-height:176px}
   <button type="button" data-open="overlays" aria-expanded="false" title="Overlays"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5-10-5z"/><path d="m2 13 10 5 10-5"/><path d="m2 17.5 10 5 10-5" opacity=".5"/></svg><span>Overlays</span></button>
   <button type="button" data-open="graphics" aria-expanded="false" title="Graphics: logo, frames and other images"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg><span>Graphics</span></button>
   <button type="button" data-open="presets" aria-expanded="false" title="Presets: animated scenes for before, during and after the service"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg><span>Presets</span></button>
+  <button type="button" id="btnVr" title="Virality: turn a long video or your recording into Shorts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg><span>Shorts</span></button>
   <button type="button" id="btnQuotes" title="Quotes: saved sayings you can put on screen beside the camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18v-5c0-4 2-7 6-8M14 18v-5c0-4 2-7 6-8"/><path d="M4 18h6v-5H4zM14 18h6v-5h-6z"/></svg><span>Quotes</span></button>
   <button type="button" id="btnStreamSet" title="Stream"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5"/></svg><span>Stream</span></button>
   <button type="button" data-open="lyrics" aria-expanded="false" title="Lyrics"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span>Lyrics</span></button>
@@ -2071,6 +2094,65 @@ Finish what God started in you</textarea></div>
   <div id="bkList" style="max-height:150px;overflow:auto"></div>
   <div class="line" style="justify-content:flex-end;margin-top:8px"><button class="btn primary" id="saClose" type="button">Close</button></div>
 </div></dialog>
+<dialog id="dlgVr" class="vr">
+  <div class="vrh"><button class="vrb" id="vrBack" type="button" aria-label="Back" hidden>‹</button><b id="vrTitle">Virality</b><span class="spacer"></span><span class="pill" id="hlRec">Not recording</span><button class="vrb" id="vrGear" type="button" aria-label="Settings" title="Settings">⚙</button><button class="vrb" data-close type="button" aria-label="Close">✕</button></div>
+  <div class="vrbody">
+    <section data-vv="1">
+      <div class="vrseg" role="tablist" aria-label="Where the video comes from"><button type="button" class="on" data-src="file">Video file</button><button type="button" data-src="rec">This recording</button><button type="button" data-src="url">Link</button></div>
+      <div class="vrbox" data-vsrc="file"><button class="btn primary" id="smPick" type="button">Choose video…</button><input class="inp" id="smPath" placeholder="or paste the file location" aria-label="Video file location"><div class="hint" id="vrFile">The app listens to it on this computer, finds the strongest moments and cuts them into phone-shaped Shorts.</div></div>
+      <div class="vrbox" data-vsrc="rec" hidden><div class="hint" id="vrRecInfo">Uses the recording you are making with the built-in recorder. Press ⚡ Capture to save the last moment, or + Mark to start and end one yourself.</div>
+        <div class="line wrap" style="gap:8px;margin-top:6px"><button class="btn primary" id="hlNow" type="button">⚡ Capture the last moment</button><button class="btn" id="hlMark" type="button" title="First press: starts a moment a few seconds back. Second press: ends it here.">+ Mark</button><button class="btn" id="vrFind" type="button">★ Find moments in this recording</button></div></div>
+      <div class="vrbox" data-vsrc="url" hidden><input class="inp" id="smUrl" placeholder="Paste a link (YouTube, Facebook, or a direct video link)" aria-label="Video link"><div class="hint">Use only videos you own or have permission to use. Links are downloaded first (a free download tool is fetched once). Some sites refuse downloads.</div></div>
+      <div class="vrlab">Choose the part to turn into Shorts <span class="hint" id="vrSel">whole video</span></div>
+      <div class="vrwave" id="vrWaveBox"><canvas id="vrWave" width="720" height="64"></canvas><div class="vrsel" id="vrSelBox"></div></div>
+      <div class="vrrange"><label>From <input type="range" id="vrFrom" min="0" max="1000" value="0" aria-label="Start of the part"></label><label>To <input type="range" id="vrTo" min="0" max="1000" value="1000" aria-label="End of the part"></label></div>
+      <div class="vrlab">Caption style</div>
+      <div class="vrchips" id="vrCaps"><button type="button" class="on" data-cs="clean">Clean</button><button type="button" data-cs="glow" style="color:#6fd3ff">Glow</button><button type="button" data-cs="bold" style="color:#ffd34d">BOLD</button><button type="button" data-cs="pop" style="color:#ff7ab6">Pop</button><button type="button" data-cs="karaoke">Karaoke</button></div>
+      <div class="vrlab">How long should each Short be?</div>
+      <div class="vrchips wrap" id="vrLen"><button type="button" class="on" data-len="45">Auto</button><button type="button" data-len="20">Under 30 s</button><button type="button" data-len="45">30–60 s</button><button type="button" data-len="75">60–90 s</button><button type="button" data-len="135">90 s–3 min</button><button type="button" data-len="custom">Own…</button><input class="inp" id="hlDur" type="number" min="10" max="3600" step="5" value="45" list="hlDurL" aria-label="Length in seconds" hidden style="width:80px"><datalist id="hlDurL"><option value="20"><option value="30"><option value="45"><option value="60"><option value="90"><option value="120"><option value="180"></datalist></div>
+      <div class="hint" id="vrLenHint">The app picks the moments and makes each Short about 45 seconds.</div>
+      <div class="vrlab">Moments to include <span class="hint">(optional)</span></div>
+      <input class="inp" id="vrWant" placeholder="e.g. the testimony, the altar call, a strong quote" aria-label="Moments to include" autocomplete="off">
+      <label class="check" style="margin-top:8px"><input type="checkbox" id="smWords" checked> Read the words with Whisper <span class="hint" style="margin:0">(best picks and captions; a 2-hour service takes about 10 to 25 minutes)</span></label>
+    </section>
+    <section data-vv="2" hidden>
+      <div class="vrfile" id="vrWorkFile"></div>
+      <div class="vrprog"><div class="vrpl"><b id="vrStepN">Step 1 of 5</b><span class="hint" id="vrEta"></span></div><div class="prog"><i id="vrBar" style="width:2%"></i></div></div>
+      <ul class="vrsteps" id="vrSteps"><li data-st="1"><i>1</i>Listening to the sound</li><li data-st="2"><i>2</i>Writing out the words</li><li data-st="3"><i>3</i>Finding the strongest moments</li><li data-st="4"><i>4</i>Finding the speaker</li><li data-st="5"><i>5</i>Ready</li></ul>
+      <div class="vrnote"><b id="vrSoFar">Working…</b><div class="hint" id="smProg">You can close this window. The app keeps working and tells you when the Shorts are ready.</div></div>
+      <div class="line"><button class="btn" id="smCancelAna" type="button" hidden>Cancel</button></div>
+    </section>
+    <section data-vv="3" hidden>
+      <div class="vrtabs" id="vrTabs"><button type="button" class="on" data-tab="all">All</button><button type="button" data-tab="best">Best first</button><button type="button" data-tab="chosen">Chosen</button><button type="button" data-tab="made">Made</button><button type="button" data-tab="marks">Marks</button></div>
+      <div class="hint" id="smInfo" style="margin:0 0 6px"></div>
+      <div id="vrCards"></div>
+      <div id="vrMade" hidden><div id="hlJobs"><div class="hint">Nothing made yet.</div></div><div class="hint">Made in the background at the lowest priority, so the live program is never slowed. Each Short is saved in a Clips folder beside the video.</div></div>
+      <div id="vrMarks" hidden><div id="hlMoments"></div><div class="line wrap"><button class="btn primary" id="hlCut" type="button">Make selected</button><button class="btn sm" id="hlClearM" type="button">Clear list</button></div></div>
+      <div class="hint" id="smHint"></div>
+    </section>
+    <section data-vv="4" hidden>
+      <div class="vrlab" style="margin-top:0">Format</div>
+      <div class="ccgrid">
+        <label>Shape</label><select class="inp" id="hlShape"><option value="v" selected>Vertical 9:16 (phones, Reels, Shorts)</option><option value="w">Wide 16:9</option></select>
+        <label>Captions</label><select class="inp" id="hlCap"><option value="1" selected>Burned in</option><option value="0">Off</option></select>
+        <label>Top line</label><input class="inp" id="hlTitle" value="The Revivalists Media" placeholder="Ministry name (leave empty for none)">
+        <label>Verse on screen</label><select class="inp" id="hlRef"><option value="1" selected>Show the verse for verse moments</option><option value="0">Off</option></select>
+        <label>Mark steps back</label><select class="inp" id="hlBack" title="When you press Mark, the moment starts this many seconds earlier"><option value="0">0 s</option><option value="5">5 s</option><option value="10" selected>10 s</option><option value="20">20 s</option><option value="30">30 s</option></select>
+      </div>
+      <div class="vrlab">Finding moments</div>
+      <div class="ccgrid">
+        <label>Live suggestions</label><select class="inp" id="smLive"><option value="1" selected>Spot moments while I record</option><option value="0">Off</option></select>
+        <label>After the service</label><select class="inp" id="smScan"><option value="1" selected>Analyse when I stop recording</option><option value="0">Only when I press Find moments</option></select>
+        <label>Show scores from</label><select class="inp" id="smMin"><option value="50">50</option><option value="60">60</option><option value="65" selected>65</option><option value="75">75</option><option value="85">85</option></select>
+        <label>Moments to list</label><select class="inp" id="smN"><option value="5">5</option><option value="8" selected>8</option><option value="12">12</option></select>
+        <label>Follow the speaker</label><select class="inp" id="smFollow" title="A small face finder (runs on this computer, offline) keeps vertical Shorts centred on the speaker."><option value="1" selected>Automatic (stay on the speaker)</option><option value="0">Off (centre crop)</option></select>
+        <label>Encoder</label><select class="inp" id="clEnc" title="Shorts are made afterwards, so the processor is fine and keeps the graphics card free for the stream."><option value="software" selected>Processor (keeps the graphics card free)</option><option value="hardware">Graphics card (faster)</option></select>
+      </div>
+    </section>
+  </div>
+  <div class="vrfoot" id="vrFoot1"><div class="vrmeta"><span>Needs about <span class="pill" id="vrNeed">–</span> on this PC</span><span class="hint" style="margin:0">Runs on your computer · free</span></div><button class="btn primary vrbig" id="vrGo" type="button">✦ Find my Shorts</button></div>
+  <div class="vrfoot" id="vrFoot3" hidden><button class="btn primary vrbig" id="smCut" type="button">Choose Shorts to make</button><div class="line" style="justify-content:space-between;margin-top:6px"><button class="btn sm" id="smAnalyse" type="button">Re-score</button><button class="btn sm" id="smBack" type="button" hidden>Use the recording instead</button></div><div class="hint" style="text-align:center;margin-top:4px">Share them yourself when you are ready. Nothing is posted automatically.</div></div>
+</dialog>
 <dialog id="dlgSec" style="width:min(420px,calc(100vw - 32px))"><form method="dialog" id="secForm" class="pb">
   <h3 style="margin:0 0 4px">Name this section</h3>
   <div class="hint" id="secInfo"></div>
@@ -3208,6 +3290,7 @@ if(typeof module!=="undefined")module.exports={BOOKS,normalize,detectRefs,Bible,
 <script src="js/duet.js"></script>
 <script src="js/templates.js"></script>
 <script src="js/remote.js"></script>
+<script src="js/smartclips.js"></script>
 <script src="js/related.js"></script>
 <script src="js/topics.js"></script>
 <script src="js/searchtab.js"></script>
@@ -3235,6 +3318,8 @@ if(typeof module!=="undefined")module.exports={BOOKS,normalize,detectRefs,Bible,
 <script src="js/headphones.js"></script>
 <script src="js/streaming.js"></script>
 <script src="js/clock.js"></script>
+<script src="js/highlights.js"></script>
+<script src="js/virality.js"></script>
 <script src="js/announce.js"></script>
 <script src="js/directout.js"></script>
 <script src="js/sysmon.js"></script>
@@ -4151,7 +4236,7 @@ $("#apPick").onclick=()=>{const p=$("#apPop");if(p.parentNode!==document.body)do
 document.addEventListener("pointerdown",e=>{if(!e.target.closest("#apWrap,#apPop"))$("#apPop").hidden=true;});
 var CG=Object.assign({cam:null,pastor:null,secs:5,auto:false,sens:2},store.get("cg",{}));
 const M_congregation=window.TRMWO_congregation({store,tx,audio,$:(...a)=>$(...a),now:(...a)=>now(...a),byId:(...a)=>byId(...a),
-  toast:(...a)=>toast(...a),cutTo:(...a)=>cutTo(...a),renderInputs:(...a)=>renderInputs(...a),auto:(...a)=>auto(...a),
+  toast:(...a)=>toast(...a),cutTo:(...a)=>cutTo(...a),renderInputs:(...a)=>renderInputs(...a),auto:(...a)=>auto(...a),hlAdd:(...a)=>hlAdd(...a),
   setTxt:(...a)=>setTxt(...a),ensureAudio:(...a)=>ensureAudio(...a),updateAudioRouting:(...a)=>updateAudioRouting(...a),
   finishTx:(...a)=>finishTx(...a),CG:()=>CG,inputs:()=>inputs,programId:()=>programId,previewId:()=>previewId,set_previewId:v=>previewId=v});
 function cgGo(...a){return M_congregation.cgGo(...a);}
@@ -4384,7 +4469,7 @@ function showRef(ref,{silent=false}={}){
   try{if(!silent&&listen.on&&ref.kind!=="heard"&&ref.kind!=="quote"&&ref.kind!=="context")teachSuggest(ref);if(S.pend&&S.pend.bi===ref.bi&&S.pend.c===ref.c&&S.pend.vs===ref.vs){S.pend=null;renderPend();}}catch{}
   const slides=makeSlides(ref);
   if(!slides.length){if(!silent)toast(Bible.loaded()||translation!==Bible.code?`That verse isn't in ${translation.toUpperCase()}.`:"That verse isn't in the sample. Download the Bible from the Bible tab.");return false;}
-  S.live={...ref};HL.q="";HL.key="";try{$("#hlQ").value="";}catch{}S.slides=slides;S.slide=0;S.changedAt=now();S.last={bi:ref.bi,c:ref.c,vs:ref.vs,ve:ref.ve};
+  S.live={...ref};VH.q="";VH.key="";try{$("#hlQ").value="";}catch{}S.slides=slides;S.slide=0;S.changedAt=now();S.last={bi:ref.bi,c:ref.c,vs:ref.vs,ve:ref.ve};
   try{trAdd("verse",Bible.label(ref.bi,ref.c,ref.vs,ref.ve)+" ("+String(translation).toUpperCase()+")");}catch{}
   renderLive();renderDetected();renderQueue();return true;
 }
@@ -4416,7 +4501,7 @@ function stepVerse(d){
   if(S.live&&S.live.quote)return;
   if(!S.live){if(S.last&&d>0)showRef({...S.last,vs:S.last.ve+1,ve:S.last.ve+1});return;}
   const n=S.slide+d;
-  if(n>=0&&n<S.slides.length){S.slide=n;HL.q="";HL.key="";try{$("#hlQ").value="";}catch{}S.changedAt=now();renderLive();return;}
+  if(n>=0&&n<S.slides.length){S.slide=n;VH.q="";VH.key="";try{$("#hlQ").value="";}catch{}S.changedAt=now();renderLive();return;}
   const {bi,c}=S.live;
   if(d>0){let v=S.live.ve+1,cc=c;const nv=Bible.verses(bi,cc);if(nv!=null&&v>nv){cc++;v=1;if(cc>Bible.chapters(bi))return;}showRef({bi,c:cc,vs:v,ve:v});}
   else{let v=S.live.vs-1,cc=c;if(v<1){cc--;if(cc<1)return;v=Bible.verses(bi,cc)||1;}showRef({bi,c:cc,vs:v,ve:v});}
@@ -4543,17 +4628,17 @@ function centerText(ctx,text,font,w,h,cy,maxH,maxS,minS,lh,color,alpha=1){
 let _vz=null,_lz=null;
 const txtM=which=>{const e=which==="l"?(_lz||(_lz=document.getElementById("lzSize"))):(_vz||(_vz=document.getElementById("vzSize")));return e?Math.max(.5,Math.min(3,(+e.value||100)/100)):1;};   // the operator's text size for verses (v) and lyrics (l)
 /* highlight words: the phrase you type is looked for in the verse that is on the screen (capitals and punctuation do not matter) */
-const HL={q:"",key:"",set:null};
+const VH={q:"",key:"",set:null};
 function hlNorm(s){return String(s).toLowerCase().replace(/[^\p{L}\p{N}' ]+/gu,"").trim();}
 function hlSet(text){
-  if(!HL.q||!text)return null;const key=HL.q+"\n"+text;if(HL.key===key)return HL.set;
-  const toks=text.split(" ").map(hlNorm),q=HL.q.split(/\s+/).map(hlNorm).filter(Boolean),set=new Set();
+  if(!VH.q||!text)return null;const key=VH.q+"\n"+text;if(VH.key===key)return VH.set;
+  const toks=text.split(" ").map(hlNorm),q=VH.q.split(/\s+/).map(hlNorm).filter(Boolean),set=new Set();
   if(q.length)for(let i=0;i+q.length<=toks.length;i++){let ok=true;for(let j=0;j<q.length;j++)if(toks[i+j]!==q[j]){ok=false;break;}if(ok)for(let j=0;j<q.length;j++)set.add(i+j);}
-  HL.key=key;HL.set=set.size?set:null;return HL.set;
+  VH.key=key;VH.set=set.size?set:null;return VH.set;
 }
-function hlGo(){HL.q=$("#hlQ").value.trim();HL.key="";if(HL.q&&!hlSet((S.slides[S.slide]||{}).text||""))toast("Those words are not in the verse that is showing.",3000);}
+function hlGo(){VH.q=$("#hlQ").value.trim();VH.key="";if(VH.q&&!hlSet((S.slides[S.slide]||{}).text||""))toast("Those words are not in the verse that is showing.",3000);}
 $("#hlGo").onclick=hlGo;$("#hlQ").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();hlGo();}});
-$("#hlOff").onclick=()=>{HL.q="";HL.key="";$("#hlQ").value="";};
+$("#hlOff").onclick=()=>{VH.q="";VH.key="";$("#hlQ").value="";};
 function drawScripture(ctx,w,h,t,kk){
   const th=bgTheme(THEMES[S.theme]||THEMES.midnight,"bible");
   bg(ctx,w,h,th,"bible");
@@ -5483,8 +5568,6 @@ function initPersist(){
   // the stream's sound has no settings: always 192 kbps stereo, the same for every destination (volume, balance and mute are in the mixer)
 /* keep the screen and computer awake while this page is open (the desktop app does this by itself too) */
 {let wl=null;const wake=async()=>{try{if(navigator.wakeLock&&document.visibilityState==="visible"&&!wl){wl=await navigator.wakeLock.request("screen");wl.addEventListener("release",()=>{wl=null;});}}catch{}};document.addEventListener("visibilitychange",wake);wake();}
-/* Virality was removed: clear anything it saved on this computer */
-try{for(const k of Object.keys(localStorage))if(/^smx:(hlMoments|hlSrc|hl_|smFollow|smLen|smMin|smN|smLive|smScan)/.test(k))localStorage.removeItem(k);}catch{}
   [["streamAk","192"],["streamAch","2"],["dYtA",""],["dFbA",""],["dCuA",""],["sfSnd","on"]].forEach(([id,v])=>{const el=$("#"+id);if(el&&el.value!==v)el.value=v;});
   opOut();updatePtPos();
 }
@@ -7192,7 +7275,7 @@ function recStart(rec){const tr=(LM.track&&LM.track.readyState==="live"&&lAuto()
   try{if(tr&&tr.readyState==="live")rec.start(tr);else rec.start();}catch(e){try{rec.start();}catch{}}}
 function stopListening(){listen.on=false;stopEngine();engineBadge();stopListenMeter();$("#btnListen").innerHTML='<span class="listen-dot"></span> Start listening';$("#btnListen").classList.add("green");}
 
-const M_transcript=window.TRMWO_transcript({store,listen,now:(...a)=>now(...a),$:(...a)=>$(...a),
+const M_transcript=window.TRMWO_transcript({store,listen,hlAdd:(...a)=>hlAdd(...a),hlKey:(...a)=>hlKey(...a),now:(...a)=>now(...a),$:(...a)=>$(...a),
   toast:(...a)=>toast(...a),helperHttp:(...a)=>helperHttp(...a),$$:(...a)=>$$(...a),folRender:(...a)=>folRender(...a),
   stopListening:(...a)=>stopListening(...a),startListening:(...a)=>startListening(...a),renderTranscript:(...a)=>renderTranscript(...a),
   handleText:(...a)=>handleText(...a),rec:()=>rec,live:()=>live,recDir:()=>recDir,FOL:()=>FOL});
@@ -7313,6 +7396,31 @@ function folFeed0(text){
 try{$("#folAuto").checked=store.get("folAuto",true);$("#folAuto").onchange=e=>store.set("folAuto",e.target.checked);}catch{}
 $("#folVerse").onclick=()=>folSet(!FOL.on);$("#folLy").onclick=()=>folSet(!FOL.on);folButtons();
 
+const M_highlights=window.TRMWO_highlights({store,rec,TR,ECO,now:(...a)=>now(...a),$:(...a)=>$(...a),helperHttp:(...a)=>helperHttp(...a),
+  toast:(...a)=>toast(...a),hms:(...a)=>hms(...a),setTxt:(...a)=>setTxt(...a),$$:(...a)=>$$(...a),smRing:(...a)=>smRing(...a),
+  smWhy:(...a)=>smWhy(...a),SM:()=>SM,vrOpen:(...a)=>M_virality.vrOpen(...a),vrRefresh:(...a)=>M_virality&&M_virality.vrRefresh(...a),capStyle:()=>M_virality?M_virality.capStyle():"clean"});
+const {HL,hlT,HL_CUES,hlHelper}=M_highlights;
+function hlAdd(...a){return M_highlights.hlAdd(...a);}
+function hlKey(...a){return M_highlights.hlKey(...a);}
+function hlCaps(...a){return M_highlights.hlCaps(...a);}
+function hlPost(...a){return M_highlights.hlPost(...a);}
+function hlNow(...a){return M_highlights.hlNow(...a);}
+function hlPoll(...a){return M_highlights.hlPoll(...a);}
+function hlUi(...a){return M_highlights.hlUi(...a);}
+const M_smartclips=window.TRMWO_smartclips({store,SND,ECO,pgm,toast:(...a)=>toast(...a),$:(...a)=>$(...a),setTxt:(...a)=>setTxt(...a),
+  hlPost:(...a)=>hlPost(...a),hlCaps:(...a)=>hlCaps(...a),hlPoll:(...a)=>hlPoll(...a),TR:()=>TR,HL:()=>HL,HL_CUES:()=>HL_CUES,hms:()=>hms,rec:()=>rec,
+  hlT:()=>hlT,hlHelper:()=>hlHelper,vrOpen:(...a)=>M_virality.vrOpen(...a),vrStage:(...a)=>M_virality&&M_virality.vrStage(...a)});
+const {SM,smWhy,smRing}=M_smartclips;
+function smBuild(...a){return M_smartclips.smBuild(...a);}
+function smLive(...a){return M_smartclips.smLive(...a);}
+function smOpenReview(...a){return M_smartclips.smOpenReview(...a);}
+function smAnalyse(...a){return M_smartclips.smAnalyse(...a);}
+function smWords(...a){return M_smartclips.smWords(...a);}
+function smUi(...a){return M_smartclips.smUi(...a);}
+function smFaceTick(...a){return M_smartclips.smFaceTick(...a);}
+function smAna(...a){return M_smartclips.smAna(...a);}
+const M_virality=window.TRMWO_virality({store,$:(...a)=>$(...a),$$:(...a)=>$$(...a),SM,HL,toast:(...a)=>toast(...a),setTxt:(...a)=>setTxt(...a),hms:(...a)=>hms(...a),helperHttp:(...a)=>helperHttp(...a),
+  hlT:()=>hlT(),hlUi:(...a)=>hlUi(...a),smUi:(...a)=>smUi(...a),smAna:(...a)=>smAna(...a),smOpenReview:(...a)=>smOpenReview(...a),smClampLen:(...a)=>M_smartclips.smClampLen(...a)});
 /* the recording clock and the helper line, used by the Mark button (sections cut from the recording) */
 const recT=()=>rec.mr&&rec.start?Math.max(0,(now()-rec.start)/1000):null;   // seconds into the recording being written
 const helperPost=async(path,body)=>{const r=await fetch(helperHttp()+path,{method:"POST",headers:{"content-type":"application/json","x-trmwo":"section"},body:JSON.stringify(body||{})});return r.json();};
@@ -7748,7 +7856,7 @@ const M_remote=window.TRMWO_remote({store,RL,QT,S,TM,tx,OV,NM,PSHOW,listen,PERF,
   stopListening:(...a)=>stopListening(...a),startListening:(...a)=>startListening(...a),stepLyric:(...a)=>stepLyric(...a),
   stepPoint:(...a)=>stepPoint(...a),tmPlay:(...a)=>tmPlay(...a),tmGo:(...a)=>tmGo(...a),tmAdjust:(...a)=>tmAdjust(...a),
   mixToggleMute:(...a)=>mixToggleMute(...a),goLive:(...a)=>goLive(...a),endLive:(...a)=>endLive(...a),cgGo:(...a)=>cgGo(...a),
-  clkSet:(...a)=>clkSet(...a),tmoSet:(...a)=>tmoSet(...a),folSet:(...a)=>folSet(...a),PC:()=>PC,drawerKey:()=>drawerKey,
+  clkSet:(...a)=>clkSet(...a),tmoSet:(...a)=>tmoSet(...a),hlNow:(...a)=>hlNow(...a),folSet:(...a)=>folSet(...a),PC:()=>PC,drawerKey:()=>drawerKey,
   inputs:()=>inputs,KEY_ACTIONS:()=>KEY_ACTIONS,programId:()=>programId,previewId:()=>previewId,SD_LIST:()=>SD_LIST,showQuote:()=>showQuote,
   tmSections:()=>tmSections,LY:()=>LY,SEC:()=>SEC,NMS:()=>NMS,gfx:()=>gfx,gfxRt:()=>gfxRt,PR_KINDS:()=>PR_KINDS,translation:()=>translation,
   detected:()=>detected,queue:()=>queue,LM:()=>LM,live:()=>live,rec:()=>rec,pgmToProj:()=>pgmToProj,snd:()=>snd,sndRt:()=>sndRt,VU:()=>VU,SDT:()=>SDT,
@@ -7771,6 +7879,7 @@ const {KEY_ACTIONS}=M_keys;
 const escH=s=>String(s==null?"":s).replace(/[<&>"]/g,c=>({"<":"&lt;","&":"&amp;",">":"&gt;",'"':"&quot;"}[c]));
 const IC_STATIC=[
   ["#hpTop>span[aria-hidden]","head",16],["#pureBtn>span[aria-hidden]","sliders",16],["#btnSnap","cam",17],
+  ["#hlBtn","cut",14,"Virality"],
   ["#topMoreBtn","more",16,"More"],["#btnOvPvw","eye",14,"Preview first"],["#btnLayout","move",14,"Move &amp; resize"],
   ["#tmPrev","back",14],["#tmNextBtn","fwd",14],["#tmReset","reset",14,"Reset"],["#ptPrev","cleft",14],["#ptNext","cright",14],
   ["#lyPrev","cup",14],["#lyNext","cdown",14],["#btnPrev","cleft",14,"Prev"],["#btnQueueLive","plus",14,"Queue"],
@@ -7841,7 +7950,7 @@ $("#secDrop")?.addEventListener("click",()=>{SEC.pending=null;SEC.n=Math.max(0,S
 setInterval(()=>{if(SEC.s!=null){SEC.src=secBase()||SEC.src;if(!rec.mr)secEnd();else secUi();}else if(rec.mr)SEC.src=secBase()||SEC.src;},1000);
 addEventListener("keydown",e=>{if(e.altKey&&e.code==="KeyM"&&!e.ctrlKey&&!e.metaKey){e.preventDefault();secToggle();}});
 try{prInit();}catch(e){console.error("presets",e);}
-window.TRMWO_DEBUG={qpApply,qpFill,QPU,HL,hlGo,DUCK,duckSet,STG,get live(){return live;},get SND(){return SND;},SA,saWatch,healthWatch,saLock,bkNow,bkCollect,bkRestore,saCfg,LP,lpApply,lpWatch,lpDetect,PERF,SYS,ECO,rec,get audio(){return audio;},addFrameInput,FRM,pcAttach,pcLeave,addInput,cutTo,setPreview,get programId(){return programId;},get previewId(){return previewId;},get inputs(){return inputs;},quoteAdd,showQuote,get quotes(){return QT.list();},drawStatus,AGC,whFeed,WHS,WHSET,drawVerseSbs,drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
+window.TRMWO_DEBUG={qpApply,qpFill,QPU,VH,hlGo,DUCK,duckSet,STG,get live(){return live;},get SND(){return SND;},SA,saWatch,healthWatch,saLock,bkNow,bkCollect,bkRestore,saCfg,LP,lpApply,lpWatch,lpDetect,PERF,SYS,ECO,rec,get audio(){return audio;},addFrameInput,FRM,pcAttach,pcLeave,addInput,cutTo,setPreview,get programId(){return programId;},get previewId(){return previewId;},get inputs(){return inputs;},quoteAdd,showQuote,get quotes(){return QT.list();},drawStatus,AGC,whFeed,WHS,WHSET,drawVerseSbs,drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
 let templates=store.get("templates",{});
 const M_templates=window.TRMWO_templates({bkNow:(...a)=>bkNow(...a),PERSIST,FCFG,OVS_DEF,store,OV,NM,TM,idb,KEYL,BUILTINS,$:(...a)=>$(...a),readField:(...a)=>readField(...a),
   nmHide:(...a)=>nmHide(...a),nmPanel:(...a)=>nmPanel(...a),writeField:(...a)=>writeField(...a),renderQueue:(...a)=>renderQueue(...a),
