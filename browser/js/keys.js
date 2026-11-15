@@ -33,8 +33,29 @@ const KEY_ACTIONS=[
   ["goLive","Go live / end the stream","Live & record",[],()=>$("#btnLive").click()],
   ["rec","Start / stop recording","Live & record",[],()=>$("#btnRec").click()],
   ["stage","Open / close the timer on its stage screen","Timer",["K"],()=>openOutput("stage")],
-  ["tmPlay","Start / pause the service timer","Timer",["G"],()=>tmPlay()]
+  ["tmPlay","Start / pause the service timer","Timer",["G"],()=>tmPlay()],
+  ["setNext","Set list: next song","Lyrics",[],()=>setStepSong(1)],
+  ["setPrev","Set list: previous song","Lyrics",[],()=>setStepSong(-1)],
+  ["mark","Mark: start / end a section to save","Live & record",[],()=>{const b=$("#secBtn");if(b)b.click();}],
+  ["qkQuote","Quick button: Quote","Quick buttons",[],()=>{const b=$("#qkQuote");if(b)b.click();}],
+  ["qkVoice","Quick button: Voice command","Quick buttons",[],()=>{const b=$("#qkVoice");if(b)b.click();}],
+  ["qkMute","Quick button: Mute","Quick buttons",[],()=>{const b=$("#qkMute");if(b)b.click();}],
+  ["gfx1","Graphic 1: show / hide","Graphics",[],()=>chipClick("#gfxChips",0)],
+  ["gfx2","Graphic 2: show / hide","Graphics",[],()=>chipClick("#gfxChips",1)],
+  ["gfx3","Graphic 3: show / hide","Graphics",[],()=>chipClick("#gfxChips",2)],
+  ["gfx4","Graphic 4: show / hide","Graphics",[],()=>chipClick("#gfxChips",3)],
+  ["gfx5","Graphic 5: show / hide","Graphics",[],()=>chipClick("#gfxChips",4)],
+  ["gfx6","Graphic 6: show / hide","Graphics",[],()=>chipClick("#gfxChips",5)],
+  ["gfx7","Graphic 7: show / hide","Graphics",[],()=>chipClick("#gfxChips",6)],
+  ["gfx8","Graphic 8: show / hide","Graphics",[],()=>chipClick("#gfxChips",7)],
+  ["snd1","Sound 1: play / fade out","Sounds",[],()=>chipClick("#sndChips",0)],
+  ["snd2","Sound 2: play / fade out","Sounds",[],()=>chipClick("#sndChips",1)],
+  ["snd3","Sound 3: play / fade out","Sounds",[],()=>chipClick("#sndChips",2)],
+  ["snd4","Sound 4: play / fade out","Sounds",[],()=>chipClick("#sndChips",3)]
 ];
+// a filled graphic or sound slot is pressed like its button on the dashboard; an empty slot is left alone
+function chipClick(sel,i){const b=$(sel+" > :nth-child("+(i+1)+")");if(b&&!b.classList.contains("empty"))b.click();}
+function setStepSong(d){const rows=[...document.querySelectorAll("#lySetList .lyset")],cur=rows.findIndex(r=>r.classList.contains("now"));const r=rows[cur<0?(d>0?0:rows.length-1):cur+d];const b=r&&r.querySelector(".t");if(b)b.click();}
 
 const keysOf=id=>{const a=KEY_ACTIONS.find(x=>x[0]===id);return X.KEYMAP()[id]!==undefined?X.KEYMAP()[id]:a?a[3]:[];};
 const KEY_NAMES={" ":"Space",ArrowLeft:"←",ArrowRight:"→",ArrowUp:"↑",ArrowDown:"↓",Escape:"Esc"};

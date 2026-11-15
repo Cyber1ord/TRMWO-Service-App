@@ -7,7 +7,7 @@ const $=X.$,store=X.store,byId=(...a)=>X.byId(...a),clearLive=(...a)=>X.clearLiv
 const GSX=Object.assign({on:false,host:"",port:19010,follow:true,drive:true,map:[1,2,3,4]},store.get("gs",{}));
 GSX.st={ok:false,pgm:null,pvw:null,err:"",model:""};GSX.lastPgm=null;GSX.lastPvw=null;GSX.seen=false;
 function gsSave(){store.set("gs",{on:GSX.on,host:GSX.host,port:GSX.port,follow:GSX.follow,drive:GSX.drive,map:GSX.map,btn:GSX.btn});}
-function gsPush(){rmSend({type:"gs",on:GSX.on,host:GSX.host,port:GSX.port});}
+function gsPush(){rmSend({type:"gs",on:GSX.on,host:GSX.host,port:GSX.port});rmSend({type:"gs-raw",on:!!($("#gsRawOn")&&$("#gsRawOn").checked)});}
 function gsInPos(id){return X.inputs().findIndex(i=>i.id===id)+1;}            // TRMWO input number (1 = first)
 function gsToTr(n){const p=GSX.map[n-1];return p?X.inputs()[p-1]?.id??null:null;}  // Duet input -> TRMWO input id
 function gsToDuet(id){const p=gsInPos(id);if(!p)return null;const k=GSX.map.indexOf(p);return k<0?null:k+1;}
@@ -44,10 +44,14 @@ function gsRun(a){try{
   else if(a==="quoteHide")clearLive();
 }catch(e){console.warn(e);}}
 function gsEv(m){
+  if(m.raw){const l=$("#gsRaw");if(l){const ln=new Date().toLocaleTimeString()+"  "+m.id+"  "+JSON.stringify(m.value);GSX.rawLog=(GSX.rawLog||[]);GSX.rawLog.push(ln);if(GSX.rawLog.length>150)GSX.rawLog.shift();l.value=GSX.rawLog.join("\n");l.scrollTop=l.scrollHeight;}return;}
   const v=Array.isArray(m.value)?m.value:[];if(!GSX.on||Date.now()-GSX.upAt<3000)return;   // ignore the burst of state the Duet sends right after connecting
   const key=gsEvKey(m.id,v);
   GSX.log=GSX.log.filter(x=>x.key!==key);GSX.log.unshift({key,name:gsEvName(m.id,v),at:Date.now()});GSX.log.length=Math.min(GSX.log.length,14);
   if(GSX.learn&&!GS_NOISY.test(m.id)){GSX.learn=false;if(!GSX.btn.some(b=>b.k===key)){GSX.btn.push({k:key,name:gsEvName(m.id,v),a:""});gsSave();toast("Duet button learned. Now choose what it does.",2600);}gsRender();return;}
+  // a push button sends "on" and then "off" a moment later: only the press runs the action, not the release
+  GSX.onAt=GSX.onAt||{};const sw=v.length===1&&(v[0]===0||v[0]===1);if(sw&&v[0]===1)GSX.onAt[m.id]=Date.now();
+  if(sw&&v[0]===0&&Date.now()-(GSX.onAt[m.id]||0)<700)return;
   for(const b of GSX.btn)if(b.a&&b.k===key){gsRun(b.a);toast("Duet: "+b.name,1200);}
   gsRenderLog();
 }
@@ -57,6 +61,9 @@ function gsRenderBtns(){const box=$("#gsBtns");if(!box)return;const acts=gsActio
   GSX.btn.forEach((b,n)=>{const r=document.createElement("div");r.className="line";r.innerHTML='<span style="flex:0 0 38%"></span><select class="inp" style="flex:1"></select><button class="btn sm" type="button" data-a="t">Test</button><button class="btn sm" type="button" data-a="x" aria-label="Remove">✕</button>';
     r.firstChild.textContent=b.name;const sel=r.querySelector("select");for(const [v,l] of acts){const o=document.createElement("option");o.value=v;o.textContent=l;sel.appendChild(o);}if(![...sel.options].some(o=>o.value===b.a))b.a="";sel.value=b.a;
     sel.onchange=()=>{b.a=sel.value;gsSave();};r.querySelector('[data-a="t"]').onclick=()=>{if(b.a)gsRun(b.a);};r.querySelector('[data-a="x"]').onclick=()=>{GSX.btn.splice(n,1);gsSave();gsRender();};box.appendChild(r);});}
+$("#gsRawOn").onchange=e=>{GSX.rawLog=[];$("#gsRaw").value="";rmSend({type:"gs-raw",on:e.target.checked});};
+$("#gsRawClear").onclick=()=>{GSX.rawLog=[];$("#gsRaw").value="";};
+$("#gsRawCopy").onclick=()=>{const v=$("#gsRaw").value;try{navigator.clipboard.writeText(v);toast("Copied.",1500);}catch{$("#gsRaw").select();}};
 $("#gsLearn").onclick=()=>{GSX.learn=!GSX.learn;gsRender();};
 function gsMsg(m){if(m.ok&&!GSX.st.ok)GSX.upAt=Date.now();GSX.st={ok:!!m.ok,pgm:m.pgm,pvw:m.pvw,err:m.err||"",model:m.model||""};
   if(GSX.follow&&GSX.st.ok){

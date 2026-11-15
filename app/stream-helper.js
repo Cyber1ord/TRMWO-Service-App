@@ -1283,7 +1283,7 @@ function extHandler(req, res, u) {
  * Packet: EB A6 00 <len LE16 = bytes after the 5-byte header> <JSON {id,type,value}> <CRC16-Modbus LE of everything before it>
  * Commands used (the same ones Bitfocus Companion's open-source module sends): pgmIndex, pvwIndex, cutTransition, autoTransition, ftb.
  * Off until switched on in TRMWO. Local network only; the Duet has no password, so only use it on the church network. */
-const GS = { on: false, host: "", port: 19010, sock: null, ok: false, pgm: null, pvw: null, err: "", buf: Buffer.alloc(0), timer: null, last: "", model: "" };
+const GS = { on: false, host: "", port: 19010, sock: null, ok: false, pgm: null, pvw: null, err: "", buf: Buffer.alloc(0), timer: null, last: "", model: "", raw: false };
 function crc16m(b) { let c = 0xFFFF; for (const x of b) { c ^= x; for (let i = 0; i < 8; i++) c = c & 1 ? (c >> 1) ^ 0xA001 : c >> 1; } return c & 0xFFFF; }
 function gsPack(o) { const d = Buffer.from(JSON.stringify(o), "utf8"), n = d.length + 7, p = Buffer.alloc(n); p[0] = 0xEB; p[1] = 0xA6; p[2] = 0; p.writeUInt16LE(n - 5, 3); d.copy(p, 5); p.writeUInt16LE(crc16m(p.subarray(0, n - 2)), n - 2); return p; }
 function gsSend(id, type, value) { if (!GS.sock || !GS.ok) return false; try { GS.sock.write(gsPack(value === undefined ? { id, type } : { id, type, value })); return true; } catch { return false; } }
@@ -1304,6 +1304,7 @@ function gsData(chunk) {
     if (crc16m(pk.subarray(0, total - 2)) !== pk.readUInt16LE(total - 2)) continue;
     let j; try { j = JSON.parse(pk.subarray(5, total - 2).toString("utf8")); } catch { continue; }
     if (!j || typeof j.id !== "string" || !Array.isArray(j.value)) continue;
+    if (GS.raw) tellHost({ type: "gs-ev", raw: 1, id: String(j.id).slice(0, 60), value: j.value.slice(0, 8).map(v => typeof v === "number" ? v : String(v).slice(0, 60)) });
     if (j.id === "pgmIndex") { const v = Number(j.value[0]); if (v !== GS.pgm) { GS.pgm = v; GS.last = "Program " + v; gsTell(); } }
     else if (j.id === "pvwIndex") { const v = Number(j.value[0]); if (v !== GS.pvw) { GS.pvw = v; gsTell(); } }
     else if (j.id === "deviceName" || j.id === "deviceModel") GS.model = String(j.value[0] || "").slice(0, 40);
@@ -1683,6 +1684,7 @@ server.on("upgrade", (req, socket) => {
             stopLan(); ws.json(remoteInfo());
           }
         } else if (msg.type === "gs") { gsSet(msg); }
+        else if (msg.type === "gs-raw") { GS.raw = !!msg.on; }
         else if (msg.type === "gs-do") { const ok = gsDo(msg); ws.json({ type: "gs-ack", ok, act: msg.act }); }
         else if (msg.type === "relay") {
           RELAY.on = !!msg.on; if (typeof msg.url === "string") RELAY.url = msg.url.trim().slice(0, 200); if (typeof msg.token === "string") RELAY.token = msg.token.slice(0, 100);

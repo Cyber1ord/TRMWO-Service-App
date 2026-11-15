@@ -1128,7 +1128,7 @@ body:not(.lay-studio) .tbarcol{contain:size;min-height:176px}
   <button class="btn" id="btnInstall" type="button" hidden title="Install TRMWO Service App on this computer, with its own icon">⤓ Install app</button>
   <span class="sdbtns" id="sdTop" aria-label="Start or stop each stream"></span><select class="inp" id="streamSrc" title="What the live stream viewers see. The screens in church keep showing the program." aria-label="Stream shows"><option value="program">Stream: program</option></select><button class="btn sm" id="btnStandby" hidden title="Show the standby picture to viewers instead of the program (press again to go back)">Standby</button>
   <button class="btn primary" id="btnLive" title="Start every ticked stream at once">Go live</button>
-  <span class="recgrp"><button class="btn red" id="btnRec">● Record</button><button class="btn hlb" id="smBtn" type="button" hidden title="Viral moments found in this service">★ <span id="smCount">0</span></button><button class="btn" id="btnRecCfg" type="button" title="Recording settings: quality, format, where to save" aria-label="Recording settings">⚙</button></span>
+  <span class="recgrp"><button class="btn red" id="btnRec">● Record</button><button class="btn" id="btnRecCfg" type="button" title="Recording settings: quality, format, where to save" aria-label="Recording settings">⚙</button></span>
   <button class="btn" type="button" data-open="outputs" title="Send program, projector and stage timer to your screens"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="4" width="13" height="9" rx="1.5"/><rect x="9.5" y="9" width="13" height="9" rx="1.5"/><path d="M5 17h5M16 21h3"/></svg> <span class="olbl">Outputs</span></button>
   <button class="btn" id="btnSnap" title="Save a still picture of the program" aria-label="Snapshot">📷</button><button class="btn" id="btnMaint" title="Maintenance: clear caches and temporary files safely" aria-label="Maintenance">🧹</button><button class="btn" id="topMoreBtn" type="button" hidden aria-haspopup="true" title="More buttons">⋯ More</button>
   <span class="winbtns" id="winBtns" hidden><button type="button" id="winMin" title="Minimise the app window" aria-label="Minimise">&#x2013;</button><button type="button" id="winMax" title="Maximise or full screen" aria-label="Maximise">&#x25A2;</button><button type="button" class="wclose" id="winClose" title="Close TRMWO Service App" aria-label="Close the app">&#x2715;</button></span>
@@ -1552,6 +1552,10 @@ Finish what God started in you</textarea></div>
         <div class="line"><button class="btn sm primary" id="gsLearn" type="button">Learn a Duet button</button><span class="hint" id="gsLearnTxt"></span></div>
         <div id="gsBtns" style="display:grid;gap:6px;margin-top:6px"></div>
         <details><summary class="hint">What the Duet just sent (for checking)</summary><div class="hint" id="gsLog" style="font-family:var(--mono);font-size:11px;line-height:1.5"></div></details>
+        <details><summary class="hint">A Duet button does nothing? Show every message (for finding it)</summary>
+          <label class="check"><input type="checkbox" id="gsRawOn"> Show every message the Duet sends, unfiltered</label>
+          <textarea id="gsRaw" class="inp" readonly rows="8" style="width:100%;font-family:var(--mono);font-size:11px" placeholder="Turn this on, then press the Duet button that does nothing. If a line appears, that button can be learned. If nothing appears, the Duet does not send anything for it."></textarea>
+          <div class="line" style="gap:6px"><button type="button" class="btn sm" id="gsRawCopy">Copy</button><button type="button" class="btn sm" id="gsRawClear">Clear</button></div></details>
         <div class="line"><button class="btn sm" id="gsCut" type="button">Test: Cut on the Duet</button><button class="btn sm" id="gsAuto" type="button">Test: Auto on the Duet</button></div>
       </div>
     </div>
