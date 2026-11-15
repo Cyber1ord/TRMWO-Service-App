@@ -1661,6 +1661,7 @@ Finish what God started in you</textarea></div>
   </div>
         <div class="pb" data-ovp="squal" hidden><b class="sub" style="border:0;padding:0">Quality (also used for recording)</b>
     <div class="line" id="lpRow" style="align-items:center;flex-wrap:wrap;gap:6px"><button type="button" class="btn sm" id="lpBtn" title="For a computer without a dedicated graphics card: 720p, 30 fps, 4 Mbps, the lightest encoder, and Eco mode always on">⚡ Low-power profile</button><button type="button" class="btn sm" id="lpOff" hidden title="Put your own stream settings back">Back to my settings</button><button type="button" class="btn sm" id="safeBtn" title="Alarms, health, backup and lock for live services">🛡 Safety</button><span class="hint" id="lpHint" style="margin:0">For a PC without a dedicated graphics card.</span></div>
+    <div class="line" id="qpRow" style="align-items:center;flex-wrap:wrap;gap:6px"><span class="hint" style="margin:0">Preset:</span><select id="qpSel" title="One choice sets resolution, frame rate and bitrate for your network" style="min-width:230px"></select><button type="button" class="btn sm" id="qpSave" title="Keep the settings that are showing now as a preset of your own">Save current…</button><button type="button" class="btn sm" id="qpDel" hidden title="Remove this preset of yours">Delete</button><span class="hint" id="qpHint" style="margin:0;flex-basis:100%"></span></div>
     <div class="line">
       <div class="field grow"><span>Resolution</span>
         <select id="streamRes"><option value="640x360">360p · 640×360 (very slow internet)</option><option value="854x480">480p · 854×480 (slow internet)</option><option value="1280x720">HD · 1280×720 (720p)</option><option value="1920x1080" selected>Full HD · 1920×1080 (1080p)</option><option value="2560x1440">2K · 2560×1440 (1440p)</option><option value="3840x2160">4K · 3840×2160 (2160p)</option></select></div>
@@ -5553,6 +5554,36 @@ $("#stgCut").onchange=()=>{const v=Math.max(5,Math.min(95,+$("#stgCut").value||5
 {const v=store.get("stgCut",50);$("#stgCut").value=v;STG.cut=v/100;}
 $("#stgTest").onclick=()=>{if(!STG.ready){toast("Choose a stinger video first.",3000);return;}$("#txType").value="stinger";stgUi();try{$("#btnAuto").click();}catch{}};
 setTimeout(async()=>{try{const r=await idb.get("stinger");if(r&&r.blob)await stgLoad(r.blob,r.name||"stinger");}catch{}},1500);
+/* ---------- quality presets: one choice for the picture size, speed and bitrate that suit a network ---------- */
+const QP_BUILT=[
+  ["4K · very fast internet",{res:"3840x2160",fps:30,kbps:30000},"needs about 40 Mbps upload"],
+  ["2K · fast internet",{res:"2560x1440",fps:30,kbps:13000},"needs about 18 Mbps upload"],
+  ["Full HD · good internet (recommended)",{res:"1920x1080",fps:30,kbps:6000},"needs about 9 Mbps upload"],
+  ["Full HD · weaker internet",{res:"1920x1080",fps:30,kbps:4500},"needs about 7 Mbps upload"],
+  ["HD · normal internet",{res:"1280x720",fps:30,kbps:4000},"needs about 6 Mbps upload"],
+  ["HD · weak internet",{res:"1280x720",fps:30,kbps:2500},"needs about 4 Mbps upload"],
+  ["SD · very weak internet",{res:"854x480",fps:30,kbps:1500},"needs about 2.5 Mbps upload"]];
+const QPU=()=>{const a=store.get("qpUser",[]);return Array.isArray(a)?a:[];};
+function qpFill(sel){const s=$("#qpSel"),u=QPU();
+  s.innerHTML='<option value="">Choose a preset…</option><optgroup label="For your network">'+QP_BUILT.map((b,i)=>`<option value="b${i}">${b[0]}</option>`).join("")+"</optgroup>"+(u.length?'<optgroup label="Mine">'+u.map((b,i)=>`<option value="u${i}">${String(b.name).replace(/</g,"&lt;")}</option>`).join("")+"</optgroup>":"");
+  if(sel)s.value=sel;$("#qpDel").hidden=!/^u/.test(s.value);}
+function qpGet(v){return /^b/.test(v)?{...QP_BUILT[+v.slice(1)][1],note:QP_BUILT[+v.slice(1)][2]}:/^u/.test(v)?QPU()[+v.slice(1)]:null;}
+function qpApply(v){const q=qpGet(v);if(!q)return;
+  if(live.state!=="off"||rec.mr){toast("End the stream and recording before changing the preset.",4000);$("#qpSel").value="";return;}
+  $("#streamRes").value=q.res;$("#streamFps").value=String(q.fps);fillRates();
+  if([...$("#streamQ").options].some(x=>+x.value===+q.kbps))$("#streamQ").value=String(q.kbps);else{$("#streamQ").value="custom";$("#streamKbps").value=q.kbps;}
+  if(q.enc)$("#streamEnc").value=q.enc;
+  qualityUi();LP.on=false;store.set("lpOn",false);store.set("lpSaved",null);
+  for(const id of ["streamRes","streamFps","streamQ","streamKbps","streamEnc"]){const e=$("#"+id);if(e)e.dispatchEvent(new Event("change",{bubbles:true}));}
+  try{applyProgramRes();}catch{}try{lpUi();}catch{}
+  $("#qpHint").textContent=(q.note?q.note+" (stream bitrate plus audio, with some room to spare). ":"")+"Applies at the next stream start.";
+  $("#qpDel").hidden=!/^u/.test(v);toast("Preset set: "+$("#qpSel").selectedOptions[0].textContent,3500);}
+$("#qpSel").onchange=()=>{const v=$("#qpSel").value;$("#qpDel").hidden=!/^u/.test(v);if(v)qpApply(v);else $("#qpHint").textContent="";};
+$("#qpSave").onclick=()=>{const name=(prompt("Name for this preset (it keeps resolution, frame rate, bitrate and encoder):","My production")||"").trim();if(!name)return;
+  const kb=$("#streamQ").value==="custom"?+$("#streamKbps").value:+$("#streamQ").value,u=QPU().filter(x=>x.name!==name);
+  u.push({name,res:$("#streamRes").value,fps:+$("#streamFps").value,kbps:kb,enc:$("#streamEnc").value});store.set("qpUser",u);qpFill("u"+(u.length-1));toast("Saved as "+name,3000);};
+$("#qpDel").onclick=()=>{const v=$("#qpSel").value;if(!/^u/.test(v))return;const u=QPU();u.splice(+v.slice(1),1);store.set("qpUser",u);qpFill("");$("#qpHint").textContent="";toast("Preset removed.",2500);};
+qpFill("");
 /* ---------- low-power profile, first-start suggestion and the "computer is struggling" warning ---------- */
 const LP={on:store.get("lpOn",false),bad:0,ok:0,snooze:0};
 function lpUi(){const on=LP.on,b=$("#lpBtn"),o=$("#lpOff"),h=$("#lpHint");if(!b)return;b.classList.toggle("primary",on);b.setAttribute("aria-pressed",on);o.hidden=!on;
@@ -7805,7 +7836,7 @@ $("#secDrop")?.addEventListener("click",()=>{SEC.pending=null;SEC.n=Math.max(0,S
 setInterval(()=>{if(SEC.s!=null){SEC.src=secBase()||SEC.src;if(!rec.mr)secEnd();else secUi();}else if(rec.mr)SEC.src=secBase()||SEC.src;},1000);
 addEventListener("keydown",e=>{if(e.altKey&&e.code==="KeyM"&&!e.ctrlKey&&!e.metaKey){e.preventDefault();secToggle();}});
 try{prInit();}catch(e){console.error("presets",e);}
-window.TRMWO_DEBUG={HL,hlGo,DUCK,duckSet,STG,get live(){return live;},get SND(){return SND;},SA,saWatch,healthWatch,saLock,bkNow,bkCollect,bkRestore,saCfg,LP,lpApply,lpWatch,lpDetect,PERF,SYS,ECO,rec,get audio(){return audio;},addFrameInput,FRM,pcAttach,pcLeave,addInput,cutTo,setPreview,get programId(){return programId;},get previewId(){return previewId;},get inputs(){return inputs;},quoteAdd,showQuote,get quotes(){return QT.list();},drawStatus,AGC,whFeed,WHS,WHSET,drawVerseSbs,drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
+window.TRMWO_DEBUG={qpApply,qpFill,QPU,HL,hlGo,DUCK,duckSet,STG,get live(){return live;},get SND(){return SND;},SA,saWatch,healthWatch,saLock,bkNow,bkCollect,bkRestore,saCfg,LP,lpApply,lpWatch,lpDetect,PERF,SYS,ECO,rec,get audio(){return audio;},addFrameInput,FRM,pcAttach,pcLeave,addInput,cutTo,setPreview,get programId(){return programId;},get previewId(){return previewId;},get inputs(){return inputs;},quoteAdd,showQuote,get quotes(){return QT.list();},drawStatus,AGC,whFeed,WHS,WHSET,drawVerseSbs,drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
 let templates=store.get("templates",{});
 const M_templates=window.TRMWO_templates({PERSIST,FCFG,OVS_DEF,store,OV,NM,TM,idb,KEYL,BUILTINS,$:(...a)=>$(...a),readField:(...a)=>readField(...a),
   nmHide:(...a)=>nmHide(...a),nmPanel:(...a)=>nmPanel(...a),writeField:(...a)=>writeField(...a),renderQueue:(...a)=>renderQueue(...a),

@@ -606,3 +606,8 @@ Music ducking, stinger and Move transitions, verse highlight
 - Transitions: "Stinger (your own video)" plays a video of yours over the cut; choose the file and the moment the picture changes ("Switch at") below the transition menu, and use "Try it". "Move" shrinks the old picture into the lower-left corner while the new one takes over.
 - Verse highlight: under the verse list, type a word or phrase (for example "only begotten") and press Highlight; those words show in the accent colour on the screen. Clear removes it; it also clears when the verse changes.
 - Low-power hint now says so when you have changed the stream settings after turning it on.
+
+Quality presets for different networks
+- In the stream Quality section, the "Preset" menu sets resolution, frame rate and bitrate in one choice: 4K, 2K, Full HD (good or weaker internet), HD (normal or weak) and SD. Each shows roughly how much upload speed you need. Set the preset before you go live; it cannot change while streaming or recording.
+- "Save current…" keeps the settings now showing (resolution, frame rate, bitrate, encoder) as a preset of your own, for example "My production". Choose it again at any time; "Delete" removes it.
+- 2K and 4K need a strong computer and a fast, steady upload; test with a private stream first.
