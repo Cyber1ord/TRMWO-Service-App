@@ -3662,8 +3662,28 @@ function renderMixer(...a){return M_headphones.renderMixer(...a);}
 
 /* ---------- inputs ---------- */
 let inputs=[];let nextId=1;let previewId=null,programId=null;
+/* rename an input: double-click its name (or press F2 on the tile). The new name is remembered for that camera, screen or built-in input. */
+let NAMES={};try{NAMES=store.get("inNames",{})||{};}catch{}
+const nameKey=inp=>inp.type+"|"+(inp.deviceId||inp.orig||inp.name);
+function renameInput(inp,val){
+  val=String(val||"").replace(/\s+/g," ").trim().slice(0,40);const old=inp.name;
+  if(!val||val===inp.orig){val=inp.orig;delete NAMES[nameKey(inp)];}else if(inp.type!=="frame")NAMES[nameKey(inp)]=val;
+  if(val===old)return;
+  if(inFold[old]!=null){inFold[val]=inFold[old];delete inFold[old];store.set("inFold",inFold);}
+  inp.name=val;const st=inp.akey&&strips.get(inp.akey);if(st){st.name=val;renderMixerSoon();}
+  store.set("inNames",NAMES);if(inp.type==="frame")saveFrames();
+  renderInputs();toast("Renamed to “"+val+"”.",2000);
+}
+function startRename(inp,tile){
+  const nm=tile.querySelector(".name");if(!nm||nm.querySelector("input"))return;
+  const i=document.createElement("input");i.className="inp renin";i.value=inp.name;i.maxLength=40;i.setAttribute("aria-label","Input name");i.style.cssText="width:100%;min-width:60px;padding:1px 4px;font:inherit";
+  nm.textContent="";nm.appendChild(i);i.focus();i.select();let done=false;
+  const end=ok=>{if(done)return;done=true;if(ok)renameInput(inp,i.value);else renderInputs();};
+  i.onkeydown=e=>{e.stopPropagation();if(e.key==="Enter")end(true);else if(e.key==="Escape")end(false);};i.onblur=()=>end(true);
+  i.onclick=e=>e.stopPropagation();i.ondblclick=e=>e.stopPropagation();
+}
 function addInput(def){
-  const inp={id:nextId++,name:def.name,type:def.type,color:def.color,el:def.el||null,stream:def.stream||null,url:def.url||null,gain:null,thumb:null,ended:false,fixed:!!def.fixed};
+  const inp={id:nextId++,name:def.name,orig:def.name,type:def.type,color:def.color,el:def.el||null,stream:def.stream||null,url:def.url||null,gain:null,thumb:null,ended:false,fixed:!!def.fixed};
   if(inp.type==="video"||inp.type==="screen"||inp.type==="camera"||inp.type==="ndi"){
     try{ensureAudio();
       const hasA=inp.type!=="screen"||(inp.stream&&inp.stream.getAudioTracks().length);
@@ -3680,6 +3700,7 @@ function addInput(def){
       }
     }catch(e){console.warn(e);}
   }
+  {const sv=NAMES[nameKey(inp)];if(sv&&inp.type!=="frame"){inp.name=sv;const st=inp.akey&&strips.get(inp.akey);if(st)st.name=sv;}}   // a name you gave this input earlier
   if(inp.el){const o=orientMem[orientKey(inp)]||def.orient||"normal";inp.orient=o;inp.el.style.transform=ORIENT_CSS[o]||"";}
   inputs.push(inp);
   if(previewId==null)previewId=inp.id;
@@ -3741,7 +3762,8 @@ function renderInputs(){
       tile.addEventListener("dragleave",()=>tile.classList.remove("dropL","dropR"));
       tile.addEventListener("drop",e=>{e.preventDefault();if(DRAGIN.id==null||DRAGIN.id===inp.id)return;const r=tile.getBoundingClientRect();moveInput(DRAGIN.id,inp.id,e.clientX>r.left+r.width/2);});
       tile.addEventListener("click",e=>{if(e.target.closest("button"))return;setPreview(inp.id);});
-      tile.addEventListener("dblclick",e=>{if(e.target.closest("button"))return;cutTo(inp.id);});
+      tile.addEventListener("dblclick",e=>{if(e.target.closest("button")||e.target.closest(".renin"))return;if(e.target.closest(".name")){e.preventDefault();startRename(inp,tile);return;}cutTo(inp.id);});
+      tile.addEventListener("keydown",e=>{if(e.key==="F2"&&e.target===tile){e.preventDefault();startRename(inp,tile);}});
       tile.querySelector(".pv").onclick=()=>setPreview(inp.id);
       tile.querySelector(".ct").onclick=()=>cutTo(inp.id);
       const x=tile.querySelector(".x");
@@ -3771,7 +3793,7 @@ function renderInputs(){
     if(au){const on=inputAudioOn(inp);au.innerHTML=on?ICO.vol:ICO.mute;au.classList.toggle("on",on);
       au.title=inp.type==="camera"?(on?"Camera sound is on: click to switch it off":"Camera sound is off: click to use this camera's sound"):(on?"Sound on: click to mute":"Muted: click to turn the sound on");
       au.setAttribute("aria-label",au.title);}
-    tile.querySelector(".name").textContent=inp.name+(inp.ended?" (ended)":"");
+    {const nm=tile.querySelector(".name");nm.textContent=inp.name+(inp.ended?" (ended)":"");nm.title="Double-click to rename this input (F2 also works)";}
     tile.classList.toggle("is-pvw",inp.id===previewId);
     tile.classList.toggle("is-pgm",inp.id===programId);
     box.appendChild(tile);
