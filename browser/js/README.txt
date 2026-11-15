@@ -41,6 +41,7 @@ qr.js           QR code maker (used by camera frames)
 slides.js       slide designs (palettes, fonts, the 16 slide layouts and how they are drawn)
 social.js       Social media and Offering lower thirds
 songs.js        the song lyrics library
+verswitch.js    switches the Bible version when the preacher names it (“in the NIV”)
 ewimport.js     import songs from EasyWorship (reads its SQLite song database and RTF files)
 sounds.js       sound overlays
 status.js       the system status board (one picture of everything going on, drawn for any screen or as an input)

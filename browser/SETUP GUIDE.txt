@@ -563,3 +563,7 @@ The "Preview first" button (overlay bar) now covers every overlay: Now ministeri
 EASYWORSHIP IMPORT AND VIRALITY MENU (v1.37.1)
 Lyrics, Songs tab, "Import from EasyWorship…": pick Songs.db and SongWords.db together (from EasyWorship's Databases/Data folder), or song files saved as .rtf or .txt. Songs with the same title and author are updated instead of doubled. Your EasyWorship files are only read. Tested with test databases built to EasyWorship's layout, not yet with a real EasyWorship library: if a real one does not import, send me the two files.
 The left-menu "Shorts" button is now called Virality, and the Virality button in the top bar is gone.
+
+THE LISTENER SWITCHES THE BIBLE VERSION BY ITSELF (v1.37.1)
+When the preacher names a version, for example "in the NIV", "the Amplified says", "Good News Translation reads" or "in the World English Bible", the screen switches to it. A verse said in the same sentence shows in that version, and a verse already on screen is redrawn in it. It stays on that version until another is named or you change it. Tick box: "Switch version when named" (next to Auto-show).
+It only switches to versions in your version list. If a version is named that you don't have (NIV, ESV, NLT and Good News are copyrighted and are not downloadable here), a note says so: add your own copy in the Bible tab (Import) and it works the next time. Plain talk like "the good news is" or "the web of lies" is ignored; short names need a word like "in", "translation" or "version" with them.
