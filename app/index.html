@@ -623,6 +623,13 @@ label.check:has(#vcOn){display:none!important}
 .trl{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px;padding:3px 2px;border-bottom:1px solid #ffffff08;font-size:13.5px;line-height:1.45}
 .trl .tm{font:500 11.5px var(--mono,monospace);color:var(--muted);padding-top:2px;white-space:nowrap}
 .trl .tx{outline:none;border-radius:3px}
+.pnr{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:8px;align-items:start;padding:7px 8px;border-radius:8px;border:1px solid transparent;font-size:14.5px;line-height:1.4;cursor:pointer}
+.pnr:hover{background:#ffffff08}.pnr .pnn{font:600 11.5px var(--mono,monospace);color:var(--muted);padding-top:3px;font-style:normal}.pnr .pnb{display:flex;gap:4px;opacity:.55}.pnr:hover .pnb,.pnr.cur .pnb{opacity:1}
+.pnr.cur{background:#14213c;border-color:#f2b13466}.pnr.done{opacity:.55}.pnr.on{background:#2a1015;border-color:var(--red,#e11d2e);opacity:1}.pnr.on .pnx:after{content:" ON AIR";font:700 10.5px system-ui;color:#fff;background:var(--red,#e11d2e);border-radius:5px;padding:1px 6px;margin-left:8px}
+.pnh{font:700 12px system-ui;letter-spacing:.09em;text-transform:uppercase;color:var(--gold,#f2b134);padding:10px 8px 3px}.pnref{color:#7cc4ff}
+#pnList{height:min(46vh,430px);overflow:auto;background:#0b0f15;border:1px solid var(--line-2);border-radius:8px;padding:4px;margin:8px 0}#pnText{width:100%;height:min(46vh,430px);resize:vertical;margin:8px 0}
+.snq{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;border-left:4px solid var(--gold,#f2b134);background:#ffffff08;border-radius:0 8px 8px 0;padding:6px 10px;margin:6px 0;font-style:italic}.snqb{display:flex;gap:4px;align-items:center;flex:none}.snat{font:600 11px var(--mono,monospace);color:var(--muted)}
+.snbody textarea{width:100%;min-height:64px;resize:vertical}.snbody h4{margin:14px 0 4px;font:700 12px system-ui;letter-spacing:.09em;text-transform:uppercase;color:var(--gold,#f2b134)}
 .trl .tx[contenteditable]:hover{background:#ffffff08}.trl .tx[contenteditable]:focus{background:#ffffff12;box-shadow:0 0 0 1px var(--gold)}
 .trl:not(.speech) .tx{color:var(--gold);font-weight:600}
 .trl.minister .tx{color:#7fc8ff}.trl.story .tx{color:#d7a6ff}
@@ -1923,7 +1930,7 @@ Finish what God started in you</textarea></div>
           <button class="btn" id="btnSim">Test</button>
           <button class="btn" id="btnSimClose" type="button" title="Close the test box (Esc)" aria-label="Close the test box">✕</button>
         </div>
-        <div class="ph" style="padding:4px 0;border:0;flex-wrap:wrap;row-gap:4px">Detected <span class="spacer"></span><button class="btn sm" id="btnTr" type="button" title="The full sermon transcript with times: saved as the service goes; export as text, subtitles or Word">Transcript…</button><button class="btn sm" id="btnTeach" type="button" title="Teach the listener words it gets wrong in your church">Teach…</button><button class="btn sm" id="btnSimShow" type="button" title="Type a sentence to test the detection">Test…</button><button class="btn sm" id="btnClearDet">Clear list</button><button class="btn sm" id="btnClearAll" title="Clear the transcript and the detected list">Clear all</button></div>
+        <div class="ph" style="padding:4px 0;border:0;flex-wrap:wrap;row-gap:4px">Detected <span class="spacer"></span><button class="btn sm" id="btnPn" type="button" title="The preacher's notes: send a sentence to air as a lower third, with a pulpit Stage view">Preacher notes…</button><button class="btn sm" id="btnSn" type="button" title="Sermon notes after the service: a summary, key points, scriptures, quotes and post drafts">Sermon notes…</button><button class="btn sm" id="btnTr" type="button" title="The full sermon transcript with times: saved as the service goes; export as text, subtitles or Word">Transcript…</button><button class="btn sm" id="btnTeach" type="button" title="Teach the listener words it gets wrong in your church">Teach…</button><button class="btn sm" id="btnSimShow" type="button" title="Type a sentence to test the detection">Test…</button><button class="btn sm" id="btnClearDet">Clear list</button><button class="btn sm" id="btnClearAll" title="Clear the transcript and the detected list">Clear all</button></div>
         <div class="list" id="detList"></div>
       </div>
 
@@ -2260,6 +2267,50 @@ Finish what God started in you</textarea></div>
       <span class="spacer"></span><button class="btn sm" id="trOpen" type="button">Open folder</button><button class="btn sm" id="trNew" type="button" title="Save this one and start a new transcript">New transcript</button><button class="btn sm primary" id="trSaveNow" type="button">Save now</button></div>
     <div class="hint">Saved in the recordings folder as <b>Service (date) Transcript</b>, in text, subtitles (.srt / .vtt, timed to the recording for YouTube or Facebook captions) and Word. Click a line to correct it. Verses heard or put on screen, stories and “Now ministering” are marked.</div>
     <div class="line" style="justify-content:flex-end"><button class="btn primary" data-close>Close</button></div>
+  </div>
+</dialog>
+
+<dialog id="dlgPn" class="wide">
+  <div class="ph">Preacher's Notes <span class="spacer"></span><span class="tm" id="pnTimer"></span></div>
+  <div class="pb">
+    <div class="line"><input class="inp grow" id="pnTitle" placeholder="Message title" aria-label="Message title"><input class="inp" id="pnSpeaker" style="width:170px" placeholder="Preacher (optional)" aria-label="Preacher"><input class="inp" id="pnLabel" style="width:150px" placeholder="Lower-third label" title="The small heading above each sentence on screen. Empty = the preacher's name, or the Topic label." aria-label="Lower third label"></div>
+    <div class="line"><button class="btn sm primary" id="pnSend" type="button" title="Send the chosen sentence to air and move to the next one">Send &amp; next</button><button class="btn sm" id="pnPrev" type="button">↑ Back</button><button class="btn sm" id="pnNext" type="button">Next ↓</button><button class="btn sm" id="pnHide" type="button">Hide lower third</button><span class="spacer"></span><button class="btn sm" id="pnEditBtn" type="button">Edit notes</button><button class="btn sm" id="pnImport" type="button" title="Open a .docx, .txt or .md file">Import file…</button><input type="file" id="pnFile" accept=".docx,.txt,.md,text/plain" hidden></div>
+    <div id="pnList" tabindex="0" aria-label="The notes, one sentence per row"></div>
+    <div id="pnEdit" hidden><textarea class="inp" id="pnText" placeholder="Type or paste the sermon notes here, then press Done. One thought per line, or normal paragraphs. A line starting with # is a heading." aria-label="Sermon notes"></textarea></div>
+    <div class="line" style="align-items:center"><span class="hint" id="pnStat" style="margin:0"></span></div>
+    <div class="line"><span class="k" style="font-size:12px;color:var(--muted)">Stage view</span><button class="btn sm" id="pnStageBtn" type="button" title="A separate window for the pulpit screen: the current and next sentences, the clock and your messages. It never goes to air.">Open Stage view</button><label class="k" style="font-size:12px;color:var(--muted)">Plan <input class="inp" id="pnPlan" type="number" min="0" max="300" style="width:62px"> min</label><button class="btn sm" id="pnStart" type="button">Start / stop timer</button><span class="spacer"></span><button class="btn sm" id="pnNew" type="button">New sermon</button></div>
+    <div class="line"><input class="inp grow" id="pnMsg" maxlength="120" placeholder="Message to the preacher (shows on the Stage view)" aria-label="Message to the preacher"><button class="btn sm" id="pnMsgGo" type="button">Send message</button><button class="btn sm" data-pnmsg="Wrap up" type="button">Wrap up</button><button class="btn sm" data-pnmsg="5 minutes left" type="button">5 min left</button><button class="btn sm" data-pnmsg="Slow down" type="button">Slow down</button></div>
+    <div class="hint">Click a sentence to choose it; double-click, Enter or <b>Send</b> puts it on screen as the lower third. With <b>Preview first</b> on, <b>Preview</b> shows it there and <b>Take</b> sends it to air. Up and Down move through the notes. Sentences you send are used for the Sermon Notes afterwards.</div>
+    <div class="line" style="justify-content:flex-end"><button class="btn primary" data-close>Close</button></div>
+  </div>
+</dialog>
+
+<dialog id="dlgSn" class="wide">
+  <div class="ph">Sermon Notes <span class="spacer"></span><span class="tm" id="snMeta"></span></div>
+  <div class="pb">
+    <div class="line"><select class="inp" id="snMode" aria-label="How to make the notes" style="width:auto"><option value="offline">Offline: on this computer, nothing leaves it</option><option value="ai">AI: clearer writing, sends the transcript to an AI service</option></select><button class="btn sm primary" id="snMake" type="button">Make sermon notes (offline)</button><button class="btn sm" id="snMakeOther" type="button" title="Make a second version the other way and compare">Make the other way too</button><span class="spacer"></span><label class="check"><input type="checkbox" id="snAutoOn"> Draft one by itself when the stream ends</label></div>
+    <details id="snAiBox" hidden><summary>AI settings</summary>
+      <div class="line"><select class="inp" id="snProv" style="width:auto" aria-label="AI service"><option value="claude">Claude (Anthropic)</option><option value="openai">OpenAI-compatible</option></select><input class="inp grow" id="snKey" type="password" autocomplete="off" placeholder="API key" aria-label="API key"><input class="inp" id="snModel" style="width:190px" placeholder="Model name" aria-label="Model name"></div>
+      <div class="line" id="snBaseRow" hidden><input class="inp grow" id="snBase" placeholder="Service address (leave empty for OpenAI), e.g. https://api.openai.com" aria-label="Service address"></div>
+      <div class="line"><button class="btn sm" id="snForget" type="button">Remove the key from this app</button><span class="hint" style="margin:0">The key is kept on this computer and goes only to the service you chose, through the built-in server. The transcript is sent only when you press the button.</span></div>
+    </details>
+    <div class="hint" id="snStat"></div>
+    <div id="snEmpty" class="hint" style="padding:18px 4px">No sermon notes yet. During the service, keep listening on (the transcript fills in), then press <b>Make sermon notes</b>. The scriptures put on screen and the sentences sent from Preacher's Notes are used too.</div>
+    <div class="snbody" id="snBody" hidden>
+      <div class="line"><input class="inp grow" id="snTitleIn" aria-label="Title"><select class="inp" id="snHist" style="width:auto" aria-label="Earlier sermon notes"></select><button class="btn sm" id="snDel" type="button">Delete</button></div>
+      <div class="hint" id="snAiNote">This is the offline version: it picks the strongest sentences that were said. For smoother wording, use AI mode.</div>
+      <h4>Summary</h4><textarea class="inp" id="snSum" aria-label="Summary"></textarea>
+      <h4>Key points (one per line)</h4><textarea class="inp" id="snPts" aria-label="Key points"></textarea>
+      <h4>Scriptures (separate with ;)</h4><textarea class="inp" id="snScr" style="min-height:40px" aria-label="Scriptures"></textarea>
+      <h4>Quotable moments</h4><div id="snQuotes"></div>
+      <h4>Discussion questions for home cells (one per line)</h4><textarea class="inp" id="snQs" aria-label="Discussion questions"></textarea>
+      <h4>Announcements and prayer points (one per line)</h4><textarea class="inp" id="snNts" style="min-height:48px" aria-label="Announcements and prayer points"></textarea>
+      <h4>Post drafts (nothing is posted for you)</h4>
+      <div class="line"><span class="k" style="font-size:12px;color:var(--muted);width:90px">Facebook / Instagram</span><textarea class="inp grow" id="snFb" style="min-height:54px" aria-label="Facebook post"></textarea><button class="btn sm" id="snCopyFb" type="button">Copy</button></div>
+      <div class="line"><span class="k" style="font-size:12px;color:var(--muted);width:90px">WhatsApp</span><textarea class="inp grow" id="snWa" style="min-height:40px" aria-label="WhatsApp status"></textarea><button class="btn sm" id="snCopyWa" type="button">Copy</button></div>
+      <div class="line" style="margin-top:12px"><span class="k" style="font-size:12px;color:var(--muted)">Share:</span><button class="btn sm primary" id="snSave" type="button" title="Saves a Word and a text copy in the recordings folder">Save in folder</button><button class="btn sm" id="snDocx" type="button">Word (.docx)</button><button class="btn sm" id="snTxt" type="button">Text (.txt)</button><button class="btn sm" id="snPrint" type="button">Print / PDF</button><button class="btn sm" id="snCopy" type="button">Copy all</button></div>
+    </div>
+    <div class="line" style="justify-content:flex-end"><button class="btn primary" id="snClose" type="button">Close</button></div>
   </div>
 </dialog>
 
@@ -3313,6 +3364,8 @@ if(typeof module!=="undefined")module.exports={BOOKS,normalize,detectRefs,Bible,
 <script src="js/verswitch.js"></script>
 <script src="js/ewimport.js"></script>
 <script src="js/transcript.js"></script>
+<script src="js/pnotes.js"></script>
+<script src="js/sermonnotes.js"></script>
 <script src="js/recording.js"></script>
 <script src="js/meters.js"></script>
 <script src="js/social.js"></script>
@@ -7343,6 +7396,9 @@ const M_transcript=window.TRMWO_transcript({store,listen,hlAdd:(...a)=>hlAdd(...
   stopListening:(...a)=>stopListening(...a),startListening:(...a)=>startListening(...a),renderTranscript:(...a)=>renderTranscript(...a),
   handleText:(...a)=>handleText(...a),rec:()=>rec,live:()=>live,recDir:()=>recDir,FOL:()=>FOL});
 const {TR,hms,clock}=M_transcript;
+const M_pnotes=window.TRMWO_pnotes({store,$,$$:(...a)=>$$(...a),toast:(...a)=>toast(...a),OV:()=>OV,toggleOv:(...a)=>toggleOv(...a),pvReal:(...a)=>pvReal(...a),pvMode:()=>ovPvwMode,detectRefs:(...a)=>detectRefs(...a),showRef:(...a)=>showRef(...a)});
+const M_sermonnotes=window.TRMWO_sermonnotes({store,$,$$:(...a)=>$$(...a),toast:(...a)=>toast(...a),helperHttp:(...a)=>helperHttp(...a),TR,hms,zipStore:(...a)=>M_transcript.zipStore(...a),b64:(...a)=>M_transcript.b64(...a),trFolder:()=>M_transcript.trFolder(),
+  pn:()=>M_pnotes,quoteAdd:(...a)=>QT.quoteAdd(...a),live:()=>live});
 function trAdd(...a){return M_transcript.trAdd(...a);}
 function trText(...a){return M_transcript.trText(...a);}
 function trSrt(...a){return M_transcript.trSrt(...a);}
@@ -8013,7 +8069,7 @@ $("#secDrop")?.addEventListener("click",()=>{SEC.pending=null;SEC.n=Math.max(0,S
 setInterval(()=>{if(SEC.s!=null){SEC.src=secBase()||SEC.src;if(!rec.mr)secEnd();else secUi();}else if(rec.mr)SEC.src=secBase()||SEC.src;},1000);
 addEventListener("keydown",e=>{if(e.altKey&&e.code==="KeyM"&&!e.ctrlKey&&!e.metaKey){e.preventDefault();secToggle();}});
 try{prInit();}catch(e){console.error("presets",e);}
-window.TRMWO_DEBUG={M_verswitch,onHelperSpeech,detectRefs,get translation(){return translation;},setVersion,renderVerSel,PV,PVSH,pvTake,pvLabel,get ovPvwMode(){return ovPvwMode;},get LTX(){return LTX;},gfxRt,get gfx(){return gfx;},KEYL,PSHOW,S,OV,keyLayer,presetToggle,gfxToggle,showRef,takePend,drawPreviewOverlays,pvx,pvw,pgm,CLN,recSource,qpApply,qpFill,QPU,VH,hlGo,DUCK,duckSet,STG,get live(){return live;},get SND(){return SND;},SA,saWatch,healthWatch,saLock,bkNow,bkCollect,bkRestore,saCfg,LP,lpApply,lpWatch,lpDetect,PERF,SYS,ECO,rec,get audio(){return audio;},addFrameInput,FRM,pcAttach,pcLeave,addInput,cutTo,setPreview,get programId(){return programId;},get previewId(){return previewId;},get inputs(){return inputs;},quoteAdd,showQuote,get quotes(){return QT.list();},drawStatus,AGC,whFeed,WHS,WHSET,drawVerseSbs,drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
+window.TRMWO_DEBUG={M_pnotes,M_sermonnotes,M_transcript,M_verswitch,onHelperSpeech,detectRefs,get translation(){return translation;},setVersion,renderVerSel,PV,PVSH,pvTake,pvLabel,get ovPvwMode(){return ovPvwMode;},get LTX(){return LTX;},gfxRt,get gfx(){return gfx;},KEYL,PSHOW,S,OV,keyLayer,presetToggle,gfxToggle,showRef,takePend,drawPreviewOverlays,pvx,pvw,pgm,CLN,recSource,qpApply,qpFill,QPU,VH,hlGo,DUCK,duckSet,STG,get live(){return live;},get SND(){return SND;},SA,saWatch,healthWatch,saLock,bkNow,bkCollect,bkRestore,saCfg,LP,lpApply,lpWatch,lpDetect,PERF,SYS,ECO,rec,get audio(){return audio;},addFrameInput,FRM,pcAttach,pcLeave,addInput,cutTo,setPreview,get programId(){return programId;},get previewId(){return previewId;},get inputs(){return inputs;},quoteAdd,showQuote,get quotes(){return QT.list();},drawStatus,AGC,whFeed,WHS,WHSET,drawVerseSbs,drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
 let templates=store.get("templates",{});
 const M_templates=window.TRMWO_templates({bkNow:(...a)=>bkNow(...a),PERSIST,FCFG,OVS_DEF,store,OV,NM,TM,idb,KEYL,BUILTINS,$:(...a)=>$(...a),readField:(...a)=>readField(...a),
   nmHide:(...a)=>nmHide(...a),nmPanel:(...a)=>nmPanel(...a),writeField:(...a)=>writeField(...a),renderQueue:(...a)=>renderQueue(...a),

@@ -609,6 +609,50 @@ const server = http.createServer((req, res) => {
     return;
   }
   // sermon transcript: the app saves it (txt, srt, vtt, docx) into the recordings folder while it listens
+  if (p === "/ai-notes") {
+    // Sermon Notes (AI mode): the page sends the transcript text here and this sends it to the AI service the church chose (Claude, or any
+    // OpenAI-compatible service). The key travels from the page to this helper on this computer only; it is never logged or stored here.
+    const o = req.headers.origin || "", okOrigin = !o || o === "null" || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(o);
+    const cors = okOrigin && o ? { "access-control-allow-origin": o, "access-control-allow-headers": "content-type, x-trmwo", "access-control-allow-methods": "POST, OPTIONS" } : {};
+    if (req.method === "OPTIONS") { res.writeHead(okOrigin ? 204 : 403, cors); return res.end(); }
+    if (req.method !== "POST" || !okOrigin || req.headers["x-trmwo"] !== "ai") { res.writeHead(403, cors); return res.end(); }
+    let body = "", big = false;
+    req.on("data", c => { body += c; if (body.length > 3e6) { big = true; req.destroy(); } });
+    req.on("end", () => {
+      if (big) return;
+      const send = (code, j) => { if (res.headersSent) return; res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", ...cors }); res.end(JSON.stringify(j)); };
+      let j; try { j = JSON.parse(body || "{}"); } catch { return send(400, { ok: false, error: "Bad request." }); }
+      const prov = j.provider === "openai" ? "openai" : "claude", key = String(j.key || "").trim(), model = String(j.model || "").trim().slice(0, 80);
+      if (!key || !model) return send(200, { ok: false, error: "Type the AI key and the model name first." });
+      let base = process.env.TRMWO_AI_URL || (prov === "openai" ? String(j.base || "https://api.openai.com").trim() : "https://api.anthropic.com");
+      let u; try { u = new URL(base.replace(/\/+$/, "") + (prov === "openai" ? (/\/v1$/.test(base.replace(/\/+$/, "")) ? "/chat/completions" : "/v1/chat/completions") : "/v1/messages")); } catch { return send(200, { ok: false, error: "The service address isn't valid." }); }
+      if (u.protocol !== "https:" && !(u.protocol === "http:" && (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(u.hostname) || process.env.TRMWO_AI_URL))) return send(200, { ok: false, error: "The service address must start with https://" });
+      const system = String(j.system || "").slice(0, 8000), prompt = String(j.prompt || "").slice(0, 1.2e6);
+      const payload = prov === "openai"
+        ? { model, temperature: 0.3, messages: [{ role: "system", content: system }, { role: "user", content: prompt }] }
+        : { model, max_tokens: 4096, system, messages: [{ role: "user", content: prompt }] };
+      const data = Buffer.from(JSON.stringify(payload));
+      const headers = { "content-type": "application/json", "content-length": data.length };
+      if (prov === "openai") headers.authorization = "Bearer " + key; else { headers["x-api-key"] = key; headers["anthropic-version"] = "2023-06-01"; }
+      const lib = u.protocol === "https:" ? https : http;
+      const rq = lib.request({ protocol: u.protocol, hostname: u.hostname, port: u.port || undefined, path: u.pathname + u.search, method: "POST", headers, timeout: 150000 }, rs => {
+        const ch = []; rs.on("data", c => ch.push(c));
+        rs.on("end", () => {
+          let r = null; try { r = JSON.parse(Buffer.concat(ch).toString("utf8")); } catch {}
+          if (rs.statusCode >= 200 && rs.statusCode < 300 && r) {
+            const text = prov === "openai" ? (r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content) : (r.content || []).filter(c => c.type === "text").map(c => c.text).join("");
+            return text ? send(200, { ok: true, text: String(text) }) : send(200, { ok: false, error: "The AI service sent back nothing." });
+          }
+          const why = r && (r.error && (r.error.message || r.error)) || "";
+          send(200, { ok: false, error: rs.statusCode === 401 || rs.statusCode === 403 ? "The AI service refused the key. Check it and the model name." : rs.statusCode === 429 ? "The AI service says too many requests or no credit left. Try again later." : "The AI service answered with an error (" + rs.statusCode + ")." + (why ? " " + String(why).slice(0, 160) : "") });
+        });
+      });
+      rq.on("timeout", () => { rq.destroy(); send(200, { ok: false, error: "The AI service took too long. Try again." }); });
+      rq.on("error", () => send(200, { ok: false, error: "Couldn't reach the AI service. Check the internet connection." }));
+      rq.end(data);
+    });
+    return;
+  }
   if (p === "/transcript" || p === "/open-folder") {
     const o = req.headers.origin || "", okOrigin = !o || o === "null" || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(o);
     const cors = okOrigin && o ? { "access-control-allow-origin": o, "access-control-allow-headers": "content-type, x-trmwo", "access-control-allow-methods": "POST, OPTIONS" } : {};

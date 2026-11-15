@@ -123,5 +123,5 @@ $("#btnListen").onclick=()=>listen.on?stopListening():startListening();
 $("#btnSim").onclick=()=>{const t=$("#simText").value.trim();if(!t)return;listen.finals.push(t);renderTranscript();handleText(t,true);};
 $("#simText").addEventListener("keydown",e=>{if(e.key==="Enter")$("#btnSim").click();if(e.key==="Escape"){e.preventDefault();e.stopPropagation();$("#btnSimClose").click();}});
 $("#btnSimClose").onclick=()=>{$("#simRow").hidden=true;$("#btnSimShow").classList.remove("primary");};
-return {TR,trAdd,hms,clock,trText,trSrt,trDocx,trSave,clearTranscript};
+return {TR,trAdd,hms,clock,trText,trSrt,trDocx,trSave,clearTranscript,zipStore,b64,trFolder};
 };

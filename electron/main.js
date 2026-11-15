@@ -82,7 +82,7 @@ function wireContents(wc) {
   });
   wc.on("did-create-window", (child, { frameName, options }) => {
     child.removeMenu();
-    if (!/^trmwo-/.test(frameName || "") || /^trmwo-(lyrics|poptest)/.test(frameName)) return;
+    if (!/^trmwo-/.test(frameName || "") || /^trmwo-(lyrics|poptest|pnotes)/.test(frameName)) return;
     // the app names the screen it wants ("trmwo-program@<screen id>"): use exactly that screen, whatever the scaling;
     // otherwise the screen the window was opened on
     const want = /@(\d+)$/.exec(frameName || ""), all = screen.getAllDisplays();
