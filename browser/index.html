@@ -2294,8 +2294,9 @@ Finish what God started in you</textarea></div>
 <dialog id="dlgTpl">
   <div class="ph">Service templates</div>
   <div class="pb">
-    <div class="hint">A template keeps every input (cameras, videos, pictures, slideshows, audio, titles, colours, stream links, Zoom input, multiview; the files are kept on this computer), which input is on preview and program, the preacher, topic, points, ticker, colours, themes, transition, Bible version, verse queue and stream destinations (not the keys). With "Keep everything" ticked it also keeps all other settings of the program, so you can come back to this exact setup later.</div>
+    <div class="hint">A template keeps every input (cameras, videos, pictures, slideshows, audio, titles, colours, stream links, Zoom input, multiview; the files are kept on this computer), which input is on preview and program, the preacher, topic, points, ticker, colours, themes, transition, Bible version, verse queue and stream destinations. With "Keep everything" ticked it also keeps all other settings of the program, so you can come back to this exact setup later.</div>
     <label class="check"><input type="checkbox" id="tplAll" checked> Keep everything: also the stream quality, mixer, Duet and keyboard buttons, lyrics library, set list and sounds (loading it restarts the app)</label>
+    <label class="check"><input type="checkbox" id="tplKeys" checked> Include the stream keys (anyone who gets a template file could then stream to your channels, so keep exported files private)</label>
     <div class="line"><input class="inp grow" id="tplName" placeholder="Template name, e.g. Sunday First Service" aria-label="Template name"><button class="btn primary" id="tplSave">Save current setup</button></div>
     <div class="list" id="tplList"></div>
     <label class="check"><input type="checkbox" id="tplAuto"> Open the last loaded or saved template when the app starts</label>

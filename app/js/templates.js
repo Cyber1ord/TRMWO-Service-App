@@ -91,16 +91,16 @@ async function inputsRestore(list){
   return failed;
 }
 /* "everything": every setting the app keeps on this computer (stream quality, mixer, Duet and keyboard buttons, lyrics library, set list, sounds, outputs...).
- * Left out: stream keys, the templates themselves, backups and one-off markers. */
-const ALL_SKIP=/^smx:(templates|tplLast|tplAuto|tplReload|bkLast|lpSaved|secSrc|k:.*)$/;
-function collectAll(){const o={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^smx:/.test(k)&&!ALL_SKIP.test(k))o[k]=localStorage.getItem(k);}}catch{}return o;}
+ * Stream keys are included when "Include stream keys" is ticked. Left out: the templates themselves, backups and one-off markers. */
+const ALL_SKIP=/^smx:(templates|tplLast|tplAuto|tplReload|bkLast|lpSaved|secSrc)$/;
+function collectAll(){const o={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^smx:/.test(k)&&!ALL_SKIP.test(k)&&($("#tplKeys")?.checked!==false||!/^smx:k:/.test(k)))o[k]=localStorage.getItem(k);}}catch{}return o;}
 async function snapshotFull(){const s=snapshot();const r=await inputsSnapshot();s.inputs=r.list;if($("#tplAll")?.checked!==false)s.all=collectAll();if(r.skipped.length)toast(`Not kept in the template: ${r.skipped.join(", ")} (screen captures must be chosen again each time).`,5000);return s;}
 async function loadTemplate(n,{quiet=false,noAll=false}={}){
   const t=X.templates()[n];if(!t)return;
   if(t.all&&!noAll){
     if(!confirm("Load “"+n+"”? It brings back everything saved in it (stream settings, mixer, buttons, lyrics library, set list) in place of what is set now, then restarts the app. Your current setup is backed up first."))return;
     Promise.resolve(X.bkNow?X.bkNow("before-template",true):0).catch(()=>{}).finally(()=>{try{
-      const rm=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^smx:/.test(k)&&!ALL_SKIP.test(k))rm.push(k);}
+      const rm=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^smx:/.test(k)&&!ALL_SKIP.test(k)&&!/^smx:k:/.test(k))rm.push(k);}
       rm.forEach(k=>localStorage.removeItem(k));for(const [k,v] of Object.entries(t.all))if(/^smx:/.test(k)&&!ALL_SKIP.test(k))localStorage.setItem(k,v);
       store.set("tplLast",n);store.set("tplReload",n);}catch(e){toast("Could not load the template: "+e.message,6000);return;}
       location.reload();});
@@ -131,12 +131,13 @@ $("#tplSave").onclick=()=>{
   const n=$("#tplName").value.trim();if(!n){toast("Type a name for the template first.");$("#tplName").focus();return;}
   const existed=!!X.templates()[n];snapshotFull().then(sn=>{X.templates()[n]=sn;saveTemplates();store.set("tplLast",n);$("#tplName").value="";
     if(sn.all&&!(store.get("templates",{})[n]||{}).all){delete sn.all;saveTemplates();toast("Saved “"+n+"” without the full settings: there was not enough room on this computer. Use Safety → Save a backup file for those.",7000);return;}
-    toast((existed?"Updated “":"Saved “")+n+"” with "+(sn.inputs||[]).length+" inputs"+(sn.all?" and all settings":"")+".");});
+    toast((existed?"Updated “":"Saved “")+n+"” with "+(sn.inputs||[]).length+" inputs"+(sn.all?" and all settings":"")+(sn.all&&Object.keys(sn.all).some(k=>/^smx:k:/.test(k))?", stream keys included":"")+".");});
 };
 $("#tplName").addEventListener("keydown",e=>{if(e.key==="Enter")$("#tplSave").click();});
 $("#tplAuto").checked=!!store.get("tplAuto",false);$("#tplAuto").onchange=e=>store.set("tplAuto",e.target.checked);
 $("#tplExport").onclick=()=>{
   if(!Object.keys(X.templates()).length){toast("There are no templates to export yet.");return;}
+  if(Object.values(X.templates()).some(v=>v&&v.all&&Object.keys(v.all).some(k=>/^smx:k:/.test(k))))toast("This file contains your stream keys. Keep it private.",6000);
   gfxSnapshot(true).then(g=>saveBlob(new Blob([JSON.stringify({app:"TRMWO Service App",type:"templates",templates:X.templates(),gfxImages:g.imgs},null,2)],{type:"application/json"}),`trmwo-templates-${stamp()}.json`));
 };
 $("#tplImport").onclick=()=>$("#tplFile").click();
