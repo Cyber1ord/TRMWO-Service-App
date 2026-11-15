@@ -72,6 +72,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const pcs = await D(() => { const d = window.TRMWO_DEBUG, st = () => { const c = document.createElement("canvas"); c.width = 64; c.height = 36; c.getContext("2d").fillRect(0, 0, 9, 9); return c.captureStream(5); };
     d.pcAttach({ id: "a", name: "Phone camera", inp: null }, st()); d.pcAttach({ id: "b", name: "Phone camera", inp: null }, st()); return d.inputs.filter(i => i.phoneName).map(i => i.name); });
   ok("two phones with the same name stay as two inputs", pcs.length === 2 && pcs[0] !== pcs[1], pcs.join(", "));
+  const flip = await D(() => { const d = window.TRMWO_DEBUG, st = () => { const c = document.createElement("canvas"); c.width = 64; c.height = 36; c.getContext("2d").fillRect(0, 0, 9, 9); return c.captureStream(5); };
+    const n0 = d.inputs.length, P = { id: "c", name: "Flip phone", inp: null }; d.pcAttach(P, st()); const n1 = d.inputs.length; d.pcAttach(P, st()); d.pcAttach(P, st()); return [n0, n1, d.inputs.length]; });
+  ok("a phone changing its camera keeps its one input", flip[1] === flip[0] + 1 && flip[2] === flip[1], flip.join(","));
 
   console.log("GoStream Duet");
   await D(() => { const e = document.getElementById("gsOn"); e.checked = true; e.dispatchEvent(new Event("change", { bubbles: true })); const h = document.getElementById("gsHost"); h.value = "127.0.0.1"; h.dispatchEvent(new Event("change", { bubbles: true })); }); await page.waitForTimeout(2500);

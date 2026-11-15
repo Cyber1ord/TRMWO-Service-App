@@ -35,11 +35,14 @@ async function pcSig(m){
 }
 function pcAttach(P,st){
   let name=P.name||"Phone";
-  const ex=X.inputs().find(i=>i.phoneName===name&&i.ended);             // a phone coming back takes its own input again, but never one that another phone is still using
+  // the same phone changing its camera (front/back, lens, quality) keeps its own input: only the picture is swapped
+  const mine=P.inp&&X.inputs().includes(P.inp)?P.inp:null;
+  const held=i=>!i.ended&&i.owner&&i.owner!==P&&!(i.owner.pc&&["failed","closed","disconnected"].includes(i.owner.pc.connectionState));   // another phone is still using it
+  const ex=mine||X.inputs().find(i=>i.phoneName===name&&!held(i));   // a phone coming back takes its own input again, but never one that another phone is still using
   if(!ex&&X.inputs().some(i=>i.phoneName===name)){let n=2;while(X.inputs().some(i=>i.phoneName===name+" "+n))n++;name=name+" "+n;P.name=name;}   // two phones called "Phone": the second becomes "Phone 2"
-  if(ex){ex.stream=st;ex.el.srcObject=st;ex.el.play().catch(()=>{});ex.ended=false;toast(`${name} is back.`,2500);P.inp=ex;return;}
+  if(ex){const was=ex.ended;ex.stream=st;ex.el.srcObject=st;ex.el.play().catch(()=>{});ex.ended=false;ex.owner=P;if(was)toast(`${name} is back.`,2500);P.inp=ex;return;}
   const v=mkVideo();v.srcObject=st;v.play().catch(()=>{});
-  const inp=addInput({type:"camera",name:name,el:v,stream:st,deviceId:"phone-"+P.id});inp.phoneName=name;P.inp=inp;toast(`${name} is now an input: cut to it like any camera.`,4000);
+  const inp=addInput({type:"camera",name:name,el:v,stream:st,deviceId:"phone-"+P.id});inp.phoneName=name;inp.owner=P;P.inp=inp;toast(`${name} is now an input: cut to it like any camera.`,4000);
 }
 function pcLeave(m){const P=PC.peers.get(m.id);if(!P)return;try{P.pc&&P.pc.close();}catch{}PC.peers.delete(m.id);
   if(P.inp){P.inp.ended=true;toast(`${P.name} disconnected. Its input stays, and it takes it again if the phone reconnects.`,4000);}}
