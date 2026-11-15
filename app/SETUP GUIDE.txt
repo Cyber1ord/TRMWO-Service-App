@@ -535,3 +535,6 @@ Quality presets for different networks
 - In the stream Quality section, the "Preset" menu sets resolution, frame rate and bitrate in one choice: 4K, 2K, Full HD (good or weaker internet), HD (normal or weak) and SD. Each shows roughly how much upload speed you need. Set the preset before you go live; it cannot change while streaming or recording.
 - "Save current…" keeps the settings now showing (resolution, frame rate, bitrate, encoder) as a preset of your own, for example "My production". Choose it again at any time; "Delete" removes it.
 - 2K and 4K need a strong computer and a fast, steady upload; test with a private stream first.
+
+Video encoder default
+- Video encoding now starts as "Graphics card" (NVIDIA, Intel, AMD, Apple). Only when the app finds no dedicated graphics card does it start as "Automatic: lightest that works". If the graphics card cannot be used, the helper falls back to the processor by itself. You can change it any time in Stream settings, Quality & standby.

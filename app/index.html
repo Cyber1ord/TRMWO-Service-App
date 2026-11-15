@@ -1683,9 +1683,9 @@ Finish what God started in you</textarea></div>
       </select></div>
     <div class="field"><span>Video encoding</span>
       <select id="streamEnc">
-        <option value="auto" selected>Automatic: lightest that works (recommended)</option>
+        <option value="auto">Automatic: lightest that works (recommended without a graphics card)</option>
         <option value="browser">Browser encodes, helper passes it on (lightest)</option>
-        <option value="hardware">Graphics card (NVIDIA, Intel, AMD)</option>
+        <option value="hardware" selected>Graphics card (NVIDIA, Intel, AMD) · recommended</option>
         <option value="software">Processor only (most compatible, heaviest)</option>
       </select></div>
     <div class="field"><span>Sound route</span>
@@ -5471,6 +5471,9 @@ function writeField(el,v){if(!el)return;if(el.type==="checkbox")el.checked=!!v;e
 // 1.24: Fade (a cross-fade) is the transition for Auto, Enter and the T-bar; set once, the operator can still change it
 if(!store.get("fadeDefault124",false)){store.set("f:txType","fade");store.set("fadeDefault124",true);}
 function initPersist(){
+  if(!store.get("encGpu1",false)){store.set("encGpu1",true);   // one time: use the graphics card, unless this computer has none
+    let none=false;try{none=lpDetect().suggest;}catch{}
+    try{store.set("f:streamEnc",none?"auto":"hardware");}catch{}}
   if(!store.get("routeDirect1",false)){store.set("routeDirect1",true);try{store.set("f:streamRoute","direct");}catch{}}   // one time: move everyone to the Direct sound route; they can still pick Standard later
   PERSIST.forEach(id=>{const el=$("#"+id);if(!el)return;const v=store.get("f:"+id,undefined);if(v!==undefined&&v!==null)writeField(el,v);
     const save=()=>store.set("f:"+id,readField(el));el.addEventListener("input",save);el.addEventListener("change",save);});
