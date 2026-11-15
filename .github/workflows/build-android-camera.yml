@@ -1,0 +1,47 @@
+name: Build Revival Studio Camera (Android APK)
+
+# The phone camera as an installable Android app (APK).
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version number, e.g. 1.37.1"
+        required: true
+        default: "1.37.1"
+      upload_to:
+        description: "Add the APK to this release (e.g. v1.37.1); empty = keep as a run artifact"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+      - name: Build
+        working-directory: android-camera
+        run: gradle --no-daemon :app:assembleRelease -PappVersion="${{ inputs.version }}" -PappCode="$(date +%s | cut -c1-9)"
+      - name: Name the file
+        run: cp android-camera/app/build/outputs/apk/release/app-release.apk "Revival-Studio-Camera-${{ inputs.version }}.apk"
+      - uses: actions/upload-artifact@v4
+        if: inputs.upload_to == ''
+        with:
+          name: Revival-Studio-Camera-apk
+          path: Revival-Studio-Camera-*.apk
+          if-no-files-found: error
+      - name: Add to the release
+        if: inputs.upload_to != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "${{ inputs.upload_to }}" "Revival-Studio-Camera-${{ inputs.version }}.apk" --clobber --repo "${{ github.repository }}"

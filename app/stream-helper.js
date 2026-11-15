@@ -2066,6 +2066,8 @@ server.on("upgrade", (req, socket) => {
           if (msg.on) startCam(err => ws.json(camInfo(err ? { error: err.code === "EADDRINUSE" ? "The camera's network ports (8443–8452) are all in use." : err.message } : {})));
           else { stopCam(); ws.json(camInfo()); }
         } else if (msg.type === "cam-to") { const ph = CAM.phones.get(String(msg.id)); if (ph) ph.ws.json({ type: "sig", data: msg.data }); }
+        else if (msg.type === "cam-tally") { const ph = CAM.phones.get(String(msg.id)); if (ph) ph.ws.json({ type: "tally", on: !!msg.on }); }
+        else if (msg.type === "cam-note") { const t = String(msg.text || "").slice(0, 120); for (const ph of CAM.phones.values()) if (msg.id === "*" || String(msg.id) === ph.id) ph.ws.json({ type: "note", text: t }); }
         else if (msg.type === "cam-kick") { const ph = CAM.phones.get(String(msg.id)); if (ph) { try { ph.ws.json({ type: "bye" }); ph.ws.s.end(); } catch {} } }
         else if (msg.type === "newcode") {
           saveCode(newCode());

@@ -43,5 +43,11 @@ function pcAttach(P,st){
 }
 function pcLeave(m){const P=PC.peers.get(m.id);if(!P)return;try{P.pc&&P.pc.close();}catch{}PC.peers.delete(m.id);
   if(P.inp){P.inp.ended=true;toast(`${P.name} disconnected. Its input stays, and it takes it again if the phone reconnects.`,4000);}}
+/* the red "on air" frame on the phone: the phone is told when its input is on the program */
+const tl=new Map();
+function tallyTick(force){for(const P of PC.peers.values()){if(!P.inp)continue;const on=X.programId()===P.inp.id;if(force||tl.get(P.id)!==on){tl.set(P.id,on);rmSend({type:"cam-tally",id:P.id,on});}}}
+setInterval(()=>tallyTick(false),250);setInterval(()=>tallyTick(true),3000);
+$("#pcNoteGo").onclick=()=>{const t=$("#pcNote").value.trim();if(!t)return;rmSend({type:"cam-note",id:"*",text:t});$("#pcNote").value="";toast("Message sent to the phone cameras.",1800);};
+$("#pcNote").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("#pcNoteGo").click();}});
 return {PC,pcRender,pcJoin,pcSig,pcAttach,pcLeave};
 };

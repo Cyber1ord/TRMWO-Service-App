@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0b0f14"><title>TRMWO Phone Camera</title>
+<meta name="theme-color" content="#0b0f14"><title>Revival Studio Camera</title><meta name="trmwo-cam" content="1">
 <style>
 :root{--bg:#0b0f14;--p:#151b23;--l:#26303c;--t:#e8edf3;--m:#8b97a6;--g:#f2b030;--ok:#2fbf71;--bad:#e5484d}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--t);font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
@@ -15,14 +15,39 @@ button.stop{background:var(--bad);color:#fff}button:disabled{opacity:.5}
 .st{margin-top:10px;font-size:14px;color:var(--m)}.st b{color:var(--t)}.row{display:flex;gap:10px}.row>*{flex:1}
 .tag{position:absolute;left:8px;top:8px;background:#000a;color:#fff;border-radius:99px;padding:3px 10px;font-size:12px;font-weight:700}.live .tag{background:var(--bad)}
 .hint{font-size:12px;color:var(--m);margin-top:10px}
+
+/* live screen: full-screen picture, red frame when on air, big controls (shown while the camera is running) */
+body.run main>*:not(#vbwrap){display:none!important}body.run main{max-width:none;padding:0}
+body.run .vid{position:fixed;inset:0;z-index:5;margin:0;border-radius:0;aspect-ratio:auto;border:0}
+#ov{display:none}body.run #ov{display:block}body.run .tag{display:none}
+#tally{position:absolute;inset:0;border:0 solid var(--bad);pointer-events:none;z-index:6;transition:border-width .12s}.onair #tally{border-width:7px}
+#ovTop{position:absolute;left:0;right:0;top:0;padding:max(12px,env(safe-area-inset-top)) 16px 8px;display:flex;justify-content:space-between;gap:10px;z-index:7;background:linear-gradient(#000a,#0000);font-weight:600;text-shadow:0 1px 3px #000}
+#ovBadge{display:inline-block;background:#3a4452;border-radius:8px;padding:3px 10px;font-weight:800;font-size:13px;letter-spacing:.06em}.onair #ovBadge{background:var(--bad)}.onair #ovBadge:before{content:"● "}
+#ovName{font-size:15px;margin-top:5px}#ovStats{text-align:right;font-size:12px;line-height:1.5}
+#ovNote{position:absolute;left:14px;right:14px;top:max(84px,calc(env(safe-area-inset-top) + 72px));z-index:7;background:#000c;border:1px solid #f2b13499;border-radius:12px;padding:9px 12px;font-size:15px;display:none}#ovNote b{color:var(--g)}
+#ovBtns button[hidden]{display:none}
+#ovLvl{position:absolute;right:12px;top:140px;z-index:7;display:flex;flex-direction:column-reverse;gap:3px}#ovLvl i{display:block;width:6px;height:9px;border-radius:2px;background:#ffffff33}#ovLvl i.on{background:#22c55e}#ovLvl i.on.hi{background:var(--g)}
+#ovBot{position:absolute;left:0;right:0;bottom:0;z-index:7;padding:30px 14px max(16px,env(safe-area-inset-bottom));background:linear-gradient(#0000,#000b)}
+#ovZoom{display:flex;justify-content:center;gap:8px;margin-bottom:12px}#ovZoom button{width:auto;margin:0;padding:6px 12px;border-radius:16px;background:#ffffff26;color:#fff;font-size:13px}#ovZoom button.on{background:var(--g);color:#1a1200}
+#ovBtns{display:flex;justify-content:space-around}#ovBtns button{width:auto;margin:0;background:none;color:#fff;font-size:11.5px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:3px;padding:0}
+#ovBtns button b{width:50px;height:50px;border-radius:50%;background:#0009;border:1px solid #fff4;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:700}#ovBtns button.on b{background:var(--g);color:#1a1200}
+#ovSheet{position:absolute;inset:0;z-index:9;background:#000d;display:none;align-items:flex-end}#ovSheet.open{display:flex}#ovSheet .in{width:100%;background:var(--p);border-radius:18px 18px 0 0;padding:16px 16px max(18px,env(safe-area-inset-bottom));max-height:86vh;overflow:auto}
+#ovSheet h2{margin:0 0 8px;font-size:18px}#ovSheet .q{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}#ovSheet .q button{width:auto;margin:0;padding:9px 12px;border-radius:12px;background:#ffffff1c;color:#fff;font-size:14px;font-weight:600}#ovSheet .q button.on{background:var(--g);color:#1a1200}
+#ovSheet .sw{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--l);font-size:15px}#ovSheet .sw input{width:auto}
+@media (orientation:landscape){#ovBot{padding-top:14px}#ovZoom{margin-bottom:6px}#ovLvl{top:90px}}
 </style></head><body><main>
-<h1>TRMWO Phone Camera</h1><div class="sub">Send this phone's camera to the TRMWO app on the same Wi-Fi.</div>
+<h1>Revival Studio Camera</h1><div class="sub">Send this phone's camera to Revival Studio on the same Wi-Fi.</div>
 <label for="nm">Camera name</label><input id="nm" maxlength="30" value="Phone camera" autocomplete="off">
-<label for="cd">Pairing code (shown in TRMWO → Remote)</label><input id="cd" maxlength="9" autocomplete="off" autocapitalize="characters" placeholder="ABCD-2345">
+<label for="cd">Pairing code (shown in Revival Studio → Phone cameras)</label><input id="cd" maxlength="9" autocomplete="off" autocapitalize="characters" placeholder="ABCD-2345">
 <div class="row"><div><label for="fc">Camera</label><select id="fc"><option value="environment">Back</option><option value="user">Front</option></select></div>
-<div><label for="qq">Quality</label><select id="qq"><option value="720">720p · steady</option><option value="1080">1080p · sharper</option><option value="max">1080p60 · Maximum (strong Wi-Fi)</option><option value="480">480p · weak Wi-Fi</option></select></div></div>
+<div><label for="qq">Quality</label><select id="qq"><option value="auto">Automatic · follows the Wi-Fi</option><option value="720">720p · steady</option><option value="1080">1080p · sharper</option><option value="max">1080p60 · Maximum (strong Wi-Fi)</option><option value="480">480p · weak Wi-Fi</option></select></div></div>
 <label><input type="checkbox" id="mic" style="width:auto;margin-right:8px">Also send this phone's microphone</label>
-<div class="vid" id="vb"><video id="pv" playsinline muted autoplay></video><span class="tag" id="tg">Preview</span></div>
+<div id="vbwrap"><div class="vid" id="vb"><video id="pv" playsinline muted autoplay></video><span class="tag" id="tg">Preview</span><div id="tally"></div>
+<div id="ov"><div id="ovTop"><div><span id="ovBadge">READY</span><div id="ovName"></div></div><div id="ovStats"></div></div><div id="ovNote"></div><div id="ovLvl"></div>
+<div id="ovBot"><div id="ovZoom"></div><div id="ovBtns"><button type="button" data-c="flip"><b>⟲</b>Flip</button><button type="button" data-c="torch" hidden><b>🔦</b>Torch</button><button type="button" data-c="mic" hidden><b>🎙</b>Mic</button><button type="button" data-c="set"><b>⚙</b>Settings</button></div></div>
+<div id="ovSheet"><div class="in"><h2>Camera settings</h2><div class="hint" style="margin-top:0">Quality</div><div class="q" id="ovQ"><button type="button" data-q="auto">Automatic</button><button type="button" data-q="480">480p</button><button type="button" data-q="720">720p</button><button type="button" data-q="1080">1080p</button><button type="button" data-q="max">1080p60</button></div>
+<div class="sw"><span>Dim the screen while on air (saves battery and heat)</span><input type="checkbox" id="ovDim"></div><div class="hint">The phone keeps its screen awake while the camera runs. The quality lowers and rises by itself with the Wi-Fi.</div>
+<button type="button" id="ovClose" style="background:#ffffff1c;color:#fff">Close</button><button type="button" id="ovStop" class="stop">Stop camera</button></div></div></div></div></div>
 <button id="go">Start camera</button>
 <div class="st" id="st">Allow the camera when your phone asks.</div>
 <div class="hint" id="adv">For the sharpest picture: use 5 GHz Wi-Fi, stay close to the router, keep the computer on a network cable if you can, and pick <b>Maximum</b>. The app lowers the quality by itself if the Wi-Fi struggles and raises it again when it is steady.</div>
@@ -36,19 +61,21 @@ try{const s=JSON.parse(localStorage.getItem("trmwo-cam")||"{}");if(s.nm)$("#nm")
 const say=(t,bad)=>{$("#st").innerHTML=t;$("#st").style.color=bad?"var(--bad)":"";};
 function save(){try{localStorage.setItem("trmwo-cam",JSON.stringify({nm:$("#nm").value,fc:$("#fc").value,qq:$("#qq").value,cd:$("#cd").value}));}catch{}}
 async function media(){
-  const q=$("#qq").value,h=q==="max"?1080:+q,w=Math.round(h*16/9),fps=q==="max"?60:30;
+  const q=$("#qq").value,h=q==="max"?1080:q==="auto"?(window.matchMedia&&screen.width*devicePixelRatio>=1080?1080:720):+q,w=Math.round(h*16/9),fps=q==="max"?60:30;
   if(stream)stream.getTracks().forEach(t=>t.stop());
   stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:$("#fc").value},width:{ideal:w},height:{ideal:h},frameRate:{ideal:fps,max:fps}},audio:$("#mic").checked?{echoCancellation:true,noiseSuppression:true}:false});
-  $("#pv").srcObject=stream;
+  $("#pv").srcObject=stream;try{caps();}catch{}
 }
 function connect(){
   if(stopped)return;
   const u=(location.protocol==="https:"?"wss://":"ws://")+location.host+"/camws?key="+encodeURIComponent($("#cd").value.trim().toUpperCase())+"&name="+encodeURIComponent($("#nm").value.trim()||"Phone");
   ws=new WebSocket(u);
   ws.onmessage=async e=>{let m;try{m=JSON.parse(e.data);}catch{return;}
-    if(m.type==="hello"){myId=m.id;retry=0;say("Connected. Sending the camera to TRMWO…");await offer();}
-    else if(m.type==="denied"){stopped=true;ws.close();ui(false);say(m.reason==="locked"?"Too many wrong codes. Wait "+Math.ceil((m.wait||300)/60)+" min and try again.":m.reason==="nohost"?"TRMWO isn't open on the computer, or Phone cameras is off there.":"Wrong pairing code.",true);}
+    if(m.type==="hello"){myId=m.id;retry=0;say("Connected. Sending the camera to Revival Studio…");await offer();}
+    else if(m.type==="denied"){stopped=true;ws.close();ui(false);say(m.reason==="locked"?"Too many wrong codes. Wait "+Math.ceil((m.wait||300)/60)+" min and try again.":m.reason==="nohost"?"Revival Studio isn't open on the computer, or Phone cameras is off there.":"Wrong pairing code.",true);}
     else if(m.type==="bye"){stopped=true;ui(false);say("The computer ended this camera.",true);}
+    else if(m.type==="tally")setTally(!!m.on);
+    else if(m.type==="note")showNote(m.text);
     else if(m.type==="sig"&&pc){const d=m.data;try{if(d.sdp)await pc.setRemoteDescription(d.sdp);else if(d.ice)await pc.addIceCandidate(d.ice);}catch(err){console.warn(err);}}
   };
   ws.onclose=()=>{if(pc){try{pc.close();}catch{}pc=null;}if(stopped)return;ui(false,true);say("Connection lost. Trying again…",true);clearTimeout(tm);tm=setTimeout(connect,Math.min(8000,1000*++retry));};
@@ -67,12 +94,12 @@ async function offer(){
   if(pc){try{pc.close();}catch{}}
   pc=new RTCPeerConnection({iceServers:[]});
   pc.onicecandidate=e=>{if(e.candidate)sig({ice:e.candidate});};
-  pc.onconnectionstatechange=()=>{const s=pc&&pc.connectionState;if(s==="connected"){ui(true);adapt();say("<b>On the network.</b> TRMWO can now use this camera.");}else if(s==="failed"||s==="disconnected"){say("Video link "+s+". Check that the phone and computer are on the same Wi-Fi.",true);}};
+  pc.onconnectionstatechange=()=>{const s=pc&&pc.connectionState;if(s==="connected"){ui(true);adapt();say("<b>On the network.</b> Revival Studio can now use this camera.");}else if(s==="failed"||s==="disconnected"){say("Video link "+s+". Check that the phone and computer are on the same Wi-Fi.",true);}};
   for(const t of stream.getTracks())pc.addTrack(t,stream);
-  try{const v=pc.getSenders().find(s=>s.track&&s.track.kind==="video");if(v){const p=v.getParameters();p.encodings=p.encodings&&p.encodings.length?p.encodings:[{}];cap=({480:1.2e6,720:3.5e6,1080:7e6,max:14e6})[$("#qq").value]||3.5e6;cur=cap;p.encodings[0].maxBitrate=cap;p.degradationPreference="maintain-framerate";await v.setParameters(p);}}catch{}
+  try{const v=pc.getSenders().find(s=>s.track&&s.track.kind==="video");if(v){const p=v.getParameters();p.encodings=p.encodings&&p.encodings.length?p.encodings:[{}];cap=({480:1.2e6,720:3.5e6,1080:7e6,max:14e6,auto:7e6})[$("#qq").value]||3.5e6;cur=cap;p.encodings[0].maxBitrate=cap;p.degradationPreference="maintain-framerate";await v.setParameters(p);}}catch{}
   const o=await pc.createOffer();await pc.setLocalDescription(o);sig({sdp:pc.localDescription});
 }
-function ui(live,wait){$("#vb").classList.toggle("live",!!live);$("#tg").textContent=live?"ON AIR LINK":wait?"Reconnecting":"Preview";$("#go").textContent=stopped?"Start camera":"Stop camera";$("#go").classList.toggle("stop",!stopped);}
+function ui(live,wait){document.body.classList.toggle("run",!stopped);$("#ovBadge").textContent=live?(tallyOn?"ON AIR":"READY"):wait?"RECONNECTING":"STARTING";$("#vb").classList.toggle("live",!!live);$("#tg").textContent=live?"ON AIR LINK":wait?"Reconnecting":"Preview";$("#go").textContent=stopped?"Start camera":"Stop camera";$("#go").classList.toggle("stop",!stopped);}
 async function wl(){try{if(navigator.wakeLock&&!stopped)wake=await navigator.wakeLock.request("screen");}catch{}}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!stopped)wl();});
 $("#go").onclick=async()=>{
@@ -82,6 +109,47 @@ $("#go").onclick=async()=>{
   save();try{await media();}catch(e){say("Couldn't open the camera: "+(e.message||e.name)+". Allow camera access for this site.",true);return;}
   stopped=false;ui(false,true);wl();connect();
 };
+(()=>{const q=new URLSearchParams(location.search);if(q.get("name"))$("#nm").value=q.get("name").slice(0,30);
+  if(window.TRMWO_CAM_NATIVE&&window.TRMWO_CAM_NATIVE.home){const b=document.createElement("button");b.type="button";b.textContent="Choose another computer";b.style.cssText="background:#ffffff1c;color:#fff";b.onclick=()=>window.TRMWO_CAM_NATIVE.home();$("#go").after(b);}
+  if(q.get("auto")==="1"&&/^[A-Za-z0-9]{4}-?[A-Za-z0-9]{4}$/.test($("#cd").value.trim()))setTimeout(()=>{if(stopped)$("#go").click();},400);})();
 for(const id of ["fc","qq","mic"])$("#"+id).onchange=async()=>{if(stopped)return;try{await media();if(pc){await offer();}}catch(e){say("Couldn't switch: "+e.message,true);}};
+
+/* ---- live screen ---- */
+let tallyOn=false,noteT=0,aCtx=null,aNode=null,aT=0;
+const N=window.TRMWO_CAM_NATIVE||null;
+function setTally(on){tallyOn=on;$("#vb").classList.toggle("onair",on);$("#ovBadge").textContent=on?"ON AIR":(pc&&pc.connectionState==="connected"?"READY":$("#ovBadge").textContent);
+  try{if(N&&N.dim)N.dim(on&&$("#ovDim").checked);}catch{}try{if(on&&navigator.vibrate)navigator.vibrate(60);}catch{}}
+function showNote(t){const n=$("#ovNote");clearTimeout(noteT);if(!t){n.style.display="none";return;}n.innerHTML="<b>Studio:</b> ";n.append(document.createTextNode(t));n.style.display="block";noteT=setTimeout(()=>{n.style.display="none";},14000);try{navigator.vibrate&&navigator.vibrate([80,60,80]);}catch{}}
+function vtrack(){return stream&&stream.getVideoTracks()[0];}
+function caps(){
+  const t=vtrack();if(!t)return;const c=t.getCapabilities?t.getCapabilities():{};
+  const z=$("#ovZoom");z.innerHTML="";
+  if(c.zoom&&c.zoom.max>c.zoom.min){const vals=[0.5,1,2,3,5,10].filter(v=>v>=c.zoom.min-1e-6&&v<=c.zoom.max+1e-6);if(!vals.includes(1)&&c.zoom.min<=1&&c.zoom.max>=1)vals.unshift(1);
+    const cur=(t.getSettings&&t.getSettings().zoom)||1;
+    for(const v of vals){const b=document.createElement("button");b.type="button";b.textContent=v+"×";b.className=Math.abs(v-cur)<.05?"on":"";b.onclick=async()=>{try{await t.applyConstraints({advanced:[{zoom:v}]});[...z.children].forEach(x=>x.className="");b.className="on";}catch{}};z.appendChild(b);}}
+  $("#ovBtns [data-c=torch]").hidden=!(c.torch);$("#ovBtns [data-c=torch]").classList.remove("on");
+  const a=stream.getAudioTracks()[0];$("#ovBtns [data-c=mic]").hidden=!a;if(a){$("#ovBtns [data-c=mic]").classList.toggle("on",a.enabled);meter(a);}
+  $("#ovName").textContent=$("#nm").value||"Camera";
+  for(const b of $("#ovQ").children)b.classList.toggle("on",b.dataset.q===$("#qq").value);
+}
+function meter(a){
+  try{clearInterval(aT);if(aCtx)aCtx.close();aCtx=new (window.AudioContext||window.webkitAudioContext)();const src=aCtx.createMediaStreamSource(new MediaStream([a])),an=aCtx.createAnalyser();an.fftSize=512;src.connect(an);
+    const L=$("#ovLvl");L.innerHTML="";for(let i=0;i<10;i++)L.appendChild(document.createElement("i"));const buf=new Uint8Array(an.fftSize);
+    aT=setInterval(()=>{an.getByteTimeDomainData(buf);let m=0;for(const v of buf)m=Math.max(m,Math.abs(v-128));const lv=Math.min(10,Math.round(m/128*14));[...L.children].forEach((e,i)=>{e.className=i<lv?"on"+(i>=7?" hi":""):"";});},120);}catch{}
+}
+$("#ovBtns").onclick=async e=>{const b=e.target.closest("button");if(!b)return;const c=b.dataset.c,t=vtrack();
+  if(c==="flip"){$("#fc").value=$("#fc").value==="user"?"environment":"user";$("#fc").dispatchEvent(new Event("change"));}
+  else if(c==="torch"&&t){const on=!b.classList.contains("on");try{await t.applyConstraints({advanced:[{torch:on}]});b.classList.toggle("on",on);}catch{}}
+  else if(c==="mic"){const a=stream&&stream.getAudioTracks()[0];if(a){a.enabled=!a.enabled;b.classList.toggle("on",a.enabled);}}
+  else if(c==="set")$("#ovSheet").classList.add("open");};
+$("#ovClose").onclick=()=>$("#ovSheet").classList.remove("open");
+$("#ovStop").onclick=()=>{$("#ovSheet").classList.remove("open");$("#go").click();};
+$("#ovQ").onclick=e=>{const b=e.target.closest("button");if(!b)return;$("#qq").value=b.dataset.q;$("#qq").dispatchEvent(new Event("change"));for(const x of $("#ovQ").children)x.classList.toggle("on",x===b);save();};
+$("#ovDim").checked=(()=>{try{return JSON.parse(localStorage.getItem("trmwo-cam")||"{}").dim===true;}catch{return false;}})();
+$("#ovDim").onchange=()=>{try{const s=JSON.parse(localStorage.getItem("trmwo-cam")||"{}");s.dim=$("#ovDim").checked;localStorage.setItem("trmwo-cam",JSON.stringify(s));}catch{}try{if(N&&N.dim)N.dim(tallyOn&&$("#ovDim").checked);}catch{}};
+if(!N)$("#ovDim").closest(".sw").style.display="none";
+setInterval(()=>{if(stopped)return;const t=vtrack(),s=t&&t.getSettings?t.getSettings():{};let bat="";
+  try{if(N&&N.info){const i=JSON.parse(N.info());bat=(i.battery>=0?"🔋 "+i.battery+"%":"")+(i.temp>0?" · "+i.temp.toFixed(0)+"°C":"");}}catch{}
+  $("#ovStats").innerHTML=(s.height?s.height+"p · "+Math.round(s.frameRate||0)+" fps":"")+"<br>"+(cur?(cur/1e6).toFixed(1)+" Mbps":"")+(bat?"<br>"+bat:"");},1500);
 })();
 </script></body></html>

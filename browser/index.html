@@ -1548,10 +1548,11 @@ Finish what God started in you</textarea></div>
         <div class="rmqr">
           <canvas id="pcQr" width="232" height="232" aria-label="QR code for the phone camera"></canvas>
           <div class="rmdetails">
-            <div class="hint">On the phone, scan this or type the address. The first time, accept the browser's “not private” warning (Advanced → continue), then allow the camera.</div>
+            <div class="hint">On the phone, open the <b>Revival Studio Camera</b> app and pick this computer, or scan this with the phone's camera app / type the address in its browser. The first time in a browser, accept the “not private” warning (Advanced → continue), then allow the camera.</div>
             <div class="rmurl" id="pcUrl"></div>
             <div class="rmcode">Pairing code <b id="pcCode"></b></div>
             <div class="hint" id="pcCount">No phone cameras connected.</div>
+            <div class="line"><input class="inp grow" id="pcNote" maxlength="120" placeholder="Message to the phone cameras, e.g. move left" aria-label="Message to the phone cameras"><button class="btn sm" id="pcNoteGo" type="button">Send</button></div>
           </div>
         </div>
         <div class="hint">A phone appears as a new input (“Phone camera”) that you can cut to like any camera. If its Wi-Fi drops it reconnects by itself and takes the same input again. The picture travels straight from the phone to this computer.</div>
@@ -7599,7 +7600,7 @@ function mvmDraw(){
 }
 $("#mvmOpen").onclick=mvmOpen;
 
-const M_phonecams=window.TRMWO_phonecams({store,$:(...a)=>$(...a),setTxt:(...a)=>setTxt(...a),drawQr:(...a)=>drawQr(...a),rmSend:(...a)=>rmSend(...a),
+const M_phonecams=window.TRMWO_phonecams({store,programId:()=>programId,$:(...a)=>$(...a),setTxt:(...a)=>setTxt(...a),drawQr:(...a)=>drawQr(...a),rmSend:(...a)=>rmSend(...a),
   rmConnect:(...a)=>rmConnect(...a),toast:(...a)=>toast(...a),mkVideo:(...a)=>mkVideo(...a),addInput:(...a)=>addInput(...a),RM:()=>RM,
   inputs:()=>inputs});
 const {PC}=M_phonecams;
