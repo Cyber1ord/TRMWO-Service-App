@@ -55,6 +55,13 @@ function drawProgramBase(t){
   drawInput(lax,byId(tx.from),W,H,t);drawInput(lbx,byId(tx.to),W,H,t);
   pgx.fillStyle="#000";pgx.fillRect(0,0,W,H);
   switch(tx.type){
+    case "stinger":{   // your own video plays over the cut; the picture changes behind it at the chosen moment
+      const S=X.stinger?X.stinger():null;
+      if(!S||!S.ready){pgx.globalAlpha=1-p;pgx.drawImage(layA,0,0);pgx.globalAlpha=p;pgx.drawImage(layB,0,0);pgx.globalAlpha=1;break;}
+      pgx.drawImage(tx.p<S.cut?layA:layB,0,0);try{pgx.drawImage(S.video,0,0,W,H);}catch{}break;}
+    case "move":{   // the old picture shrinks into a panel in the lower-left corner while the new one takes over behind it
+      pgx.drawImage(layB,0,0);const a=Math.min(1,p*1.25),k=1-.6*a,w=W*k,h=H*k,m=W*.03*a,x=m,y=H-h-m;
+      pgx.save();pgx.globalAlpha=p>.8?Math.max(0,1-(p-.8)*5):1;pgx.shadowColor="rgba(0,0,0,.5)";pgx.shadowBlur=24*(W/1920);pgx.drawImage(layA,x,y,w,h);pgx.restore();break;}
     case "dip":
       if(p<.5){pgx.globalAlpha=1-p*2;pgx.drawImage(layA,0,0);}else{pgx.globalAlpha=(p-.5)*2;pgx.drawImage(layB,0,0);}
       pgx.globalAlpha=1;break;

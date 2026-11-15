@@ -524,3 +524,9 @@ RENAME AN INPUT: double-click the input's name (or select the tile and press F2)
 DUET BUTTONS: the action list now also has Graphics 1 to 8, Sounds 1 to 4, the Quick buttons (Quote, Voice, Mute), Mark and Set list next/previous song (they also appear in the keyboard shortcuts list). A Duet push button sends "on" then "off"; the app now runs the action once, on the press. If a Duet button does nothing, open Remote, GoStream Duet, "A Duet button does nothing?", tick "Show every message", and press that button: if a line appears, the app can learn it; if nothing appears, the Duet does not send anything for that button.
 
 DUET PREVIEW BUTTON = TAKE: in Remote, GoStream Duet, under each Duet input there is a tick "Its preview button goes straight to program". When it is on, pressing that input's preview button on the Duet puts that input on the TRMWO program straight away, and the Duet's own program switches too. Inputs without the tick behave as before (the Duet preview shows on the TRMWO preview). Needs "Follow" and "Drive" on.
+
+Music ducking, stinger and Move transitions, verse highlight
+- Duck music (Sound card, next to Auto gain): when the microphone is speaking, the Sounds and background music go quieter by themselves (Gentle -8, Medium -12 or Strong -18 dB) and come back a moment after the voice stops.
+- Transitions: "Stinger (your own video)" plays a video of yours over the cut; choose the file and the moment the picture changes ("Switch at") below the transition menu, and use "Try it". "Move" shrinks the old picture into the lower-left corner while the new one takes over.
+- Verse highlight: under the verse list, type a word or phrase (for example "only begotten") and press Highlight; those words show in the accent colour on the screen. Clear removes it; it also clears when the verse changes.
+- Low-power hint now says so when you have changed the stream settings after turning it on.

@@ -1317,7 +1317,7 @@ Finish what God started in you</textarea></div>
   <section data-drawer="audio" hidden>
     <div class="pb">
       <canvas id="vuBig" class="vubig" width="800" height="96" aria-label="Program audio level"></canvas>
-      <div class="sfrow" id="sfRow"><button type="button" class="muteall" aria-pressed="false" title="Mute everything that goes to the stream, the recording and the screens"><span class="mt">MUTE ALL</span></button><span class="sflufs" id="sfLufs" title="Loudness of the program. For streaming aim for -14 to -16 LUFS.">-- LUFS</span><span class="sfgr" id="sfGr">Limiter idle</span><button type="button" class="btn sm agcbtn" id="agcBtn" aria-pressed="false" title="Auto gain: keeps the final mix at your target level">Auto gain</button><span class="sfhint">Streaming target −14 to −16 LUFS · limiter ceiling −1 dB</span></div>
+      <div class="sfrow" id="sfRow"><button type="button" class="muteall" aria-pressed="false" title="Mute everything that goes to the stream, the recording and the screens"><span class="mt">MUTE ALL</span></button><span class="sflufs" id="sfLufs" title="Loudness of the program. For streaming aim for -14 to -16 LUFS.">-- LUFS</span><span class="sfgr" id="sfGr">Limiter idle</span><button type="button" class="btn sm agcbtn" id="agcBtn" aria-pressed="false" title="Auto gain: keeps the final mix at your target level">Auto gain</button><button type="button" class="btn sm agcbtn" id="duckBtn" aria-pressed="false" title="Music ducking: when someone speaks into the microphone, the sounds and background music go quieter by themselves, then come back">Duck music</button><select id="duckAmt" class="sm" title="How much the music is lowered while someone speaks" hidden><option value="8">Gentle −8 dB</option><option value="12">Medium −12 dB</option><option value="18">Strong −18 dB</option></select><span class="sfhint">Streaming target −14 to −16 LUFS · limiter ceiling −1 dB</span></div>
       <div class="sub">Mixer</div>
       <div class="line"><button type="button" class="btn sm" id="scBtn" title="Listens to every input for about 20 seconds and tells you which one is dropping out or crackling">Sound check (20 s)</button><span class="hint" id="scNote">Finds which input is crackling or dropping out.</span></div>
       <pre class="hint" id="scOut" hidden style="white-space:pre-wrap;margin:6px 0 10px;font-family:inherit"></pre>
@@ -1777,12 +1777,13 @@ Finish what God started in you</textarea></div>
           </div>
           <div class="txrow" hidden>
             <label class="txf">Transition
-              <select id="txType"><option value="fade">Fade</option><option value="merge">Merge</option><option value="dip">Dip to black</option><option value="zoom">Zoom</option><option value="crosszoom">CrossZoom</option><option value="wipe">Wipe</option><option value="slide">Slide</option><option value="fly">Fly</option><option value="cube">Cube</option><option value="barndoor">Barn door</option><option value="vwipe">Vertical wipe</option><option value="vslide">Vertical slide</option><option value="wiperev">Wipe reverse</option><option value="sliderev">Slide reverse</option><option value="lightleak">Light leak</option><option value="glass">Glass</option><option value="puzzle">Puzzle</option><option value="thunder">Thunder</option></select></label>
+              <select id="txType"><option value="fade">Fade</option><option value="stinger">Stinger (your own video)</option><option value="move">Move (shrinks into the corner)</option><option value="merge">Merge</option><option value="dip">Dip to black</option><option value="zoom">Zoom</option><option value="crosszoom">CrossZoom</option><option value="wipe">Wipe</option><option value="slide">Slide</option><option value="fly">Fly</option><option value="cube">Cube</option><option value="barndoor">Barn door</option><option value="vwipe">Vertical wipe</option><option value="vslide">Vertical slide</option><option value="wiperev">Wipe reverse</option><option value="sliderev">Slide reverse</option><option value="lightleak">Light leak</option><option value="glass">Glass</option><option value="puzzle">Puzzle</option><option value="thunder">Thunder</option></select></label>
             <label class="txf"><input id="txDur" type="number" min="100" max="5000" step="100" value="700" aria-label="Transition duration in milliseconds"> ms</label>
             <button class="btn big" id="btnCut" title="Cut (Space)">Cut <kbd>Space</kbd></button>
             <button class="btn primary big" id="btnAuto" title="Transition (Enter)">Auto <kbd>Enter</kbd></button>
             <button class="btn big" id="btnAllScreens" type="button" title="Show the program on every other connected screen (projectors, TVs) at once">⛶ All screens</button>
           </div>
+          <div class="line" id="stgRow" hidden style="align-items:center;flex-wrap:wrap;gap:8px"><span class="hint" style="margin:0">Stinger video:</span><button type="button" class="btn sm" id="stgPick">Choose a video…</button><span id="stgName" class="hint" style="margin:0">none</span><label class="txf" title="The moment the picture changes behind the video, as a share of its length">Switch at <input id="stgCut" type="number" min="5" max="95" step="5" value="50" style="width:56px"> %</label><button type="button" class="btn sm" id="stgTest">Try it</button><input type="file" id="stgFile" accept="video/*" hidden></div>
           <div class="onair" id="onAir" role="group" aria-label="On the program now: click a pill to switch it on or off"></div>
         </div>
       </div>
@@ -1913,6 +1914,7 @@ Finish what God started in you</textarea></div>
           <div class="scrbody" id="scrBody"><div class="scrspace" id="scrSpace"></div></div>
         </div>
         <div class="scrsel" id="scrSel"><span class="hint">Click a verse to put it on Preview, double-click to put it on the program, + to add it to the queue.</span></div>
+        <div class="scrsel" id="hlRow" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><input class="inp" id="hlQ" placeholder="Highlight a word or phrase of the verse on the screen, e.g. only begotten" aria-label="Highlight words" autocomplete="off" spellcheck="false" style="flex:1;min-width:160px"><button type="button" class="btn sm" id="hlGo" title="Show these words in the accent colour on the congregation's screen">Highlight</button><button type="button" class="btn sm" id="hlOff">Clear</button></div>
         <div class="scrfoot"><span>Click: Preview · Double-click: Program · <b>+</b> Queue</span><span id="scrN"></span></div>
       </div>
 
@@ -3394,7 +3396,7 @@ function mkStrip(key,name,o={}){
   const ctx=audio.ctx;if(!ctx)return null;
   if(strips.has(key)){const st=strips.get(key);st.name=name;renderMixerSoon();return st;}
   const st={key,name,kind:o.kind||"input",inp:o.inp||null,in:ctx.createGain(),pan:ctx.createStereoPanner(),fader:ctx.createGain(),an:ctx.createAnalyser(),lvl:-90,bar:null};
-  st.an.fftSize=1024;st.fx=fxChain(ctx);mxBuild(st,o);st.fx.out.connect(st.pan);fxApply(st,fxOf(key));st.pan.connect(st.fader);st.fader.connect(st.an);st.fader.connect(o.out||audio.master);
+  st.an.fftSize=1024;st.fx=fxChain(ctx);mxBuild(st,o);st.fx.out.connect(st.pan);fxApply(st,fxOf(key));st.duck=ctx.createGain();st.pan.connect(st.duck);st.duck.connect(st.fader);st.fader.connect(st.an);st.fader.connect(o.out||audio.master);
   strips.set(key,st);applyStrip(st,true);renderMixerSoon();return st;
 }
 function dropStrip(key){const st=strips.get(key);if(!st)return;SOLO.delete(key);try{st.solo&&st.solo.disconnect();}catch{}try{st.fader.disconnect();st.in.disconnect();st.hpg&&st.hpg.disconnect();st.hgate&&st.hgate.disconnect();}catch{}strips.delete(key);hpFallback();renderMixerSoon();}
@@ -4122,6 +4124,7 @@ function cut(){if(previewId==null)return;cutTo(previewId);}
 function auto(){
   if(previewId==null||previewId===programId||tx.active)return;
   Object.assign(tx,{active:true,from:programId,to:previewId,p:0,start:now(),dur:+$("#txDur").value||700,type:$("#txType").value,manual:false});
+  if(tx.type==="stinger"){if(STG.ready){tx.dur=Math.max(300,STG.video.duration*1000);try{STG.video.currentTime=0;STG.video.play().catch(()=>{});}catch{}}else tx.type="fade";}
   updateAudioRouting();
 }
 function finishTx(){const to=tx.to,from=tx.from;tx.active=false;programId=to;previewId=from;$("#tbar").value=0;renderInputs();updateAudioRouting();}
@@ -4279,7 +4282,7 @@ function gradeFrame(...a){return M_grading.gradeFrame(...a);}
 function gradeSet(...a){return M_grading.gradeSet(...a);}
 function gradeCss(...a){return M_grading.gradeCss(...a);}
 function openGrade(...a){return M_grading.openGrade(...a);}
-const M_multiview=window.TRMWO_multiview({pgm,tx,pgx,lax,lbx,layA,layB,byId:(...a)=>byId(...a),drawInput:(...a)=>drawInput(...a),
+const M_multiview=window.TRMWO_multiview({stinger:()=>STG,pgm,tx,pgx,lax,lbx,layA,layB,byId:(...a)=>byId(...a),drawInput:(...a)=>drawInput(...a),
   now:(...a)=>now(...a),fxRand:(...a)=>fxRand(...a),finishTx:(...a)=>finishTx(...a),programId:()=>programId});
 const {MV_LAYOUTS,ease,fitCache}=M_multiview;
 function mvRects(...a){return M_multiview.mvRects(...a);}
@@ -4378,7 +4381,7 @@ function showRef(ref,{silent=false}={}){
   try{if(!silent&&listen.on&&ref.kind!=="heard"&&ref.kind!=="quote"&&ref.kind!=="context")teachSuggest(ref);if(S.pend&&S.pend.bi===ref.bi&&S.pend.c===ref.c&&S.pend.vs===ref.vs){S.pend=null;renderPend();}}catch{}
   const slides=makeSlides(ref);
   if(!slides.length){if(!silent)toast(Bible.loaded()||translation!==Bible.code?`That verse isn't in ${translation.toUpperCase()}.`:"That verse isn't in the sample. Download the Bible from the Bible tab.");return false;}
-  S.live={...ref};S.slides=slides;S.slide=0;S.changedAt=now();S.last={bi:ref.bi,c:ref.c,vs:ref.vs,ve:ref.ve};
+  S.live={...ref};HL.q="";HL.key="";try{$("#hlQ").value="";}catch{}S.slides=slides;S.slide=0;S.changedAt=now();S.last={bi:ref.bi,c:ref.c,vs:ref.vs,ve:ref.ve};
   try{trAdd("verse",Bible.label(ref.bi,ref.c,ref.vs,ref.ve)+" ("+String(translation).toUpperCase()+")");}catch{}
   renderLive();renderDetected();renderQueue();return true;
 }
@@ -4410,7 +4413,7 @@ function stepVerse(d){
   if(S.live&&S.live.quote)return;
   if(!S.live){if(S.last&&d>0)showRef({...S.last,vs:S.last.ve+1,ve:S.last.ve+1});return;}
   const n=S.slide+d;
-  if(n>=0&&n<S.slides.length){S.slide=n;S.changedAt=now();renderLive();return;}
+  if(n>=0&&n<S.slides.length){S.slide=n;HL.q="";HL.key="";try{$("#hlQ").value="";}catch{}S.changedAt=now();renderLive();return;}
   const {bi,c}=S.live;
   if(d>0){let v=S.live.ve+1,cc=c;const nv=Bible.verses(bi,cc);if(nv!=null&&v>nv){cc++;v=1;if(cc>Bible.chapters(bi))return;}showRef({bi,c:cc,vs:v,ve:v});}
   else{let v=S.live.vs-1,cc=c;if(v<1){cc--;if(cc<1)return;v=Bible.verses(bi,cc)||1;}showRef({bi,c:cc,vs:v,ve:v});}
@@ -4536,6 +4539,18 @@ function centerText(ctx,text,font,w,h,cy,maxH,maxS,minS,lh,color,alpha=1){
 }
 let _vz=null,_lz=null;
 const txtM=which=>{const e=which==="l"?(_lz||(_lz=document.getElementById("lzSize"))):(_vz||(_vz=document.getElementById("vzSize")));return e?Math.max(.5,Math.min(3,(+e.value||100)/100)):1;};   // the operator's text size for verses (v) and lyrics (l)
+/* highlight words: the phrase you type is looked for in the verse that is on the screen (capitals and punctuation do not matter) */
+const HL={q:"",key:"",set:null};
+function hlNorm(s){return String(s).toLowerCase().replace(/[^\p{L}\p{N}' ]+/gu,"").trim();}
+function hlSet(text){
+  if(!HL.q||!text)return null;const key=HL.q+"\n"+text;if(HL.key===key)return HL.set;
+  const toks=text.split(" ").map(hlNorm),q=HL.q.split(/\s+/).map(hlNorm).filter(Boolean),set=new Set();
+  if(q.length)for(let i=0;i+q.length<=toks.length;i++){let ok=true;for(let j=0;j<q.length;j++)if(toks[i+j]!==q[j]){ok=false;break;}if(ok)for(let j=0;j<q.length;j++)set.add(i+j);}
+  HL.key=key;HL.set=set.size?set:null;return HL.set;
+}
+function hlGo(){HL.q=$("#hlQ").value.trim();HL.key="";if(HL.q&&!hlSet((S.slides[S.slide]||{}).text||""))toast("Those words are not in the verse that is showing.",3000);}
+$("#hlGo").onclick=hlGo;$("#hlQ").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();hlGo();}});
+$("#hlOff").onclick=()=>{HL.q="";HL.key="";$("#hlQ").value="";};
 function drawScripture(ctx,w,h,t,kk){
   const th=bgTheme(THEMES[S.theme]||THEMES.midnight,"bible");
   bg(ctx,w,h,th,"bible");
@@ -4557,6 +4572,11 @@ function drawScripture(ctx,w,h,t,kk){
       f.lines.forEach((ln,i)=>{const y=top+f.size*th.lh*(i+.5)+rise;let x=w/2-ctx.measureText(ln).width/2;
         for(const wd of ln.split(" ")){const read=gi<FOL.p-2,cur=!read&&gi<FOL.p;
           ctx.globalAlpha=a*(read?.42:1);ctx.fillStyle=cur?th.ref:th.fg;ctx.fillText(wd,x,y);x+=ctx.measureText(wd).width+sp;gi++;}});
+      ctx.textAlign="center";ctx.globalAlpha=a;ctx.fillStyle=th.fg;}
+    else if(hlSet(sl.text)){   // a word or phrase you picked: shown in the accent colour, the rest of the verse stays as it is
+      const hs=hlSet(sl.text);let gi=0;const sp=ctx.measureText(" ").width;ctx.textAlign="left";
+      f.lines.forEach((ln,i)=>{const y=top+f.size*th.lh*(i+.5)+rise;let x=w/2-ctx.measureText(ln).width/2;
+        for(const wd of ln.split(" ")){const on=hs.has(gi);ctx.globalAlpha=a*(on?1:.78);ctx.fillStyle=on?th.ref:th.fg;ctx.fillText(wd,x,y);x+=ctx.measureText(wd).width+sp;gi++;}});
       ctx.textAlign="center";ctx.globalAlpha=a;ctx.fillStyle=th.fg;}
     else f.lines.forEach((ln,i)=>ctx.fillText(ln,w/2,top+f.size*th.lh*(i+.5)+rise));}
   ctx.font=ftpl("ref",th.refFont).replace("{s}",54*k|0);ctx.fillStyle=th.ref;
@@ -5500,10 +5520,47 @@ function render(){
   lap("Stream picture");
   PERF.n++;PERF.ms+=performance.now()-t0;
 }
+/* ---------- music ducking: the sounds and background music go quieter while the microphone is speaking ---------- */
+const DUCK={on:store.get("duckOn",false)===true,db:+store.get("duckDb",12)||12,hold:0,down:false};
+function duckUi(){const b=$("#duckBtn");b.setAttribute("aria-pressed",String(DUCK.on));b.classList.toggle("on",DUCK.on);b.textContent=DUCK.on?"Duck music: on":"Duck music";$("#duckAmt").hidden=!DUCK.on;$("#duckAmt").value=String(DUCK.db);}
+$("#duckBtn").onclick=()=>{DUCK.on=!DUCK.on;store.set("duckOn",DUCK.on);duckUi();if(!DUCK.on)duckSet(false);};
+$("#duckAmt").onchange=()=>{DUCK.db=+$("#duckAmt").value||12;store.set("duckDb",DUCK.db);if(DUCK.down)duckSet(true);};
+duckUi();
+function duckSet(down){
+  if(!audio.ctx)return;DUCK.down=down;const t=audio.ctx.currentTime,g=down?Math.pow(10,-DUCK.db/20):1;
+  strips.forEach(st=>{if(st.duck&&st.kind==="snd")st.duck.gain.setTargetAtTime(g,t,down?.12:.5);});
+}
+window.TRMWO_gate(()=>{
+  const m=strips.get("mic");if(!DUCK.on||!m||!m.an){if(DUCK.down)duckSet(false);return;}
+  const r=readDb(m.an),n=now();
+  if(r.pk>-38){DUCK.hold=n+900;if(!DUCK.down)duckSet(true);}
+  else if(DUCK.down&&n>DUCK.hold)duckSet(false);
+},70,()=>DUCK.on||DUCK.down,400);
+/* ---------- stinger transition: a video of your own plays over the cut ---------- */
+const STG={video:null,ready:false,cut:.5,url:null};
+async function stgLoad(blob,name){
+  if(STG.url){try{URL.revokeObjectURL(STG.url);}catch{}}
+  const v=document.createElement("video");v.muted=true;v.playsInline=true;v.preload="auto";v.src=STG.url=URL.createObjectURL(blob);
+  await new Promise((res,rej)=>{v.onloadeddata=res;v.onerror=()=>rej(new Error("That video can't be read."));setTimeout(()=>rej(new Error("The video took too long to load.")),15000);});
+  STG.video=v;STG.ready=isFinite(v.duration)&&v.duration>0;$("#stgName").textContent=name+" ("+v.duration.toFixed(1)+" s)";
+}
+function stgUi(){$("#stgRow").hidden=$("#txType").value!=="stinger";}
+$("#txType").addEventListener("change",stgUi);stgUi();
+$("#stgPick").onclick=()=>$("#stgFile").click();
+$("#stgFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
+  try{await stgLoad(f,f.name);try{await idb.put("stinger",{blob:f,name:f.name});}catch{}toast("Stinger ready: "+f.name,3000);}catch(err){STG.ready=false;toast(err.message,5000);}};
+$("#stgCut").onchange=()=>{const v=Math.max(5,Math.min(95,+$("#stgCut").value||50));$("#stgCut").value=v;STG.cut=v/100;store.set("stgCut",v);};
+{const v=store.get("stgCut",50);$("#stgCut").value=v;STG.cut=v/100;}
+$("#stgTest").onclick=()=>{if(!STG.ready){toast("Choose a stinger video first.",3000);return;}$("#txType").value="stinger";stgUi();try{$("#btnAuto").click();}catch{}};
+setTimeout(async()=>{try{const r=await idb.get("stinger");if(r&&r.blob)await stgLoad(r.blob,r.name||"stinger");}catch{}},1500);
 /* ---------- low-power profile, first-start suggestion and the "computer is struggling" warning ---------- */
 const LP={on:store.get("lpOn",false),bad:0,ok:0,snooze:0};
 function lpUi(){const on=LP.on,b=$("#lpBtn"),o=$("#lpOff"),h=$("#lpHint");if(!b)return;b.classList.toggle("primary",on);b.setAttribute("aria-pressed",on);o.hidden=!on;
-  h.textContent=on?"On: 720p, 30 fps, 4 Mbps, lightest encoder, Eco mode. It applies at the next stream start.":"For a PC without a dedicated graphics card.";}
+  let diff=[];if(on){const kb=$("#streamQ").value==="custom"?+$("#streamKbps").value:+$("#streamQ").value;
+    if($("#streamRes").value!=="1280x720")diff.push("resolution "+$("#streamRes").value.replace("x","×"));if($("#streamFps").value!=="30")diff.push($("#streamFps").value+" fps");
+    if(kb!==4000)diff.push((kb/1000)+" Mbps");if($("#streamEnc").value!=="auto")diff.push("encoder");}
+  h.textContent=on?(diff.length?"On, but you have since changed: "+diff.join(", ")+". Those are your values now, not the profile's.":"On: 720p, 30 fps, 4 Mbps, lightest encoder, Eco mode. It applies at the next stream start."):"For a PC without a dedicated graphics card.";}
+for(const id of ["streamRes","streamFps","streamQ","streamKbps","streamEnc"]){const e=$("#"+id);if(e)e.addEventListener("change",()=>{try{lpUi();}catch{}});}
 function lpApply(on){
   if(on){
     if(!store.get("lpSaved",null))store.set("lpSaved",{res:$("#streamRes").value,fps:$("#streamFps").value,q:$("#streamQ").value,kbps:$("#streamKbps").value,enc:$("#streamEnc").value,eco:ECO.mode});
@@ -7748,7 +7805,7 @@ $("#secDrop")?.addEventListener("click",()=>{SEC.pending=null;SEC.n=Math.max(0,S
 setInterval(()=>{if(SEC.s!=null){SEC.src=secBase()||SEC.src;if(!rec.mr)secEnd();else secUi();}else if(rec.mr)SEC.src=secBase()||SEC.src;},1000);
 addEventListener("keydown",e=>{if(e.altKey&&e.code==="KeyM"&&!e.ctrlKey&&!e.metaKey){e.preventDefault();secToggle();}});
 try{prInit();}catch(e){console.error("presets",e);}
-window.TRMWO_DEBUG={get live(){return live;},get SND(){return SND;},SA,saWatch,healthWatch,saLock,bkNow,bkCollect,bkRestore,saCfg,LP,lpApply,lpWatch,lpDetect,PERF,SYS,ECO,rec,get audio(){return audio;},addFrameInput,FRM,pcAttach,pcLeave,addInput,cutTo,setPreview,get programId(){return programId;},get previewId(){return previewId;},get inputs(){return inputs;},quoteAdd,showQuote,get quotes(){return QT.list();},drawStatus,AGC,whFeed,WHS,WHSET,drawVerseSbs,drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
+window.TRMWO_DEBUG={HL,hlGo,DUCK,duckSet,STG,get live(){return live;},get SND(){return SND;},SA,saWatch,healthWatch,saLock,bkNow,bkCollect,bkRestore,saCfg,LP,lpApply,lpWatch,lpDetect,PERF,SYS,ECO,rec,get audio(){return audio;},addFrameInput,FRM,pcAttach,pcLeave,addInput,cutTo,setPreview,get programId(){return programId;},get previewId(){return previewId;},get inputs(){return inputs;},quoteAdd,showQuote,get quotes(){return QT.list();},drawStatus,AGC,whFeed,WHS,WHSET,drawVerseSbs,drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
 let templates=store.get("templates",{});
 const M_templates=window.TRMWO_templates({PERSIST,FCFG,OVS_DEF,store,OV,NM,TM,idb,KEYL,BUILTINS,$:(...a)=>$(...a),readField:(...a)=>readField(...a),
   nmHide:(...a)=>nmHide(...a),nmPanel:(...a)=>nmPanel(...a),writeField:(...a)=>writeField(...a),renderQueue:(...a)=>renderQueue(...a),
