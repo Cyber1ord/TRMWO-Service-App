@@ -24,7 +24,7 @@ function storyCard(st){
     row.querySelector(".stx").textContent=tx?tx:"";row.title=r.label+(tx?": "+tx:"");
     const [sh,qu]=row.querySelectorAll("button");
     sh.title="Show "+r.label+(r.whole?" from verse 1 (Next goes through the chapter)":"");
-    sh.onclick=()=>{if(showRef(pick(r)))toast(r.label+(ovPvwMode?" is on Preview.":" is on screen."),1600);};
+    sh.onclick=()=>{if(showRef(pick(r)))toast(r.label+(X.pvMode()?" is on Preview.":" is on screen."),1600);};
     qu.title="Add "+r.label+" to the queue";
     qu.onclick=()=>{X.queue().push({bi:r.bi,c:r.c,vs:r.whole?1:r.vs,ve:r.whole?1:r.ve});store.set("queue",X.queue());renderQueue();toast(r.label+" added to the queue.",1500);};
     row.querySelector(".sref").onclick=row.querySelector(".stx").onclick=()=>sh.click();

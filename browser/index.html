@@ -6828,7 +6828,7 @@ function renderQueue(){
 
 const QT=window.TRMWO_quotes({$,store,S,toast:(...a)=>toast(...a),now:()=>now(),clearLive:(...a)=>clearLive(...a),makeSlides:(...a)=>makeSlides(...a),renderDetected:(...a)=>renderDetected(...a),renderLive:(...a)=>renderLive(...a),renderQueue:(...a)=>renderQueue(...a),translation:()=>translation});
 const {quoteAdd,showQuote,quoteFromRef}=QT;
-const M_search=window.TRMWO_search({store,S,XIDX,$:(...a)=>$(...a),dispText:(...a)=>dispText(...a),showRef:(...a)=>showRef(...a),
+const M_search=window.TRMWO_search({pvMode:()=>ovPvwMode,store,S,XIDX,$:(...a)=>$(...a),dispText:(...a)=>dispText(...a),showRef:(...a)=>showRef(...a),
   toast:(...a)=>toast(...a),renderQueue:(...a)=>renderQueue(...a),refRow:(...a)=>refRow(...a),queue:()=>queue});
 function storyCard(...a){return M_search.storyCard(...a);}
 function searchInto(...a){return M_search.searchInto(...a);}
@@ -6866,7 +6866,7 @@ function storyCheck(text){
   for(const st of findStories(text,{heard:true})){const k="story:"+st.title,last=seen.get(k);if(last&&now()-last<300000)continue;seen.set(k,now());
     detected.unshift({kind:"story",title:st.title,refs:st.refs,time:Date.now()});trAdd("story",st.title);detected=detected.slice(0,60);store.set("detected",detected);renderDetected();}
 }
-const M_topics=window.TRMWO_topics({S,seen,store,listen,XIDX,now:(...a)=>now(...a),trAdd:(...a)=>trAdd(...a),$:(...a)=>$(...a),
+const M_topics=window.TRMWO_topics({pvMode:()=>ovPvwMode,pvVerse:()=>pvVerse(),S,seen,store,listen,XIDX,now:(...a)=>now(...a),trAdd:(...a)=>trAdd(...a),$:(...a)=>$(...a),
   verseToPreview:(...a)=>verseToPreview(...a),showRef:(...a)=>showRef(...a),renderDetected:(...a)=>renderDetected(...a),
   dispText:(...a)=>dispText(...a),toast:(...a)=>toast(...a),renderQueue:(...a)=>renderQueue(...a),folFeed:(...a)=>folFeed(...a),
   storyCheck:(...a)=>storyCheck(...a),onRefs:(...a)=>onRefs(...a),lyListen:(...a)=>lyListen(...a),askBook:(...a)=>askBook(...a),

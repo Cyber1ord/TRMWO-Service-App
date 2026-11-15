@@ -53,7 +53,7 @@ function topicCheck(win){
   X.detected().unshift(item);X.set_detected(X.detected().slice(0,60));store.set("detected",X.detected());
   try{trAdd("story","Topic: "+item.title+" ("+all.length+" verses)");}catch{}
   const first=item.here[0];
-  if(first&&$("#optAuto").checked){const it={bi:first[0],c:first[1],vs:first[2],ve:Math.min(first[3],first[2]+6),kind:"heard",time:Date.now()};if(pvVerse())verseToPreview(it);else showRef(it,{silent:true});}
+  if(first&&$("#optAuto").checked){const it={bi:first[0],c:first[1],vs:first[2],ve:Math.min(first[3],first[2]+6),kind:"heard",time:Date.now()};if(X.pvVerse())verseToPreview(it);else showRef(it,{silent:true});}
   renderDetected();
   return {ref};
 }
@@ -68,7 +68,7 @@ function topicCard(t){
     const r=document.createElement("div");r.className="srow";
     r.innerHTML='<span class="sbr" aria-hidden="true">'+(n===total-1?"└":"├")+'</span><span class="sref"></span><span class="stx"></span><span class="sbt"><button class="btn sm primary" type="button">Show</button><button class="btn sm" type="button">+ Queue</button></span>';
     r.querySelector(".sref").textContent=label;let tx="";try{tx=cleanVerse(dispText(bi,c,vs)||"");}catch{}r.querySelector(".stx").textContent=tx;r.title=label+(tx?": "+tx:"");
-    const [sh,qu]=r.querySelectorAll("button");sh.title="Show "+label;sh.onclick=()=>{if(showRef(pick))toast(label+(ovPvwMode?" is on Preview.":" is on screen."),1600);};
+    const [sh,qu]=r.querySelectorAll("button");sh.title="Show "+label;sh.onclick=()=>{if(showRef(pick))toast(label+(X.pvMode()?" is on Preview.":" is on screen."),1600);};
     qu.title="Add "+label+" to the queue";qu.onclick=()=>{X.queue().push({bi,c,vs,ve});store.set("queue",X.queue());renderQueue();toast(label+" added to the queue.",1500);};
     r.querySelector(".sref").onclick=r.querySelector(".stx").onclick=()=>sh.click();list.appendChild(r);};
   if(t.ref){head("In "+BOOKS[t.ref.bi][0]+" "+t.ref.c+(t.here.length?"":" — nothing on this subject; the rest of the Bible is below"));t.here.forEach((a,i)=>row(a,i,t.here.length));}
