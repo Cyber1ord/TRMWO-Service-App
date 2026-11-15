@@ -23,6 +23,7 @@ function gfxLoadImage(i){
 function gfxToggle(i){
   const g=X.gfx()[i],rt=gfxRt[i];
   if(!g.has||!rt.img){openDrawer("graphics");gfxFocus(i);return;}
+  if(X.pvGate("g"+i,rt.on))return;
   rt.on=!rt.on;rt.t=now();renderGfx();
   X.snd().forEach((s,k)=>{if(s.has&&s.link===i&&X.sndRt()[k].on!==rt.on)sndPlay(k,rt.on);});
 }

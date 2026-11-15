@@ -57,7 +57,7 @@ function scrSelUi(){const box=$("#scrSel"),r=SCR.rows[SCR.sel];if(!r){if(SCR.boo
 const scrRef=r=>({bi:r[0],c:r[1],vs:r[2],ve:r[2],kind:"search"});
 function scrUse(i,prog){const r=SCR.rows[i];if(!r)return;SCR.sel=i;scrRender();scrSelUi();
   if(SCR.code!==X.translation()&&$("#verSel").querySelector(`option[value="${SCR.code}"]`))setVersion(SCR.code);
-  if(prog){S.pend=null;renderPend();showRef(scrRef(r));setTimeout(scrRender,50);}else verseToPreview(scrRef(r));}
+  if(prog){S.pend=null;renderPend();showRef(scrRef(r),{direct:true});setTimeout(scrRender,50);}else verseToPreview(scrRef(r));}
 function scrMove(d){if(!SCR.rows.length)return;const i=Math.max(0,Math.min(SCR.rows.length-1,(SCR.sel<0?-1:SCR.sel)+d));SCR.sel=i;
   const body=$("#scrBody"),y=i*SCR.H;if(y<body.scrollTop)body.scrollTop=y;else if(y+SCR.H>body.scrollTop+body.clientHeight)body.scrollTop=y+SCR.H-body.clientHeight;scrRender();scrSelUi();verseToPreview(scrRef(SCR.rows[i]));}
 {let t=0;$("#scrQ").addEventListener("input",()=>{clearTimeout(t);t=setTimeout(scrBuild,160);});

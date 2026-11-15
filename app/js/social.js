@@ -232,12 +232,13 @@ function sync(){
   const rb=$('.rail [data-open="overlays"]');if(rb&&!rb.querySelector(".dot")&&(SO.on||OF.on||BK.on||CAP.on))rb.insertAdjacentHTML("beforeend",'<span class="dot" aria-label="on air"></span>');
 }
 function toggle(R,label,tab){
-  if(R.on){R.on=false;sync();return;}
+  if(R.on){if(X.pvGate(R.key,true))return;R.on=false;sync();return;}
   if(!R.items.length){toast("Add the first "+label+" details first.");openDrawer("overlays");$(`.subtabs [data-ov="${tab}"]`).click();return;}
+  if(X.pvGate(R.key,false))return;
   R.on=true;sync();
 }
-function step(R,d){const n=R.items.length;if(!n)return;if(!R.on){R.idx=((R.phase==="idle"?R.idx+d:R.idx)+n)%n;R.on=true;}else R.pend=(R.idx+d+n)%n;sync();}
-function showIdx(R,i){if(!R.on){R.idx=i;R.on=true;}else R.pend=i;sync();}
+function step(R,d){const n=R.items.length;if(!n)return;if(!R.on){R.idx=((R.phase==="idle"?R.idx+d:R.idx)+n)%n;if(X.pvPut(R.key))return;R.on=true;}else R.pend=(R.idx+d+n)%n;sync();}
+function showIdx(R,i){if(!R.on){R.idx=i;if(X.pvPut(R.key))return;R.on=true;}else R.pend=i;sync();}
 
 function bind(R,tab,listSel,rowText,swatch,onEdit,onDel){
   const P=$(`[data-ovp="${tab}"]`);
@@ -298,7 +299,7 @@ $("#btnBK").onclick=()=>toggle(BK,"book","books");
   P.querySelectorAll("[data-c]").forEach(e=>{const k=e.dataset.c;if(e.type==="checkbox")e.checked=!!CAP.cfg[k];else e.value=CAP.cfg[k];
     const upd=()=>{CAP.cfg[k]=e.type==="checkbox"?e.checked:(e.type==="number"||e.type==="range"||k==="lines")?(+e.value||0):e.value;const o=P.querySelector(`[data-co="${k}"]`);if(o)o.textContent=CAP.cfg[k]+"%";store.set("capCfg",CAP.cfg);};
     e.addEventListener("input",upd);e.addEventListener("change",upd);const o=P.querySelector(`[data-co="${k}"]`);if(o)o.textContent=CAP.cfg[k]+"%";});
-  const capToggle=()=>{CAP.on=!CAP.on;if(CAP.on)CAP.touch=now();sync();if(CAP.on&&!(typeof X.listen()!=="undefined"&&X.listen().on))toast("Captions are on. Start listening (Listen tab) so there are words to show.",4500);};
+  const capToggle=()=>{if(X.pvGate("cap",CAP.on))return;CAP.on=!CAP.on;if(CAP.on)CAP.touch=now();sync();if(CAP.on&&!(typeof X.listen()!=="undefined"&&X.listen().on))toast("Captions are on. Start listening (Listen tab) so there are words to show.",4500);};
   P.querySelector('[data-ca="go"]').onclick=capToggle;$("#btnCAP").onclick=capToggle;}
 
 $("#btnSO").onclick=()=>toggle(SO,"social media","social");$("#btnOF").onclick=()=>toggle(OF,"offering account","offering");

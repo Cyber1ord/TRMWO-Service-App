@@ -1,51 +1,38 @@
-TRMWO SERVICE APP – SETUP GUIDE
-================================
+TRMWO SERVICE APP – GUIDE (Windows desktop version)
+===================================================
 
-WHAT IS IN THIS FOLDER
-  index.html ..................... the app
-  stream-helper.js ............... sends your stream to YouTube and Facebook
-  run-helper.bat ................. keeps the helper running; it restarts it by itself if it stops (Windows)
-  Start TRMWO (Windows).bat ...... starts everything on Windows
-  Start TRMWO (Mac).command ...... starts everything on a Mac
-  manifest.webmanifest, sw.js, icon-*.png ... let Chrome/Edge install it as an app
-  remote.html .................... the phone remote page
+INSTALLING
+----------
+1. Run TRMWO-Service-App-Setup-<version>.exe.
+   If Windows shows "Windows protected your PC", click "More info", then
+   "Run anyway". This appears because the installer isn't signed with a paid
+   certificate. It is safe.
+2. Keep "Create a desktop icon" ticked and press Install.
+Nothing else is needed. Streaming (ffmpeg) is built in, and the app opens
+in Microsoft Edge, which every Windows 10 and 11 PC already has.
 
-
-ONE-TIME SETUP (about 10 minutes)
----------------------------------
-1. Install Node.js (the LTS version) from https://nodejs.org
-
-2. Install ffmpeg. It turns the app's video into a live stream.
-   Windows:
-     a. Download a "release essentials" build from https://www.gyan.dev/ffmpeg/builds/
-     b. Open the zip, go into its "bin" folder, and copy ffmpeg.exe
-        into THIS folder (next to stream-helper.js). That's all.
-   Mac:
-     Install Homebrew from https://brew.sh, then run:  brew install ffmpeg
-
-3. Use Google Chrome or Microsoft Edge.
+MOVING FROM THE BROWSER VERSION
+-------------------------------
+The desktop app keeps its own copy of songs, templates and settings.
+In the old browser version: Lyrics → "Export songs to a file" and
+Templates → "Export all to a file". In the desktop app: import both files.
+Download the Bible once more from the Bible panel.
 
 
 EVERY SERVICE
 -------------
-1. Double-click "Start TRMWO (Windows).bat" (or the Mac file).
-   A small helper window opens (minimized on Windows). Keep it open for the whole service.
-   The app opens by itself as its own window with NO address bar
-   (it uses Chrome, Edge or Brave). It runs from http://localhost:8090
-   Cameras, microphones and streaming all work from there.
-   To stop everything, close the app window and then the helper window.
-
-2. Allow the camera and microphone when the browser asks.
-
-3. Bible: the first time, open the Bible tab and press Download.
+1. Double-click "TRMWO Service App" on the desktop. The app opens in its
+   own window.
+2. The first time, allow the camera, microphone and screens when asked.
+3. Bible: the first time, open the Bible panel and press Download.
    After that it works offline.
-
 4. Templates → load your saved setup (preacher, topic, colours, verse queue).
+Closing the window closes the app. End the live stream and recording first.
 
 
 GOING LIVE ON YOUTUBE AND FACEBOOK
 ----------------------------------
-1. Press "Stream setup".
+1. Click the Stream icon.
 2. YouTube: in YouTube Studio choose Go live → Stream, copy the stream key,
    tick YouTube Live and paste the key.
 3. Facebook: on your Page choose Live video → Streaming software, copy the
@@ -71,16 +58,6 @@ NIV, AMP, NKJV, ESV and other modern versions are copyrighted, so the app
 cannot download them. If your church has a licensed copy in JSON format,
 use "Import Bible file" in the Bible tab. Name the file NIV.json, AMP.json
 and so on, and it will show with that name.
-
-
-INSTALL AS AN APP (BROWSER VERSION)
------------------------------------
-In Chrome or Edge, open the app from the stream helper (http://localhost:8090)
-or from your church website. Press "⤓ Install app" in the top bar (or the
-install icon in the address bar). The app then gets its own window and an
-icon on the desktop / Start menu (Windows) or Dock / Launchpad (Mac), and
-opens even without internet. For live streaming the stream helper must
-still be running.
 
 
 SONG LYRICS (CHOIR MINISTRATION)
@@ -432,9 +409,8 @@ Control the app from a phone or tablet on the same Wi-Fi as the computer.
    "Allow phone remote". A QR code and a pairing code appear.
 2. On the phone, scan the QR code with the camera, or type the address
    shown into the phone's browser and enter the pairing code.
-3. The first time, Windows or macOS may ask whether Node.js can use the
-   network. Choose "Allow" (private networks). The stream helper must be
-   running and the app opened at http://localhost:8090.
+3. The first time, Windows may ask whether TRMWO can use the network. Choose
+   "Allow" for private networks.
 4. To keep it on the phone: share menu → "Add to Home Screen".
 The phone shows the program and preview, and has Cut, Auto, inputs,
 overlays, graphics, verses (detected and queue), lyrics, the timer,
@@ -454,65 +430,22 @@ Microphone or listening hears nothing on a Mac → the app is open in Safari.
 "Offline speech files are missing" → an older TRMWO is still running. Close
                              every TRMWO window and black helper window,
                              then open TRMWO from its desktop icon.
-"Stream helper not found"  → the black window isn't open. Start it again.
-"ffmpeg is not installed"  → put ffmpeg.exe in this folder (step 2 above).
+App says it's already open → look for its window on the taskbar.
 Stream stops by itself     → check the internet, then choose a lower quality.
-"Port 8090 is busy"        → the helper is already running in another window.
-fps box is yellow or red  → see RUNNING SMOOTHLY above.
+fps box is yellow or red   → see RUNNING SMOOTHLY above.
 Phone can't connect       → same Wi-Fi as the computer? Remote ticked?
                              Allow the network question on the computer.
 Camera won't show          → close Zoom, Teams or other apps using the camera.
+"Port 8090" message        → another program uses the app's port. Restart
+                             the computer and open the app again.
+Anything else              → the app keeps a log at
+                             %LOCALAPPDATA%\TRMWO Service App\helper.log
 
-
-NEW IN 1.29 (all optional; nothing here runs unless you switch it on)
-- Clip button (next to Record): saves the last 30-90 s as a vertical clip with captions. Needs Recording settings > Recorder: Built-in.
-  Clips are cut in the background at the lowest priority and wait while the stream is busy. They are saved in a "Clips" folder next to the recording.
-- Recording settings > Video encoder, and Clip encoder in Highlights: choose graphics card or processor for each output.
-- System monitor (CPU pill): shows where the app's own time goes, and has Eco mode (Automatic / Always on / Off).
-- Timer: tick "Run the service by itself", then give each section a camera change or action.
-- Stream setup > Quality & standby > Stream guard: standby picture when upload is too slow, and a backup destination.
-- Outputs: "Open multiview monitor" for a second screen.
-- Remote panel: "Allow phones to be cameras" (phones open an https:// address and accept the one-time warning),
-  and "Remote relay" (needs relay/relay-server.js on a small server; see the comments at the top of that file).
-- Clock button (On air bar): time of day on the program in 12-hour format (stream, recording and screens). The ▾ beside it sets corner, size and seconds.
-  Timer on screen: shows the service timer on the program when you press it, with its own size slider and corner.
-- Countdown to service (▾ next to Clock): full-screen pre-service picture, plays STARTING NOW at zero, then cuts to the input you choose.
-- Crash recovery: if TRMWO closes unexpectedly, the next start offers to restore inputs, program, overlays and timer. It never goes live again by itself.
-
-
-NEW IN 1.30 - SMART CLIPS
--------------------------
-Clip menu (the arrow next to Clip) > "Review suggested clips".
- - While you record, strong moments are scored 0-100 (scripture, key sentences, crowd response, loud and passionate delivery, your marks).
-   A star button with a number appears next to Clip when there are suggestions. Nothing is cut until you confirm.
- - When you stop recording the whole service is analysed. Open the review screen, tick the clips you want, use Edit to make a clip
-   longer or shorter (minimum 30 seconds), then press Cut selected.
- - Vertical clips follow the speaker automatically (a small face finder runs on this computer, offline, while you record).
- - You can also analyse a video FILE you choose, or paste a LINK (it is downloaded first, then analysed). Only use videos you own
-   or have permission to use. The first time you use a link, a free download tool (yt-dlp) is fetched once into the app data folder.
-   Clips cut from a file have no captions; the speaker is still followed.
- - The score is an estimate from signals the app can see. It is a ranking to help you choose, not a prediction of how a clip will perform.
-Third-party parts: face finder "face-api" (MIT licence, in vendor/faceapi), downloader "yt-dlp" (Unlicense, fetched on first use).
-
-
-NEW IN 1.31
------------
- - DASHBOARD SWITCH: top bar layout button (or Settings > Display) switches Classic <-> Studio. Opens in Classic; remembered per computer.
-   Studio = Sources grid on the left, big Program + Preview, On Air strip, Service Timeline track. Listen panel is unchanged.
- - Premium icon set across the dashboard. The top-bar Mute button was removed.
- - MARK A SECTION while recording: button next to Highlight (or Alt+M, or the phone remote). Press to start, press again to end,
-   then name it. Saved separately in a "Sections" folder beside the recording; the main recording is untouched.
- - Smart Clips can be any length (minimum 30 seconds, up to 60 minutes).
- - IMAGE MOTION on every image input and folder slideshow (Picture dialog): presets, speed, strength, loop, light effects. Eco mode slows it.
- - ROTATE A CAMERA (0/90/180/270 + mirror) from the picture menu or the phone remote; remembered per camera name.
- - Phone camera: "Maximum" 1080p60 with adaptive quality and a Wi-Fi advice line.
-Third-party parts: face-api (MIT), yt-dlp (Unlicense).
-
-
-NEW IN 1.31.1
--------------
- - The dashboard now fits any screen: on Retina Macs the Preview/Program area could stretch tall and push Inputs and On Air out of view. Fixed.
- - The layout switch and the Mark button fold into the top bar's "More" menu when the window is narrow, instead of being cut off.
+UNINSTALLING
+------------
+Windows Settings → Apps → TRMWO Service App → Uninstall.
+Your songs, templates and Bible stay in %LOCALAPPDATA%\TRMWO Service App,
+so a reinstall or a new version keeps them. Delete that folder to remove them.
 
 
 NEW IN 1.31.2
@@ -578,15 +511,6 @@ NEW IN 1.31.3
 -------------
  - Fixed: with Eco mode saved as On, the app stopped part-way through starting and most buttons did not respond (Windows from the second start, Mac Intel from the first). Eco mode is now applied after start-up finishes.
 
-
-NEW (not released yet): PRESETS
-------------------------------
- - A new "Presets" button in the side panel: ten animated scenes: Service about to start (with countdown and progress line), Welcome, Today's message, Offering, Prayer time, Special guest, Birthdays and celebrations, Be right back, Thanks for watching, and Announcement slides.
- - Seven colour themes (royal gold, crimson, emerald, amethyst, ocean, sunrise, graphite) or your own colours; gold metallic or pearl white lettering; font pairings; an elegant frame and a cinematic finish (slow push-in, widescreen bars, film grain).
- - Backgrounds: liquid gradient, silk waves, cinematic light, bokeh lights, starfield, embers, golden dust, plain colour, or your own picture or video.
- - Title effects: rack focus, letters rise, word by word, gold shine sweep, reveal wipe, letter flip, typewriter, cinematic zoom, fade and rise, slide in.
- - Show each full screen or as an overlay on the picture. Also on the phone remote (On air tab).
-
 SET LIST: in Lyrics press + Set list on each song to line up several songs. They show in order under the Lyrics button (NOW marks the song on screen, sung songs fade, click one to load it, arrows reorder, x removes). Pressing Next on a song's last slide opens the next song in the set list. The set list is saved when you close the app.
 
 LOSSLESS SOUND BACKUP: in Recording settings tick "Also save the sound as a lossless FLAC file". With the built-in recorder, every recording then also saves the programme sound as a 24-bit FLAC file next to it (same name, plus "(sound, lossless)"). FLAC loses nothing, and is about half the size of an uncompressed WAV.
@@ -629,3 +553,9 @@ Virality is back (new phone-style screens)
 - While recording: ⚡ Capture the last moment and + Mark (This recording). Live suggestions and a ★ count in the top bar can be switched off in Settings.
 - Shorts are saved in a Clips folder beside the video. Nothing is posted automatically: share them yourself.
 - Only the part you choose is listed, but the whole video is analysed once. A 2-hour service with the words read takes about 10 to 25 minutes.
+
+RECORDING: CLEAN FEED (v1.37.1)
+Recording settings, "Picture": the default is Clean feed, a recording of the pictures only, with no lower thirds, verses, graphics or captions. Marks and Virality Shorts are cut from the recording, so they are clean too. Choose "Program" there if you want the recording to look exactly like the stream.
+
+PREVIEW FIRST NOW CONTROLS EVERYTHING (v1.37.1)
+The "Preview first" button (overlay bar) now covers every overlay: Now ministering, Topic, Points, Ticker, Lyrics, Social, Offering, Books, Captions, Camera frame, graphics, key layers and Bible verses. While it is on, switching any of them on (button, chip, shortcut or remote) puts it on the Preview screen only, with its normal animation. Press Take to send everything on Preview to the program. Something already on the program is simply switched off. Turn Preview first off and everything goes straight to the program again. Clock, timer, countdown and announcements are not covered.

@@ -103,6 +103,7 @@ function ovButtons(){
 }
 function toggleOv(name){
   if(name==="ly"&&!OV.ly.on&&!curLyric()){toast("Load a song first.");openDrawer("lyrics");return;}
+  if(["tp","pt","tk","ly"].includes(name)&&X.pvGate(name,OV[name].on))return;
   const o=OV[name];o.on=!o.on;o.t=now();if(name==="pt"&&o.on)OV.pt.changed=now();if(name==="ly"&&o.on)X.LY().changed=now();ovButtons();
 }
 $("#btnLY").onclick=()=>toggleOv("ly");$("#btnLT").onclick=()=>nmToggle();$("#btnTK").onclick=()=>toggleOv("tk");$("#btnTP").onclick=()=>toggleOv("tp");$("#btnPT").onclick=()=>toggleOv("pt");

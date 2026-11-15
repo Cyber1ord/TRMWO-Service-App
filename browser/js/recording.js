@@ -63,7 +63,7 @@ $("#btnRec").onclick=async()=>{
   ensureAudio();rec.stopping=false;
   if($("#rcEng").value==="helper"){if(!recH.info)await recInfo();if(recH.info){recFill();recHelper(btn);return;}toast("The built-in recorder isn't reachable, so the browser recorder is used.",4000);}
   const type=$("#rcFmt").value||(recFormats()[0]||[""])[0],fmt=REC_FORMATS.find(f=>f[0]===type),ext=fmt?fmt[2]:"webm";
-  rec.vs=pgm.captureStream(+$("#rcFps").value||30);   // its own frame rate, separate from the stream
+  rec.vs=X.recSource().captureStream(+$("#rcFps").value||30);   // its own frame rate, separate from the stream; the clean feed (no graphics) unless you chose Program
   const tracks=[...rec.vs.getVideoTracks()];if(audio.dest)tracks.push(...audio.dest.stream.getAudioTracks());
   const name=`${($("#rcName").value||"TRMWO Service").replace(/[\\/:*?"<>|]+/g," ").trim()} ${stamp()}.${ext}`;
   // straight to the chosen folder, or kept in memory for Downloads
@@ -122,7 +122,7 @@ function recHelper(btn){
   else type=(h264In?["video/webm;codecs=h264,opus","video/webm;codecs=vp8,opus"]:["video/webm;codecs=h264,opus","video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus"]).concat(["video/webm","video/mp4"]).find(t=>MediaRecorder.isTypeSupported(t))||"";
   const pass=h264In&&/webm;codecs=h264/.test(type);
   const vq=(+$("#rcVq").value||8000),vbps=pass?vq*1000:Math.min(80e6,Math.max(12e6,vq*1500));   // re-encoded formats get a clean, high-quality picture to work from
-  if(!audioOnly){rec.vs=pgm.captureStream(+$("#rcFps").value||30);}
+  if(!audioOnly){rec.vs=X.recSource().captureStream(+$("#rcFps").value||30);}
   const tracks=[...(rec.vs?rec.vs.getVideoTracks():[])];if(audio.dest)tracks.push(...audio.dest.stream.getAudioTracks());
   if(audioOnly&&!tracks.length){toast("There's no sound to record yet.");return;}
   const name=`${($("#rcName").value||"TRMWO Service").replace(/[\\/:*?"<>|]+/g," ").trim()} ${stamp()}`;

@@ -2310,6 +2310,7 @@ Finish what God started in you</textarea></div>
       <label>Audio quality</label><select class="inp" id="rcAq"><option value="128000">128 kbps</option><option value="192000" selected>192 kbps</option><option value="256000">256 kbps</option><option value="320000">320 kbps</option></select>
       <label>Lossless sound</label><label class="check" style="margin:0"><input type="checkbox" id="rcBak"> Also save the sound as a lossless FLAC file (built-in recorder only)</label>
       <label>Frame rate</label><select class="inp" id="rcFps"><option value="25">25 fps</option><option value="30" selected>30 fps</option><option value="50">50 fps</option><option value="60">60 fps</option></select>
+      <label>Picture</label><select class="inp" id="rcFeed" title="Clean feed records the picture without your graphics (lower thirds, verses, lyrics, ticker, logo), so you can edit it later and Shorts and Marks come out clean. Program records exactly what viewers see."><option value="clean" selected>Clean feed: no graphics (best for editing, Marks and Shorts)</option><option value="program">Program: with graphics, as viewers see it</option></select>
       <label>File name</label><input class="inp" id="rcName" value="TRMWO Service">
       <label>Save to</label><div class="line" style="margin:0"><span class="tm" id="rcDirName" style="flex:1;word-break:break-all">Downloads folder</span><button class="btn sm" type="button" id="rcDir">Choose folder…</button><button class="btn sm" type="button" id="rcDirClear" hidden>Use default</button></div>
     </div>
@@ -4464,8 +4465,10 @@ function rebuildLive(){
   S.slides=sl.length?sl:[{label:Bible.label(S.live.bi,S.live.c,S.live.vs,S.live.ve),text:"",missing:true}];
   S.slide=Math.min(S.slide,S.slides.length-1);S.changedAt=now();renderLive();
 }
-function showRef(ref,{silent=false}={}){
+function showRef(ref,{silent=false,direct=false}={}){
   if(!ref.vs)ref={...ref,vs:1,ve:1};
+  // Preview first is on: a verse goes to the Preview screen, not the program (direct:true is for Take and for stepping a verse already on air)
+  if(!direct&&pvOn()){verseToPreview(ref);return !!S.pend;}
   try{if(!silent&&listen.on&&ref.kind!=="heard"&&ref.kind!=="quote"&&ref.kind!=="context")teachSuggest(ref);if(S.pend&&S.pend.bi===ref.bi&&S.pend.c===ref.c&&S.pend.vs===ref.vs){S.pend=null;renderPend();}}catch{}
   const slides=makeSlides(ref);
   if(!slides.length){if(!silent)toast(Bible.loaded()||translation!==Bible.code?`That verse isn't in ${translation.toUpperCase()}.`:"That verse isn't in the sample. Download the Bible from the Bible tab.");return false;}
@@ -4478,7 +4481,7 @@ function verseToPreview(r){
   if(!makeSlides({...r,vs:r.vs||1,ve:r.ve||r.vs||1}).length)return;
   S.pend={...r,vs:r.vs||1,ve:r.ve||r.vs||1,at:now()};renderPend();
 }
-function takePend(){const r=S.pend;if(!r)return;S.pend=null;showRef(r);renderPend();}
+function takePend(){const r=S.pend;if(!r)return;S.pend=null;showRef(r,{direct:true});renderPend();}
 function dropPend(){S.pend=null;renderPend();}
 function renderPend(){
   const box=$("#pendBox");if(!box)return;const r=S.pend;box.hidden=!r;const oa=$("#onAir");if(oa)oa._sig="";
@@ -4499,12 +4502,12 @@ function drawPendPreview(ctx,W,H){
 function clearLive(){if(!S.live)return;S.live=null;S.clearedAt=now();renderLive();renderDetected();renderQueue();}
 function stepVerse(d){
   if(S.live&&S.live.quote)return;
-  if(!S.live){if(S.last&&d>0)showRef({...S.last,vs:S.last.ve+1,ve:S.last.ve+1});return;}
+  if(!S.live){if(S.last&&d>0)showRef({...S.last,vs:S.last.ve+1,ve:S.last.ve+1},{direct:true});return;}
   const n=S.slide+d;
   if(n>=0&&n<S.slides.length){S.slide=n;VH.q="";VH.key="";try{$("#hlQ").value="";}catch{}S.changedAt=now();renderLive();return;}
   const {bi,c}=S.live;
-  if(d>0){let v=S.live.ve+1,cc=c;const nv=Bible.verses(bi,cc);if(nv!=null&&v>nv){cc++;v=1;if(cc>Bible.chapters(bi))return;}showRef({bi,c:cc,vs:v,ve:v});}
-  else{let v=S.live.vs-1,cc=c;if(v<1){cc--;if(cc<1)return;v=Bible.verses(bi,cc)||1;}showRef({bi,c:cc,vs:v,ve:v});}
+  if(d>0){let v=S.live.ve+1,cc=c;const nv=Bible.verses(bi,cc);if(nv!=null&&v>nv){cc++;v=1;if(cc>Bible.chapters(bi))return;}showRef({bi,c:cc,vs:v,ve:v},{direct:true});}
+  else{let v=S.live.vs-1,cc=c;if(v<1){cc--;if(cc<1)return;v=Bible.verses(bi,cc)||1;}showRef({bi,c:cc,vs:v,ve:v},{direct:true});}
 }
 function renderLive(){renderRelatedSoon();
   const box=$("#liveBox");
@@ -4518,7 +4521,7 @@ function renderLive(){renderRelatedSoon();
 }
 $("#btnPrev").onclick=()=>stepVerse(-1);$("#btnNext").onclick=()=>stepVerse(1);$("#btnClear").onclick=clearLive;
 $("#btnQueueLive").onclick=()=>{if(S.live&&!S.live.quote)addQueue(S.live);};
-$("#lvGo").onclick=()=>{const r=lvFind()[0];if(r&&showRef(r))toast(Bible.label(r.bi,r.c,r.vs,r.ve)+" is on screen.",1600);};
+$("#lvGo").onclick=()=>{const r=lvFind()[0];if(r&&showRef(r))toast(Bible.label(r.bi,r.c,r.vs,r.ve)+(ovPvwMode?" is on Preview.":" is on screen."),1600);};
 $("#relToggle").onclick=()=>{const rb=$(".relbox"),o=rb.hidden;rb.hidden=!o;$("#relToggle").setAttribute("aria-expanded",String(o));$("#relToggle").textContent=o?"Related ▾":"Related ▸";if(o)renderRelated();};
 document.addEventListener("pointerdown",e=>{const rb=$(".relbox");if(rb&&!rb.hidden&&!e.target.closest(".relbox,#relToggle")){rb.hidden=true;$("#relToggle").textContent="Related ▸";$("#relToggle").setAttribute("aria-expanded","false");}});
 setInterval(()=>{const h=$("#vcHdr");if(!h)return;if(!S.live){h.textContent="";return;}let t=S.slides[S.slide]?.label||"";const hide=$("#optBarHide")?.checked&&$("#verseMode").value==="bar"&&$("#optBar").checked;if(hide){const left=Math.ceil(Math.max(3,+$("#barHideSec").value||10)-(now()-S.changedAt)/1000);t+=left>0?" · hides in "+left+" s":" · hidden";}h.textContent=t+"  ";},500);
@@ -5067,7 +5070,7 @@ function nmShow(i){
 }
 function nmHide(){clearTimeout(NM.swapT);clearTimeout(NM.hideT);if(!OV.lt.on)return;OV.lt.on=false;OV.lt.t=now();
   const i=NMS.list.findIndex(m=>m.id===NM.drawId);if(i>=0&&i===NM.ptr&&NMS.list.length>1)NM.ptr=(i+1)%NMS.list.length;ovButtons();nmRenderList();RM.lastState="";}
-function nmToggle(){if(OV.lt.on){nmHide();return;}if(!NMS.list.length){toast("Add the people ministering today first (Overlays → Now ministering).");openDrawer("overlays");nmTab();return;}nmShow(Math.min(NM.ptr,NMS.list.length-1));}
+function nmToggle(){if(NMS.list.length&&pvGate("lt",OV.lt.on))return;if(OV.lt.on){nmHide();return;}if(!NMS.list.length){toast("Add the people ministering today first (Overlays → Now ministering).");openDrawer("overlays");nmTab();return;}nmShow(Math.min(NM.ptr,NMS.list.length-1));}
 function nmStep(d){const n=NMS.list.length;if(!n)return;let i;if(OV.lt.on){const c=NMS.list.findIndex(m=>m.id===NM.drawId);i=c<0?0:c+d;}else i=d>0?NM.ptr:NM.ptr-1;nmShow(((i%n)+n)%n);}
 /* what is on the program right now, under preview and program: lit when on, grey when off */
 const OA={gone:new Map()};
@@ -5090,13 +5093,13 @@ function onAirList(){
     out.push({k:key,t:g.name||"Graphic "+(i+1),on,f:()=>gfxToggle(i),extra:true});});}catch{}
   for(const id of KEYL){const inp=byId(id);if(inp)out.push({k:"key"+id,t:"Key: "+inp.name,on:true,f:()=>keyLayer(id,false),extra:true});}
   if(S.pend)out.push({k:"pend",t:"Preview: "+Bible.label(S.pend.bi,S.pend.c,S.pend.vs,S.pend.ve)+" (click to show)",on:true,pv:true,f:()=>takePend()});
-  for(const k of PV)out.push({k:"pv"+k,t:"Preview: "+({lt:"Now ministering",tp:"Topic",pt:"Points",tk:"Ticker",ly:"Lyrics"}[k]),on:true,pv:true,f:()=>pvSet(k,false)});
+  for(const k of PV)out.push({k:"pv"+k,t:"Preview: "+pvLabel(k),on:true,pv:true,f:()=>pvSet(k,false)});
   if(live.state==="live"&&live.standby)out.push({k:"sb",t:"Standby picture (stream)",on:true,gold:true,f:()=>$("#btnStandby").click()});
   if($("#streamSrc").value!=="program"){const inp=byId(+$("#streamSrc").value);if(inp)out.push({k:"sf",t:"Stream shows: "+inp.name,on:true,gold:true,f:()=>sfSet("program")});}
   return out;
 }
 function renderOnAir(){
-  const box=$("#onAir");if(!box)return;const list=onAirList(),sig=list.map(x=>x.k+(x.on?1:0)+x.t).join("|");if(box._sig===sig)return;box._sig=sig;
+  pvTakeUi();const box=$("#onAir");if(!box)return;const list=onAirList(),sig=list.map(x=>x.k+(x.on?1:0)+x.t).join("|");if(box._sig===sig)return;box._sig=sig;
   [...box.querySelectorAll(".oachip")].forEach(c=>c.remove());
   for(const x of list){const b=document.createElement("button");b.type="button";b.className="oachip"+(x.on?" on":"")+(x.gold?" gold":"")+(x.pv?" pv":"")+(x.extra&&!x.on?" gone":"");
     b.innerHTML="<i></i><span></span>";b.querySelector("span").textContent=x.t;b.title=x.t+(x.on?": on the program. Click to take it off":": off. Click to show it");b.onclick=()=>{x.f();box._sig="";setTimeout(renderOnAir,30);};box.appendChild(b);}
@@ -5172,21 +5175,55 @@ function liveLooks(fn){if(!STAGE.on)return fn();const a=OVC,b=NMS,c=LAY;OVC=STAG
 function stageStart(){if(STAGE.on)return;STAGE.ovc=OVC;STAGE.nms=NMS;STAGE.lay=LAY;OVC=clone(OVC);NMS=clone(NMS);LAY=clone(LAY);STAGE.on=true;}
 function stageEnd(keep){if(!STAGE.on)return;if(!keep){OVC=STAGE.ovc;NMS=STAGE.nms;LAY=STAGE.lay;}STAGE.on=false;store.set("ovStyles",OVC);store.set("ministers",NMS);store.set("layout",LAY);layFix();renderLayList();
   for(const k of ["tp","pt","tk"])ovsUi(k);if(typeof nmPanel==="function"&&!$('[data-ovp="minister"]').hidden)nmPanel();}
+/* Preview first routes every overlay: PV holds what is on the Preview screen. Each kind is drawn there from a private copy of its on-air state (PVSH),
+   so the program never sees it and animations (in, hold, out) play on Preview exactly as they will on the program. */
+let PVBYPASS=false,PVTAIL=0;
+const pvOn=()=>ovPvwMode&&!PVBYPASS;
+function pvGate(k,isOn){if(!pvOn())return false;if(PV.has(k)){pvSet(k,false);return true;}if(isOn)return false;pvSet(k,true);return true;}   // true: handled on Preview
+function pvPut(k){if(!pvOn())return false;PV.add(k);pvUi();return true;}
+function pvReal(fn){const o=PVBYPASS;PVBYPASS=true;try{return fn();}finally{PVBYPASS=o;}}
+function pvVerse(){return ovPvwMode||$("#optPvwVerse").checked;}
+const PVSH={pr:{on:false,kind:"frame",start:0,until:0,out:0},cap:{on:false,a:0,touch:0,lt:0}};
+const PV_RF=["on","phase","pt","idx","pend","seq","was"];
+function pvSwap(a,b,fs){for(const f of fs){const t=a[f];a[f]=b[f];b[f]=t;}}
+function pvLabel(k){
+  const m={lt:"Now ministering",tp:"Topic",pt:"Points",tk:"Ticker",ly:"Lyrics",so:"Social",of:"Offering",bk:"Books",cap:"Captions"};if(m[k])return m[k];
+  if(k==="pr")return PRS.cfg[PVSH.pr.kind]&&PVSH.pr.kind==="frame"?"Camera frame":"Picture "+PVSH.pr.kind;
+  if(/^g\d+$/.test(k)){const g=gfx[+k.slice(1)];return g&&g.name||"Graphic "+(+k.slice(1)+1);}
+  if(k.startsWith("key")){const i=byId(+k.slice(3));return "Key: "+(i?i.name:"layer");}return k;
+}
 function drawPreviewOverlays(ctx,W,H,t){
-  if(!PV.size&&!layEdit)return;const keys=["lt","tp","pt","tk","ly"],keep={},bar=OV.bar,id=NM.drawId;
+  if(!PV.size&&!layEdit&&now()>=PVTAIL)return;const keys=["lt","tp","pt","tk","ly"],keep={},bar=OV.bar,id=NM.drawId;
   for(const k of keys){keep[k]=OV[k];OV[k]={...OV[k],on:PV.has(k),t:-1e9};}
   OV.bar={...bar,on:false,t:-1e9};
   if(PV.has("lt"))NM.drawId=(keep.lt.on&&nmById(id)?id:(NMS.list[NM.ptr]||NMS.list[0]||{}).id)||null;
-  PVPASS=true;try{drawOverlays(ctx,W,H,t);}catch(e){console.warn(e);}finally{PVPASS=false;for(const k of keys)OV[k]=keep[k];OV.bar=bar;NM.drawId=id;}
+  const n=now();
+  // key layers (the person on top) tried on Preview
+  for(const k of PV){if(!k.startsWith("key"))continue;const inp=byId(+k.slice(3));if(!inp||!inp.el||inp.id===programId)continue;if(inp._grade===undefined)inp._grade=gradeOf(inp);
+    try{ctx.save();drawFramed(ctx,inp,gradeFrame(inp,inp.el)||inp.el,W,H);}catch{}finally{ctx.restore();}}
+  // graphics: each slot gets its own on/off and fade clock for the Preview pass
+  {let act=false;for(let i=0;i<gfxRt.length;i++){const k="g"+i,sh=PVSH[k]||(PVSH[k]={on:false,t:-1e9}),want=PV.has(k);if(sh.on!==want){sh.on=want;sh.t=n;}if(want||n-sh.t<2600)act=true;}
+    if(act){for(let i=0;i<gfxRt.length;i++)pvSwap(gfxRt[i],PVSH["g"+i],["on","t"]);try{drawGfx(ctx,W,H,false);}catch(e){console.warn(e);}finally{for(let i=0;i<gfxRt.length;i++)pvSwap(gfxRt[i],PVSH["g"+i],["on","t"]);}}}
+  // camera frame and other pictures
+  {const sh=PVSH.pr;if(!PV.has("pr")&&sh.on){sh.on=false;sh.out=n;}
+    if(PV.has("pr")||sh.on||sh.out){pvSwap(PSHOW,sh,["on","kind","start","until","out"]);try{drawPreset(ctx,W,H,t);}catch{}finally{pvSwap(PSHOW,sh,["on","kind","start","until","out"]);}}}
+  // social, offering, books, captions: private copies of their state
+  const L=LTX,Rs=L?[["so",L.SO],["of",L.OF],["bk",L.BK]]:[];let ltxChanged=false;
+  for(const [k,R] of Rs){const sh=PVSH[k]||(PVSH[k]={on:false,phase:"idle",pt:0,idx:0,pend:null,seq:0,was:false}),want=PV.has(k);if(want&&!sh.on&&sh.phase==="idle")sh.idx=R.idx;sh.on=want;sh.was=want;pvSwap(R,sh,PV_RF);}
+  if(L){const sh=PVSH.cap,want=PV.has("cap");if(want&&!sh.on)sh.touch=n;sh.on=want;pvSwap(L.CAP,sh,["on","a","touch","lt"]);}
+  PVPASS=true;try{drawOverlays(ctx,W,H,t);}catch(e){console.warn(e);}finally{PVPASS=false;for(const k of keys)OV[k]=keep[k];OV.bar=bar;NM.drawId=id;
+    if(L){for(const [k,R] of Rs){const sh=PVSH[k];pvSwap(R,sh,PV_RF);if(PV.has(k)&&!sh.on&&sh.phase==="idle")PV.delete(k),ltxChanged=true;}pvSwap(L.CAP,PVSH.cap,["on","a","touch","lt"]);}
+    if(ltxChanged)pvUi();try{L&&L.sync();}catch{}}
 }
 // the Preview screen is under the open panel, so the panel shows a copy of it while looks are tried
 let pvMirT=0;function pvMirror(){cancelAnimationFrame(pvMirT);const ms=$$(".pvmirror").filter(m=>!m.hidden&&!m.closest("[hidden]"));if(!ms.length)return;
   for(const m of ms){const c=m.querySelector("canvas");c.getContext("2d").drawImage(pvw,0,0,c.width,c.height);}pvMirT=requestAnimationFrame(pvMirror);}
+function pvTakeUi(){const b=$("#btnOvTake");if(!b)return;const any=!!(PV.size||STAGE.on||layEdit||S.pend);if(b.hidden===any)b.hidden=!any;b.classList.toggle("primary",!!(PV.size||STAGE.on||S.pend));}
 function pvSet(k,on){if(on)PV.add(k);else PV.delete(k);pvUi();}
 function pvUi(){
   const map={lt:"#btnLT",tp:"#btnTP",pt:"#btnPT",tk:"#btnTK",ly:"#btnLY"};for(const [k,sel] of Object.entries(map))$(sel)?.classList.toggle("pvw",PV.has(k));
   $("#btnOvPvw").classList.toggle("green",ovPvwMode);$("#btnOvPvw").setAttribute("aria-pressed",String(ovPvwMode));
-  $("#btnOvTake").hidden=!(PV.size||STAGE.on||layEdit);$("#btnOvTake").classList.toggle("primary",!!(PV.size||STAGE.on));
+  PVTAIL=now()+3000;pvTakeUi();
   $$(".pvfirst").forEach(b=>{const k=b.dataset.k;b.classList.toggle("green",STAGE.on&&PV.has(k));b.textContent=STAGE.on&&PV.has(k)?"👁 On Preview: click to stop":"👁 Try on Preview first";});
   $$(".pvsend").forEach(b=>b.hidden=!(STAGE.on&&PV.has(b.dataset.k)));
   $$(".pvmirror").forEach(m=>m.hidden=!(STAGE.on&&PV.has(m.dataset.k)));pvMirror();
@@ -5194,21 +5231,26 @@ function pvUi(){
 }
 // Take: everything on Preview goes to the program, with the looks being tried
 function pvTake(){
-  const ks=[...PV];if(layEdit)setLayEdit(false);if(STAGE.on)stageEnd(true);
-  for(const k of ks){if(k==="lt"){if(!OV.lt.on)nmToggle();}else if(!OV[k].on)toggleOv(k);}
-  PV.clear();pvUi();toast(ks.length?"Sent to the program.":"The new looks are now on the program.",2200);
+  const ks=[...PV],hadPend=!!S.pend;if(layEdit)setLayEdit(false);if(STAGE.on)stageEnd(true);
+  pvReal(()=>{for(const k of ks){
+    if(k==="lt"){if(!OV.lt.on)nmToggle();}
+    else if(k==="tp"||k==="pt"||k==="tk"||k==="ly"){if(!OV[k].on)toggleOv(k);}
+    else if(k==="so"||k==="of"||k==="bk"){if(!LTX[k.toUpperCase()].on)$("#btn"+k.toUpperCase()).click();}
+    else if(k==="cap"){if(!LTX.CAP.on)$("#btnCAP").click();}
+    else if(k==="pr"){presetShow(PVSH.pr.kind);}
+    else if(/^g\d+$/.test(k)){const i=+k.slice(1);if(!gfxRt[i].on)gfxToggle(i);}
+    else if(k.startsWith("key")){keyLayer(+k.slice(3),true);}}
+    if(S.pend)takePend();});
+  PV.clear();pvUi();toast(ks.length||hadPend?"Sent to the program.":"The new looks are now on the program.",2200);
 }
-$("#btnOvPvw").onclick=()=>{ovPvwMode=!ovPvwMode;if(!ovPvwMode&&!STAGE.on){PV.clear();}pvUi();toast(ovPvwMode?"Preview first is on: the overlay buttons now put overlays on the Preview screen. Press Take to send them to the program.":"Overlay buttons go straight to the program again.",4000);};
+$("#btnOvPvw").onclick=()=>{ovPvwMode=!ovPvwMode;if(!ovPvwMode&&!STAGE.on){PV.clear();}pvUi();toast(ovPvwMode?"Preview first is on: every overlay and verse now goes to the Preview screen first. Press Take to send it to the program.":"Preview first is off: everything goes straight to the program.",4500);};
 $("#btnOvTake").onclick=pvTake;
-// the overlay buttons: in Preview-first mode they put the overlay on Preview instead
-setTimeout(()=>{for(const [k,sel] of Object.entries({lt:"#btnLT",tp:"#btnTP",pt:"#btnPT",tk:"#btnTK",ly:"#btnLY"})){const b=$(sel),orig=b.onclick;
-  b.onclick=e=>{if(!ovPvwMode){orig&&orig.call(b,e);return;}if(k==="ly"&&!curLyric()){toast("Load a song first.");return;}if(k==="lt"&&!NMS.list.length){orig&&orig.call(b,e);return;}pvSet(k,!PV.has(k));};}},0);
 // in the Look editors: try a look on Preview, then send it
 function pvFirst(k){
   if(STAGE.on&&PV.has(k)){PV.delete(k);if(!PV.size){stageEnd(false);toast("Stopped trying looks; the program kept its look.",3000);}pvUi();return;}
   stageStart();PV.add(k);pvUi();toast("Look changes now show only on the Preview screen. Press “Send to program” when you are happy.",4500);
 }
-function pvSend(k){stageEnd(true);if(k==="lt"){if(!OV.lt.on)nmToggle();}else if(!OV[k].on)toggleOv(k);PV.delete(k);pvUi();toast("Sent to the program.",2000);}
+function pvSend(k){stageEnd(true);pvReal(()=>{if(k==="lt"){if(!OV.lt.on)nmToggle();}else if(!OV[k].on)toggleOv(k);});PV.delete(k);pvUi();toast("Sent to the program.",2000);}
 /* app version, and the window's own minimise / maximise / close buttons */
 // window buttons: shown from the start; the built-in server is asked until it answers (a busy start no longer hides them)
 (async()=>{
@@ -5305,7 +5347,7 @@ $("#pendTake").onclick=takePend;
 function lvFind(){return searchInto($("#lvRes"),$("#lvSearch").value,{jump:true});}
 let lsT=0;const lsRun=()=>{const q=$("#lsSearch").value.trim(),box=$("#lsRes");box.hidden=!q;if(q)searchInto(box,q);};
 $("#lsSearch").addEventListener("input",()=>{clearTimeout(lsT);lsT=setTimeout(lsRun,160);});
-$("#lsSearch").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();const r=searchInto($("#lsRes"),$("#lsSearch").value)[0];$("#lsRes").hidden=false;if(r&&showRef(r))toast(Bible.label(r.bi,r.c,r.vs,r.ve)+" is on screen.",1600);}else if(e.key==="Escape"){$("#lsSearch").value="";$("#lsRes").hidden=true;}});
+$("#lsSearch").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();const r=searchInto($("#lsRes"),$("#lsSearch").value)[0];$("#lsRes").hidden=false;if(r&&showRef(r))toast(Bible.label(r.bi,r.c,r.vs,r.ve)+(ovPvwMode?" is on Preview.":" is on screen."),1600);}else if(e.key==="Escape"){$("#lsSearch").value="";$("#lsRes").hidden=true;}});
 document.addEventListener("pointerdown",e=>{if(!e.target.closest(".lssearch"))$("#lsRes").hidden=true;});
 $("#lsSearch").addEventListener("focus",()=>{if($("#lsSearch").value.trim())lsRun();});
 /* Quick buttons beside the graphics and sounds */
@@ -5316,7 +5358,7 @@ $("#lsSearch").addEventListener("focus",()=>{if($("#lsSearch").value.trim())lsRu
  const sm=()=>m.setAttribute("aria-pressed",mt.getAttribute("aria-pressed")||"false");m.onclick=()=>mt.click();
  new MutationObserver(sm).observe(mt,{attributes:true,attributeFilter:["aria-pressed"]});sm();})();
 let lvT=0;$("#lvSearch").addEventListener("input",()=>{clearTimeout(lvT);lvT=setTimeout(lvFind,150);});
-$("#lvSearch").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();const r=lvFind()[0];if(r&&showRef(r)){toast(Bible.label(r.bi,r.c,r.vs,r.ve)+" is on screen.",1600);}}else if(e.key==="Escape"){$("#lvSearch").value="";$("#lvRes").innerHTML="";}});$("#pendDrop").onclick=dropPend;
+$("#lvSearch").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();const r=lvFind()[0];if(r&&showRef(r)){toast(Bible.label(r.bi,r.c,r.vs,r.ve)+(ovPvwMode?" is on Preview.":" is on screen."),1600);}}else if(e.key==="Escape"){$("#lvSearch").value="";$("#lvRes").innerHTML="";}});$("#pendDrop").onclick=dropPend;
 /* Teach the listener: words it mishears in this church, learned once and used from then on */
 // words can be for everyone, or for one preacher (from the "Now ministering" list): that preacher's words are used while they are on
 let TAUGHT=store.get("taught",[]);let CUR_P=store.get("curPreacher","");
@@ -5504,7 +5546,8 @@ function decorateResets(box){
 }
 /* keyed inputs as layers over the program (the green removed, the person on top), with a short fade in and out */
 const KEYL=new Set();const KEYA=new Map();   // (input numbers change each time the app starts, so layers aren't remembered)
-function keyLayer(id,on){if(on)KEYL.add(id);else KEYL.delete(id);KEYA.set(id,now());const oa=$("#onAir");if(oa)oa._sig="";
+function keyLayer(id,on){{const pk="key"+id;if(pvOn()&&on&&!KEYL.has(id)){if(PV.has(pk))PV.delete(pk);else PV.add(pk);pvUi();return;}if(PV.has(pk)&&!on){pvSet(pk,false);return;}}
+  if(on)KEYL.add(id);else KEYL.delete(id);KEYA.set(id,now());const oa=$("#onAir");if(oa)oa._sig="";
   const inp=byId(id);if(on&&inp&&!gradeOf(inp).key)toast("Green screen removal is off for this input, so its whole picture covers the program.",4000);}
 function drawKeyLayers(ctx,W,H){
   for(const inp of inputs){const on=KEYL.has(inp.id),t0=KEYA.get(inp.id)??-1e9,a=on?Math.min(1,(now()-t0)/350):Math.max(0,1-(now()-t0)/350);
@@ -5524,7 +5567,7 @@ function drawLyricsFrame(ctx,W,H,a,mode){
   const vx=right?-vw*(1-q):camT+vw*(1-q);ctx.globalAlpha=q;ctx.beginPath();ctx.rect(vx,0,vw,H);ctx.clip();ctx.translate(vx,0);drawLyricsSlide(ctx,vw,H);ctx.restore();
 }
 let projSig="",projUntil=0,projMirror=false,fontsVer=0;
-const M_lyricsdraw=window.TRMWO_lyricsdraw({OV,THEMES,S,projIdle,idleText,LOGO,NM,BBC,pjx,pgm,OV_NAMES,now:(...a)=>now(...a),txtM:(...a)=>txtM(...a),
+const M_lyricsdraw=window.TRMWO_lyricsdraw({pvGate:(...a)=>pvGate(...a),OV,THEMES,S,projIdle,idleText,LOGO,NM,BBC,pjx,pgm,OV_NAMES,now:(...a)=>now(...a),txtM:(...a)=>txtM(...a),
   oFontC:(...a)=>oFontC(...a),wrap:(...a)=>wrap(...a),rbb:(...a)=>rbb(...a),bgTheme:(...a)=>bgTheme(...a),bg:(...a)=>bg(...a),ftpl:(...a)=>ftpl(...a),
   ptItems:(...a)=>ptItems(...a),$:(...a)=>$(...a),centerText:(...a)=>centerText(...a),drawGfx:(...a)=>drawGfx(...a),
   drawClockOv:(...a)=>drawClockOv(...a),drawTimerOv:(...a)=>drawTimerOv(...a),drawCountdown:(...a)=>drawCountdown(...a),
@@ -5544,14 +5587,14 @@ function stepPoint(...a){return M_lyricsdraw.stepPoint(...a);}
 var LTX=null;
 const M_social=window.TRMWO_social({store,toast:(...a)=>toast(...a),now:(...a)=>now(...a),fxNewBefore:(...a)=>fxNewBefore(...a),
   fxNewAfter:(...a)=>fxNewAfter(...a),$:(...a)=>$(...a),openDrawer:(...a)=>openDrawer(...a),$$:(...a)=>$$(...a),writeField:(...a)=>writeField(...a),
-  listen:()=>listen,NEWFX:()=>NEWFX,LTX:()=>LTX,fitCache:()=>fitCache,set_LTX:v=>LTX=v});
+  listen:()=>listen,NEWFX:()=>NEWFX,LTX:()=>LTX,fitCache:()=>fitCache,set_LTX:v=>LTX=v,pvGate:(...a)=>pvGate(...a),pvPut:(...a)=>pvPut(...a)});
 const {opOut}=M_social;
 
 /* ---------- settings that persist and go into templates ---------- */
 const PERSIST=["ltName","ltTitle","tpLabel","tpText","tpProj","ptText","ptMode","ptProj","tkText",
   "stBg","stFg","stAccent","stAccFg","stOpacity","stFont","sbCustom","sbBg","sbFg","sbRef","sbOpacity",
   "theme","projIdle","vzSize","lzSize","ndiSize","ndiFps","ndiNamePgm","ndiNamePvw","idleText","optProj","optBar","verseMode","lyMode","optAuto","optPvwVerse","optBarHide","barHideSec","bbBlur","bbDim","txType","txDur","lang","afv",
-  "streamRes","streamCap","streamFps","streamQ","streamKbps","streamEnc","streamEng","rcBak","saSil","saSilS","saFrz","saBlkS","saBeep","saAutoLock","saEndAsk","streamRoute","streamAac","streamDms","relayUrl","dYtOn","dYtUrl","dFbOn","dFbUrl","dCuOn","dCuUrl","dYtQ","dYtA","dFbQ","dFbA","dCuQ","dCuA","dNwOn","dNwMode","dNwPort","dNwHost","dNwQ","dNwA","streamAk","streamAch","sbAuto","sbText","sgBrb","sgBk","lyLines","lyProj","rcEng","rcEnc","rcHFmt","rcHDir","rcFmt","rcVq","rcAq","rcFps","rcName","tmWarn","tmAuto","tmRun","tmStageClock","tmStageMode","tmClockFmt","tmMsg","idleLogo"];
+  "rcFeed","streamRes","streamCap","streamFps","streamQ","streamKbps","streamEnc","streamEng","rcBak","saSil","saSilS","saFrz","saBlkS","saBeep","saAutoLock","saEndAsk","streamRoute","streamAac","streamDms","relayUrl","dYtOn","dYtUrl","dFbOn","dFbUrl","dCuOn","dCuUrl","dYtQ","dYtA","dFbQ","dFbA","dCuQ","dCuA","dNwOn","dNwMode","dNwPort","dNwHost","dNwQ","dNwA","streamAk","streamAch","sbAuto","sbText","sgBrb","sgBk","lyLines","lyProj","rcEng","rcEnc","rcHFmt","rcHDir","rcFmt","rcVq","rcAq","rcFps","rcName","tmWarn","tmAuto","tmRun","tmStageClock","tmStageMode","tmClockFmt","tmMsg","idleLogo"];
 const SECRETS=["dYtKey","dFbKey","dCuKey"];   // stream keys: this computer only, never in templates
 function readField(el){return el.type==="checkbox"?el.checked:el.value;}
 function writeField(el,v){if(!el)return;if(el.type==="checkbox")el.checked=!!v;else el.value=v;el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));}
@@ -5583,9 +5626,19 @@ function ecoSet(m){ECO.mode=m;store.set("ecoMode",m);ECO.hi=ECO.lo=0;ecoApply(m=
 function ecoApply(on){if(ECO.on===on)return;ECO.on=on;document.body.classList.toggle("eco",on);ecoUi();if(on)toast("Eco mode on: previews and meters update less often. The program, stream and recording are untouched.",5000);else toast("Eco mode off.",2500);}
 function ecoUi(){const p=$("#sysPill");if(p)sysUi();const s=$("#ecoSel");if(s&&s.value!==ECO.mode)s.value=ECO.mode;}
 const ECO_N=()=>ECO.on?4:1;   // thumbnails, meters and small previews draw 1 in N frames
+/* the recording picture: the clean feed is the program before the graphics go on (copied once per frame, and only while recording) */
+const CLN={c:null,x:null,on:false,t0:0};
+function recSource(){
+  if($("#rcFeed").value!=="clean")return pgm;
+  if(!CLN.c){CLN.c=document.createElement("canvas");CLN.x=CLN.c.getContext("2d",{alpha:false});}
+  if(CLN.c.width!==pgm.width||CLN.c.height!==pgm.height){CLN.c.width=pgm.width;CLN.c.height=pgm.height;}
+  CLN.x.fillStyle="#000";CLN.x.fillRect(0,0,CLN.c.width,CLN.c.height);CLN.on=true;CLN.t0=performance.now();return CLN.c;
+}
 function render(){
   const t0=performance.now(),t=now();frame++;let a=t0;{const p=byId(programId);if(p&&p.type!=="frame")lastLiveId=p.id;}const lap=k=>{const b=performance.now();pfAdd(k,b-a);a=b;};
-  drawProgramBase(t);liveLooks(()=>drawOverlays(pgx,pgm.width,pgm.height,t));
+  drawProgramBase(t);
+  if(CLN.on){if(!rec.mr&&performance.now()-CLN.t0>8000)CLN.on=false;else if(CLN.c.width===pgm.width&&CLN.c.height===pgm.height)CLN.x.drawImage(pgm,0,0);}
+  liveLooks(()=>drawOverlays(pgx,pgm.width,pgm.height,t));
   if(layEdit)drawGuides();
   lap("Program picture");
   if(!ECO.on||frame%2===0){drawInput(pvx,byId(previewId),640,360,t);drawPreviewOverlays(pvx,640,360,t);if(S.pend)drawPendPreview(pvx,640,360);}
@@ -6283,9 +6336,11 @@ function drawPreset(ctx,W,H,t){
   try{prFrame(ctx,W,H,PSHOW.kind,P,Math.max(0,e),ex,true);}finally{PR_CAM=null;}
 }
 let PR_CAMC=null;
-function presetShow(kind){if(kind)PRS.cur=kind;PSHOW.kind=PRS.cur;PSHOW.out=0;PSHOW.on=true;PSHOW.start=now();PSHOW.until=PSHOW.start+(+PRS.cfg[PSHOW.kind].dur||0)*1000;prUi();}
-function presetHide(){if(PSHOW.on){PSHOW.on=false;PSHOW.out=now();}prUi();}
-function presetToggle(kind){if(PSHOW.on&&PSHOW.kind===kind)presetHide();else presetShow(kind);}
+function presetShow(kind){if(kind)PRS.cur=kind;
+  if(pvOn()){const sh=PVSH.pr;sh.kind=PRS.cur;sh.out=0;sh.on=true;sh.start=now();sh.until=sh.start+(+PRS.cfg[sh.kind].dur||0)*1000;pvPut("pr");return;}
+  PSHOW.kind=PRS.cur;PSHOW.out=0;PSHOW.on=true;PSHOW.start=now();PSHOW.until=PSHOW.start+(+PRS.cfg[PSHOW.kind].dur||0)*1000;prUi();}
+function presetHide(){if(PV.has("pr")&&pvOn()){pvSet("pr",false);return;}if(PSHOW.on){PSHOW.on=false;PSHOW.out=now();}prUi();}
+function presetToggle(kind){if(PV.has("pr")&&PVSH.pr.kind===kind&&pvOn()){pvSet("pr",false);return;}if(PSHOW.on&&PSHOW.kind===kind)presetHide();else presetShow(kind);}
 function prMediaMake(blob,type){
   if(!blob)return null;
   const url=URL.createObjectURL(blob),isV=/^video\//.test(type||blob.type);
@@ -6449,7 +6504,7 @@ async function saveLogReport(){let h=null;for(const base of [recH.base||"",helpe
 $("#btnLogRep").onclick=saveLogReport;
 let _pgmStream=null;
 let recDir=null;
-const M_recording=window.TRMWO_recording({pgm,audio,$:(...a)=>$(...a),helperHttp:(...a)=>helperHttp(...a),toast:(...a)=>toast(...a),
+const M_recording=window.TRMWO_recording({recSource:(...a)=>recSource(...a),pgm,audio,$:(...a)=>$(...a),helperHttp:(...a)=>helperHttp(...a),toast:(...a)=>toast(...a),
   ensureAudio:(...a)=>ensureAudio(...a),now:(...a)=>now(...a),openGrade:(...a)=>openGrade(...a),_pgmStream:()=>_pgmStream,idb:()=>idb,
   recDir:()=>recDir,relayAddr:()=>relayAddr,ccInp:()=>ccInp,set__pgmStream:v=>_pgmStream=v,set_recDir:v=>recDir=v});
 const {rec,recH,fmtBytes}=M_recording;
@@ -6730,7 +6785,7 @@ function onRefs(refs,source,opts){
     try{trAdd("heard",Bible.label(r.bi,r.c,r.vs,r.ve)+(r.kind==="quote"?" (quoted)":""));}catch{}
     S.last={bi:r.bi,c:r.c,vs:r.vs,ve:r.ve};
     const auto=$("#optAuto").checked&&(r.kind==="heard"||r.kind==="context"||r.kind==="quote"||r.kind==="chapter")&&!(opts&&opts.skip&&opts.skip(r));
-    if(auto){if($("#optPvwVerse").checked)verseToPreview(item);else showRef(item,{silent:true});}
+    if(auto){if(pvVerse())verseToPreview(item);else showRef(item,{silent:true});}
   }
   renderDetected();
 }
@@ -6920,7 +6975,7 @@ function askYes(i){
   if(c.type==="song"){loadSong(x.id,{quiet:true});gotoLyric(Math.min(x.slide,LY.slides.length-1));LY.followAt=now();toast(`“${x.title}” is loaded at the line being sung.${OV.ly.on?"":" Press Lyrics (Y) to put it on screen."}`,3500);return;}
   const item={bi:x.bi,c:x.c,vs:x.vs,ve:x.ve,kind:"heard",time:Date.now()};
   detected.unshift(item);detected=detected.slice(0,60);store.set("detected",detected);
-  if($("#optPvwVerse").checked)verseToPreview(item);else showRef(item);renderDetected();
+  if(pvVerse())verseToPreview(item);else showRef(item);renderDetected();
   try{trAdd("heard",Bible.label(x.bi,x.c,x.vs,x.ve)+" (confirmed)");}catch{}
   // learn what was misheard, for this preacher
   const learned=[];
@@ -6928,7 +6983,7 @@ function askYes(i){
   else{
     for(const [h,m] of (x.subs||[]))if(h.length>=3&&!STOP.has(h)){const vw=String(dispText(x.bi,x.c,x.vs)||"").toLowerCase().match(/[a-z']+/g)||[];const real=vw.find(v=>stem(v)===m)||m;if(teachAdd(h,real,true,preacherNow()))learned.push(`“${h}” → ${real}`);}
   }
-  toast(Bible.label(x.bi,x.c,x.vs,x.ve)+" is on "+($("#optPvwVerse").checked?"Preview":"screen")+"."+(learned.length?" Learned "+learned.slice(0,3).join(", ")+(preacherNow()?" for "+preacherName():"")+".":""),3500);
+  toast(Bible.label(x.bi,x.c,x.vs,x.ve)+" is on "+(pvVerse()?"Preview":"screen")+"."+(learned.length?" Learned "+learned.slice(0,3).join(", ")+(preacherNow()?" for "+preacherName():"")+".":""),3500);
 }
 function askNo(){const c=ASK.cur;if(!c)return;ASK.no.set(askKey(c),Date.now());if(ASK.no.size>300)ASK.no=new Map([...ASK.no].slice(-200));store.set("askNo",[...ASK.no]);askClose();}
 document.addEventListener("keydown",e=>{if(!ASK.cur||!e.altKey||e.ctrlKey||e.metaKey)return;const k=e.key.toLowerCase();
@@ -7788,7 +7843,7 @@ $("#tmStageMode").addEventListener("change",stageModeUi);setTimeout(stageModeUi,
 /* small timer on the program (top right) */
 
 let gfx=store.get("gfx",null);
-const M_graphics=window.TRMWO_graphics({store,LOGO,idb,BBPV,BB,openDrawer:(...a)=>openDrawer(...a),now:(...a)=>now(...a),
+const M_graphics=window.TRMWO_graphics({pvGate:(...a)=>pvGate(...a),store,LOGO,idb,BBPV,BB,openDrawer:(...a)=>openDrawer(...a),now:(...a)=>now(...a),
   sndPlay:(...a)=>sndPlay(...a),$:(...a)=>$(...a),rbb:(...a)=>rbb(...a),rstBtn:(...a)=>rstBtn(...a),toast:(...a)=>toast(...a),gfx:()=>gfx,snd:()=>snd,
   sndRt:()=>sndRt,PVPASS:()=>PVPASS,drawerKey:()=>drawerKey,set_gfx:v=>gfx=v});
 const {GFX_N,gfxRt,GOCC,gfxSave,NEWFX,fxRand}=M_graphics;
@@ -7950,7 +8005,7 @@ $("#secDrop")?.addEventListener("click",()=>{SEC.pending=null;SEC.n=Math.max(0,S
 setInterval(()=>{if(SEC.s!=null){SEC.src=secBase()||SEC.src;if(!rec.mr)secEnd();else secUi();}else if(rec.mr)SEC.src=secBase()||SEC.src;},1000);
 addEventListener("keydown",e=>{if(e.altKey&&e.code==="KeyM"&&!e.ctrlKey&&!e.metaKey){e.preventDefault();secToggle();}});
 try{prInit();}catch(e){console.error("presets",e);}
-window.TRMWO_DEBUG={qpApply,qpFill,QPU,VH,hlGo,DUCK,duckSet,STG,get live(){return live;},get SND(){return SND;},SA,saWatch,healthWatch,saLock,bkNow,bkCollect,bkRestore,saCfg,LP,lpApply,lpWatch,lpDetect,PERF,SYS,ECO,rec,get audio(){return audio;},addFrameInput,FRM,pcAttach,pcLeave,addInput,cutTo,setPreview,get programId(){return programId;},get previewId(){return previewId;},get inputs(){return inputs;},quoteAdd,showQuote,get quotes(){return QT.list();},drawStatus,AGC,whFeed,WHS,WHSET,drawVerseSbs,drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
+window.TRMWO_DEBUG={PV,PVSH,pvTake,pvLabel,get ovPvwMode(){return ovPvwMode;},get LTX(){return LTX;},gfxRt,get gfx(){return gfx;},KEYL,PSHOW,S,OV,keyLayer,presetToggle,gfxToggle,showRef,takePend,drawPreviewOverlays,pvx,pvw,pgm,CLN,recSource,qpApply,qpFill,QPU,VH,hlGo,DUCK,duckSet,STG,get live(){return live;},get SND(){return SND;},SA,saWatch,healthWatch,saLock,bkNow,bkCollect,bkRestore,saCfg,LP,lpApply,lpWatch,lpDetect,PERF,SYS,ECO,rec,get audio(){return audio;},addFrameInput,FRM,pcAttach,pcLeave,addInput,cutTo,setPreview,get programId(){return programId;},get previewId(){return previewId;},get inputs(){return inputs;},quoteAdd,showQuote,get quotes(){return QT.list();},drawStatus,AGC,whFeed,WHS,WHSET,drawVerseSbs,drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
 let templates=store.get("templates",{});
 const M_templates=window.TRMWO_templates({bkNow:(...a)=>bkNow(...a),PERSIST,FCFG,OVS_DEF,store,OV,NM,TM,idb,KEYL,BUILTINS,$:(...a)=>$(...a),readField:(...a)=>readField(...a),
   nmHide:(...a)=>nmHide(...a),nmPanel:(...a)=>nmPanel(...a),writeField:(...a)=>writeField(...a),renderQueue:(...a)=>renderQueue(...a),

@@ -553,3 +553,9 @@ Virality is back (new phone-style screens)
 - While recording: ⚡ Capture the last moment and + Mark (This recording). Live suggestions and a ★ count in the top bar can be switched off in Settings.
 - Shorts are saved in a Clips folder beside the video. Nothing is posted automatically: share them yourself.
 - Only the part you choose is listed, but the whole video is analysed once. A 2-hour service with the words read takes about 10 to 25 minutes.
+
+RECORDING: CLEAN FEED (v1.37.1)
+Recording settings, "Picture": the default is Clean feed, a recording of the pictures only, with no lower thirds, verses, graphics or captions. Marks and Virality Shorts are cut from the recording, so they are clean too. Choose "Program" there if you want the recording to look exactly like the stream.
+
+PREVIEW FIRST NOW CONTROLS EVERYTHING (v1.37.1)
+The "Preview first" button (overlay bar) now covers every overlay: Now ministering, Topic, Points, Ticker, Lyrics, Social, Offering, Books, Captions, Camera frame, graphics, key layers and Bible verses. While it is on, switching any of them on (button, chip, shortcut or remote) puts it on the Preview screen only, with its normal animation. Press Take to send everything on Preview to the program. Something already on the program is simply switched off. Turn Preview first off and everything goes straight to the program again. Clock, timer, countdown and announcements are not covered.
