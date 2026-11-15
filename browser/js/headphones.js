@@ -34,7 +34,6 @@ function soloToggle(key){
   if(SOLO.size&&!HP.on){$("#hpTop").click();}
   soloApply();toast(SOLO.size?"Solo: headphones hear only "+[...SOLO].map(k=>strips.get(k)?.name||k).join(", ")+".":"Solo off: headphones are back to normal.",2200);
 }
-function soloClear(){if(!SOLO.size)return;SOLO.clear();soloApply();}
 function hpVolApply(){if(audio.hpOut)audio.hpOut.gain.setTargetAtTime(HP.vol/100,audio.ctx.currentTime,.03);setTxt($("#hpVolV"),HP.vol+"%");}
 async function hpStart(){
   if(!HP.el)return;

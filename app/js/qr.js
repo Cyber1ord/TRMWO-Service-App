@@ -10,7 +10,6 @@ const mul=(a,b)=>a&&b?EXP[LOG[a]+LOG[b]]:0;
 function rsGen(n){let g=[1];for(let i=0;i<n;i++){const ng=new Array(g.length+1).fill(0);for(let j=0;j<g.length;j++){ng[j]^=g[j];ng[j+1]^=mul(g[j],EXP[i]);}g=ng;}return g;}
 function rsEcc(data,n){const g=rsGen(n),r=new Array(n).fill(0);for(const d of data){const f=d^r.shift();r.push(0);if(f)for(let i=0;i<n;i++)r[i]^=mul(g[i+1],f);}return r;}
 function utf8(s){return Array.from(new TextEncoder().encode(s));}
-function bch(v,poly,top){let r=v;const tl=Math.floor(Math.log2(poly));while(Math.floor(Math.log2(r||1))>=tl&&r)r^=poly<<(Math.floor(Math.log2(r))-tl);return r;}
 function make(text){
   const bytes=utf8(String(text||""));
   let ver=0;for(let v=1;v<=10;v++){const e=EC[v],cap=e[1]*e[2]+e[3]*e[4];if(bytes.length+2+(v>9?1:0)<=cap){ver=v;break;}}

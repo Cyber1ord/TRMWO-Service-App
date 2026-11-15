@@ -4606,18 +4606,6 @@ function barStyle(){
 }
 function wrapLines(ctx,text,maxW){return wrap(ctx,text,maxW);}
 
-function drawPreacher(ctx,k,bottom,a,s){
-  const name=$("#ltName").value.trim(),pos=$("#ltTitle").value.trim();if(!name&&!pos)return bottom;
-  const nf=oFontC("name",700,34*k,s.fam),pf=oFontC("name",500,22*k,s.fam);
-  ctx.font=nf;const nw=ctx.measureText(caps(name,s.fam)).width;ctx.font=pf;const pw=ctx.measureText(pos).width;
-  const nh=52*k,ph=pos?36*k:0,bw=Math.max(nw,pw)+60*k,x=60*k-(1-a)*40*k,y=bottom-nh-ph;
-  rbb("lt",x,y,bw,nh+ph);ctx.globalAlpha=(a)*OPA;ctx.fillStyle=s.bg;ctx.fillRect(x,y,bw,nh);ctx.fillStyle=s.acc;ctx.fillRect(x,y,6*k,nh);
-  if(pos){ctx.fillRect(x,y+nh,bw,ph);}
-  ctx.textAlign="left";ctx.textBaseline="middle";
-  ctx.font=nf;ctx.fillStyle=s.fg;ctx.fillText(caps(name,s.fam),x+24*k,y+nh/2+2*k);
-  if(pos){ctx.font=pf;ctx.fillStyle=s.accFg;ctx.fillText(pos,x+24*k,y+nh+ph/2);}
-  ctx.globalAlpha=1;return y;
-}
 function drawBar(ctx,W,H,k,y,ba){
   const sl=S.live?S.slides[S.slide]:OV.bar.last;if(S.live)OV.bar.last=sl;
   const bs=barStyle(),pad=28*k,maxW=W-pad*2-8*k;
@@ -5481,7 +5469,6 @@ const PERF={n:0,ms:0,last:performance.now(),fps:0};
 /* Where the app's own time goes (shown in the system monitor) and Eco mode */
 const PF={acc:{},avg:{},cnt:0};
 function pfAdd(k,ms){PF.acc[k]=(PF.acc[k]||0)+ms;}
-function pfTime(k,fn){const a=performance.now();try{return fn();}finally{pfAdd(k,performance.now()-a);}}
 const ECO={mode:store.get("ecoMode","auto"),on:false,hi:0,lo:0};   // mode: off | auto | on
 function ecoSet(m){ECO.mode=m;store.set("ecoMode",m);ECO.hi=ECO.lo=0;ecoApply(m==="on");}
 function ecoApply(on){if(ECO.on===on)return;ECO.on=on;document.body.classList.toggle("eco",on);ecoUi();if(on)toast("Eco mode on: previews and meters update less often. The program, stream and recording are untouched.",5000);else toast("Eco mode off.",2500);}
@@ -6098,24 +6085,7 @@ function prSmall(ctx,P,txt,x,y,size,w,fam,lsEm,col,d,k,mode){
   if(d<=0||!txt)return;const p=eo(d/.9);ctx.save();ctx.textBaseline="middle";ctx.textAlign="left";ctx.globalAlpha*=p;
   const ls=(lsEm+(mode==="track"?(1-p)*.5:0))*size;prSet(ctx,w,size,fam,ls);const wd=ctx.measureText(txt).width-ls;
   ctx.shadowColor="rgba(0,0,0,.5)";ctx.shadowBlur=10*k;ctx.fillStyle=col;ctx.fillText(txt,x-wd/2,y+(mode==="track"?0:(1-p)*size*.6));ctx.restore();}
-function prRule(ctx,P,cx,y,k,d){
-  if(d<=0)return;const p=eo(d/1.1),half=210*k*p;ctx.save();ctx.globalAlpha*=clamp01(d/.4);
-  for(const s of [-1,1]){const g=ctx.createLinearGradient(cx,0,cx+s*half,0);g.addColorStop(0,hexA(P.c1,.95));g.addColorStop(1,hexA(P.c1,0));ctx.fillStyle=g;ctx.fillRect(Math.min(cx+s*14*k,cx+s*half),y-1*k,Math.abs(half-14*k)>0?Math.abs(half-14*k):0,2*k);}
-  ctx.fillStyle=P.c1;ctx.shadowColor=P.c1;ctx.shadowBlur=10*k;ctx.save();ctx.translate(cx,y);ctx.rotate(Math.PI/4);const s2=7*k*p;ctx.fillRect(-s2/2,-s2/2,s2,s2);ctx.restore();ctx.restore();}
-function prFrameLine(ctx,P,W,H,k,d){
-  if(d<=0)return;const ix=Math.round(W*.04),iy=Math.round(H*(P.fx!==false?.105:.05)),x=ix,y=iy,w=W-ix*2,h=H-iy*2,per=2*(w+h),p=eo(d/2.2);
-  ctx.save();ctx.strokeStyle=hexA(P.c1,.55);ctx.lineWidth=1.6*k;ctx.setLineDash([per*p,per]);ctx.strokeRect(x,y,w,h);ctx.setLineDash([]);
-  if(p>.95){const a=clamp01((d-2.1)/.6);ctx.fillStyle=P.c1;ctx.globalAlpha*=a;for(const [px,py] of [[x,y],[x+w,y],[x,y+h],[x+w,y+h]]){ctx.save();ctx.translate(px,py);ctx.rotate(Math.PI/4);ctx.fillRect(-5*k,-5*k,10*k,10*k);ctx.restore();}}
-  ctx.restore();}
-function prCountdown(P,e){
-  if(P.count==="cd")return Math.max(0,Math.ceil((CD.target-Date.now())/1000));
-  if(P.count==="clock"){const m=/^(\d{1,2}):(\d{2})$/.exec(P.clock||"");if(!m)return null;const d=new Date();d.setHours(+m[1],+m[2],0,0);return Math.max(0,Math.round((d-Date.now())/1000));}
-  return Math.max(0,Math.round((+P.mins||0)*60-e));}
 const prFmt=s=>{const h=Math.floor(s/3600),m=Math.floor(s%3600/60),c=s%60;return (h?h+":"+String(m).padStart(2,"0"):String(m).padStart(2,"0"))+":"+String(c).padStart(2,"0");};
-function prDigits(ctx,P,txt,cx,y,size,w,fam,d,k){
-  if(d<=0)return;const p=eo(d/1.0);prSet(ctx,w,size,fam,0);const dw=ctx.measureText("0").width,cw=dw*.42;let tw=0;for(const c of txt)tw+=c===":"?cw:dw;
-  ctx.save();ctx.globalAlpha*=p;ctx.textBaseline="middle";ctx.textAlign="center";ctx.translate(cx,y);ctx.scale(.94+.06*p,.94+.06*p);ctx.shadowColor=hexA(P.c1,.4);ctx.shadowBlur=30*k;ctx.fillStyle=prFill(ctx,P,0,size);
-  let x=-tw/2;for(const c of txt){const a=c===":"?cw:dw;ctx.fillText(c,x+a/2,0);x+=a;}ctx.restore();}
 /* the scene itself */
 let PR_GRAIN=null;
 function prResolve(P){
@@ -7358,7 +7328,7 @@ function rcvRestore(...a){return M_recovery.rcvRestore(...a);}
 function rcvAsk(...a){return M_recovery.rcvAsk(...a);}
 /* ---------- v1.28 the top bar always fits the window: what does not fit folds into "More" ---------- */
 (function(){
-  const ids=["btnSnap","btnMaint","layBtn","themeBtn","pureBtn","btnInstall","diskPill","perfPill","sysPill","hpTop","netPill","rmPill","muteTop","sdTop","btnStandby","streamSrc","secBtn","hlMore","hlBtn"];
+  const ids=["btnSnap","btnMaint","layBtn","themeBtn","pureBtn","btnInstall","diskPill","perfPill","sysPill","hpTop","netPill","rmPill","muteTop","sdTop","btnStandby","streamSrc","secBtn","hlMore"];
   const top=$(".top"),more=$("#topMoreBtn");if(!top||!more)return;
   const pop=document.createElement("div");pop.className="topmore";pop.id="topMore";pop.hidden=true;document.body.appendChild(pop);
   const sync=()=>{for(const id of ids){const el=document.getElementById(id);if(el&&!el._ph){el._ph=document.createComment("");el.parentNode.insertBefore(el._ph,el);}}return ids.map(id=>document.getElementById(id)).filter(Boolean);};
@@ -7615,16 +7585,6 @@ function stageModeUi(){const m=stageMode(),b=$("#btnStageClock");if(!b)return;b.
 $("#btnStageClock").onclick=()=>{const sel=$("#tmStageMode");sel.value=STAGE_MODES[(STAGE_MODES.indexOf(stageMode())+1)%3];sel.dispatchEvent(new Event("change",{bubbles:true}));stageModeUi();toast("Stage screen: "+sel.selectedOptions[0].textContent,1800);};
 $("#tmStageMode").addEventListener("change",stageModeUi);setTimeout(stageModeUi,0);
 /* small timer on the program (top right) */
-function drawTimerBug(ctx,W,k,a,s){
-  const c=tmCur();if(!c)return;const st=tmState(),txt=tmFmt(TM.remain);
-  ctx.font=oFont(600,15*k,s.fam);const lw=ctx.measureText(c.name.toUpperCase()).width;
-  ctx.font=`600 ${30*k}px "JetBrains Mono", monospace`;const tw=ctx.measureText(txt).width;
-  const bw=Math.max(lw,tw)+32*k,bh=70*k,x=W-bw-32*k,y=Math.max(30*k,GOCC.tr+12*k)-(1-a)*14*k;
-  rbb("tm",x,y,bw,bh);ctx.globalAlpha=(a)*OPA;ctx.fillStyle=s.bg;ctx.fillRect(x,y,bw,bh);ctx.fillStyle=TM_COL[st]==="#e7ebf1"?s.acc:TM_COL[st];ctx.fillRect(x,y+bh-4*k,bw,4*k);
-  ctx.textAlign="right";ctx.textBaseline="middle";ctx.font=oFont(600,15*k,s.fam);ctx.fillStyle=s.acc;ctx.fillText(c.name.toUpperCase(),x+bw-16*k,y+18*k);
-  ctx.font=`600 ${30*k}px "JetBrains Mono", monospace`;ctx.fillStyle=st==="over"?"#ff6b70":st==="warn"?"#f2b134":s.fg;ctx.fillText(txt,x+bw-16*k,y+44*k);
-  ctx.globalAlpha=1;
-}
 
 let gfx=store.get("gfx",null);
 const M_graphics=window.TRMWO_graphics({store,LOGO,idb,BBPV,BB,openDrawer:(...a)=>openDrawer(...a),now:(...a)=>now(...a),
@@ -7652,7 +7612,7 @@ function renderSndDrawer(...a){return M_sounds.renderSndDrawer(...a);}
 
 /* ---------- program feed to projector ---------- */
 let pgmToProj=false;
-function togglePgmProj(){pgmToProj=!pgmToProj;$("#projPgmBadge").hidden=!pgmToProj;}   // kept for older remotes; there is no button any more
+   // kept for older remotes; there is no button any more
 
 
 const M_listenmeter=window.TRMWO_listenmeter({audio,listen,OFF,$:(...a)=>$(...a),ensureAudio:(...a)=>ensureAudio(...a),now:(...a)=>now(...a),

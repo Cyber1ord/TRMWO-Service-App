@@ -27,7 +27,6 @@ function gfxToggle(i){
   X.snd().forEach((s,k)=>{if(s.has&&s.link===i&&X.sndRt()[k].on!==rt.on)sndPlay(k,rt.on);});
 }
 function gfxFocus(i){setTimeout(()=>{const el=$(`.gslot[data-i="${i}"]`);if(el){el.scrollIntoView({block:"center"});el.classList.remove("flash");void el.offsetWidth;el.classList.add("flash");}},60);}
-function gfxAlpha(rt){const d=Math.min(1,(now()-rt.t)/350);return rt.on?d:1-d;}
 const GFX_ANIM={fade:"Fade (soft)",none:"None: appears and disappears at once",slide:"Slide in from the side",rise:"Rise up",drop:"Drop down",pop:"Zoom pop",bounce:"Bounce down",flip:"Flip",wipe:"Wipe across",spin:"Spin in",lightleak:"Light leak (warm glow sweeps over it)",glass:"Glass (frosted, then a shine)",puzzle:"Puzzle (pieces come together)",thunder:"Thunder (flash and flicker)"};
 const GFX_IDLE={none:"Static: no movement",float:"Gentle float",pulse:"Pulse",sway:"Sway",breathe:"Breathe (fade in and out)",glow:"Glow",spin:"Slow spin"};
 /* ---- extra animation effects (used by lower thirds, graphics and the program transitions) ---- */
