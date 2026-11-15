@@ -1,4 +1,4 @@
-/* TRMWO Service App: every pop-up window (dialog) can be moved and resized.
+/* Revival Studio: every pop-up window (dialog) can be moved and resized.
  * Drag the title bar to move it, drag the bottom-right corner to resize it, double-click the title bar to put it back.
  * Where you leave a window is remembered for next time. Works on all dialogs, including ones made later. Needs nothing from the rest of the app. */
 (function(){

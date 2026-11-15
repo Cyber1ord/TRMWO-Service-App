@@ -1,4 +1,4 @@
-/* TRMWO Service App: direct output of the picture to each screen
+/* Revival Studio: direct output of the picture to each screen
  * Loaded before the app (see index.html). The app calls TRMWO_directout() once and hands over what this part borrows from the rest of the app.
  * Plain values are passed as they are; things that change later are passed as small functions (X.name()). */
 window.TRMWO_directout=function(X){

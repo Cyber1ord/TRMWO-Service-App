@@ -1,5 +1,5 @@
 @echo off
-title TRMWO Service App - helper (keep this window open)
+title Revival Studio - helper (keep this window open)
 cd /d "%~dp0"
 :loop
 node stream-helper.js

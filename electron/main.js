@@ -1,4 +1,4 @@
-/* TRMWO Service App – desktop (Electron).
+/* Revival Studio – desktop (Electron).
    The same app as the browser version, in its own window: the built-in server (stream-helper.js) runs inside this
    program, screens and permissions are handled here, and output windows go fullscreen on their screen by themselves. */
 const { app, BrowserWindow, session, screen, Tray, Menu, desktopCapturer, nativeImage, shell, powerSaveBlocker } = require("electron");
@@ -9,6 +9,8 @@ const APP_DIR = path.join(__dirname, "app");
 const URL0 = "http://localhost:" + (process.env.PORT || 8090) + "/";
 const BACKGROUND = process.argv.includes("--background");
 
+// The app was renamed Revival Studio. Settings, songs and the licence are kept where they have always been (this folder), so nothing is lost.
+try { app.setPath("userData", require("path").join(app.getPath("appData"), "TRMWO Service App")); } catch {}
 if (!app.requestSingleInstanceLock()) { app.quit(); return; }
 
 // the graphics card does the drawing; the window never slows down when covered or minimised
@@ -30,7 +32,7 @@ function openWindow(url) {
   const fw = Math.min(1600, wa.width), fh = Math.min(900, wa.height);
   win = new BrowserWindow({
     x: wa.x + Math.round((wa.width - fw) / 2), y: wa.y + Math.round((wa.height - fh) / 2), width: fw, height: fh,
-    minWidth: Math.min(960, wa.width), minHeight: Math.min(560, wa.height), show: false, backgroundColor: "#0b0f15", title: "TRMWO Service App", icon: icon(), autoHideMenuBar: true,
+    minWidth: Math.min(960, wa.width), minHeight: Math.min(560, wa.height), show: false, backgroundColor: "#0b0f15", title: "Revival Studio", icon: icon(), autoHideMenuBar: true,
     webPreferences: { backgroundThrottling: false, spellcheck: true }
   });
   win.removeMenu();
@@ -46,7 +48,7 @@ function openWindow(url) {
       setTimeout(() => { if (!w.isDestroyed()) w.close(); }, 3200); return;
     }
     if (!quitting && H && H.busy()) {   // a stream or recording is running: ask, never quit silently and never hide
-      const r = require("electron").dialog.showMessageBoxSync(win, { type: "warning", buttons: ["Quit anyway", "Keep running"], defaultId: 1, cancelId: 1, title: "TRMWO Service App", message: "A stream is live. Quit anyway?", detail: "Quitting ends the stream and saves any recording." });
+      const r = require("electron").dialog.showMessageBoxSync(win, { type: "warning", buttons: ["Quit anyway", "Keep running"], defaultId: 1, cancelId: 1, title: "Revival Studio", message: "A stream is live. Quit anyway?", detail: "Quitting ends the stream and saves any recording." });
       if (r !== 0) { e.preventDefault(); return; }
       quitting = true;
     }
@@ -62,9 +64,9 @@ function trayUp() {
   if (tray) return;
   try {
     tray = new Tray(icon().resize({ width: 16, height: 16 }));
-    tray.setToolTip("TRMWO Service App");
+    tray.setToolTip("Revival Studio");
     tray.setContextMenu(Menu.buildFromTemplate([
-      { label: "Open TRMWO Service App", click: () => openWindow() },
+      { label: "Open Revival Studio", click: () => openWindow() },
       { type: "separator" },
       { label: "Quit", click: () => { quitting = true; app.quit(); } }
     ]));
@@ -208,9 +210,9 @@ app.whenReady().then(() => {
   });
   // release builds know the fingerprint of the sealed helper; a replaced or edited helper is not started
   if (HELPER_SHA) { let ok = false; try { ok = require("crypto").createHash("sha256").update(require("fs").readFileSync(path.join(APP_DIR, "stream-helper.js"))).digest("hex") === HELPER_SHA; } catch {}
-    if (!ok) { require("electron").dialog.showErrorBox("TRMWO Service App", "This copy of the app has been changed and will not run. Please install it again from the official download."); app.quit(); return; } }
+    if (!ok) { require("electron").dialog.showErrorBox("Revival Studio", "This copy of the app has been changed and will not run. Please install it again from the official download."); app.quit(); return; } }
   try { require(path.join(APP_DIR, "stream-helper.js")); }
-  catch (e) { require("electron").dialog.showErrorBox("TRMWO Service App", "The app couldn't start: " + e.message); app.quit(); return; }
+  catch (e) { require("electron").dialog.showErrorBox("Revival Studio", "The app couldn't start: " + e.message); app.quit(); return; }
   if (BACKGROUND && !process.argv.some(linkOpens)) trayUp();
   // the window is opened by the built-in server once it is listening (it calls openWindow)
 });

@@ -3,7 +3,7 @@ TRMWO SERVICE APP – GUIDE (Windows desktop version)
 
 INSTALLING
 ----------
-1. Run TRMWO-Service-App-Setup-<version>.exe.
+1. Run Revival-Studio-Setup-<version>.exe.
    If Windows shows "Windows protected your PC", click "More info", then
    "Run anyway". This appears because the installer isn't signed with a paid
    certificate. It is safe.
@@ -21,7 +21,7 @@ Download the Bible once more from the Bible panel.
 
 EVERY SERVICE
 -------------
-1. Double-click "TRMWO Service App" on the desktop. The app opens in its
+1. Double-click "Revival Studio" on the desktop. The app opens in its
    own window.
 2. The first time, allow the camera, microphone and screens when asked.
 3. Bible: the first time, open the Bible panel and press Download.
@@ -142,7 +142,7 @@ GRAPHICS (LOGO, FRAMES, QR CODES)
 
 APPROVING A COMPUTER (ACTIVATION)
 ---------------------------------
-TRMWO Service App runs only on computers the ministry approves. The first
+Revival Studio runs only on computers the ministry approves. The first
 time it opens on a computer it shows "This computer isn't approved yet"
 and the computer's ID (TRMWO-XXXX-XXXX-XXXX-XXXX).
   1. Copy the ID and send it to the administrator.
@@ -439,12 +439,12 @@ Camera won't show          → close Zoom, Teams or other apps using the camera.
 "Port 8090" message        → another program uses the app's port. Restart
                              the computer and open the app again.
 Anything else              → the app keeps a log at
-                             %LOCALAPPDATA%\TRMWO Service App\helper.log
+                             %LOCALAPPDATA%\Revival Studio\helper.log
 
 UNINSTALLING
 ------------
-Windows Settings → Apps → TRMWO Service App → Uninstall.
-Your songs, templates and Bible stay in %LOCALAPPDATA%\TRMWO Service App,
+Windows Settings → Apps → Revival Studio → Uninstall.
+Your songs, templates and Bible stay in %LOCALAPPDATA%\Revival Studio,
 so a reinstall or a new version keeps them. Delete that folder to remove them.
 
 

@@ -1,4 +1,4 @@
-/* TRMWO Service App: performance mode (desktop).
+/* Revival Studio: performance mode (desktop).
  * While the app runs: the PC is kept awake (no sleep, no App Nap), Windows switches to its High performance power plan and
  * the old plan is put back when the app closes, and the app's window is asked to use the strong graphics card.
  * If the app is ever stopped without closing properly, the old plan is put back the next time it starts.

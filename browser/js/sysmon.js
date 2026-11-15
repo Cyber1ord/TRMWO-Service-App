@@ -1,4 +1,4 @@
-/* TRMWO Service App: the system monitor: processor, memory, frames, encoders, disk, graphics card
+/* Revival Studio: the system monitor: processor, memory, frames, encoders, disk, graphics card
  * Loaded before the app (see index.html). The app calls TRMWO_sysmon() once and hands over what this part borrows from the rest of the app.
  * Plain values are passed as they are; things that change later are passed as small functions (X.name()). */
 window.TRMWO_sysmon=function(X){

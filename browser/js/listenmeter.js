@@ -1,4 +1,4 @@
-/* TRMWO Service App: the listening level meter
+/* Revival Studio: the listening level meter
  * Loaded before the app (see index.html). The app calls TRMWO_listenmeter() once and hands over what this part borrows from the rest of the app.
  * Plain values are passed as they are; things that change later are passed as small functions (X.name()). */
 window.TRMWO_listenmeter=function(X){

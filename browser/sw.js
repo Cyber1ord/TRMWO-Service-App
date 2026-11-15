@@ -1,4 +1,4 @@
-/* TRMWO Service App – offline support.
+/* Revival Studio – offline support.
  * The app always loads the newest version when online, and the saved copy when offline.
  * Fonts are kept after first use. The Bible, songs and settings are stored by the app itself. */
 const CACHE = "trmwo-v1";

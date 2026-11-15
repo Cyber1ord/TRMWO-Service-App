@@ -1,6 +1,6 @@
 {
   "name": "trmwo-service-app",
-  "productName": "TRMWO Service App",
+  "productName": "Revival Studio",
   "version": "1.37.1",
   "description": "Live production, scripture, lyrics and streaming for church services",
   "author": "Adeyemo Raphael <rooda43@gmail.com>",
@@ -16,7 +16,7 @@
   },
   "build": {
     "appId": "org.trmwo.serviceapp",
-    "productName": "TRMWO Service App",
+    "productName": "Revival Studio",
     "copyright": "The Revivalist Ministries World Outreach",
     "asar": false,
     "files": [
@@ -30,7 +30,7 @@
     },
     "protocols": [
       {
-        "name": "TRMWO Service App",
+        "name": "Revival Studio",
         "schemes": [
           "trmwo"
         ]
@@ -46,14 +46,14 @@
         }
       ],
       "icon": "build/icon.ico",
-      "artifactName": "TRMWO-Service-App-Desktop-Setup-${version}.${ext}"
+      "artifactName": "Revival-Studio-Desktop-Setup-${version}.${ext}"
     },
     "nsis": {
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "TRMWO Service App",
+      "shortcutName": "Revival Studio",
       "include": "build/installer.nsh",
       "deleteAppDataOnUninstall": false
     },
@@ -71,7 +71,7 @@
         "NSCameraUsageDescription": "TRMWO uses the camera as a video input.",
         "NSMicrophoneUsageDescription": "TRMWO uses the microphone for sound and for listening for Bible verses."
       },
-      "artifactName": "TRMWO-Service-App-Desktop-${version}-mac-${arch}.${ext}"
+      "artifactName": "Revival-Studio-Desktop-${version}-mac-${arch}.${ext}"
     },
     "afterPack": "build/after-pack.js",
     "publish": [

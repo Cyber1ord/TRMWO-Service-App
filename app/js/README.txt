@@ -1,4 +1,4 @@
-TRMWO Service App: the js/ folder
+Revival Studio: the js/ folder
 =================================
 index.html holds the screen and the core of the app. Each self-contained feature lives here, one file each.
 Each file is loaded by index.html before the main script and defines one function, window.TRMWO_<name>(X).

@@ -24,5 +24,5 @@ BIN=$(find "$W/build" -type f -name whisper-server -perm +111 | head -1)
 [ -n "$BIN" ] || { echo "whisper-server wasn't built" >&2; exit 1; }
 cp "$BIN" "$OUT/whisper-server"; chmod +x "$OUT/whisper-server"
 cp "$W/LICENSE" "$OUT/LICENSE.txt" 2>/dev/null || true
-printf 'whisper.cpp %s (MIT licence), the offline Whisper speech engine for TRMWO Service App.\nSource code: https://github.com/ggml-org/whisper.cpp\nThe speech model is downloaded the first time Whisper is chosen.\n' "$VER" > "$OUT/ABOUT.txt"
+printf 'whisper.cpp %s (MIT licence), the offline Whisper speech engine for Revival Studio.\nSource code: https://github.com/ggml-org/whisper.cpp\nThe speech model is downloaded the first time Whisper is chosen.\n' "$VER" > "$OUT/ABOUT.txt"
 "$OUT/whisper-server" --help >/dev/null 2>&1 && echo "    Whisper engine $VER ($ARCH) ready" || echo "    Whisper engine $VER ($ARCH) built (can't run it on this build computer to check)"

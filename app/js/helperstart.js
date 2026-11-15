@@ -1,4 +1,4 @@
-/* TRMWO Service App: starting the stream helper
+/* Revival Studio: starting the stream helper
  * Loaded before the app (see index.html). The app calls TRMWO_helperstart() once and hands over what this part borrows from the rest of the app.
  * Plain values are passed as they are; things that change later are passed as small functions (X.name()). */
 window.TRMWO_helperstart=function(X){
@@ -14,7 +14,7 @@ function helperBar(show){
   el=document.createElement("div");el.id="helperBar";el.className="issuebar helperbar";el.setAttribute("role","alert");
   el.innerHTML=`<b>⚠ The TRMWO helper isn't running</b> <span>Streaming, recording and saving need it.</span> <button class="btn sm primary" type="button" data-a="start">Start helper</button> <button class="btn sm" type="button" data-a="how">How?</button> <button class="btn sm" type="button" data-a="x" aria-label="Hide">✕</button>`;
   el.querySelector('[data-a="start"]').onclick=startHelper;
-  el.querySelector('[data-a="how"]').onclick=()=>toast(navigator.platform.startsWith("Mac")?"Open TRMWO Service App from Applications (or run “Start TRMWO (Mac).command” from the browser version). Tip: in the app, Stream settings → “Start the helper with the computer”.":"Open TRMWO Service App from the Start menu, or double-click “Start TRMWO (Windows).bat”. The installer can start the helper with Windows, so this never happens again.",9000);
+  el.querySelector('[data-a="how"]').onclick=()=>toast(navigator.platform.startsWith("Mac")?"Open Revival Studio from Applications (or run “Start TRMWO (Mac).command” from the browser version). Tip: in the app, Stream settings → “Start the helper with the computer”.":"Open Revival Studio from the Start menu, or double-click “Start TRMWO (Windows).bat”. The installer can start the helper with Windows, so this never happens again.",9000);
   el.querySelector('[data-a="x"]').onclick=()=>el.remove();
   document.body.appendChild(el);
 }

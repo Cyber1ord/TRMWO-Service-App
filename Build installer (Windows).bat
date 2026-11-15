@@ -1,8 +1,8 @@
 @echo off
-title Build the TRMWO Service App installer
+title Build the Revival Studio installer
 cd /d "%~dp0"
 echo.
-echo  This makes the Windows installer for TRMWO Service App.
+echo  This makes the Windows installer for Revival Studio.
 echo  It needs the internet the first time (about 150 MB of downloads) and takes a few minutes.
 echo.
 set "V="

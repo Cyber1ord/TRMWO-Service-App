@@ -1,4 +1,4 @@
-/* TRMWO Service App: Quotes (save sayings, search them, show one beside the camera like a Bible verse).
+/* Revival Studio: Quotes (save sayings, search them, show one beside the camera like a Bible verse).
  * Loaded before the app. The app calls TRMWO_quotes() once and hands over the few things Quotes shares with it. */
 window.TRMWO_quotes=function(X){
 const $=X.$,store=X.store,S=X.S,toast=(...a)=>X.toast(...a),now=()=>X.now(),clearLive=(...a)=>X.clearLive(...a),makeSlides=(...a)=>X.makeSlides(...a),

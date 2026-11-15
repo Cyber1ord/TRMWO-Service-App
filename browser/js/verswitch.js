@@ -1,4 +1,4 @@
-/* TRMWO Service App: change the Bible version when the preacher names it ("in the NIV", "Good News Translation says…")
+/* Revival Studio: change the Bible version when the preacher names it ("in the NIV", "Good News Translation says…")
  * Loaded before the app (see index.html). The app calls TRMWO_verswitch() once and hands over what this part borrows from the rest of the app.
  * It only switches to versions that are in the version list (saved offline, built in, or added from the online catalogue). */
 window.TRMWO_verswitch=function(X){

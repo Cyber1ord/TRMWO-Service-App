@@ -1,4 +1,4 @@
-/* TRMWO Service App: Virality screens (Set up, Working, Shorts, Settings)
+/* Revival Studio: Virality screens (Set up, Working, Shorts, Settings)
  * Loaded before the app (see index.html). The app calls TRMWO_virality() once and hands over what this part borrows from the rest of the app.
  * The engine (moments, scoring, Whisper analysis, the Short maker) lives in highlights.js and smartclips.js; this file is only the screens. */
 window.TRMWO_virality=function(X){

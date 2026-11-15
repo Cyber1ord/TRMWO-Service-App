@@ -48,7 +48,7 @@ jobs:
         if: inputs.upload_to == ''
         uses: actions/upload-artifact@v4
         with:
-          name: TRMWO-Service-App-Setup
+          name: Revival-Studio-Setup
           path: dist/*.exe
           if-no-files-found: error
 

@@ -1,4 +1,4 @@
-/* TRMWO Service App: voice commands.
+/* Revival Studio: voice commands.
  * Say "Control, ..." (or "Command, ...") at the start of a sentence and the app acts: switch to camera 2, now ministering, topic, ticker,
  * show the offering frame, mute, go live ... Risky ones (go live, stop the stream, stop recording) ask first: say "yes" or press Yes.
  * It only reacts when the command word is the FIRST word of what was heard, and only to commands it knows, so ordinary speaking is left alone.

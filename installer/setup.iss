@@ -1,10 +1,10 @@
-; TRMWO Service App – Windows installer (Inno Setup 6)
+; Revival Studio – Windows installer (Inno Setup 6)
 ; Built by build.ps1, which first gathers everything into ..\build\app
 
 #ifndef AppVer
   #define AppVer "1.37.1"
 #endif
-#define AppName "TRMWO Service App"
+#define AppName "Revival Studio"
 #define AppExe "TRMWO.exe"
 
 [Setup]
@@ -25,7 +25,7 @@ ArchitecturesAllowed=x64
 ArchitecturesInstallIn64BitMode=x64
 MinVersion=10.0
 OutputDir=..\dist
-OutputBaseFilename=TRMWO-Service-App-Setup-{#AppVer}
+OutputBaseFilename=Revival-Studio-Setup-{#AppVer}
 SetupIconFile=icon.ico
 UninstallDisplayIcon={app}\icon.ico
 UninstallDisplayName={#AppName}
@@ -52,18 +52,18 @@ Name: "{autoprograms}\{#AppName} guide"; Filename: "{app}\SETUP GUIDE.txt"
 
 [Registry]
 ; start the helper with Windows, in the background (no window); the app can switch this on or off later
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "TRMWO Service App helper"; ValueData: """{app}\{#AppExe}"" ""{app}\stream-helper.js"" --background"; Flags: uninsdeletevalue; Tasks: autostart
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Revival Studio helper"; ValueData: """{app}\{#AppExe}"" ""{app}\stream-helper.js"" --background"; Flags: uninsdeletevalue; Tasks: autostart
 ; trmwo:// links: the app installed from Chrome (or any page) can start the helper with one click
-Root: HKCU; Subkey: "Software\Classes\trmwo"; ValueType: string; ValueName: ""; ValueData: "URL:TRMWO Service App"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\trmwo"; ValueType: string; ValueName: ""; ValueData: "URL:Revival Studio"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\trmwo"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
 Root: HKCU; Subkey: "Software\Classes\trmwo\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\icon.ico"
 Root: HKCU; Subkey: "Software\Classes\trmwo\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"" ""{app}\stream-helper.js"" --background --url ""%1"""
 
 [UninstallRun]
-Filename: "{sys}\reg.exe"; Parameters: "delete ""HKCU\Software\Microsoft\Windows\CurrentVersion\Run"" /v ""TRMWO Service App helper"" /f"; Flags: runhidden; RunOnceId: "RemoveAutostart"
+Filename: "{sys}\reg.exe"; Parameters: "delete ""HKCU\Software\Microsoft\Windows\CurrentVersion\Run"" /v ""Revival Studio helper"" /f"; Flags: runhidden; RunOnceId: "RemoveAutostart"
 
 [Run]
 Filename: "{app}\{#AppExe}"; Parameters: """{app}\stream-helper.js"" --desktop"; WorkingDir: "{app}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 
-; Songs, templates, the Bible and settings live in %LOCALAPPDATA%\TRMWO Service App
+; Songs, templates, the Bible and settings live in %LOCALAPPDATA%\Revival Studio
 ; and are kept when the app is uninstalled or upgraded.

@@ -25,5 +25,5 @@ EXTRA=""; [ "$A" = "x86_64" ] && EXTRA="--disable-x86asm"
 make -j"$(sysctl -n hw.ncpu)" ffmpeg >/dev/null
 cp ffmpeg "$OUT/ffmpeg"; chmod +x "$OUT/ffmpeg"
 cp COPYING.LGPLv2.1 "$OUT/LICENSE.txt" 2>/dev/null || true
-printf 'ffmpeg %s, LGPL build (no GPL parts) for TRMWO Service App.\nSource code: https://ffmpeg.org/releases/ffmpeg-%s.tar.xz\nBuilt with: --disable-gpl --enable-videotoolbox --enable-audiotoolbox --enable-securetransport\n' "$VER" "$VER" > "$OUT/ABOUT.txt"
+printf 'ffmpeg %s, LGPL build (no GPL parts) for Revival Studio.\nSource code: https://ffmpeg.org/releases/ffmpeg-%s.tar.xz\nBuilt with: --disable-gpl --enable-videotoolbox --enable-audiotoolbox --enable-securetransport\n' "$VER" "$VER" > "$OUT/ABOUT.txt"
 "$OUT/ffmpeg" -hide_banner -encoders 2>/dev/null | grep -q h264_videotoolbox && echo "    LGPL ffmpeg $VER ($ARCH) with Apple's encoder" || echo "    LGPL ffmpeg $VER ($ARCH) built (can't run it on this build computer to check)"

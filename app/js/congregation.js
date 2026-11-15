@@ -1,4 +1,4 @@
-/* TRMWO Service App: the Congregation button and auto camera director
+/* Revival Studio: the Congregation button and auto camera director
  * Loaded before the app (see index.html). The app calls TRMWO_congregation() once and hands over what this part borrows from the rest of the app.
  * Plain values are passed as they are; things that change later are passed as small functions (X.name()). */
 window.TRMWO_congregation=function(X){

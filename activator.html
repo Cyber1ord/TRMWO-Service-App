@@ -42,7 +42,7 @@ details summary{cursor:pointer;color:var(--info)}
 <body>
 <div class="wrap">
   <h1>TRMWO Device Activator <small>ADMIN</small></h1>
-  <p class="sub">Approve or remove computers that may run TRMWO Service App. The list lives in your GitHub repository; each computer reads it whenever it is online.</p>
+  <p class="sub">Approve or remove computers that may run Revival Studio. The list lives in your GitHub repository; each computer reads it whenever it is online.</p>
 
   <div class="card" id="cConn">
     <h2>1 · Connect to GitHub</h2>
@@ -155,7 +155,7 @@ function friendly(e){
 
 /* ---- saved repositories: switch between more than one (each keeps its own token on this device if "Remember" is ticked) ---- */
 const REPOS_KEY="trmwo.act.repos";
-const DEFAULT_REPOS=[{repo:"abhamedzone-dot/Service-App",branch:"main"},{repo:"Cyber1ord/TRMWO-Service-App",branch:"main"}];
+const DEFAULT_REPOS=[{repo:"abhamedzone-dot/Service-App",branch:"main"},{repo:"Cyber1ord/Revival-Studio",branch:"main"}];
 function savedRepos(){let a=[];try{a=JSON.parse(localStorage.getItem(REPOS_KEY)||"[]");}catch{}if(!Array.isArray(a)||!a.length)a=[];for(const d of DEFAULT_REPOS)if(!a.some(x=>x.repo.toLowerCase()===d.repo.toLowerCase()))a.push({...d});return a;}
 function putRepos(a){try{localStorage.setItem(REPOS_KEY,JSON.stringify(a));}catch{}}
 function rememberRepo(repo,branch,token,keep){const a=savedRepos(),i=a.findIndex(x=>x.repo.toLowerCase()===repo.toLowerCase());const e={repo,branch,...(keep&&token?{token}:{})};if(i>=0)a[i]=e;else a.push(e);putRepos(a);drawChips();}

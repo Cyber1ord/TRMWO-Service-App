@@ -1,4 +1,4 @@
-TRMWO Service App - how to get the Windows installer (Electron)
+Revival Studio - how to get the Windows installer (Electron)
 
 1. Put ALL the files from this folder in your GitHub repository (abhamedzone-dot/Service-App),
    including the hidden ".github" folder. You can delete the two old .zip files that are there.
@@ -6,7 +6,7 @@ TRMWO Service App - how to get the Windows installer (Electron)
 3. Choose "Build desktop app (Electron)" (or "Release (all downloads)"), click "Run workflow", keep the version (1.30.0) and the
    word "windows", then click the green "Run workflow" button.
 4. Wait about 15-30 minutes. When it shows a green tick, open the run and, under "Artifacts", download
-   "TRMWO-Desktop-windows". Unzip it: inside is TRMWO-Service-App-Desktop-Setup-1.30.0.exe
+   "TRMWO-Desktop-windows". Unzip it: inside is Revival-Studio-Desktop-Setup-1.30.0.exe
 5. Double-click that .exe on the Windows computer to install. A desktop shortcut is created.
    (Windows may say "unknown publisher"; click "More info" then "Run anyway".)
 

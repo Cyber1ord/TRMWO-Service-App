@@ -1,4 +1,4 @@
-/* TRMWO Service App: the sermon transcript
+/* Revival Studio: the sermon transcript
  * Loaded before the app (see index.html). The app calls TRMWO_transcript() once and hands over what this part borrows from the rest of the app.
  * Plain values are passed as they are; things that change later are passed as small functions (X.name()). */
 window.TRMWO_transcript=function(X){
@@ -26,7 +26,7 @@ const clock=t=>new Date(t).toLocaleTimeString([], {hour12:false});
 const trRel=l=>l.r!=null?"rec "+hms(l.r):"+"+hms((l.t-TR.t0)/1000);
 function trText(){
   const d=new Date(TR.t0);
-  let o=`TRMWO Service App: sermon transcript\n${d.toLocaleDateString([], {weekday:"long",year:"numeric",month:"long",day:"numeric"})}, started ${clock(TR.t0)}\n`;
+  let o=`Revival Studio: sermon transcript\n${d.toLocaleDateString([], {weekday:"long",year:"numeric",month:"long",day:"numeric"})}, started ${clock(TR.t0)}\n`;
   o+=`Times: time of day | time into the recording ("rec") or since the transcript started ("+")\n\n`;
   for(const l of TR.lines)o+=`[${clock(l.t)} | ${trRel(l)}] ${l.k==="speech"?"":"## "+TRK[l.k]+": "}${l.x}\n`;
   return o;

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * TRMWO Service App – stream helper
+ * Revival Studio – stream helper
  * ---------------------------------
  * Browsers cannot send video straight to YouTube or Facebook (they need RTMP).
  * This small program runs on the same computer as the app. It:
@@ -180,7 +180,7 @@ const SEAL = null; /*SEAL*/
 const sealHash = buf => crypto.createHash("sha256").update(buf).digest("hex");
 function sealOk(rel, buf) { if (!SEAL || !(rel in SEAL)) return true; try { return sealHash(buf || fs.readFileSync(path.join(ROOT, rel))) === SEAL[rel]; } catch { return false; } }
 const TAMPERED = !!SEAL && Object.keys(SEAL).some(rel => !sealOk(rel));
-const TAMPER_PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>TRMWO Service App</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0a1428;color:#e7ebf1;font:17px/1.5 system-ui,sans-serif;text-align:center}div{max-width:560px;padding:30px}h1{color:#ff6b70;font-size:24px}</style></head><body><div><h1>This copy of TRMWO Service App has been changed</h1><p>Some of the app's files are not the ones that were installed, so it will not run. Install it again from the official installer you were given.</p></div></body></html>`;
+const TAMPER_PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>Revival Studio</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0a1428;color:#e7ebf1;font:17px/1.5 system-ui,sans-serif;text-align:center}div{max-width:560px;padding:30px}h1{color:#ff6b70;font-size:24px}</style></head><body><div><h1>This copy of Revival Studio has been changed</h1><p>Some of the app's files are not the ones that were installed, so it will not run. Install it again from the official installer you were given.</p></div></body></html>`;
 let ACTIVATED = !TAMPERED && ((!SEAL && !!process.env.TRMWO_NO_LICENSE) || (() => { try { return checkCode(JSON.parse(fs.readFileSync(LICENSE_FILE, "utf8")).code); } catch { return false; } })());
 if (ACTIVATED) ACT_BY = SEAL || !process.env.TRMWO_NO_LICENSE ? "code" : "dev";
 if (!ACTIVATED && !TAMPERED && apHas() && !isRevoked("")) { ACTIVATED = true; ACT_BY = "approved"; }
@@ -201,7 +201,7 @@ function loadAttempts() {
 }
 function saveAttempts(a) { a.log = a.log.slice(-50); for (const f of ATTEMPT_FILES) { try { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(a)); } catch {} } }
 function attemptState(a) { const now = Date.now(), wrong = a.log.filter(x => !x.ok).length; return { locked: a.lockUntil > now ? Math.ceil((a.lockUntil - now) / 1000) : 0, left: 3 - a.fails, wrong, last: (a.log.filter(x => !x.ok).slice(-1)[0] || {}).at || null, next: LOCKS[Math.min(a.round, LOCKS.length - 1)] / 60e3 }; }
-const ACTIVATE_PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Activate TRMWO Service App</title>
+const ACTIVATE_PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Activate Revival Studio</title>
 <style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 30%,#16305e,#0a1428 60%,#05080f);color:#e7ebf1;font:16px/1.5 system-ui,sans-serif}
 .c{max-width:600px;padding:32px;text-align:center}img{width:110px;height:110px;border-radius:50%}h1{font-size:24px;margin:14px 0 4px}p{color:#b9c2cf}
 .id{font:600 26px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;background:#06080b;border:1px solid #2b3644;border-radius:10px;padding:14px;margin:14px 0;user-select:all;color:#f2c45a}
@@ -209,7 +209,7 @@ textarea{width:100%;box-sizing:border-box;min-height:96px;background:#06080b;col
 button{font:600 15px system-ui;border-radius:8px;border:1px solid #3a4554;background:#1a212b;color:#e7ebf1;padding:9px 16px;cursor:pointer;margin:6px}button.p{background:#f2b134;border-color:#f2b134;color:#1a1200}
 .m{min-height:1.4em;margin-top:8px}.ok{color:#2fbf71}.bad{color:#ff6b70}</style></head><body><div class="c">
 <img src="icon-512.png" alt=""><h1>This computer isn't approved yet</h1>
-<p>TRMWO Service App runs only on computers approved by the ministry. Send this computer's ID to your administrator. They either add it to the approved list (this page then opens the app by itself within a few minutes) or send back an activation code.</p>
+<p>Revival Studio runs only on computers approved by the ministry. Send this computer's ID to your administrator. They either add it to the approved list (this page then opens the app by itself within a few minutes) or send back an activation code.</p>
 <div class="id" id="id">__ID__</div><button id="cp">Copy the ID</button> <button id="ck">Check if it is approved now</button>
 <p style="margin-top:22px">Paste the activation code here:</p><textarea id="code" placeholder="XXXXX-XXXXX-…" spellcheck="false"></textarea>
 <div><button class="p" id="go">Activate</button></div><div class="m" id="m"></div><p class="m" id="log" style="font-size:13px;color:#8b97a8"></p></div>
@@ -632,7 +632,7 @@ const server = http.createServer((req, res) => {
   // another copy of the app (for example a newer install) asks this one to step aside; the custom header keeps web pages from doing it
   if (p === "/quit" && req.method === "POST" && req.headers["x-trmwo"] === "quit") {
     res.writeHead(session ? 409 : 204); res.end();
-    if (!session) { log("Closing: another copy of TRMWO Service App is starting from " + (req.headers["x-trmwo-root"] || "another folder")); setTimeout(() => process.exit(0), 300); }
+    if (!session) { log("Closing: another copy of Revival Studio is starting from " + (req.headers["x-trmwo-root"] || "another folder")); setTimeout(() => process.exit(0), 300); }
     return;
   }
   const file = path.normalize(path.join(ROOT, p));
@@ -1085,7 +1085,7 @@ using System;using System.Runtime.InteropServices;
 public class TrmwoW{[DllImport("user32.dll")]public static extern bool ShowWindowAsync(IntPtr h,int n);[DllImport("user32.dll")]public static extern bool IsZoomed(IntPtr h);}
 '@
 $h=[IntPtr]::Zero;$p=Get-Process -Id ${+pid} -ErrorAction SilentlyContinue;if($p){$h=$p.MainWindowHandle}
-if($h -eq [IntPtr]::Zero){$q=Get-Process msedge,chrome -ErrorAction SilentlyContinue|Where-Object{$_.MainWindowTitle -eq 'TRMWO Service App'}|Select-Object -First 1;if($q){$h=$q.MainWindowHandle}}
+if($h -eq [IntPtr]::Zero){$q=Get-Process msedge,chrome -ErrorAction SilentlyContinue|Where-Object{$_.MainWindowTitle -eq 'Revival Studio'}|Select-Object -First 1;if($q){$h=$q.MainWindowHandle}}
 if($h -ne [IntPtr]::Zero){if('${n}' -eq 'max'){if([TrmwoW]::IsZoomed($h)){[void][TrmwoW]::ShowWindowAsync($h,9)}else{[void][TrmwoW]::ShowWindowAsync($h,3)}}else{[void][TrmwoW]::ShowWindowAsync($h,6)}}else{exit 1}`;
       return run("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", ps]);
     }
@@ -1614,7 +1614,7 @@ function gsDo(m) {
 function lanHandler(req, res) {
   const u0 = new URL(req.url, "http://x"), p = u0.pathname, f = REMOTE_FILES[p];
   if (p === "/ext" || p.startsWith("/ext/")) { if (!ACTIVATED) { res.writeHead(403, { "content-type": "text/plain" }); return res.end("Not activated."); } return extHandler(req, res, u0); }
-  if (!ACTIVATED) { res.writeHead(403, { "content-type": "text/plain; charset=utf-8" }); return res.end("TRMWO Service App isn't activated on this computer yet."); }
+  if (!ACTIVATED) { res.writeHead(403, { "content-type": "text/plain; charset=utf-8" }); return res.end("Revival Studio isn't activated on this computer yet."); }
   if (!f) { res.writeHead(404, { "content-type": "text/plain" }); return res.end("Not found"); }
   fs.readFile(path.join(ROOT, f), (err, data) => {
     if (err) { res.writeHead(404); return res.end("Not found"); }
@@ -1682,7 +1682,7 @@ const derOid = s => { const a = s.split(".").map(Number), o = [a[0] * 40 + a[1]]
 function makeCertDer() {
   const { publicKey, privateKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
   const alg = der(0x30, derOid("1.2.840.113549.1.1.11"), Buffer.from([5, 0]));
-  const name = der(0x30, der(0x31, der(0x30, derOid("2.5.4.3"), der(0x0c, "TRMWO Service App"))));
+  const name = der(0x30, der(0x31, der(0x30, derOid("2.5.4.3"), der(0x0c, "Revival Studio"))));
   const ut = d => der(0x17, d.toISOString().replace(/[-:T]/g, "").replace(/\.\d+Z$/, "Z").slice(2));
   const nb = new Date(Date.now() - 864e5), na = new Date(Date.now() + 3650 * 864e5);
   const serial = crypto.randomBytes(8); serial[0] = (serial[0] & 0x7f) | 0x01;
@@ -1700,7 +1700,7 @@ function camCert() {
 }
 function camHandler(req, res) {
   const p = new URL(req.url, "http://x").pathname;
-  if (!ACTIVATED) { res.writeHead(403, { "content-type": "text/plain; charset=utf-8" }); return res.end("TRMWO Service App isn't activated on this computer yet."); }
+  if (!ACTIVATED) { res.writeHead(403, { "content-type": "text/plain; charset=utf-8" }); return res.end("Revival Studio isn't activated on this computer yet."); }
   if (p !== "/" && p !== "/camera.html") { res.writeHead(404, { "content-type": "text/plain" }); return res.end("Not found"); }
   fs.readFile(path.join(ROOT, "camera.html"), (err, data) => {
     if (err) { res.writeHead(404); return res.end("Not found"); }
@@ -1903,7 +1903,7 @@ function ndiInConn(ws) {
     }
     try {
       const T = NDI.T, f = NDI.fn;
-      recv = f.recvCreate({ source_to_connect_to: { p_ndi_name: name, p_url_address: null }, color_format: 2, bandwidth: 100, allow_video_fields: false, p_ndi_recv_name: "TRMWO Service App" });
+      recv = f.recvCreate({ source_to_connect_to: { p_ndi_name: name, p_url_address: null }, color_format: 2, bandwidth: 100, allow_video_fields: false, p_ndi_recv_name: "Revival Studio" });
       if (!recv) throw new Error("Could not connect to that NDI source");
       ws.json({ type: "ready", source: name }); log("NDI input \"" + name + "\" connected");
       const v = {}, a = {}; const koffi = NDI.koffi;
@@ -2108,7 +2108,7 @@ function strayError(kind, e) {
   try { if (typeof noteIssue === "function") noteIssue("helper", String(e && e.message || e).slice(0, 200)); } catch {}
   // only a repeated burst of errors gets a message, at most once every 10 minutes
   const t = Date.now(); strayError.n = (strayError.n || []).filter(x => t - x < 60000); strayError.n.push(t);
-  if (DESKTOP && strayError.n.length >= 8 && t - lastErrAt > 600000) { lastErrAt = t; alertBox("TRMWO Service App hit repeated errors. It keeps running; if something stops working, close and open the app. Details are in helper.log."); }
+  if (DESKTOP && strayError.n.length >= 8 && t - lastErrAt > 600000) { lastErrAt = t; alertBox("Revival Studio hit repeated errors. It keeps running; if something stops working, close and open the app. Details are in helper.log."); }
 }
 process.on("uncaughtException", e => strayError("Unexpected error", e));
 process.on("unhandledRejection", e => strayError("Unhandled promise error", e));
@@ -2118,11 +2118,11 @@ function alertBox(msg) {
   log("Message: " + msg.replace(/\n/g, " "));
   if (process.platform === "darwin") {
     const s = String(msg).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-    try { spawn("/usr/bin/osascript", ["-e", `display dialog "${s}" buttons {"OK"} default button "OK" with title "TRMWO Service App" with icon note`], { stdio: "ignore", detached: true }).unref(); } catch {}
+    try { spawn("/usr/bin/osascript", ["-e", `display dialog "${s}" buttons {"OK"} default button "OK" with title "Revival Studio" with icon note`], { stdio: "ignore", detached: true }).unref(); } catch {}
     return;
   }
   if (process.platform !== "win32") { console.error(msg); return; }
-  const ps = "Add-Type -AssemblyName PresentationFramework;[System.Windows.MessageBox]::Show('" + String(msg).replace(/'/g, "''") + "','TRMWO Service App') | Out-Null";
+  const ps = "Add-Type -AssemblyName PresentationFramework;[System.Windows.MessageBox]::Show('" + String(msg).replace(/'/g, "''") + "','Revival Studio') | Out-Null";
   try { spawn("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps], { stdio: "ignore", ...NOWIN }); } catch {}
 }
 function findBrowser() {
@@ -2314,7 +2314,7 @@ function speechStart(lang) {
 process.on("exit", () => { try { SPEECH.proc && SPEECH.proc.kill(); } catch {} });
 const SPEECH_PAGE = `<!doctype html><meta charset="utf-8"><title>TRMWO online speech</title><meta name="viewport" content="width=device-width">
 <style>body{margin:0;font:14px system-ui,sans-serif;background:#0b0f14;color:#e7ebf1;display:flex;align-items:center;justify-content:center;height:100vh;text-align:center}b{color:#f2b134}</style>
-<div><b>TRMWO Service App</b><br>Online speech is listening. Keep this window open;<br>it closes by itself when listening stops.<div id="s" style="margin-top:6px;color:#8c96a6"></div></div>
+<div><b>Revival Studio</b><br>Online speech is listening. Keep this window open;<br>it closes by itself when listening stops.<div id="s" style="margin-top:6px;color:#8c96a6"></div></div>
 <script>
 const lang=new URLSearchParams(location.search).get("lang")||"en-US",SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const post=o=>fetch("/speech/push",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(o)}).catch(()=>{});
@@ -2530,14 +2530,14 @@ server.on("error", async e => {
       }
       if (h && h.ok) {
         if (BACKGROUND) { process.exit(0); return; }      // started with the computer or by a link while it already runs: nothing to do
-        if (h.aliveAgo != null && h.aliveAgo < 12000 && !h.background) alertBox("TRMWO Service App is already open. Look for its window on the taskbar.");
+        if (h.aliveAgo != null && h.aliveAgo < 12000 && !h.background) alertBox("Revival Studio is already open. Look for its window on the taskbar.");
         else {
           const asked = await new Promise(r => { const q = http.request({ host: "127.0.0.1", port: PORT, path: "/open-window", method: "POST", headers: { "x-trmwo": "open" }, timeout: 3000 }, rs => { rs.resume(); r(rs.statusCode === 200); }); q.on("error", () => r(false)); q.on("timeout", () => { q.destroy(); r(false); }); q.end(); });
           if (!asked) openAppWindow(`http://localhost:${PORT}/`, { watch: false });
         }
         setTimeout(() => process.exit(0), 1500); return;
       }
-      alertBox(`Another program is using port ${PORT}, which TRMWO Service App needs. Close that program, or restart the computer, then try again.`);
+      alertBox(`Another program is using port ${PORT}, which Revival Studio needs. Close that program, or restart the computer, then try again.`);
       setTimeout(() => process.exit(1), 1500); return;
     }
     console.error(`Port ${PORT} is busy. The helper may already be running, or set another port: PORT=8091 node stream-helper.js`);
@@ -2547,14 +2547,14 @@ server.on("error", async e => {
 });
 server.listen(PORT, HOST, () => {
   if (DESKTOP) {
-    log(`TRMWO Service App started (${process.platform}${BACKGROUND ? ", in the background" : ""}), serving ${ROOT} on http://localhost:${PORT}, ffmpeg: ${FFMPEG}`);
+    log(`Revival Studio started (${process.platform}${BACKGROUND ? ", in the background" : ""}), serving ${ROOT} on http://localhost:${PORT}, ffmpeg: ${FFMPEG}`);
     if (!BACKGROUND || /trmwo:\/\/(open|app)/i.test(URL_ARG)) openAppWindow(`http://localhost:${PORT}/`);
     watchForExit();
     detectHw().then(n => log(n ? `Video encoding: ${HW_NAMES[n]}` : "Video encoding: browser pass-through or processor (no graphics-card encoder found)"));
     return;
   }
   console.log("");
-  console.log("  TRMWO Service App – stream helper is running");
+  console.log("  Revival Studio – stream helper is running");
   console.log(`  Open the app here:  http://localhost:${PORT}`);
   console.log("  Keep this window open while you stream. Press Ctrl+C to stop.");
   console.log("");

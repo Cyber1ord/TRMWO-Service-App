@@ -1,4 +1,4 @@
-/* TRMWO Service App: the pre-service check (camera, sound, helper, screens, stream key, upload, computer, disk, storage, Whisper, Bible)
+/* Revival Studio: the pre-service check (camera, sound, helper, screens, stream key, upload, computer, disk, storage, Whisper, Bible)
  * Loaded before the app (see index.html). The app calls TRMWO_precheck() once and hands over what this part borrows from the rest of the app.
  * Plain values are passed as they are; things that change later are passed as small functions (X.name()). */
 window.TRMWO_precheck=function(X){

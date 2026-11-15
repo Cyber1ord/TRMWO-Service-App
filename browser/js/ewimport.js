@@ -1,4 +1,4 @@
-/* TRMWO Service App: import songs from EasyWorship
+/* Revival Studio: import songs from EasyWorship
  * Loaded before the app (see index.html). The app calls TRMWO_ewimport() once and hands over what this part borrows from the rest of the app.
  * Reads, without any outside library: EasyWorship's song database (Songs.db with SongWords.db, both SQLite), and plain .rtf / .txt song files. */
 window.TRMWO_ewimport=function(X){

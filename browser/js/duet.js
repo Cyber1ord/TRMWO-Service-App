@@ -1,4 +1,4 @@
-/* TRMWO Service App: GoStream Duet pairing. The helper holds the network link to the Duet; this follows the Duet's cameras,
+/* Revival Studio: GoStream Duet pairing. The helper holds the network link to the Duet; this follows the Duet's cameras,
  * drives it from TRMWO's own buttons, and maps any Duet button to a TRMWO action.
  * Loaded before the app. The app calls TRMWO_duet() once and hands over the few things the Duet link shares with it. */
 window.TRMWO_duet=function(X){

@@ -40,5 +40,5 @@ B="$CACHE/model-large"; rm -rf "$B"; mkdir -p "$B"
 unzip -q "$BZIP" -d "$B" || { rm -f "$BZIP"; echo "The large speech model download was damaged. Run the build again." >&2; exit 1; }
 [ -d "$B/$BIG" ] || { echo "Unexpected large speech model layout." >&2; exit 1; }
 tar -czf "$DEST/model-en-large.tar.gz" -C "$B" "$BIG"
-printf 'Offline speech recognition for TRMWO Service App\n\nvosk.js: vosk-browser (https://github.com/ccoreilly/vosk-browser), Apache License 2.0\nmodel-en.tar.gz: %s, model-en-large.tar.gz: %s, from https://alphacephei.com/vosk/models (Alpha Cephei), Apache License 2.0\n' "$MODEL" "$BIG" > "$DEST/README.txt"
+printf 'Offline speech recognition for Revival Studio\n\nvosk.js: vosk-browser (https://github.com/ccoreilly/vosk-browser), Apache License 2.0\nmodel-en.tar.gz: %s, model-en-large.tar.gz: %s, from https://alphacephei.com/vosk/models (Alpha Cephei), Apache License 2.0\n' "$MODEL" "$BIG" > "$DEST/README.txt"
 echo "    offline speech: $(du -h "$DEST/vosk.js" | cut -f1) engine, $(du -h "$DEST/model-en.tar.gz" | cut -f1) light model, $(du -h "$DEST/model-en-large.tar.gz" | cut -f1) accurate model"

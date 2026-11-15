@@ -1,4 +1,4 @@
-/* TRMWO Service App: the Add input window
+/* Revival Studio: the Add input window
  * Loaded before the app (see index.html). The app calls TRMWO_inputpick() once and hands over what this part borrows from the rest of the app.
  * Plain values are passed as they are; things that change later are passed as small functions (X.name()). */
 window.TRMWO_inputpick=function(X){

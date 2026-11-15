@@ -1,7 +1,7 @@
 {
   "name": "TRMWO Remote",
   "short_name": "TRMWO Remote",
-  "description": "Phone remote for TRMWO Service App",
+  "description": "Phone remote for Revival Studio",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

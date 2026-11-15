@@ -1,4 +1,4 @@
-/* TRMWO Service App: time of day and countdown to service on the program
+/* Revival Studio: time of day and countdown to service on the program
  * Loaded before the app (see index.html). The app calls TRMWO_clock() once and hands over what this part borrows from the rest of the app.
  * Plain values are passed as they are; things that change later are passed as small functions (X.name()). */
 window.TRMWO_clock=function(X){

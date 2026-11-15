@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds "TRMWO Service App.app" for Macs, plus a .dmg installer when run on a Mac.
+# Builds "Revival Studio.app" for Macs, plus a .dmg installer when run on a Mac.
 #
 #   Default: Intel Macs (for example MacBook Air 2017), macOS 11 Big Sur or newer
 #   (Monterey 12 included). For Apple silicon use:  TRMWO_ARCH=arm64 ./build-mac.sh 1.0.0
@@ -8,7 +8,7 @@
 #   Easiest on a Mac: double-click "Build Mac app.command".
 #
 # It downloads Node.js 22 (checksum verified) and ffmpeg, puts them inside the app with the
-# TRMWO app files, and makes dist/TRMWO-Service-App-<version>-mac-<arch>.dmg (and a .zip).
+# TRMWO app files, and makes dist/Revival-Studio-<version>-mac-<arch>.dmg (and a .zip).
 # Downloads are cached in build/downloads-mac, so the next build is quicker.
 set -euo pipefail
 
@@ -18,7 +18,7 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 WORK="$ROOT/build/mac"
 CACHE="$ROOT/build/downloads-mac"
 DIST="$ROOT/dist"
-APPNAME="TRMWO Service App"
+APPNAME="Revival Studio"
 APP="$WORK/$APPNAME.app"
 NODE_MAJOR=22                                 # Node 22 runs on macOS 11+ (newer Node needs macOS 13.5+)
 NODE_FALLBACK="v22.12.0"
@@ -114,7 +114,7 @@ EOF
 
 cat > "$APP/Contents/MacOS/TRMWO" <<'EOF'
 #!/bin/bash
-# Starts TRMWO Service App: the built-in server, which opens the app window and quits when it closes.
+# Starts Revival Studio: the built-in server, which opens the app window and quits when it closes.
 R="$(cd "$(dirname "$0")/../Resources" && pwd)"
 exec "$R/node/node" "$R/app/stream-helper.js" --desktop
 EOF
@@ -151,7 +151,7 @@ du -sh "$APP" | awk '{print "    app size: "$1}'
 
 # ------------------------------------------------------------------ dmg + zip
 step "Installer"
-BASE="TRMWO-Service-App-$VERSION-mac-$ARCH_LABEL"
+BASE="Revival-Studio-$VERSION-mac-$ARCH_LABEL"
 rm -f "$DIST/$BASE.dmg" "$DIST/$BASE.zip"
 if command -v hdiutil >/dev/null 2>&1; then
   STAGE="$WORK/dmg"; mkdir -p "$STAGE"

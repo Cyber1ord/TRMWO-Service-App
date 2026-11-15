@@ -1,4 +1,4 @@
-/* TRMWO Service App: slide designs (palettes, fonts, the 16 slide layouts and how they are drawn).
+/* Revival Studio: slide designs (palettes, fonts, the 16 slide layouts and how they are drawn).
  * Loaded before the app. The app calls TRMWO_slides() once and hands over the few things the slides share with it. */
 window.TRMWO_slides=function(X){
 const clamp01=(...a)=>X.clamp01(...a),eo=(...a)=>X.eo(...a),hexA=(...a)=>X.hexA(...a),idb={get:(...a)=>X.idb().get(...a)},

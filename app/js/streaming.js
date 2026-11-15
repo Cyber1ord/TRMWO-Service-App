@@ -1,4 +1,4 @@
-/* TRMWO Service App: live streaming through the stream helper
+/* Revival Studio: live streaming through the stream helper
  * Loaded before the app (see index.html). The app calls TRMWO_streaming() once and hands over what this part borrows from the rest of the app.
  * Plain values are passed as they are; things that change later are passed as small functions (X.name()). */
 window.TRMWO_streaming=function(X){

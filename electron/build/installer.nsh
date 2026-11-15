@@ -1,4 +1,4 @@
 ; the older (Edge-based) app started its helper with Windows; the desktop app starts itself, so that is removed
 !macro customInstall
-  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "TRMWO Service App helper"
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Revival Studio helper"
 !macroend

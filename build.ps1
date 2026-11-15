@@ -1,5 +1,5 @@
 <#
-  Builds the TRMWO Service App Windows installer.
+  Builds the Revival Studio Windows installer.
 
   Three ways to run it:
     • GitHub: the "Build Windows installer" action runs it for you (see README.md)
@@ -10,7 +10,7 @@
     1. downloads the Node.js runtime and ffmpeg (checksums verified)
     2. turns Node into TRMWO.exe, which runs without a black console window
     3. gathers the app files into build\app
-    4. builds dist\TRMWO-Service-App-Setup-<version>.exe with Inno Setup
+    4. builds dist\Revival-Studio-Setup-<version>.exe with Inno Setup
        (Inno Setup is installed for the current user if it isn't there)
   Downloads are cached in build\downloads, so the next build is quicker.
 #>
@@ -90,8 +90,8 @@ try {
   $rc = Join-Path $Cache "rcedit-x64.exe"
   Get-File "https://github.com/electron/rcedit/releases/download/v2.0.0/rcedit-x64.exe" $rc
   & $rc $exe --set-icon (Join-Path $Root "installer\icon.ico") `
-    --set-version-string "FileDescription" "TRMWO Service App" `
-    --set-version-string "ProductName" "TRMWO Service App" `
+    --set-version-string "FileDescription" "Revival Studio" `
+    --set-version-string "ProductName" "Revival Studio" `
     --set-version-string "CompanyName" "The Revivalist Ministries World Outreach" `
     --set-version-string "OriginalFilename" "TRMWO.exe" `
     --set-file-version $Version --set-product-version $Version
@@ -213,7 +213,7 @@ try {
   Copy-Item $wExe.FullName (Join-Path $wOut "whisper-server.exe")
   Get-ChildItem $wExe.DirectoryName -Filter "*.dll" | ForEach-Object { Copy-Item $_.FullName $wOut }
   Copy-Item (Join-Path $wSrc "LICENSE") (Join-Path $wOut "LICENSE.txt") -ErrorAction SilentlyContinue
-  Set-Content (Join-Path $wOut "ABOUT.txt") "whisper.cpp $WVer (MIT licence), the offline Whisper speech engine for TRMWO Service App. Source code: https://github.com/ggml-org/whisper.cpp. The speech model is downloaded the first time Whisper is chosen."
+  Set-Content (Join-Path $wOut "ABOUT.txt") "whisper.cpp $WVer (MIT licence), the offline Whisper speech engine for Revival Studio. Source code: https://github.com/ggml-org/whisper.cpp. The speech model is downloaded the first time Whisper is chosen."
   & (Join-Path $wOut "whisper-server.exe") --help *> $null
   Write-Host "    Whisper engine $WVer ready"
 } catch { Write-Warning "The Whisper engine couldn't be added ($($_.Exception.Message)); the app keeps its other speech engines"; Remove-Item (Join-Path $App "whisper") -Recurse -Force -ErrorAction SilentlyContinue }
@@ -265,7 +265,7 @@ $bx = Join-Path $Cache "vosk-model-large"; Remove-Item $bx -Recurse -Force -Erro
 try { Expand-Archive $bzip $bx -Force } catch { Remove-Item $bzip -Force; throw "The large speech model download was damaged. Run the build again." }
 if (-not (Test-Path (Join-Path $bx $big))) { throw "Unexpected large speech model layout." }
 tar -czf (Join-Path $Sp "model-en-large.tar.gz") -C $bx $big; if ($LASTEXITCODE -ne 0) { throw "Couldn't pack the large speech model." }
-Set-Content (Join-Path $Sp "README.txt") "Offline speech recognition for TRMWO Service App`r`n`r`nvosk.js: vosk-browser (https://github.com/ccoreilly/vosk-browser), Apache License 2.0`r`nmodel-en.tar.gz: $model, model-en-large.tar.gz: $big, from https://alphacephei.com/vosk/models (Alpha Cephei), Apache License 2.0"
+Set-Content (Join-Path $Sp "README.txt") "Offline speech recognition for Revival Studio`r`n`r`nvosk.js: vosk-browser (https://github.com/ccoreilly/vosk-browser), Apache License 2.0`r`nmodel-en.tar.gz: $model, model-en-large.tar.gz: $big, from https://alphacephei.com/vosk/models (Alpha Cephei), Apache License 2.0"
 Write-Host ("    engine {0:N1} MB, light model {1:N1} MB, accurate model {2:N1} MB" -f ((Get-Item (Join-Path $Sp "vosk.js")).Length / 1MB), ((Get-Item (Join-Path $Sp "model-en.tar.gz")).Length / 1MB), ((Get-Item (Join-Path $Sp "model-en-large.tar.gz")).Length / 1MB))
 
 # ---------------------------------------------------------------- Bible data
@@ -298,7 +298,7 @@ foreach ($b in $more) {
 $bbe = Join-Path $Cache "bbe.json"
 Get-File "https://cdn.jsdelivr.net/gh/thiagobodruk/bible@master/json/en_bbe.json" $bbe
 Copy-Item $bbe (Join-Path $Dd "bbe.json") -Force
-Set-Content (Join-Path $Dd "README.txt") "Bible data for TRMWO Service App (all public domain except the cross references)`r`n`r`nkjv.json: King James Version, from github.com/thiagobodruk/bible`r`nbbe.json: Bible in Basic English, from github.com/thiagobodruk/bible`r`nasv.json: American Standard Version (1901), from github.com/bibleapi/bibleapi-bibles-json`r`nweb.json: World English Bible, from eBible.org via github.com/seven1m/open-bibles`r`nbsb.json: Berean Standard Bible (public domain since 2023), from github.com/seven1m/open-bibles`r`nxrefs.json: Cross references from OpenBible.info (https://www.openbible.info/labs/cross-references/), licensed CC BY"
+Set-Content (Join-Path $Dd "README.txt") "Bible data for Revival Studio (all public domain except the cross references)`r`n`r`nkjv.json: King James Version, from github.com/thiagobodruk/bible`r`nbbe.json: Bible in Basic English, from github.com/thiagobodruk/bible`r`nasv.json: American Standard Version (1901), from github.com/bibleapi/bibleapi-bibles-json`r`nweb.json: World English Bible, from eBible.org via github.com/seven1m/open-bibles`r`nbsb.json: Berean Standard Bible (public domain since 2023), from github.com/seven1m/open-bibles`r`nxrefs.json: Cross references from OpenBible.info (https://www.openbible.info/labs/cross-references/), licensed CC BY"
 
 # ---------------------------------------------------------------- tamper protection
 Step "Seal the app files (tamper protection)"
@@ -322,6 +322,6 @@ if (-not $iscc) {
 & $iscc "/DAppVer=$Version" (Join-Path $Root "installer\setup.iss")
 if ($LASTEXITCODE -ne 0) { throw "Building the installer failed (Inno Setup exit code $LASTEXITCODE)." }
 
-$out = Join-Path $Dist "TRMWO-Service-App-Setup-$Version.exe"
+$out = Join-Path $Dist "Revival-Studio-Setup-$Version.exe"
 Write-Host ""
 Write-Host ("Done: {0}  ({1:N1} MB)" -f $out, ((Get-Item $out).Length / 1MB)) -ForegroundColor Green

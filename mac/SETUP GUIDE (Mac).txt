@@ -21,11 +21,11 @@ Option A – build it on this Mac (recommended)
    to install it in Applications. It opens straight away.
 
 Option B – from a .dmg
-1. Open TRMWO-Service-App-<version>-mac-intel.dmg and drag
-   "TRMWO Service App" onto the Applications folder.
+1. Open Revival-Studio-<version>-mac-intel.dmg and drag
+   "Revival Studio" onto the Applications folder.
 2. The first time: in Applications, right-click the app → Open → Open.
    If macOS still refuses, open Terminal and run:
-     xattr -dr com.apple.quarantine "/Applications/TRMWO Service App.app"
+     xattr -dr com.apple.quarantine "/Applications/Revival Studio.app"
 
 Keep it handy: drag the app from Applications to the Dock.
 
@@ -55,7 +55,7 @@ in the charger during services.
 
 EVERY SERVICE
 -------------
-1. Open "TRMWO Service App" from the Dock or Applications. The app opens
+1. Open "Revival Studio" from the Dock or Applications. The app opens
    in its own window.
 2. The first time, allow the camera, microphone and screens when asked.
 3. Bible: the first time, open the Bible panel and press Download.
@@ -177,7 +177,7 @@ GRAPHICS (LOGO, FRAMES, QR CODES)
 
 APPROVING A COMPUTER (ACTIVATION)
 ---------------------------------
-TRMWO Service App runs only on computers the ministry approves. The first
+Revival Studio runs only on computers the ministry approves. The first
 time it opens on a computer it shows "This computer isn't approved yet"
 and the computer's ID (TRMWO-XXXX-XXXX-XXXX-XXXX).
   1. Copy the ID and send it to the administrator.
@@ -468,7 +468,7 @@ App says it's already open → look for its Chrome window (Cmd+Tab).
 Nothing opens              → right-click the app → Open (see INSTALLING).
 Phone can't connect        → same Wi-Fi as the Mac? Remote ticked?
                              System Preferences → Security & Privacy →
-                             Firewall: allow TRMWO Service App.
+                             Firewall: allow Revival Studio.
 Camera or mic is black     → System Preferences → Security & Privacy →
                              Privacy → Camera / Microphone → tick Google Chrome.
 Stream stops by itself     → check the internet, then choose a lower quality.
@@ -480,7 +480,7 @@ Anything else              → the app keeps a log at
 
 UNINSTALLING
 ------------
-Drag "TRMWO Service App" from Applications to the Trash.
+Drag "Revival Studio" from Applications to the Trash.
 Songs, templates and the Bible stay in
 ~/Library/Application Support/TRMWO Service App, so a reinstall or a new
 version keeps them. Delete that folder to remove them too.

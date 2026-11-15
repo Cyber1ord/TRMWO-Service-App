@@ -1,4 +1,4 @@
-/* TRMWO Service App: Camera frame inputs.
+/* Revival Studio: Camera frame inputs.
  * A camera frame is an input that shows the live program picture inside a window of your own design, with offering details
  * (bank accounts, payment link and QR code, other ways to give, a message) and announcements (a panel that takes turns and a bottom ticker).
  * Loaded before the app. The app calls TRMWO_frames() once and hands over what the frames borrow from it (X). */
