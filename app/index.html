@@ -1212,6 +1212,7 @@ body:not(.lay-studio) .tbarcol{contain:size;min-height:176px}
   <button type="button" data-open="overlays" aria-expanded="false" title="Overlays"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5-10-5z"/><path d="m2 13 10 5 10-5"/><path d="m2 17.5 10 5 10-5" opacity=".5"/></svg><span>Overlays</span></button>
   <button type="button" data-open="graphics" aria-expanded="false" title="Graphics: logo, frames and other images"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg><span>Graphics</span></button>
   <button type="button" data-open="presets" aria-expanded="false" title="Presets: animated scenes for before, during and after the service"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg><span>Presets</span></button>
+  <button type="button" id="btnDesigner" title="Overlay designer: draw your own overlays (text, boxes, pictures) and put them on air"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M7 13h6M7 9.5h10"/><path d="M14 21l2-4 2 4M14.7 19.5h2.6"/></svg><span>Designer</span></button>
   <button type="button" id="btnVr" title="Virality: turn a long video or your recording into Shorts"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="9" width="10" height="13" rx="2"/><path d="M12 6V1.5M9.5 4 12 1.5 14.5 4"/><path d="M10.7 13.2v4.6l3.8-2.3z"/></svg><span>Virality</span></button>
   <button type="button" id="btnQuotes" title="Quotes: saved sayings you can put on screen beside the camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18v-5c0-4 2-7 6-8M14 18v-5c0-4 2-7 6-8"/><path d="M4 18h6v-5H4zM14 18h6v-5h-6z"/></svg><span>Quotes</span></button>
   <button type="button" id="btnStreamSet" title="Stream"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5"/></svg><span>Stream</span></button>
@@ -3451,6 +3452,7 @@ if(typeof module!=="undefined")module.exports={BOOKS,normalize,detectRefs,Bible,
 <script src="js/layedit.js"></script>
 <script src="js/listenmeter.js"></script>
 <script src="js/superadmin.js"></script>
+<script src="js/designer.js"></script>
 <script src="js/voicecleanup.js"></script>
 <script src="js/beat.js"></script>
 <script src="js/sounds.js"></script>
@@ -4905,7 +4907,7 @@ function drawOverlays(ctx,W,H,t){
   const va=ovAlpha(OV.vf);if(va>0)drawVerseFrame(ctx,W,H,t,va);
   {const lyA=ovAlpha(OV.ly),lyM=$("#lyMode")?.value||"bar";if(lyA>0&&lyM!=="bar"&&curLyric())drawLyricsFrame(ctx,W,H,lyA,lyM);}
   drawKeyLayers(ctx,W,H);
-  drawGfx(ctx,W,H,false);drawAnn(ctx,W,H,t);try{drawPreset(ctx,W,H,t);}catch(e){}
+  drawGfx(ctx,W,H,false);try{M_designer.draw(ctx,W,H,false);}catch(e){}drawAnn(ctx,W,H,t);try{drawPreset(ctx,W,H,t);}catch(e){}
   const barOn=showV&&vm==="bar"&&!($("#optBarHide")?.checked&&now()-S.changedAt>Math.max(3,+$("#barHideSec").value||10)*1000);
   if(barOn!==OV.bar.on){OV.bar.on=barOn;OV.bar.t=now();}}
   for(const key of LAY_ORDER)(PVPASS?BBPV:BB)[key]=null;
@@ -5246,6 +5248,7 @@ function onAirList(){
     if(on){clearTimeout(OA.gone.get(key));OA.gone.set(key,0);}
     else if(OA.gone.has(key)){if(!OA.gone.get(key))OA.gone.set(key,setTimeout(()=>{OA.gone.delete(key);},4000));}else return;
     out.push({k:key,t:g.name||"Graphic "+(i+1),on,f:()=>gfxToggle(i),extra:true});});}catch{}
+  try{M_designer.list().forEach(d=>out.push({k:"dz_"+d.id,t:d.name,on:d.on,f:()=>M_designer.toggle(d.id),extra:true}));}catch{}
   for(const id of KEYL){const inp=byId(id);if(inp)out.push({k:"key"+id,t:"Key: "+inp.name,on:true,f:()=>keyLayer(id,false),extra:true});}
   if(S.pend)out.push({k:"pend",t:"Preview: "+Bible.label(S.pend.bi,S.pend.c,S.pend.vs,S.pend.ve)+" (click to show)",on:true,pv:true,f:()=>takePend()});
   for(const k of PV)out.push({k:"pv"+k,t:"Preview: "+pvLabel(k),on:true,pv:true,f:()=>pvSet(k,false)});
@@ -5345,6 +5348,7 @@ function pvLabel(k){
   const m={lt:"Now ministering",tp:"Topic",pt:"Points",tk:"Ticker",ly:"Lyrics",so:"Social",of:"Offering",bk:"Books",cap:"Captions"};if(m[k])return m[k];
   if(k==="pr")return PRS.cfg[PVSH.pr.kind]&&PVSH.pr.kind==="frame"?"Camera frame":"Picture "+PVSH.pr.kind;
   if(/^g\d+$/.test(k)){const g=gfx[+k.slice(1)];return g&&g.name||"Graphic "+(+k.slice(1)+1);}
+  if(k.startsWith("dz_"))return M_designer.nameOf(k.slice(3));
   if(k.startsWith("key")){const i=byId(+k.slice(3));return "Key: "+(i?i.name:"layer");}return k;
 }
 function drawPreviewOverlays(ctx,W,H,t){
@@ -5359,6 +5363,7 @@ function drawPreviewOverlays(ctx,W,H,t){
   // graphics: each slot gets its own on/off and fade clock for the Preview pass
   {let act=false;for(let i=0;i<gfxRt.length;i++){const k="g"+i,sh=PVSH[k]||(PVSH[k]={on:false,t:-1e9}),want=PV.has(k);if(sh.on!==want){sh.on=want;sh.t=n;}if(want||n-sh.t<2600)act=true;}
     if(act){for(let i=0;i<gfxRt.length;i++)pvSwap(gfxRt[i],PVSH["g"+i],["on","t"]);try{drawGfx(ctx,W,H,false);}catch(e){console.warn(e);}finally{for(let i=0;i<gfxRt.length;i++)pvSwap(gfxRt[i],PVSH["g"+i],["on","t"]);}}}
+  try{if(M_designer.needsPv(PV))M_designer.draw(ctx,W,H,true,PV);}catch(e){console.warn(e);}
   // camera frame and other pictures
   {const sh=PVSH.pr;if(!PV.has("pr")&&sh.on){sh.on=false;sh.out=n;}
     if(PV.has("pr")||sh.on||sh.out){pvSwap(PSHOW,sh,["on","kind","start","until","out"]);try{drawPreset(ctx,W,H,t);}catch{}finally{pvSwap(PSHOW,sh,["on","kind","start","until","out"]);}}}
@@ -5394,6 +5399,7 @@ function pvTake(){
     else if(k==="cap"){if(!LTX.CAP.on)$("#btnCAP").click();}
     else if(k==="pr"){presetShow(PVSH.pr.kind);}
     else if(/^g\d+$/.test(k)){const i=+k.slice(1);if(!gfxRt[i].on)gfxToggle(i);}
+    else if(k.startsWith("dz_")){M_designer.showNow(k.slice(3));}
     else if(k.startsWith("key")){keyLayer(+k.slice(3),true);}}
     if(S.pend)takePend();});
   PV.clear();pvUi();toast(ks.length||hadPend?"Sent to the program.":"The new looks are now on the program.",2200);
@@ -5723,6 +5729,15 @@ function drawLyricsFrame(ctx,W,H,a,mode){
 }
 let projSig="",projUntil=0,projMirror=false,fontsVer=0;
 const M_superadmin=window.TRMWO_superadmin({store,$,toast});
+function designData(){
+  const L=S.live,sl=L&&S.slides[S.slide];let lyr=null;try{lyr=curLyric();}catch{}
+  const c=tmCur(),m=nmById(NM.drawId)||NMS.list[NM.ptr],d=new Date();
+  const [clk,ap]=(()=>{let h=d.getHours();const a=h>=12?"PM":"AM";h=h%12||12;return [h+":"+String(d.getMinutes()).padStart(2,"0"),a];})();
+  return {verseText:sl&&!sl.missing?String(sl.text||""):"",verseRef:sl?String(sl.label||""):"",lyric:lyr&&lyr.lines?lyr.lines.join(" "):"",song:LY.song?LY.song.title:"",clock:clk+" "+ap,
+    timer:c?tmFmt(TM.remain):"",section:c?c.name:"",minister:m?m.name:""};
+}
+const M_designer=window.TRMWO_designer({store,$,toast,now:()=>now(),pvGate:(k,on)=>pvGate(k,on),data:()=>designData(),refresh:()=>{try{ovButtons();}catch{}}});
+$("#btnDesigner").onclick=()=>M_designer.open();
 const M_beat=window.TRMWO_beat({store,$:(...a)=>$(...a),audio:()=>audio,lyOn:()=>OV.ly.on});
 const M_lyricsdraw=window.TRMWO_lyricsdraw({beat:M_beat,pvGate:(...a)=>pvGate(...a),OV,THEMES,S,projIdle,idleText,LOGO,NM,BBC,pjx,pgm,OV_NAMES,now:(...a)=>now(...a),txtM:(...a)=>txtM(...a),
   oFontC:(...a)=>oFontC(...a),wrap:(...a)=>wrap(...a),rbb:(...a)=>rbb(...a),bgTheme:(...a)=>bgTheme(...a),bg:(...a)=>bg(...a),ftpl:(...a)=>ftpl(...a),
@@ -8185,7 +8200,7 @@ $("#secDrop")?.addEventListener("click",()=>{SEC.pending=null;SEC.n=Math.max(0,S
 setInterval(()=>{if(SEC.s!=null){SEC.src=secBase()||SEC.src;if(!rec.mr)secEnd();else secUi();}else if(rec.mr)SEC.src=secBase()||SEC.src;},1000);
 addEventListener("keydown",e=>{if(e.altKey&&e.code==="KeyM"&&!e.ctrlKey&&!e.metaKey){e.preventDefault();secToggle();}});
 try{prInit();}catch(e){console.error("presets",e);}
-window.TRMWO_DEBUG={M_beat,LY,get songs(){return songs;},loadSong,gotoLyric,lyListen,toggleOv,onSpeech,handleText,get LM(){return LM;},OFF,M_voicecleanup,M_pnotes,M_sermonnotes,M_transcript,M_verswitch,onHelperSpeech,detectRefs,get translation(){return translation;},setVersion,renderVerSel,PV,PVSH,pvTake,pvLabel,get ovPvwMode(){return ovPvwMode;},get LTX(){return LTX;},gfxRt,get gfx(){return gfx;},KEYL,PSHOW,S,OV,keyLayer,presetToggle,gfxToggle,showRef,takePend,drawPreviewOverlays,pvx,pvw,pgm,CLN,recSource,qpApply,qpFill,QPU,VH,hlGo,DUCK,duckSet,STG,get live(){return live;},get SND(){return SND;},SA,saWatch,healthWatch,saLock,bkNow,bkCollect,bkRestore,saCfg,LP,lpApply,lpWatch,lpDetect,PERF,SYS,ECO,rec,get audio(){return audio;},addFrameInput,FRM,pcAttach,pcLeave,addInput,cutTo,setPreview,get programId(){return programId;},get previewId(){return previewId;},get inputs(){return inputs;},quoteAdd,showQuote,get quotes(){return QT.list();},drawStatus,AGC,whFeed,WHS,WHSET,drawVerseSbs,drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
+window.TRMWO_DEBUG={M_designer,M_beat,LY,get songs(){return songs;},loadSong,gotoLyric,lyListen,toggleOv,onSpeech,handleText,get LM(){return LM;},OFF,M_voicecleanup,M_pnotes,M_sermonnotes,M_transcript,M_verswitch,onHelperSpeech,detectRefs,get translation(){return translation;},setVersion,renderVerSel,PV,PVSH,pvTake,pvLabel,get ovPvwMode(){return ovPvwMode;},get LTX(){return LTX;},gfxRt,get gfx(){return gfx;},KEYL,PSHOW,S,OV,keyLayer,presetToggle,gfxToggle,showRef,takePend,drawPreviewOverlays,pvx,pvw,pgm,CLN,recSource,qpApply,qpFill,QPU,VH,hlGo,DUCK,duckSet,STG,get live(){return live;},get SND(){return SND;},SA,saWatch,healthWatch,saLock,bkNow,bkCollect,bkRestore,saCfg,LP,lpApply,lpWatch,lpDetect,PERF,SYS,ECO,rec,get audio(){return audio;},addFrameInput,FRM,pcAttach,pcLeave,addInput,cutTo,setPreview,get programId(){return programId;},get previewId(){return previewId;},get inputs(){return inputs;},quoteAdd,showQuote,get quotes(){return QT.list();},drawStatus,AGC,whFeed,WHS,WHSET,drawVerseSbs,drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
 let templates=store.get("templates",{});
 const M_templates=window.TRMWO_templates({bkNow:(...a)=>bkNow(...a),PERSIST,FCFG,OVS_DEF,store,OV,NM,TM,idb,KEYL,BUILTINS,$:(...a)=>$(...a),readField:(...a)=>readField(...a),
   nmHide:(...a)=>nmHide(...a),nmPanel:(...a)=>nmPanel(...a),writeField:(...a)=>writeField(...a),renderQueue:(...a)=>renderQueue(...a),
