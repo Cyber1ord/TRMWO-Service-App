@@ -962,9 +962,48 @@ dialog.addsel{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 40px)}
 .reltabs .relclr{margin-left:6px;padding:2px 8px;font-size:11px}
 
 .lyrow{position:relative}
+/* grouped menu: narrow strip of groups; the real menu buttons open as a flyout beside it */
+.grail{display:none}
+body.grouped .grail{display:flex;position:sticky;top:var(--hdr,52px);align-self:start;height:calc(100vh - var(--hdr,52px));flex-direction:column;gap:5px;padding:10px 6px;border-right:1px solid var(--line);background:var(--panel);z-index:42;overflow-y:auto;scrollbar-width:none}
+body.grouped .grail::-webkit-scrollbar{display:none}
+body.grouped .shell{grid-template-columns:76px minmax(0,1fr)}
+body.grouped #railHot{display:none!important}
+.grail .g{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px;border-radius:10px;border:1px solid transparent;background:none;color:var(--muted);font:600 10px var(--cond);letter-spacing:.06em;text-transform:uppercase;flex:none}
+.grail .g svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.grail .g:before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:2px;background:var(--gc,#888)}
+.grail .g:hover{color:var(--fg);background:var(--panel-2)}
+.grail .g.on{color:var(--gold);background:var(--panel-2);border-color:var(--gold)}
+.grail .g.dot:after{content:"";position:absolute;right:10px;top:6px;width:8px;height:8px;border-radius:50%;background:#36d27a;box-shadow:0 0 0 2px var(--panel)}
+.grail .gsearch{margin-top:auto}.grail .gsearch:before{display:none}
+body.grouped #rail{position:fixed;left:82px;top:var(--ftop,60px);width:330px;height:auto;max-height:calc(100vh - var(--hdr,52px) - 16px);overflow-y:auto;border:1px solid var(--line);border-radius:12px;box-shadow:0 16px 50px #000b;background:#0d131c;padding:10px;gap:2px;transform:translateX(-12px);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .12s,transform .12s,visibility .12s;z-index:47}
+body.grouped #rail.gopen{transform:none;opacity:1;visibility:visible;pointer-events:auto}
+body.grouped #rail:before{content:attr(data-t);display:block;margin:2px 6px 8px;font:700 13px var(--cond);letter-spacing:.1em;text-transform:uppercase;color:var(--gold)}
+body.grouped #rail>.sep,body.grouped #rail>button{display:none}
+body.grouped #rail>button#railPin{display:none!important}
+body.grouped #rail[data-g="inputs"]>button[data-grp~="inputs"]{display:grid}
+body.grouped #rail[data-g="graphics"]>button[data-grp~="graphics"]{display:grid}
+body.grouped #rail[data-g="sound"]>button[data-grp~="sound"]{display:grid}
+body.grouped #rail[data-g="service"]>button[data-grp~="service"]{display:grid}
+body.grouped #rail[data-g="golive"]>button[data-grp~="golive"]{display:grid}
+body.grouped #rail[data-g="wireless"]>button[data-grp~="wireless"]{display:grid}
+body.grouped #rail[data-g="system"]>button[data-grp~="system"]{display:grid}
+body.grouped #rail>button{grid-template-columns:30px 1fr;column-gap:12px;align-items:center;justify-items:start;text-align:left;padding:9px 10px;border-radius:9px;color:var(--fg);text-transform:none;letter-spacing:0;font:600 14px var(--ui)}
+body.grouped #rail>button svg{width:26px;height:26px;grid-row:1/3;stroke:currentColor}
+body.grouped #rail>button>span{font:600 14px var(--ui);text-transform:none;letter-spacing:0}
+body.grouped #rail>button:after{content:attr(data-desc);grid-column:2;font:400 12px var(--ui);color:var(--muted);text-transform:none;letter-spacing:0}
+body.grouped #rail>button:hover{background:#18202c}
+body.grouped #rail>button .dot{position:absolute;right:10px;top:10px}
+#dlgPal{width:min(560px,calc(100vw - 32px));padding:12px;border:1px solid var(--gold);border-radius:14px;background:#0d131c;color:var(--fg);top:110px;margin:0 auto}
+#dlgPal::backdrop{background:#0008}
+#dlgPal .inp{width:100%;font-size:16px;padding:10px 12px;margin-bottom:8px}
+#palList{display:flex;flex-direction:column;gap:2px;max-height:50vh;overflow:auto}
+#palList .pi{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:8px;text-align:left;background:none;border:0;color:var(--fg);font:600 14px var(--ui)}
+#palList .pi em{margin-left:auto;font-style:normal;font-size:11px;color:var(--muted)}
+#palList .pi.h,#palList .pi:hover{background:#18202c}
+
 #arrBar{position:fixed;bottom:18px;z-index:400;left:50%;transform:translateX(-50%);display:flex;gap:10px;align-items:center;background:#0a0d12;border:1px solid var(--gold);border-radius:10px;padding:8px 12px;box-shadow:0 8px 30px #000a;font-size:13px}
 #arrBar[hidden]{display:none}
-body.arranging #rail>button:not(#railArr),body.arranging #topbar>*:not(.brand):not(#winBtns){outline:1px dashed var(--gold);outline-offset:-2px;cursor:grab}
+body.arranging #rail>button:not(#railArr),body.arranging #grail>.g:not(.gsearch),body.arranging #topbar>*:not(.brand):not(#winBtns){outline:1px dashed var(--gold);outline-offset:-2px;cursor:grab}
 body.arranging #topbar>*:not(.brand) *{pointer-events:none}
 body.arranging #rail>button *{pointer-events:none}
 body.layoutlocked #railArr,body.layoutlocked .occgrip,body.layoutlocked #arrBar{display:none!important}
@@ -1209,29 +1248,40 @@ body:not(.lay-studio) .tbarcol{contain:size;min-height:176px}
 <div id="arrBar" hidden><span>Drag the buttons in the left menu or the top bar to put them in the order you like.</span><button class="btn sm" id="arrReset" type="button">Reset order</button><button class="btn sm primary" id="arrDone" type="button">Done</button></div>
 <div id="railHot" aria-hidden="true"></div>
 <div class="shell">
+<nav class="grail" id="grail" aria-label="Menu groups">
+  <button type="button" class="g" data-gid="inputs" style="--gc:#4ea1ff"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/></svg><span>Inputs</span></button>
+  <button type="button" class="g" data-gid="graphics" style="--gc:#f2b134"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5-10-5z"/><path d="m2 13 10 5 10-5"/></svg><span>Graphics</span></button>
+  <button type="button" class="g" data-gid="sound" style="--gc:#2fbf71"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M12 4v16M19 4v16"/><circle cx="5" cy="14" r="2"/><circle cx="12" cy="8" r="2"/><circle cx="19" cy="15" r="2"/></svg><span>Sound</span></button>
+  <button type="button" class="g" data-gid="service" style="--gc:#b58cff"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14z"/><path d="M12 6v7M9.5 8.5h5"/></svg><span>Service</span></button>
+  <button type="button" class="g" data-gid="golive" style="--gc:#e5484d"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.5"/><path d="M7.5 7.5a6.4 6.4 0 0 0 0 9M16.5 7.5a6.4 6.4 0 0 1 0 9M4.5 4.5a10.6 10.6 0 0 0 0 15M19.5 4.5a10.6 10.6 0 0 1 0 15"/></svg><span>Go live</span></button>
+  <button type="button" class="g" data-gid="wireless" style="--gc:#35c2c2"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/></svg><span>Wireless</span></button>
+  <button type="button" class="g" data-gid="system" style="--gc:#9aa7b8"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg><span>System</span></button>
+  <button type="button" class="g gsearch" id="gSearch" title="Find anything (Ctrl+K)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4-4"/></svg><span>Find</span></button>
+</nav>
+<dialog id="dlgPal"><input class="inp" id="palIn" placeholder="Find a menu item, a design, a setting…" autocomplete="off" aria-label="Find anything"><div id="palList" role="listbox"></div></dialog>
 <nav class="rail" id="rail" aria-label="Setup">
-  <button type="button" id="railAdd" title="Add an input: camera, video, pictures, audio, title…"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/></svg><span>Add input</span></button>
-  <button type="button" data-open="overlays" aria-expanded="false" title="Overlays"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5-10-5z"/><path d="m2 13 10 5 10-5"/><path d="m2 17.5 10 5 10-5" opacity=".5"/></svg><span>Overlays</span></button>
-  <button type="button" data-open="graphics" aria-expanded="false" title="Graphics: logo, frames and other images"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg><span>Graphics</span></button>
-  <button type="button" data-open="presets" aria-expanded="false" title="Presets: animated scenes for before, during and after the service"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg><span>Presets</span></button>
-  <button type="button" id="btnDesigner" title="Overlay designer: draw your own overlays (text, boxes, pictures) and put them on air"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M7 13h6M7 9.5h10"/><path d="M14 21l2-4 2 4M14.7 19.5h2.6"/></svg><span>Designer</span></button>
-  <button type="button" id="btnVr" title="Virality: turn a long video or your recording into Shorts"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="9" width="10" height="13" rx="2"/><path d="M12 6V1.5M9.5 4 12 1.5 14.5 4"/><path d="M10.7 13.2v4.6l3.8-2.3z"/></svg><span>Virality</span></button>
-  <button type="button" id="btnQuotes" title="Quotes: saved sayings you can put on screen beside the camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18v-5c0-4 2-7 6-8M14 18v-5c0-4 2-7 6-8"/><path d="M4 18h6v-5H4zM14 18h6v-5h-6z"/></svg><span>Quotes</span></button>
-  <button type="button" id="btnStreamSet" title="Stream"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5"/></svg><span>Stream</span></button>
-  <button type="button" data-open="lyrics" aria-expanded="false" title="Lyrics"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span>Lyrics</span></button>
-  <button type="button" data-open="audio" aria-expanded="false" title="Audio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3"/><path d="M1 14h6M9 8h6M17 16h6"/></svg><span>Audio</span></button>
-  <button type="button" data-open="bible" aria-expanded="false" title="Bible"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14z"/><path d="M20 17v4H6.5A2.5 2.5 0 0 1 4 18.5"/><path d="M12 6v7M9.5 8.5h5"/></svg><span id="railVer">Bible</span></button>
-  <button type="button" data-open="timer" aria-expanded="false" title="Service timer"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6M12 2v3"/></svg><span>Timer</span></button>
-  <button type="button" data-open="outputs" aria-expanded="false" title="Outputs and screens"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="4" width="13" height="9" rx="1.5"/><rect x="9.5" y="9" width="13" height="9" rx="1.5"/><path d="M5 17h5M16 21h3"/></svg><span>Outputs</span></button>
-  <button type="button" data-open="remote" aria-expanded="false" title="Control the app from a phone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M10.5 18h3"/><path d="M2.5 9a8 8 0 0 0 0 6M21.5 9a8 8 0 0 1 0 6" opacity=".7"/></svg><span>Remote</span></button>
+  <button data-grp="inputs" data-desc="Camera, video, audio, pictures" type="button" id="railAdd" title="Add an input: camera, video, pictures, audio, title…"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/></svg><span>Add input</span></button>
+  <button data-grp="graphics" data-desc="Now ministering, topic, points, ticker" type="button" data-open="overlays" aria-expanded="false" title="Overlays"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5-10-5z"/><path d="m2 13 10 5 10-5"/><path d="m2 17.5 10 5 10-5" opacity=".5"/></svg><span>Overlays</span></button>
+  <button data-grp="graphics" data-desc="Logos and pictures over the program" type="button" data-open="graphics" aria-expanded="false" title="Graphics: logo, frames and other images"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg><span>Graphics</span></button>
+  <button data-grp="graphics" data-desc="Animated scenes, countdowns, frames" type="button" data-open="presets" aria-expanded="false" title="Presets: animated scenes for before, during and after the service"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg><span>Presets</span></button>
+  <button data-grp="graphics" data-desc="Draw your own overlays" type="button" id="btnDesigner" title="Overlay designer: draw your own overlays (text, boxes, pictures) and put them on air"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M7 13h6M7 9.5h10"/><path d="M14 21l2-4 2 4M14.7 19.5h2.6"/></svg><span>Designer</span></button>
+  <button data-grp="golive" data-desc="Shorts from your recording" type="button" id="btnVr" title="Virality: turn a long video or your recording into Shorts"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="9" width="10" height="13" rx="2"/><path d="M12 6V1.5M9.5 4 12 1.5 14.5 4"/><path d="M10.7 13.2v4.6l3.8-2.3z"/></svg><span>Virality</span></button>
+  <button data-grp="graphics" data-desc="Sayings beside the camera" type="button" id="btnQuotes" title="Quotes: saved sayings you can put on screen beside the camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18v-5c0-4 2-7 6-8M14 18v-5c0-4 2-7 6-8"/><path d="M4 18h6v-5H4zM14 18h6v-5h-6z"/></svg><span>Quotes</span></button>
+  <button data-grp="golive" data-desc="Destinations and quality" type="button" id="btnStreamSet" title="Stream"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5"/></svg><span>Stream</span></button>
+  <button data-grp="service" data-desc="Songs, set list, follow" type="button" data-open="lyrics" aria-expanded="false" title="Lyrics"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span>Lyrics</span></button>
+  <button data-grp="sound" data-desc="Levels, mic, music, ducking" type="button" data-open="audio" aria-expanded="false" title="Audio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3"/><path d="M1 14h6M9 8h6M17 16h6"/></svg><span>Audio</span></button>
+  <button data-grp="service" data-desc="Verses, versions, listening" type="button" data-open="bible" aria-expanded="false" title="Bible"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14z"/><path d="M20 17v4H6.5A2.5 2.5 0 0 1 4 18.5"/><path d="M12 6v7M9.5 8.5h5"/></svg><span id="railVer">Bible</span></button>
+  <button data-grp="service" data-desc="Order of service" type="button" data-open="timer" aria-expanded="false" title="Service timer"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6M12 2v3"/></svg><span>Timer</span></button>
+  <button data-grp="golive" data-desc="Projector, stage, program" type="button" data-open="outputs" aria-expanded="false" title="Outputs and screens"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="4" width="13" height="9" rx="1.5"/><rect x="9.5" y="9" width="13" height="9" rx="1.5"/><path d="M5 17h5M16 21h3"/></svg><span>Outputs</span></button>
+  <button data-grp="inputs wireless" data-desc="Run it from a phone, pair phone cameras" type="button" data-open="remote" aria-expanded="false" title="Control the app from a phone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M10.5 18h3"/><path d="M2.5 9a8 8 0 0 0 0 6M21.5 9a8 8 0 0 1 0 6" opacity=".7"/></svg><span>Remote</span></button>
   <div class="sep"></div>
-  <button type="button" id="btnPre" title="Pre-service check: is everything ready?"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/><rect x="2.5" y="2.5" width="19" height="19" rx="3"/></svg><span>Check</span></button>
-  <button type="button" id="btnEasy" title="Easy mode: big buttons for volunteers. Leaving needs an admin code."><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg><span>Easy</span></button>
-  <button type="button" id="btnTemplates" title="Templates"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg><span>Templates</span></button>
-  <button type="button" id="btnCredits" title="About this app: version and credits"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r=".6" fill="currentColor"/></svg><span>Credits</span></button>
-  <button type="button" id="railArr" aria-pressed="false" title="Arrange: drag the left menu and the top bar buttons into the order you like"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v16M8 4 5 7M8 4l3 3M16 20V4M16 20l-3-3M16 20l3-3"/></svg><span>Arrange</span></button>
-  <button type="button" id="railPin" aria-pressed="false" title="The left menu hides itself when you are not using it. Click to keep it showing."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3-1-6zM12 14v7"/></svg><span>Auto-hide</span></button>
-  <button type="button" id="btnHelp" title="Keys"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg><span>Keys</span></button>
+  <button data-grp="system" data-desc="Is everything ready?" type="button" id="btnPre" title="Pre-service check: is everything ready?"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/><rect x="2.5" y="2.5" width="19" height="19" rx="3"/></svg><span>Check</span></button>
+  <button data-grp="system" data-desc="Big buttons for volunteers" type="button" id="btnEasy" title="Easy mode: big buttons for volunteers. Leaving needs an admin code."><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg><span>Easy</span></button>
+  <button data-grp="graphics" data-desc="Ready-made looks" type="button" id="btnTemplates" title="Templates"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg><span>Templates</span></button>
+  <button data-grp="system" data-desc="Version and credits" type="button" id="btnCredits" title="About this app: version and credits"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r=".6" fill="currentColor"/></svg><span>Credits</span></button>
+  <button data-grp="system" data-desc="Arrange the menus" type="button" id="railArr" aria-pressed="false" title="Arrange: drag the left menu and the top bar buttons into the order you like"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v16M8 4 5 7M8 4l3 3M16 20V4M16 20l-3-3M16 20l3-3"/></svg><span>Arrange</span></button>
+  <button data-grp="system" data-desc="" type="button" id="railPin" aria-pressed="false" title="The left menu hides itself when you are not using it. Click to keep it showing."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3-1-6zM12 14v7"/></svg><span>Auto-hide</span></button>
+  <button data-grp="system" data-desc="Keyboard shortcuts" type="button" id="btnHelp" title="Keys"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg><span>Keys</span></button>
 </nav>
 
 <aside class="drawer" id="drawer" hidden aria-labelledby="drawerTitle">
@@ -8387,27 +8437,27 @@ try{const o=JSON.parse(localStorage.getItem("ocOrder")||"[]");o.forEach(i=>{cons
 
 /* arrange the left menu and the top bar by dragging */
 (function(){const rail=document.getElementById("rail"),top=document.getElementById("topbar"),bar=document.getElementById("arrBar"),tg=document.getElementById("railArr");if(!rail||!top||!tg)return;
-const key=e=>e.id||e.dataset.open||e.getAttribute("title")||"";
-const cfg=[{box:rail,sel:c=>c.tagName==="BUTTON"&&c.id!=="railArr"&&c.id!=="railPin",name:"railOrder"},{box:top,sel:c=>!c.classList.contains("brand")&&c.id!=="winBtns",name:"topOrder"}];
+const key=e=>e.id||e.dataset.gid||e.dataset.open||e.getAttribute("title")||"";
+const grail=document.getElementById("grail");const cfg=[{box:grail,sel:c=>c.classList.contains("g")&&!c.classList.contains("gsearch"),name:"grpOrder"},{box:rail,sel:c=>c.tagName==="BUTTON"&&c.id!=="railArr"&&c.id!=="railPin",name:"railOrder"},{box:top,sel:c=>!c.classList.contains("brand")&&c.id!=="winBtns",name:"topOrder"}];
 const kids=c=>[...c.box.children].filter(c.sel);
 const defaults=cfg.map(c=>kids(c).map(key));
-function restore(c,i){let o=[];try{o=JSON.parse(localStorage.getItem(c.name)||"[]")}catch{}if(!o.length)return;const by={};kids(c).forEach(e=>by[key(e)]=e);const anchor=c.box===rail?document.getElementById("railArr"):document.getElementById("winBtns");
+function restore(c,i){let o=[];try{o=JSON.parse(localStorage.getItem(c.name)||"[]")}catch{}if(!o.length)return;const by={};kids(c).forEach(e=>by[key(e)]=e);const anchor=c.box===grail?document.getElementById("gSearch"):c.box===rail?document.getElementById("railArr"):document.getElementById("winBtns");
  o.forEach(k=>{const e=by[k];if(e){c.box.insertBefore(e,anchor||null);delete by[k];}});Object.values(by).forEach(e=>c.box.insertBefore(e,anchor||null));}
 cfg.forEach(restore);
 const save=()=>cfg.forEach(c=>{try{localStorage.setItem(c.name,JSON.stringify(kids(c).map(key)))}catch{}});
 let drag=null;const clr=()=>document.querySelectorAll(".arrL,.arrR,.arrT,.arrB,.arrdrag").forEach(e=>e.classList.remove("arrL","arrR","arrT","arrB","arrdrag"));
 cfg.forEach(c=>{
  c.box.addEventListener("dragstart",e=>{if(!document.body.classList.contains("arranging"))return;const t=e.target.closest&&e.target.closest("*");const it=kids(c).find(k=>k===t);if(!it)return;drag={it,c};it.classList.add("arrdrag");e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",key(it));});
- c.box.addEventListener("dragover",e=>{if(!drag||drag.c!==c)return;const it=kids(c).find(k=>k.contains(e.target));if(!it||it===drag.it)return;e.preventDefault();document.querySelectorAll(".arrL,.arrR,.arrT,.arrB").forEach(x=>x.classList.remove("arrL","arrR","arrT","arrB"));const r=it.getBoundingClientRect(),vert=c.box===rail&&getComputedStyle(rail).flexDirection==="column";it.classList.add(vert?(e.clientY>r.top+r.height/2?"arrB":"arrT"):(e.clientX>r.left+r.width/2?"arrR":"arrL"));});
- c.box.addEventListener("drop",e=>{if(!drag||drag.c!==c)return;const it=kids(c).find(k=>k.contains(e.target));if(!it||it===drag.it){clr();drag=null;return;}e.preventDefault();const r=it.getBoundingClientRect(),vert=c.box===rail&&getComputedStyle(rail).flexDirection==="column",after=vert?e.clientY>r.top+r.height/2:e.clientX>r.left+r.width/2;c.box.insertBefore(drag.it,after?it.nextSibling:it);clr();drag=null;save();});
+ c.box.addEventListener("dragover",e=>{if(!drag||drag.c!==c)return;const it=kids(c).find(k=>k.contains(e.target));if(!it||it===drag.it)return;e.preventDefault();document.querySelectorAll(".arrL,.arrR,.arrT,.arrB").forEach(x=>x.classList.remove("arrL","arrR","arrT","arrB"));const r=it.getBoundingClientRect(),vert=getComputedStyle(c.box).flexDirection==="column";it.classList.add(vert?(e.clientY>r.top+r.height/2?"arrB":"arrT"):(e.clientX>r.left+r.width/2?"arrR":"arrL"));});
+ c.box.addEventListener("drop",e=>{if(!drag||drag.c!==c)return;const it=kids(c).find(k=>k.contains(e.target));if(!it||it===drag.it){clr();drag=null;return;}e.preventDefault();const r=it.getBoundingClientRect(),vert=getComputedStyle(c.box).flexDirection==="column",after=vert?e.clientY>r.top+r.height/2:e.clientX>r.left+r.width/2;c.box.insertBefore(drag.it,after?it.nextSibling:it);clr();drag=null;save();});
  c.box.addEventListener("dragend",()=>{clr();drag=null;});
 });
 function setMode(on){if(on&&document.body.classList.contains("layoutlocked"))return;document.body.classList.toggle("arranging",on);bar.hidden=!on;tg.setAttribute("aria-pressed",String(on));cfg.forEach(c=>kids(c).forEach(e=>e.draggable=on));if(on)rail.classList.add("show");}
 tg.addEventListener("click",e=>{e.stopPropagation();setMode(!document.body.classList.contains("arranging"));});
 document.getElementById("arrDone").onclick=()=>setMode(false);
-document.getElementById("arrReset").onclick=()=>{cfg.forEach((c,i)=>{const by={};kids(c).forEach(e=>by[key(e)]=e);const anchor=c.box===rail?document.getElementById("railArr"):document.getElementById("winBtns");defaults[i].forEach(k=>{if(by[k])c.box.insertBefore(by[k],anchor||null);});try{localStorage.removeItem(c.name)}catch{}});};
+document.getElementById("arrReset").onclick=()=>{cfg.forEach((c,i)=>{const by={};kids(c).forEach(e=>by[key(e)]=e);const anchor=c.box===grail?document.getElementById("gSearch"):c.box===rail?document.getElementById("railArr"):document.getElementById("winBtns");defaults[i].forEach(k=>{if(by[k])c.box.insertBefore(by[k],anchor||null);});try{localStorage.removeItem(c.name)}catch{}});};
 /* while arranging, a click only picks the button up: it must not open or run it */
-["click","mousedown"].forEach(t=>document.addEventListener(t,e=>{if(!document.body.classList.contains("arranging"))return;const b=e.target.closest&&e.target.closest("#rail>button,#topbar>*");if(b&&b.id!=="railArr"&&!e.target.closest("#arrBar")&&t==="click"){e.preventDefault();e.stopPropagation();}},true));
+["click","mousedown"].forEach(t=>document.addEventListener(t,e=>{if(!document.body.classList.contains("arranging"))return;const b=e.target.closest&&e.target.closest("#rail>button,#topbar>*,#grail>.g");if(b&&b.id!=="railArr"&&b.id!=="gSearch"&&!e.target.closest("#arrBar")&&t==="click"){e.preventDefault();e.stopPropagation();}},true));
 })();
 
 
@@ -8420,6 +8470,46 @@ rz.addEventListener("pointermove",e=>{if(!st)return;set(Math.max(120,Math.min(90
 const end=()=>{if(!st)return;st=null;try{localStorage.setItem("lyH",String(Math.round(b.getBoundingClientRect().height)))}catch{}};
 rz.addEventListener("pointerup",end);rz.addEventListener("pointercancel",end);
 rz.addEventListener("dblclick",()=>{document.documentElement.style.removeProperty("--lyh");try{localStorage.removeItem("lyH")}catch{}});})();
+
+/* grouped menu and Find (Ctrl+K) */
+(function(){const grail=document.getElementById("grail"),rail=document.getElementById("rail");if(!grail||!rail)return;
+const GN={inputs:"Inputs",graphics:"Graphics & design",sound:"Sound",service:"Service",golive:"Go live",wireless:"Wireless",system:"System"};
+let on=true;try{on=localStorage.getItem("groupedMenu")!=="0";}catch{}
+const mq=window.matchMedia("(min-width:901px)");
+const apply=()=>{const v=on&&mq.matches;document.body.classList.toggle("grouped",v);if(!v)closeFly();};
+const members=g=>[...rail.children].filter(b=>b.tagName==="BUTTON"&&(b.dataset.grp||"").split(" ").includes(g)&&b.id!=="railPin");
+function closeFly(){rail.classList.remove("gopen");delete rail.dataset.g;}
+function openFly(g,el){rail.dataset.g=g;rail.dataset.t=GN[g]||"";rail.classList.add("gopen");const r=el.getBoundingClientRect();document.documentElement.style.setProperty("--ftop",Math.max(8,Math.min(r.top-6,innerHeight-rail.offsetHeight-12))+"px");}
+grail.addEventListener("click",e=>{const b=e.target.closest(".g");if(!b)return;if(document.body.classList.contains("arranging")&&!b.classList.contains("gsearch"))return;
+  if(b.id==="gSearch"){openPal();return;}
+  const g=b.dataset.gid,m=members(g).filter(x=>x.id!=="railArr");
+  if(rail.classList.contains("gopen")&&rail.dataset.g===g){closeFly();return;}
+  if(m.length===1){closeFly();m[0].click();return;}
+  openFly(g,b);});
+document.addEventListener("click",e=>{if(!rail.classList.contains("gopen")||document.body.classList.contains("arranging"))return;if(e.target.closest("#rail,#grail"))return;closeFly();});
+rail.addEventListener("click",e=>{const b=e.target.closest("button");if(b&&b.id!=="railArr")closeFly();});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&rail.classList.contains("gopen")){closeFly();}});
+setInterval(()=>{if(!document.body.classList.contains("grouped"))return;grail.querySelectorAll(".g[data-gid]").forEach(b=>{const m=members(b.dataset.gid);
+  b.classList.toggle("on",m.some(x=>x.getAttribute("aria-expanded")==="true")||(rail.classList.contains("gopen")&&rail.dataset.g===b.dataset.gid));
+  b.classList.toggle("dot",m.some(x=>x.querySelector(".dot")||x.classList.contains("onair")));});},700);
+mq.addEventListener&&mq.addEventListener("change",apply);apply();
+/* Find */
+const dlg=document.getElementById("dlgPal"),inp=document.getElementById("palIn"),list=document.getElementById("palList");let items=[],hi=0;
+function collect(){const out=[];
+  [...rail.children].filter(b=>b.tagName==="BUTTON"&&b.id!=="railPin").forEach(b=>{const lab=(b.querySelector("span")?.textContent||b.title||"").trim();if(!lab)return;const g=(b.dataset.grp||"").split(" ")[0];out.push({t:lab,d:b.dataset.desc||b.title||"",g:GN[g]||"",f:()=>b.click()});});
+  try{const M=window.TRMWO_DEBUG&&window.TRMWO_DEBUG.M_designer;if(M)M.list().forEach(d=>out.push({t:d.name,d:"Your design",g:"On air",f:()=>M.toggle(d.id)}));}catch{}
+  out.push({t:on?"Use the classic menu":"Use the grouped menu",d:"Switch how the left menu looks",g:"Menu",f:()=>{on=!on;try{localStorage.setItem("groupedMenu",on?"1":"0");}catch{}apply();}});
+  return out;}
+function render(){const q=inp.value.trim().toLowerCase();items=collect().filter(i=>!q||(i.t+" "+i.d+" "+i.g).toLowerCase().includes(q)).sort((x,y)=>{const f=i=>!q?0:i.t.toLowerCase().startsWith(q)?0:i.t.toLowerCase().includes(q)?1:2;return f(x)-f(y);}).slice(0,12);hi=Math.min(hi,Math.max(0,items.length-1));
+  list.innerHTML="";items.forEach((i,k)=>{const b=document.createElement("button");b.type="button";b.className="pi"+(k===hi?" h":"");b.innerHTML="<b></b><em></em>";b.firstChild.textContent=i.t;b.lastChild.textContent=i.g;b.title=i.d;b.onclick=()=>pick(i);list.appendChild(b);});
+  if(!items.length)list.innerHTML='<div class="hint" style="padding:8px">Nothing matches.</div>';}
+function pick(i){dlg.close();closeFly();setTimeout(()=>i.f(),30);}
+function openPal(){inp.value="";hi=0;render();if(!dlg.open)dlg.showModal();inp.focus();}
+inp.addEventListener("input",()=>{hi=0;render();});
+inp.addEventListener("keydown",e=>{if(e.key==="ArrowDown"){e.preventDefault();hi=Math.min(items.length-1,hi+1);render();}else if(e.key==="ArrowUp"){e.preventDefault();hi=Math.max(0,hi-1);render();}else if(e.key==="Enter"){e.preventDefault();if(items[hi])pick(items[hi]);}});
+dlg.addEventListener("click",e=>{if(e.target===dlg)dlg.close();});
+window.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==="k"){e.preventDefault();e.stopImmediatePropagation();dlg.open?dlg.close():openPal();}},true);
+})();
 </script>
 <div id="lpCard" role="dialog" aria-label="Low-power suggestion" hidden></div>
 <div id="warnStack"><div id="lpWarn" role="alert" hidden></div><div id="saWarn" role="alert" hidden></div></div>
