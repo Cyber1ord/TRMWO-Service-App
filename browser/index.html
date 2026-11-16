@@ -962,6 +962,18 @@ dialog.addsel{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 40px)}
 .reltabs .relclr{margin-left:6px;padding:2px 8px;font-size:11px}
 
 .lyrow{position:relative}
+.occblk{flex:none}
+.occblk .qkrow{display:flex;align-items:center;gap:8px;padding:0 2px}
+.occblk .qkrow .gfxhd{width:auto;display:flex;flex-direction:row;padding:0}
+.occblk .qkbtns .btn{height:32px}
+.lyrow .tmrow{padding:0}
+.occgrip{cursor:grab;color:var(--faint);padding:0 4px;font-size:15px;line-height:1;user-select:none;flex:none}
+.occblk>.occgrip,#tmRow>.occgrip{align-self:center}
+.dragging{opacity:.45}.dropbefore{box-shadow:0 -3px 0 0 var(--gold)}.dropafter{box-shadow:0 3px 0 0 var(--gold)}
+#ocQk,#tmRow{position:relative}
+#ocQk,#tmRow{display:flex;gap:6px;align-items:stretch}
+#ocQk .qkrow{flex:1}
+
 /* collapsible cards in On air: Lyrics, and Graphics/sounds/quick (same look as the timer) */
 .lyrow{flex-direction:column;flex-wrap:nowrap;gap:10px}
 .occard{background:#0a0d12;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex:none}
@@ -1894,15 +1906,15 @@ Finish what God started in you</textarea></div>
         <div class="gfxhd"><span class="gfxlbl">Sounds</span><button class="btn sm ic" type="button" id="sndSetupBtn" title="Set up the sounds" aria-label="Set up the sounds">⚙</button></div>
         <div class="sndchips" id="sndChips"></div>
         
-      </div><div class="gfxrow qkrow">
-        <div class="gfxhd"><span class="gfxlbl">Quick</span></div>
-        <div class="qkbtns"><button class="btn sm" type="button" id="qkQuote" title="Put your last quote on the program now (press again to take it off). Shift-click opens the Quotes setup.">❝ Quote</button><button class="btn sm" type="button" id="qkVoice" aria-pressed="false" title="Voice commands on or off. Say Control, then the command">🎙 Voice</button><button class="btn sm" type="button" id="qkMute" aria-pressed="false" title="Mute all sound">🔇 Mute</button></div>
       </div>
 
         </div>
        </div></div>
-      </div>
-      <div class="tmrow" id="tmRow">
+       <div class="occblk" id="ocQk"><div class="gfxrow qkrow">
+        <div class="gfxhd"><span class="gfxlbl">Quick</span></div>
+        <div class="qkbtns"><button class="btn sm" type="button" id="qkQuote" title="Put your last quote on the program now (press again to take it off). Shift-click opens the Quotes setup.">❝ Quote</button><button class="btn sm" type="button" id="qkVoice" aria-pressed="false" title="Voice commands on or off. Say Control, then the command">🎙 Voice</button><button class="btn sm" type="button" id="qkMute" aria-pressed="false" title="Mute all sound">🔇 Mute</button></div>
+      </div></div>
+       <div class="tmrow" id="tmRow">
         <button class="tmclock" id="tmClock" type="button" data-open="timer" title="Edit the order of service"><span class="tmsec" id="tmSec">No sections</span><b id="tmTime">00:00</b><span class="tmnext" id="tmNext"></span></button>
         <div class="tmctl">
           <button class="btn sm" id="tmPrev" aria-label="Previous section" title="Previous section">⏮</button>
@@ -1918,6 +1930,7 @@ Finish what God started in you</textarea></div>
           <button class="btn sm" id="btnStageOut" type="button" aria-pressed="false" title="Show the timer on its own screen, as set in Outputs (K)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="4" width="13" height="9" rx="1.5"/><rect x="9.5" y="9" width="13" height="9" rx="1.5"/><path d="M5 17h5M16 21h3"/></svg> Stage screen <kbd>K</kbd></button>
           <button class="btn sm" type="button" data-open="outputs" title="Choose which screen the timer goes to">Choose screen</button>
         </div>
+      </div>
       </div>
     </section>
   </div>
@@ -8319,6 +8332,21 @@ ids.forEach(id=>{const c=document.getElementById(id);if(!c)return;const h=c.quer
 const set=v=>{c.classList.toggle("col",v);h.setAttribute("aria-expanded",String(!v));};set(!!st[id]);
 h.addEventListener("click",e=>{if(e.target.closest("[data-open]"))return;const v=!c.classList.contains("col");set(v);st[id]=v;try{localStorage.setItem("ocCol",JSON.stringify(st))}catch{}});});
 setInterval(sum,800);sum();})();
+
+/* drag to reorder the On air blocks */
+(function(){const host=document.querySelector(".lyrow");if(!host)return;const ids=["ocLy","ocGs","ocQk","tmRow"];
+const el=id=>document.getElementById(id);
+ids.forEach(id=>{const b=el(id);if(!b)return;const g=document.createElement("span");g.className="occgrip";g.textContent="⠿";g.title="Drag to move this block up or down";g.setAttribute("aria-label","Drag to reorder");
+ const h=b.querySelector(".occh");if(h){h.insertBefore(g,h.firstChild);}else b.insertBefore(g,b.firstChild);
+ g.addEventListener("mousedown",()=>b.draggable=true);g.addEventListener("mouseup",()=>b.draggable=false);
+ b.addEventListener("dragstart",e=>{if(!b.draggable)return e.preventDefault();b.classList.add("dragging");e.dataTransfer.setData("text/plain",id);e.dataTransfer.effectAllowed="move";});
+ b.addEventListener("dragend",()=>{b.draggable=false;b.classList.remove("dragging");ids.forEach(i=>el(i)&&el(i).classList.remove("dropbefore","dropafter"));});
+ b.addEventListener("dragover",e=>{e.preventDefault();const r=b.getBoundingClientRect(),after=e.clientY>r.top+r.height/2;ids.forEach(i=>el(i)&&el(i).classList.remove("dropbefore","dropafter"));b.classList.add(after?"dropafter":"dropbefore");});
+ b.addEventListener("drop",e=>{e.preventDefault();const from=el(e.dataTransfer.getData("text/plain"));if(!from||from===b)return;const r=b.getBoundingClientRect(),after=e.clientY>r.top+r.height/2;host.insertBefore(from,after?b.nextSibling:b);save();ids.forEach(i=>el(i)&&el(i).classList.remove("dropbefore","dropafter"));});
+});
+function save(){try{localStorage.setItem("ocOrder",JSON.stringify([...host.children].map(c=>c.id).filter(i=>ids.includes(i))))}catch{}}
+try{const o=JSON.parse(localStorage.getItem("ocOrder")||"[]");o.forEach(i=>{const b=el(i);if(b&&ids.includes(i))host.appendChild(b);});ids.forEach(i=>{if(!o.includes(i)&&el(i))host.appendChild(el(i));});}catch{}
+})();
 </script>
 <div id="lpCard" role="dialog" aria-label="Low-power suggestion" hidden></div>
 <div id="warnStack"><div id="lpWarn" role="alert" hidden></div><div id="saWarn" role="alert" hidden></div></div>
