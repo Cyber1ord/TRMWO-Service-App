@@ -201,6 +201,42 @@ if (ACTIVATED && LIC_INFO.expires) {
 }
 setInterval(() => { try { apSave([...apLoad()]); apApply(); } catch {} }, 10 * 60000);   // an end date is noticed while the app stays open
 const listsCheck = () => { revCheck(); apCheck(); try { apApply(); } catch {} }; setTimeout(listsCheck, 15000); setInterval(listsCheck, 5 * 60000);   // both lists, every 5 minutes while online   // every 5 minutes while the computer is online
+/* Free trial. A computer that is not approved can try Revival Studio once: TRIAL_HOURS from the moment the trial is started, and the
+ * automatic Bible (listening and verse detection) for TRIAL_LISTEN_MIN minutes in total. The record is kept in two places on the computer
+ * (the app's data folder and a hidden file in the user's home folder, which an uninstall leaves alone), signed so casual edits are noticed:
+ * a record that has been changed counts as a trial that is used up. Deleting both files starts it again; a server would be needed to
+ * prevent that. Approved, licensed and blocked computers never use the trial. */
+const TRIAL_HOURS = (!SEAL && +process.env.TRMWO_TRIAL_MS ? +process.env.TRMWO_TRIAL_MS / 36e5 : 24);
+const TRIAL_LISTEN_MS = (!SEAL && +process.env.TRMWO_TRIAL_LISTEN_MS ? +process.env.TRMWO_TRIAL_LISTEN_MS : 30 * 60e3);
+const TRIAL_FILES = [path.join(DATA_DIR, "trial.json"), path.join(os.homedir(), process.platform === "win32" ? "AppData/Local/.trmwo-tr" : ".trmwo-tr")];
+const trSig = o => crypto.createHmac("sha256", "trmwo-trial-v1:" + MACHINE_ID).update([o.start, o.seen, o.listen].join("|")).digest("hex").slice(0, 32);
+let TR = null;   // { start, seen, listen } once a trial exists
+function trLoad() {
+  if (TR) return TR; let best = null, bad = false;
+  for (const f of TRIAL_FILES) {
+    let txt; try { txt = fs.readFileSync(f, "utf8"); } catch { continue; }
+    try { const j = JSON.parse(txt); if (j && j.id === MACHINE_ID && j.sig === trSig(j) && j.start > 0) { if (!best) best = { start: +j.start, seen: +j.seen || 0, listen: +j.listen || 0 }; else { best.start = Math.min(best.start, +j.start); best.seen = Math.max(best.seen, +j.seen || 0); best.listen = Math.max(best.listen, +j.listen || 0); } } else bad = true; } catch { bad = true; }
+  }
+  if (!best && bad) best = { start: 1, seen: Date.now(), listen: TRIAL_LISTEN_MS };   // a record that was changed: the trial is used up
+  TR = best; return TR;
+}
+function trSave() { if (!TR) return; const o = { id: MACHINE_ID, start: TR.start, seen: TR.seen, listen: TR.listen }; o.sig = trSig(o); for (const f of TRIAL_FILES) { try { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(o)); } catch {} } }
+const trNow = () => Math.max(Date.now(), (TR && TR.seen) || 0);   // a clock turned back doesn't give the time back
+function trState() {
+  const t = trLoad(); if (!t) return { state: "none", hours: TRIAL_HOURS, listenMin: Math.round(TRIAL_LISTEN_MS / 6e4) };
+  const end = t.start + TRIAL_HOURS * 36e5, n = trNow();
+  if (n >= end) return { state: "ended", hours: TRIAL_HOURS, listenMin: Math.round(TRIAL_LISTEN_MS / 6e4), listenLeftMs: 0 };
+  return { state: "running", endsAt: end, leftMs: end - n, hours: TRIAL_HOURS, listenMin: Math.round(TRIAL_LISTEN_MS / 6e4), listenLeftMs: Math.max(0, TRIAL_LISTEN_MS - t.listen) };
+}
+const trialLive = () => !ACTIVATED && !TAMPERED && trState().state === "running" && !isRevoked("");
+const ACTIVE = () => ACTIVATED || trialLive();   // the app works: approved, licensed, or inside the free trial
+function trStart() { if (ACTIVATED || TAMPERED || isRevoked("") || trLoad()) return false; TR = { start: Date.now(), seen: Date.now(), listen: 0 }; trSave(); log("Free trial started on this computer (" + MACHINE_ID + ")"); return true; }
+let trLast = 0;
+function trTick() {   // called by the app every few seconds while it is listening
+  if (!trialLive()) return trState(); const n = Date.now(), add = trLast && n - trLast < 30000 ? Math.min(n - trLast, 12000) : 10000; trLast = n;
+  TR.listen += add; TR.seen = Math.max(TR.seen, n); trSave(); return trState();
+}
+setInterval(() => { try { if (TR && trState().state === "running") { TR.seen = Math.max(TR.seen, Date.now()); trSave(); } } catch {} }, 60000);   // keeps the latest time seen, so winding the clock back doesn't help
 /* wrong activation codes: after 3, the page locks for 10 minutes, then 30 minutes, 3 hours, then a day; every try is logged */
 const LOCKS = [10 * 60e3, 30 * 60e3, 3 * 3600e3, 24 * 3600e3];
 const ATTEMPT_FILES = [path.join(DATA_DIR, "activation-attempts.json"), path.join(os.homedir(), process.platform === "win32" ? "AppData/Local/.trmwo-ac" : ".trmwo-ac")];
@@ -217,14 +253,21 @@ const ACTIVATE_PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8
 .id{font:600 26px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;background:#06080b;border:1px solid #2b3644;border-radius:10px;padding:14px;margin:14px 0;user-select:all;color:#f2c45a}
 textarea{width:100%;box-sizing:border-box;min-height:96px;background:#06080b;color:#e7ebf1;border:1px solid #2b3644;border-radius:10px;padding:10px;font:14px ui-monospace,Menlo,Consolas,monospace}
 button{font:600 15px system-ui;border-radius:8px;border:1px solid #3a4554;background:#1a212b;color:#e7ebf1;padding:9px 16px;cursor:pointer;margin:6px}button.p{background:#f2b134;border-color:#f2b134;color:#1a1200}
-.m{min-height:1.4em;margin-top:8px}.ok{color:#2fbf71}.bad{color:#ff6b70}</style></head><body><div class="c">
+.m{min-height:1.4em;margin-top:8px}.ok{color:#2fbf71}.bad{color:#ff6b70}
+.tr{background:#0d1a30;border:1px solid #2b4a7a;border-radius:12px;padding:14px 16px;margin:16px 0 4px}.tr b{color:#f2c45a}.tr p{margin:6px 0}</style></head><body><div class="c">
 <img src="icon-512.png" alt=""><h1>This computer isn't approved yet</h1>
 <p>Revival Studio runs only on computers approved by the ministry. Send this computer's ID to your administrator. They either add it to the approved list (this page then opens the app by itself within a few minutes) or send back an activation code.</p>
+<div id="tr" class="tr" hidden></div>
 <div class="id" id="id">__ID__</div><button id="cp">Copy the ID</button> <button id="ck">Check if it is approved now</button>
 <p style="margin-top:22px">Paste the activation code here:</p><textarea id="code" placeholder="XXXXX-XXXXX-…" spellcheck="false"></textarea>
 <div><button class="p" id="go">Activate</button></div><div class="m" id="m"></div><p class="m" id="log" style="font-size:13px;color:#8b97a8"></p></div>
 <script>const fmt=s=>s>=3600?Math.ceil(s/3600)+" hour"+(s>=7200?"s":""):s>=60?Math.ceil(s/60)+" minute"+(s>=120?"s":""):s+" seconds";let lockT=0;
-function showState(st){const m=document.getElementById("m"),g=document.getElementById("go");clearInterval(lockT);
+function showTrial(st){const t=document.getElementById("tr"),r=st.trial;if(!r||st.blocked){t.hidden=true;return;}t.hidden=false;
+  if(r.state==="none")t.innerHTML='<p><b>Try it free for '+r.hours+' hours.</b></p><p style="font-size:14px">The whole app works. The automatic Bible (listening and finding verses) works for '+r.listenMin+' minutes in total during the trial. The trial starts when you press the button and cannot be paused.</p><button class="p" id="tb">Start my free trial</button>';
+  else if(r.state==="ended")t.innerHTML='<p><b>Your free trial on this computer has ended.</b></p><p style="font-size:14px">To keep using Revival Studio, send the computer ID below to the Revival Studio administrator to get a licence. Licences are monthly, per church, for two computers.</p>';
+  else t.hidden=true;
+  const b=document.getElementById("tb");if(b)b.onclick=async()=>{b.disabled=true;try{const x=await fetch("/trial/start",{method:"POST",headers:{"x-trmwo":"activate"}});if(x.ok){location.replace("/");return;}}catch{}b.disabled=false;document.getElementById("m").className="m bad";document.getElementById("m").textContent="The trial could not be started on this computer.";};}
+function showState(st){const m=document.getElementById("m"),g=document.getElementById("go");clearInterval(lockT);showTrial(st);
   if(st.expired){m.className="m bad";m.textContent="This computer's access ended on "+new Date(st.expired).toLocaleDateString()+". Send the ID above to the administrator for a new code.";}
   if(st.wrong)document.getElementById("log").textContent=st.wrong+" wrong code"+(st.wrong>1?"s have":" has")+" been tried on this computer"+(st.last?" (last: "+new Date(st.last).toLocaleString()+")":"")+".";
   if(st.locked>0){let s=st.locked;g.disabled=true;const tick=()=>{m.className="m bad";m.textContent="Too many wrong codes. Activation is locked for "+fmt(s)+".";if(--s<=0){clearInterval(lockT);g.disabled=false;m.textContent="";}};tick();lockT=setInterval(tick,1000);}
@@ -363,9 +406,11 @@ const server = http.createServer((req, res) => {
       else { res.writeHead(403); res.end(); } });
     return;
   }
-  if (p === "/activate-state" && req.headers["x-trmwo"] === "activate") { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }); return res.end(JSON.stringify({ ...attemptState(loadAttempts()), expired: LIC_INFO.expired ? LIC_INFO.expires : null })); }
+  if (p === "/trial/start" && req.method === "POST" && req.headers["x-trmwo"] === "activate") { const ok = trStart(); res.writeHead(ok ? 204 : 403, { "cache-control": "no-store" }); return res.end(); }
+  if (p === "/trial/tick" && req.method === "POST" && req.headers["x-trmwo"] === "trial") { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }); return res.end(JSON.stringify(trTick())); }
+  if (p === "/activate-state" && req.headers["x-trmwo"] === "activate") { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }); return res.end(JSON.stringify({ ...attemptState(loadAttempts()), expired: LIC_INFO.expired ? LIC_INFO.expires : null, trial: trState(), blocked: isRevoked("") })); }
   if ((p === "/index.html" || p === "/remote.html") && (TAMPERED || !sealOk(p.slice(1)))) { res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }); return res.end(TAMPER_PAGE); }
-  if (!ACTIVATED && (p === "/index.html" || p === "/remote.html")) { res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }); return res.end(ACTIVATE_PAGE.replace(/__ID__/g, MACHINE_ID)); }
+  if (!ACTIVE() && (p === "/index.html" || p === "/remote.html")) { res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }); return res.end(ACTIVATE_PAGE.replace(/__ID__/g, MACHINE_ID)); }
   if (p === "/alive") { lastAlive = Date.now(); res.writeHead(204, { "cache-control": "no-store" }); return res.end(); }
   // the app's own minimise / maximise / close buttons (desktop app only; the header keeps web pages out)
   if (p === "/win" && req.method === "POST" && req.headers["x-trmwo"] === "win") {
@@ -418,7 +463,7 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (p === "/upspeed") { speedTest().then(r => { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" }); res.end(JSON.stringify(r)); }); return; }
-  if (p === "/health") { res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ ok: true, app: "trmwo", root: ROOT, version: APP_VERSION, activated: ACTIVATED, machine: MACHINE_ID, ips: lanIps().map(x => x.address || x).slice(0, 3), speech: fs.existsSync(path.join(ROOT, "speech", "model-en.tar.gz")), ffmpeg: FFMPEG, live: !!session, desktop: DESKTOP, aliveAgo: lastAlive ? Date.now() - lastAlive : null, hw: hwEncoder === undefined ? "checking" : hwEncoder ? HW_NAMES[hwEncoder] : "", issues: issueReport(), watch: !!(cdp && cdp.ok), background: BACKGROUND, autostart: startWithComputer(), approvedDaysLeft: ACT_BY === "approved" ? apDaysLeft() : null, lgpl: LGPL, licenceEnds: LIC_INFO.expires, whisper: !!WHISPER_BIN })); }
+  if (p === "/health") { res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ ok: true, app: "trmwo", root: ROOT, version: APP_VERSION, activated: ACTIVE(), licensed: ACTIVATED, trial: ACTIVATED ? null : trState(), machine: MACHINE_ID, ips: lanIps().map(x => x.address || x).slice(0, 3), speech: fs.existsSync(path.join(ROOT, "speech", "model-en.tar.gz")), ffmpeg: FFMPEG, live: !!session, desktop: DESKTOP, aliveAgo: lastAlive ? Date.now() - lastAlive : null, hw: hwEncoder === undefined ? "checking" : hwEncoder ? HW_NAMES[hwEncoder] : "", issues: issueReport(), watch: !!(cdp && cdp.ok), background: BACKGROUND, autostart: startWithComputer(), approvedDaysLeft: ACT_BY === "approved" ? apDaysLeft() : null, lgpl: LGPL, licenceEnds: LIC_INFO.expires, whisper: !!WHISPER_BIN })); }
   // lyrics search for the Lyrics panel (LRCLIB, a free online lyrics library); done here so the browser isn't blocked
   // the operator's own lyrics search address: JSON answers become results; a web page is opened for copying instead
   // the screens this computer has: from the desktop app (exact), plus the monitors the system says are plugged in
@@ -599,7 +644,7 @@ const server = http.createServer((req, res) => {
     if (!okOrigin) return send(403, { error: "no" });
     if (p === "/clips") return send(200, { jobs: clipView(), ffass: hasFilter(FFMPEG, "subtitles") || hasFilter(FFMPEG, "ass"), hw: hwEncoder || "" });
     if (req.method !== "POST" || req.headers["x-trmwo"] !== (p.startsWith("/clip") ? "clip" : "section")) return send(403, { error: "no" });
-    if (!ACTIVATED) return send(403, { error: "This computer isn't approved yet." });
+    if (!ACTIVE()) return send(403, { error: "This computer isn't approved yet." });
     let body = ""; req.on("data", c => { body += c; if (body.length > 25e6) req.destroy(); });
     req.on("end", () => { let j = {}; try { j = JSON.parse(body || "{}"); } catch {}
       if (p.startsWith("/backup-")) return send(200, backupRoute(p, j));
@@ -1574,7 +1619,7 @@ function anaRoute(p, req, res) {
   const send = (code, j) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", ...cors }); res.end(JSON.stringify(j)); };
   if (req.method === "OPTIONS") { res.writeHead(okOrigin ? 204 : 403, cors); return res.end(); }
   if (!okOrigin || req.headers["x-trmwo"] !== "analyse") return send(403, { error: "no" });
-  if (!ACTIVATED) return send(403, { error: "This computer isn't approved yet." });
+  if (!ACTIVE()) return send(403, { error: "This computer isn't approved yet." });
   const q = new URL(req.url, "http://x").searchParams;
   if (p === "/ana-state") { const j = ANA.jobs.get(q.get("id")); if (!j) return send(404, { error: "Not found" }); return send(200, { state: j.state, pct: j.pct || 0, stage: j.stage || "", err: j.err || "", dur: j.dur || 0, path: j.path || "", name: j.path ? path.basename(j.path) : "", levels: j.state === "ready" && q.get("levels") === "1" ? j.levels : undefined, segs: j.state === "ready" && q.get("levels") === "1" ? j.segs : undefined, words: !!j.segs }); }
   if (p === "/ana-frame") { const f = ANA_FR.get(q.get("id")); const i = Math.max(1, +q.get("i") || 1); if (!f) { res.writeHead(404, cors); return res.end(); }
@@ -1725,8 +1770,8 @@ function gsDo(m) {
 }
 function lanHandler(req, res) {
   const u0 = new URL(req.url, "http://x"), p = u0.pathname, f = REMOTE_FILES[p];
-  if (p === "/ext" || p.startsWith("/ext/")) { if (!ACTIVATED) { res.writeHead(403, { "content-type": "text/plain" }); return res.end("Not activated."); } return extHandler(req, res, u0); }
-  if (!ACTIVATED) { res.writeHead(403, { "content-type": "text/plain; charset=utf-8" }); return res.end("Revival Studio isn't activated on this computer yet."); }
+  if (p === "/ext" || p.startsWith("/ext/")) { if (!ACTIVE()) { res.writeHead(403, { "content-type": "text/plain" }); return res.end("Not activated."); } return extHandler(req, res, u0); }
+  if (!ACTIVE()) { res.writeHead(403, { "content-type": "text/plain; charset=utf-8" }); return res.end("Revival Studio isn't activated on this computer yet."); }
   if (!f) { res.writeHead(404, { "content-type": "text/plain" }); return res.end("Not found"); }
   fs.readFile(path.join(ROOT, f), (err, data) => {
     if (err) { res.writeHead(404); return res.end("Not found"); }
@@ -1812,7 +1857,7 @@ function camCert() {
 }
 function camHandler(req, res) {
   const p = new URL(req.url, "http://x").pathname;
-  if (!ACTIVATED) { res.writeHead(403, { "content-type": "text/plain; charset=utf-8" }); return res.end("Revival Studio isn't activated on this computer yet."); }
+  if (!ACTIVE()) { res.writeHead(403, { "content-type": "text/plain; charset=utf-8" }); return res.end("Revival Studio isn't activated on this computer yet."); }
   if (p !== "/" && p !== "/camera.html") { res.writeHead(404, { "content-type": "text/plain" }); return res.end("Not found"); }
   fs.readFile(path.join(ROOT, "camera.html"), (err, data) => {
     if (err) { res.writeHead(404); return res.end("Not found"); }
@@ -1860,7 +1905,7 @@ function relayTell() { tellHost({ type: "relay-info", ...relayInfo() }); }
 function relayStop() { clearTimeout(RELAY.t); const w = RELAY.ws; RELAY.ws = null; RELAY.remotes = 0; if (w) { try { w.onclose = null; w.close(); } catch {} } }
 function relayConnect() {
   clearTimeout(RELAY.t); if (!RELAY.on || RELAY.ws) return;
-  if (!ACTIVATED) { RELAY.state = "This computer isn't approved yet."; relayTell(); return; }
+  if (!ACTIVE()) { RELAY.state = "This computer isn't approved yet."; relayTell(); return; }
   if (typeof WebSocket === "undefined") { RELAY.state = "This version can't use the relay."; relayTell(); return; }
   if (!/^(wss?|https?):\/\//i.test(RELAY.url)) { RELAY.state = "Type the relay address first (wss://…)."; relayTell(); return; }
   let ws; try { ws = new WebSocket(RELAY.url.replace(/^http/i, "ws").replace(/\/+$/, "") + "/host?key=" + encodeURIComponent(loadCode()) + "&token=" + encodeURIComponent(RELAY.token)); } catch (e) { RELAY.state = "Bad relay address."; relayTell(); return; }
@@ -2104,7 +2149,7 @@ server.on("upgrade", (req, socket) => {
     if (isText) {
       let msg; try { msg = JSON.parse(data.toString("utf8")); } catch { return; }
       if (msg.type === "hello") ws.json({ type: "hello", version: 2, busy: !!session, live: !!(session && !session.ended), started: session ? session.started : 0 });
-      else if ((msg.type === "start" || msg.type === "resume" || msg.type === "rec-start" || msg.type === "bak-start") && !ACTIVATED) ws.json({ type: "error", message: "This computer isn't approved yet. Open the app from its icon to activate it." });
+      else if ((msg.type === "start" || msg.type === "resume" || msg.type === "rec-start" || msg.type === "bak-start") && !ACTIVE()) ws.json({ type: "error", message: "This computer isn't approved yet. Open the app from its icon to activate it." });
       else if (msg.type === "start") { startSession(ws, msg).then(() => { mine = session && session.ws === ws ? session : null; }); }
       else if (msg.type === "resume") { if (session && !session.ended && !session.stopping) { mine = session; resumeSession(session, ws); } else ws.json({ type: "ended", code: 0, message: "" }); }
       else if (msg.type === "stop") { stopSession(mine || session); }
