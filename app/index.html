@@ -302,7 +302,7 @@ html[data-theme="light"] .trline .tt{color:var(--fg)}html[data-theme="light"] .t
 .sfgr{font-size:12px;opacity:.7}.sfgr.act{color:#f2c14e;opacity:1}.muteall.mini{font-size:11px;padding:4px 9px;border-width:1px;border-radius:8px}.sfhint{font-size:11px;opacity:.55}
 .lvsearch{display:flex!important}
 .vc2{flex-direction:row!important;flex-wrap:wrap;align-items:center;gap:6px!important}.vc2 .inp{flex:1;min-width:0}.vc2 .lvres{flex:1 0 100%}
-.vc3,.vc4{flex-wrap:nowrap!important;column-gap:5px!important}.vc3 select{max-width:100px}.pill2{font-size:12px;border:1px solid var(--line-2);border-radius:999px;padding:2px 7px;background:var(--panel-2,transparent);white-space:nowrap}
+.vc3{flex-wrap:nowrap!important;column-gap:5px!important}.vc4{flex-wrap:wrap!important;column-gap:5px!important;row-gap:4px!important}.vc3 select{max-width:100px}.pill2{font-size:12px;border:1px solid var(--line-2);border-radius:999px;padding:2px 7px;background:var(--panel-2,transparent);white-space:nowrap}
 .panel .vc1,.panel .vc3,.panel .vc4{margin:4px 0!important}
 .app>.col:last-child>.panel:last-child{position:relative;overflow:visible!important;max-height:none!important}
 .relbox{position:absolute;left:8px;right:8px;bottom:100%;margin:0!important;z-index:30;background:var(--panel,#14181f);border:1px solid var(--line-2);border-radius:10px;padding:8px!important;box-shadow:0 10px 30px #0008;max-height:260px;overflow:auto}
@@ -1931,7 +1931,7 @@ Finish what God started in you</textarea></div>
           <button class="btn" id="btnSim">Test</button>
           <button class="btn" id="btnSimClose" type="button" title="Close the test box (Esc)" aria-label="Close the test box">✕</button>
         </div>
-        <div class="ph" style="padding:4px 0;border:0;flex-wrap:wrap;row-gap:4px">Detected <span class="spacer"></span><button class="btn sm" id="btnPn" type="button" title="The preacher's notes: send a sentence to air as a lower third, with a pulpit Stage view">Preacher notes…</button><button class="btn sm" id="btnSn" type="button" title="Sermon notes after the service: a summary, key points, scriptures, quotes and post drafts">Sermon notes…</button><button class="btn sm" id="btnTr" type="button" title="The full sermon transcript with times: saved as the service goes; export as text, subtitles or Word">Transcript…</button><button class="btn sm" id="btnTeach" type="button" title="Teach the listener words it gets wrong in your church">Teach…</button><button class="btn sm" id="btnSimShow" type="button" title="Type a sentence to test the detection">Test…</button><button class="btn sm" id="btnClearDet">Clear list</button><button class="btn sm" id="btnClearAll" title="Clear the transcript and the detected list">Clear all</button></div>
+        <div class="ph" style="padding:4px 0;border:0;flex-wrap:wrap;row-gap:4px">Detected <span class="spacer"></span><button class="btn sm" id="btnPn" style="display:none" type="button" title="The preacher's notes: send a sentence to air as a lower third, with a pulpit Stage view">Preacher notes…</button><button class="btn sm" id="btnSn" type="button" title="Sermon notes after the service: a summary, key points, scriptures, quotes and post drafts">Sermon notes…</button><button class="btn sm" id="btnTr" type="button" title="The full sermon transcript with times: saved as the service goes; export as text, subtitles or Word">Transcript…</button><button class="btn sm" id="btnTeach" type="button" title="Teach the listener words it gets wrong in your church">Teach…</button><button class="btn sm" id="btnSimShow" style="display:none" type="button" title="Type a sentence to test the detection">Test…</button><button class="btn sm" id="btnClearDet">Clear list</button><button class="btn sm" id="btnClearAll" style="display:none" title="Clear the transcript and the detected list">Clear all</button></div>
         <div class="list" id="detList"></div>
       </div>
 
@@ -1984,7 +1984,7 @@ Finish what God started in you</textarea></div>
         </div>
         <div class="line"><label class="field" style="flex:1;min-width:240px" title="Make the verse bigger or smaller on the program and the projector"><span>Verse text size <output id="vzOut">100%</output></span><input type="range" id="vzSize" min="50" max="300" step="10" value="100"></label></div>
         <div class="line vc4">
-          <label class="check pill2"><input type="checkbox" id="optAuto" checked> Auto-show</label><label class="check pill2" title="When the speaker names a Bible version, for example “in the NIV” or “Good News Translation says”, the screen switches to it by itself and shows the verse in it"><input type="checkbox" id="optVerAuto" checked> Switch version when named</label><label class="check pill2" title="When the speaker has finished reading the verse (Follow must be on), move to the next verse by itself"><input type="checkbox" id="folAuto" checked> Auto-next</label>
+          <label class="check pill2"><input type="checkbox" id="optAuto" checked> Auto-show</label><label class="check pill2" title="Switch version when named: when the speaker names a Bible version, for example “in the NIV” or “Good News Translation says”, the screen switches to it by itself and shows the verse in it"><input type="checkbox" id="optVerAuto" checked> Auto version</label><label class="check pill2" title="When the speaker has finished reading the verse (Follow must be on), move to the next verse by itself"><input type="checkbox" id="folAuto" checked> Auto-next</label>
           <label class="check pill2" title="The lower bar fades out by itself after this many seconds. A new verse or slide brings it back."><input type="checkbox" id="optBarHide" checked> Hide after <input class="inp" type="number" id="barHideSec" min="3" max="300" value="10" style="width:50px;height:24px;padding:0 4px"> s</label>
           <button class="btn sm" id="relToggle" type="button" aria-expanded="false" hidden>Related ▸</button>
         </div>
@@ -6868,7 +6868,7 @@ function refRow(r,{showBtn=true,queueBtn=true,extra=""}={}){
 }
 function renderDetected(){renderRelatedSoon();
   const box=$("#detList");box.innerHTML="";
-  if(!detected.length){box.innerHTML='<div class="hint">Nothing detected yet. Press Test above to try a sentence.</div>';return;}
+  if(!detected.length){box.innerHTML='<div class="hint">Nothing detected yet.</div>';return;}
   detected.forEach(r=>box.appendChild(r.kind==="story"?storyCard(r):r.kind==="topic"?topicCard(r):refRow(r)));
 }
 $("#btnClearDet").onclick=()=>{detected=[];store.set("detected",detected);renderDetected();};
