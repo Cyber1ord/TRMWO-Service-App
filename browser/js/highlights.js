@@ -42,7 +42,7 @@ async function hlNow(){
 }
 $("#hlNow").onclick=hlNow;
 HL.ms=null;
-function hlMarkUi(){const b=$("#hlMark");if(!b)return;if(HL.ms!=null&&hlT()==null)HL.ms=null;b.textContent=HL.ms==null?"+ Mark":"■ End mark ("+hms(HL.ms)+")";b.classList.toggle("red",HL.ms!=null);}
+function hlMarkUi(){const b=$("#hlMark");if(!b)return;if(HL.ms!=null&&hlT()==null)HL.ms=null;const tx=HL.ms==null?"+ Mark":"■ End mark ("+hms(HL.ms)+")";if(b.textContent!==tx)b.textContent=tx;if(b.classList.contains("red")!==(HL.ms!=null))b.classList.toggle("red",HL.ms!=null);}
 $("#hlMark").onclick=()=>{const t=hlT();if(t==null){toast("Start recording first.",3000);return;}
   if(HL.ms==null){HL.ms=Math.max(0,t-(+$("#hlBack").value||0));toast("Mark started "+(+$("#hlBack").value||0)+" s back. Press again where it should end.",3500);}
   else{const s0=HL.ms,e0=t;HL.ms=null;if(e0-s0<5){toast("Too short. A mark must be at least 5 seconds.",3000);}else{hlAdd("mark","Marked "+hms(s0)+" to "+hms(e0),70,{s:s0,e:e0,sel:true});toast("Moment saved ("+Math.round(e0-s0)+" s). Find it in All moments, then Make selected.",4500);}}

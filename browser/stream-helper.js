@@ -336,7 +336,7 @@ async function sysSample(detail, folder) {
 
 if (ELECTRON) global.TRMWO_HELPER = { busy: () => !!(session && !session.ended) || activeRecs.size > 0, noteIssue: (k, w) => noteIssue(k, w), endRun: w => endRun(w), log: m => log(m), get background() { return BACKGROUND || startWithComputer(); }, alive: () => { lastAlive = Date.now(); } };
 /* ---------------- static files ---------------- */
-const TYPES = { ".html": "text/html; charset=utf-8", ".webmanifest": "application/manifest+json", ".js": "text/javascript", ".mjs": "text/javascript", ".i8": "application/octet-stream", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".gz": "application/gzip", ".wasm": "application/wasm", ".txt": "text/plain; charset=utf-8" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".webmanifest": "application/manifest+json", ".js": "text/javascript", ".mjs": "text/javascript", ".woff2": "font/woff2", ".i8": "application/octet-stream", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".gz": "application/gzip", ".wasm": "application/wasm", ".txt": "text/plain; charset=utf-8" };
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(new URL(req.url, "http://x").pathname);
   if (p === "/") p = "/index.html";

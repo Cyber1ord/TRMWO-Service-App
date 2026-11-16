@@ -125,8 +125,8 @@ function outStatus(){
   {const open=outWin.stage&&!outWin.stage.closed,b=$("#btnStageOut");if(b){setCls(b,"onair",!!open);b.setAttribute("aria-pressed",String(!!open));b.title=open?`Timer is showing on ${outWin.stageScr}. Click to close it (K).`:"Show the timer on its own screen, as set in Outputs (K)";}}
   for(const [k,o] of Object.entries(OUTS)){
     const open=outWin[k]&&!outWin[k].closed,st=$(o.st),b=$(o.btn);
-    st.textContent=open?`Open on ${outWin[k+"Scr"]}`:"Closed";st.classList.toggle("on",!!open);
-    b.textContent=open?"Close":"Open";b.classList.toggle("primary",!open);
+    {const tx=open?`Open on ${outWin[k+"Scr"]}`:"Closed";if(st.textContent!==tx)st.textContent=tx;if(st.classList.contains("on")!==!!open)st.classList.toggle("on",!!open);}
+    {const tx=open?"Close":"Open";if(b.textContent!==tx)b.textContent=tx;if(b.classList.contains("primary")!==!open)b.classList.toggle("primary",!open);}
   }
   try{renderScreens();}catch{}
 }

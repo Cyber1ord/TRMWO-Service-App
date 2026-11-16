@@ -10,8 +10,13 @@ const BINDS={"":"Typed text",verseText:"Verse text (live)",verseRef:"Verse refer
 const SAMPLE={verseText:"For God so loved the world, that he gave his only begotten Son.",verseRef:"John 3:16",lyric:"Amazing grace, how sweet the sound",song:"Amazing Grace",clock:"10:30 AM",timer:"05:00",section:"Praise & worship",minister:"Pastor Name"};
 const ANIMS={fade:"Fade",up:"Slide up",left:"Slide in from the left",zoom:"Zoom",none:"Cut (no animation)"};
 const uid=()=>Math.random().toString(36).slice(2,9);
+/* Designs are kept in the app's own database (room for pictures). The small settings store is only read once, for designs made before this. */
 let DS=store.get("designs",[]);if(!Array.isArray(DS))DS=[];
-let saveT=0;const save=()=>{clearTimeout(saveT);saveT=setTimeout(()=>{try{store.set("designs",DS);}catch{toast("The designs are too big to keep. Use smaller pictures.",4000);}},250);};
+const DKEY="designs:v1";let saveT=0,loaded=false;
+const save=()=>{clearTimeout(saveT);saveT=setTimeout(async()=>{if(!loaded)return;   // never write before the saved designs have been read
+  try{await X.idb().put(DKEY,JSON.stringify(DS));try{localStorage.removeItem("smx:designs");}catch{}}
+  catch(e){toast("The designs could not be saved: "+(e&&e.message||e)+". Use smaller pictures or free some space.",6000);}},250);};
+setTimeout(async()=>{try{const raw=await X.idb().get(DKEY);if(raw){const v=JSON.parse(raw);if(Array.isArray(v)){DS=v;refresh();if(dlg&&dlg.open){cur=DS[0]||null;sel=null;ui();props();}}}}catch{}loaded=true;if(DS.length)save();},0);   // after the app has finished starting, when its database is ready
 const byId=id=>DS.find(d=>d.id===id);
 const rt=new Map(),rtPv=new Map();   // on/off and fade clock for the program and for Preview
 const R=(m,id)=>{let r=m.get(id);if(!r){r={on:false,t:-1e9};m.set(id,r);}return r;};

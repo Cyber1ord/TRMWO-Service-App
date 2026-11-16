@@ -122,15 +122,15 @@ function drawVU(cv,big){
 
 function rafTick(ts){
   if(document.hidden)return;
-  if(ts-X.lastFrameAt()>=1000/X.targetFps()-4){X.set_lastFrameAt(ts);render();}
-  requestAnimationFrame(rafTick);
+  requestAnimationFrame(rafTick);   // booked first: whatever happens while drawing, the next frame still comes
+  if(ts-X.lastFrameAt()>=1000/X.targetFps()-4){X.set_lastFrameAt(ts);try{render();}catch(e){try{console.error("render",e);}catch{}}}
 }
 try{X.set_ticker(new Worker(URL.createObjectURL(new Blob(["let id=setInterval(()=>postMessage(0),1000/30),pid=0;onmessage=e=>{if(e.data&&e.data.ping){clearInterval(pid);const u=e.data.ping;const f=()=>fetch(u,{cache:'no-store'}).catch(()=>{});f();pid=setInterval(f,5000);return;}clearInterval(id);id=setInterval(()=>postMessage(0),1000/e.data);};"],{type:"text/javascript"}))));
-  X.ticker().onmessage=()=>{if(document.hidden)render();};}
+  X.ticker().onmessage=()=>{if(document.hidden)try{render();}catch(e){}};}
 catch{X.set_fallbackTick(setInterval(()=>{if(document.hidden)render();},1000/30));}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)requestAnimationFrame(rafTick);});
 requestAnimationFrame(rafTick);
 function setFrameRate(fps){X.set_targetFps(fps);if(X.ticker())X.ticker().postMessage(fps);else{clearInterval(X.fallbackTick());X.set_fallbackTick(setInterval(()=>{if(document.hidden)render();},1000/fps));}}
-setInterval(()=>{{const on=!!X.rec().mr,bd=document.body;if(bd.classList.contains("is-rec")!==on){bd.classList.toggle("is-rec",on);$("#btnRec").classList.toggle("recing",on);}}$("#clock").textContent=new Date().toLocaleTimeString([], {hour12:false});if(X.rec().mr)$("#recPill").textContent="REC "+fmtTime((now()-X.rec().start)/1000)+(X.rec().bytes>1e6?" · "+(X.rec().bytes>1e9?(X.rec().bytes/1e9).toFixed(2)+" GB":Math.round(X.rec().bytes/1e6)+" MB"):"");},250);
+setInterval(()=>{{const on=!!X.rec().mr,bd=document.body;if(bd.classList.contains("is-rec")!==on){bd.classList.toggle("is-rec",on);$("#btnRec").classList.toggle("recing",on);}}{const ck=$("#clock"),tx=new Date().toLocaleTimeString([], {hour12:false});if(ck.textContent!==tx)ck.textContent=tx;}if(X.rec().mr)$("#recPill").textContent="REC "+fmtTime((now()-X.rec().start)/1000)+(X.rec().bytes>1e6?" · "+(X.rec().bytes>1e9?(X.rec().bytes/1e9).toFixed(2)+" GB":Math.round(X.rec().bytes/1e6)+" MB"):"");},250);
 return {VU,readDb,updateMeters,setFrameRate,soundCheck,soundCheckText};
 };
