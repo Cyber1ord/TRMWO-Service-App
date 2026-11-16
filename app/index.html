@@ -962,6 +962,21 @@ dialog.addsel{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 40px)}
 .reltabs .relclr{margin-left:6px;padding:2px 8px;font-size:11px}
 
 .lyrow{position:relative}
+/* collapsible cards in On air: Lyrics, and Graphics/sounds/quick (same look as the timer) */
+.lyrow{flex-direction:column;flex-wrap:nowrap;gap:10px}
+.occard{background:#0a0d12;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex:none}
+.occh{display:flex;align-items:center;gap:10px;width:100%;background:transparent;border:0;padding:5px 12px;color:var(--fg);cursor:pointer;text-align:left}
+.occt{font:700 13px var(--cond);letter-spacing:.06em;text-transform:uppercase;color:var(--gold);white-space:nowrap}
+.occs{flex:1;min-width:0;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.occv{transition:transform .15s;color:var(--muted)}
+.occard.col .occv{transform:rotate(-90deg)}
+.occb{display:flex;gap:8px;padding:2px 10px 10px;align-items:stretch;border-top:1px solid var(--line)}
+.occard.col .occb{display:none}
+.occb.lyb{height:184px}
+.occb.lyb .lyleft{min-height:0}.occb.lyb .lysetbox{contain:none}
+.occb .lygs{border:0;padding:0;background:none;flex:1}
+.occb.lyb .lypanel{contain:none}
+
 .lyq{position:relative;flex:0 1 220px;min-width:140px}
 .lyq .inp{width:100%;height:100%;min-height:36px}
 .lyqres{position:absolute;left:0;right:0;bottom:calc(100% + 4px);z-index:30;background:var(--panel-2);border:1px solid var(--line-2);border-radius:8px;box-shadow:0 12px 30px #000a;max-height:260px;overflow:auto;padding:4px}
@@ -1861,6 +1876,7 @@ Finish what God started in you</textarea></div>
         <button class="btn" id="btnTP" type="button" aria-pressed="false">Topic <kbd>O</kbd></button>
       </div>
       <div class="lyrow">
+       <div class="occard" id="ocLy"><button class="occh" type="button" data-col="ocLy" aria-expanded="true"><span class="occt">Lyrics</span><span class="occs" id="ocLySum"></span><span class="occv" aria-hidden="true">▾</span></button><div class="occb lyb">
         <div class="lyleft">
           <div class="lyq"><input class="inp" id="lyQuick" placeholder="🔍 Search songs…" aria-label="Search saved songs" autocomplete="off"><div class="lyqres" id="lyQuickRes" hidden></div></div>
           <div class="grp"><button class="btn" id="btnLY" type="button" aria-pressed="false">Lyrics <kbd>Y</kbd></button><button class="btn sm" id="lyPrev" aria-label="Previous lyric">▲</button><span class="tm" id="lyPos"></span><button class="btn sm" id="lyNext" aria-label="Next lyric">▼</button><button class="btn sm folsw" id="folLy" type="button" aria-pressed="true" title="Follow along: mark the lines already sung">Follow</button><button class="btn sm" id="lyBehind" type="button" title="The screen is behind the singer: go to the next line now, and follow the singer with more freedom for 20 seconds">Behind</button><button class="btn sm" id="lyAhead" type="button" title="The screen is ahead of the singer: go back one line, and hold the follower for 8 seconds">Ahead</button><button class="btn sm folsw" id="btnBeat" type="button" aria-pressed="false" title="Beat effects: let the lyrics and/or their background move with the music. Click for the choices.">♪ Beat</button></div>
@@ -1868,6 +1884,8 @@ Finish what God started in you</textarea></div>
         </div>
         <button class="lynow" hidden id="lyNow" type="button" data-open="lyrics"><b>No song loaded</b><span>Open Lyrics to pick a song</span></button>
         <div class="lypanel" id="lyPanel"><button class="lyph" type="button" data-open="lyrics" title="Open Lyrics to pick or edit a song"><b id="lyPT">No song loaded</b><span id="lyPS">Open Lyrics to pick a song</span></button><div class="lyps" id="lyPL" aria-label="Lyrics of the loaded song. Click a part to go to it."></div></div>
+       </div></div>
+       <div class="occard" id="ocGs"><button class="occh" type="button" data-col="ocGs" aria-expanded="true"><span class="occt">Graphics, sounds &amp; quick</span><span class="occs"></span><span class="occv" aria-hidden="true">▾</span></button><div class="occb">
         <div class="lygs"><div class="gfxrow">
         <div class="gfxhd"><span class="gfxlbl">Graphics</span><button class="btn sm ic" type="button" data-open="graphics" title="Set up the graphics" aria-label="Set up the graphics">⚙</button></div>
         <div class="gfxchips" id="gfxChips"></div>
@@ -1882,6 +1900,7 @@ Finish what God started in you</textarea></div>
       </div>
 
         </div>
+       </div></div>
       </div>
       <div class="tmrow" id="tmRow">
         <button class="tmclock" id="tmClock" type="button" data-open="timer" title="Edit the order of service"><span class="tmsec" id="tmSec">No sections</span><b id="tmTime">00:00</b><span class="tmnext" id="tmNext"></span></button>
@@ -8292,6 +8311,14 @@ if(!("getScreenDetails" in window)&&!/Edg\/|Chrome\//.test(navigator.userAgent))
 document.fonts&&document.fonts.ready.then(()=>{fitCache.clear();fontsVer++;});
 LOGO.addEventListener("load",()=>{fontsVer++;});
 })();
+
+/* collapsible On air cards */
+(function(){const ids=["ocLy","ocGs"];let st={};try{st=JSON.parse(localStorage.getItem("ocCol")||"{}")}catch{}
+const sum=()=>{const t=document.getElementById("lyPT"),o=document.getElementById("ocLySum");if(o)o.textContent=t&&t.textContent&&!/No song/.test(t.textContent)?t.textContent:""};
+ids.forEach(id=>{const c=document.getElementById(id);if(!c)return;const h=c.querySelector(".occh");
+const set=v=>{c.classList.toggle("col",v);h.setAttribute("aria-expanded",String(!v));};set(!!st[id]);
+h.addEventListener("click",e=>{if(e.target.closest("[data-open]"))return;const v=!c.classList.contains("col");set(v);st[id]=v;try{localStorage.setItem("ocCol",JSON.stringify(st))}catch{}});});
+setInterval(sum,800);sum();})();
 </script>
 <div id="lpCard" role="dialog" aria-label="Low-power suggestion" hidden></div>
 <div id="warnStack"><div id="lpWarn" role="alert" hidden></div><div id="saWarn" role="alert" hidden></div></div>
