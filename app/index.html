@@ -513,7 +513,7 @@ svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke
 
 /* listening meter */
 .lmeter{display:flex;align-items:center;gap:8px;flex:1;min-width:170px;background:#06080b;border:1px solid var(--line-2);border-radius:6px;padding:4px 8px}
-.lmeter canvas{width:100%;max-width:160px;height:18px;flex:1;min-width:70px;display:block}
+.lmeter{overflow:hidden}.lmeter canvas{width:100%;max-width:160px;height:18px;flex:1 1 40px;min-width:28px;display:block}.lmeter span{flex:none}   /* the bars give way first, so the labels never run under what sits next to the meter */
 .lmeter span{font:600 11.5px var(--cond);letter-spacing:.06em;text-transform:uppercase;color:var(--faint);white-space:nowrap}
 .lmeter.sound span{color:var(--gold)} .lmeter.words span{color:var(--pvw)} .lmeter.quiet span{color:var(--gold)} .lmeter.err span{color:var(--pgm)}
 .lmeter.words{border-color:#2fbf7166}
