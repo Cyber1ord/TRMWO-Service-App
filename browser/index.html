@@ -995,7 +995,9 @@ body.arranging #rail,body.arranging #topbar{overflow:visible}
 .occard.col .occv{transform:rotate(-90deg)}
 .occb{display:flex;gap:8px;padding:2px 10px 10px;align-items:stretch;border-top:1px solid var(--line)}
 .occard.col .occb{display:none}
-.occb.lyb{height:184px}
+.occb.lyb{height:var(--lyh,184px)}
+.occrz{height:12px;cursor:ns-resize;display:flex;align-items:center;justify-content:center;background:#0d131c;border-top:1px solid var(--line);touch-action:none}.occrz:after{content:"";width:46px;height:4px;border-radius:2px;background:var(--faint)}.occrz:hover:after{background:var(--gold)}
+.occard.col .occrz,body.layoutlocked .occrz{display:none}
 .occb.lyb .lyleft{min-height:0}.occb.lyb .lysetbox{contain:none}
 .occb .lygs{border:0;padding:0;background:none;flex:1}
 .occb.lyb .lypanel{contain:none}
@@ -1910,7 +1912,7 @@ Finish what God started in you</textarea></div>
         </div>
         <button class="lynow" hidden id="lyNow" type="button" data-open="lyrics"><b>No song loaded</b><span>Open Lyrics to pick a song</span></button>
         <div class="lypanel" id="lyPanel"><button class="lyph" type="button" data-open="lyrics" title="Open Lyrics to pick or edit a song"><b id="lyPT">No song loaded</b><span id="lyPS">Open Lyrics to pick a song</span></button><div class="lyps" id="lyPL" aria-label="Lyrics of the loaded song. Click a part to go to it."></div></div>
-       </div></div>
+       </div><div class="occrz" id="lyRz" role="separator" aria-label="Drag to make the Lyrics card taller or shorter" title="Drag to resize. Double-click to reset."></div></div>
        <div class="occard" id="ocGs"><button class="occh" type="button" data-col="ocGs" aria-expanded="true"><span class="occt">Graphics, sounds &amp; quick</span><span class="occs"></span><span class="occv" aria-hidden="true">▾</span></button><div class="occb">
         <div class="lygs"><div class="gfxrow">
         <div class="gfxhd"><span class="gfxlbl">Graphics</span><button class="btn sm ic" type="button" data-open="graphics" title="Set up the graphics" aria-label="Set up the graphics">⚙</button></div>
@@ -8408,6 +8410,16 @@ document.getElementById("arrReset").onclick=()=>{cfg.forEach((c,i)=>{const by={}
 ["click","mousedown"].forEach(t=>document.addEventListener(t,e=>{if(!document.body.classList.contains("arranging"))return;const b=e.target.closest&&e.target.closest("#rail>button,#topbar>*");if(b&&b.id!=="railArr"&&!e.target.closest("#arrBar")&&t==="click"){e.preventDefault();e.stopPropagation();}},true));
 })();
 
+
+/* resize the Lyrics card by dragging its bottom edge */
+(function(){const rz=document.getElementById("lyRz"),b=document.querySelector("#ocLy .occb");if(!rz||!b)return;
+const set=h=>document.documentElement.style.setProperty("--lyh",h+"px");
+try{const v=+localStorage.getItem("lyH");if(v>=120&&v<=900)set(v);}catch{}
+let st=null;rz.addEventListener("pointerdown",e=>{if(document.body.classList.contains("layoutlocked"))return;st={y:e.clientY,h:b.getBoundingClientRect().height};rz.setPointerCapture(e.pointerId);e.preventDefault();});
+rz.addEventListener("pointermove",e=>{if(!st)return;set(Math.max(120,Math.min(900,Math.round(st.h+e.clientY-st.y))));});
+const end=()=>{if(!st)return;st=null;try{localStorage.setItem("lyH",String(Math.round(b.getBoundingClientRect().height)))}catch{}};
+rz.addEventListener("pointerup",end);rz.addEventListener("pointercancel",end);
+rz.addEventListener("dblclick",()=>{document.documentElement.style.removeProperty("--lyh");try{localStorage.removeItem("lyH")}catch{}});})();
 </script>
 <div id="lpCard" role="dialog" aria-label="Low-power suggestion" hidden></div>
 <div id="warnStack"><div id="lpWarn" role="alert" hidden></div><div id="saWarn" role="alert" hidden></div></div>
