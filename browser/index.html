@@ -230,6 +230,7 @@ textarea.inp,.field textarea{resize:vertical;line-height:1.45}
 .item .b{display:flex;gap:4px}
 .tag{font:600 10px var(--cond);letter-spacing:.1em;text-transform:uppercase;padding:2px 5px;border-radius:3px;border:1px solid var(--line-2);color:var(--muted)}
 .tag.heard{color:var(--pvw);border-color:#2fbf7166}
+.conf{font:700 10.5px var(--mono,monospace);padding:2px 5px;border-radius:3px;margin-left:5px;border:1px solid transparent}.conf.hi{color:#36d27a;background:#36d27a1c;border-color:#36d27a55}.conf.mid{color:#f2b134;background:#f2b1341c;border-color:#f2b13455}.conf.lo{color:#ff7b7f;background:#e5484d1c;border-color:#e5484d55}
 .tag.quote{color:var(--info);border-color:#5aa9ff66}
 .tag.context{color:var(--gold);border-color:#f2b13466}
 .tm{font:500 11px var(--mono);color:var(--faint)}
@@ -7006,7 +7007,7 @@ function onRefs(refs,source,opts){
   for(const r of refs){
     if(r.vs==null&&r.kind==="chapter"){r.vs=1;r.ve=1;}
     const k=keyOf(r);const last=seen.get(k);if(last&&now()-last<20000)continue;seen.set(k,now());
-    const item={bi:r.bi,c:r.c,vs:r.vs,ve:r.ve,kind:r.kind,time:Date.now()};
+    const item={bi:r.bi,c:r.c,vs:r.vs,ve:r.ve,kind:r.kind,time:Date.now()};if(typeof r.score==="number")item.score=Math.round(r.score*100)/100;
     detected.unshift(item);detected=detected.slice(0,60);store.set("detected",detected);
     try{trAdd("heard",Bible.label(r.bi,r.c,r.vs,r.ve)+(r.kind==="quote"?" (quoted)":""));}catch{}
     S.last={bi:r.bi,c:r.c,vs:r.vs,ve:r.ve};
@@ -7022,7 +7023,11 @@ function refRow(r,{showBtn=true,queueBtn=true,extra=""}={}){
   const txt=Bible.get(r.bi,r.c,r.vs);
   el.innerHTML=`<div class="r"></div><div class="b"></div><div class="t"></div>`;
   const rr=el.querySelector(".r");rr.textContent=Bible.label(r.bi,r.c,r.vs,r.ve)+" ";
-  if(r.kind){const tg=document.createElement("span");tg.className="tag "+r.kind;tg.textContent={heard:"Heard",quote:"Quoted",context:"Follow-on",chapter:"Chapter",search:"Search"}[r.kind]||r.kind;rr.appendChild(tg);}
+  if(r.kind){const tg=document.createElement("span");tg.className="tag "+r.kind;tg.textContent={heard:"Heard",quote:"Quoted",context:"Follow-on",chapter:"Chapter",search:"Search"}[r.kind]||r.kind;rr.appendChild(tg);
+    /* how sure the listener was: a spoken reference is exact; a quoted verse carries its match score */
+    const cf=document.createElement("span"),pc=typeof r.score==="number"?Math.round(r.score*100):(r.kind==="heard"||r.kind==="chapter")?null:null;
+    if(pc!=null){cf.className="conf "+(pc>=85?"hi":pc>=70?"mid":"lo");cf.textContent=pc+"%";cf.title="How closely the words matched this verse";rr.appendChild(cf);}
+    else if(r.kind==="heard"||r.kind==="chapter"){cf.className="conf hi";cf.textContent="Exact";cf.title="The reference itself was spoken";rr.appendChild(cf);}}
   if(r.time){const tm=document.createElement("span");tm.className="tm";tm.textContent=new Date(r.time).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});rr.appendChild(tm);}
   el.querySelector(".t").textContent=txt??(Bible.loaded()?"Verse not found in this translation.":"Download the Bible to see this verse.");
   const b=el.querySelector(".b");
