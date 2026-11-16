@@ -56,7 +56,7 @@ function drawListenMeter(){
     if(st==="No sound"&&t-listen.t0>9000&&!(listen.hinted&1)){listen.hinted|=1;
       toast(`The listening mic (${LM.label||"default microphone"}) hears nothing. Choose the right mic in the box next to the language, or check that it is switched on and not muted.`,8000);}
     if(LM.loud&&t-LM.loud>20000&&t-LM.words>20000&&!(listen.hinted&2)){listen.hinted|=2;
-      toast(OFF.rec?"Sound is coming in but the offline engine understands no words. Speak closer to the mic or turn the mic level up in the Audio mixer. With internet, “Speech: automatic” uses the more accurate online engine.":"Sound is coming in but no words are understood. Check the internet connection and the language. If you chose a mic other than the computer default, update Chrome or Edge, or set that mic as the default in Windows sound settings.",9000);}
+      toast(OFF.rec?"Sound is coming in but the offline engine understands no words. Speak closer to the mic or turn the mic level up in the Audio mixer. With internet, the Automatic speech engine uses the more accurate online engine.":"Sound is coming in but no words are understood. Check the internet connection and the language. If you chose a mic other than the computer default, update Chrome or Edge, or set that mic as the default in Windows sound settings.",9000);}
   }
 }
 return {LM,startListenMeter,stopListenMeter,drawListenMeter};
