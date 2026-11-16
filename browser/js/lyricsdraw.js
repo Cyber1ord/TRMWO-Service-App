@@ -15,23 +15,23 @@ function drawLyricsBox(ctx,W,H,k,bottom,a,s){
   const tag=(X.LY().song?.title||"")+(sl.label?"  ·  "+sl.label:"");
   const head=tag?40*k:14*k,bh=head+lines.length*size*1.2+16*k,top=bottom-bh,dy=(1-a)*20*k;
   rbb("ly",0,top,W,bh);ctx.globalAlpha=(a)*X.OPA();ctx.fillStyle=s.bg;ctx.fillRect(0,top+dy,W,bh);
-  ctx.fillStyle=s.acc;ctx.fillRect(0,top+dy,8*k,bh);
+  ctx.fillStyle=s.acc;ctx.fillRect(0,top+dy,8*k,bh);X.beat.barGlow(ctx,0,top+dy,W,bh);
   ctx.textAlign="center";ctx.textBaseline="alphabetic";const cx=W/2+4*k;   // centred on the screen
   if(tag){ctx.font=oFontC("lyrics",700,20*k,s.fam);ctx.fillStyle=s.acc;ctx.fillText(tag.toUpperCase(),cx,top+30*k+dy);}
   ctx.globalAlpha=(a*fresh)*X.OPA();ctx.font=oFontC("lyrics",600,size,s.fam);ctx.fillStyle=s.fg;
-  lines.forEach((l,i)=>ctx.fillText(l,cx,top+head+size*(i+1)*1.2-size*.2+dy));
+  lines.forEach((l,i)=>X.beat.fillText(ctx,l,cx,top+head+size*(i+1)*1.2-size*.2+dy));
   ctx.textAlign="left";
   ctx.globalAlpha=1;
   if(!OV.ly.on&&a<=0)OV.ly.last=null;
   return top;
 }
 function drawLyricsSlide(ctx,w,h){
-  const th=bgTheme(THEMES[S.theme]||THEMES.midnight,"lyrics"),k=w/1920;bg(ctx,w,h,th,"lyrics");
+  const th=bgTheme(THEMES[S.theme]||THEMES.midnight,"lyrics"),k=w/1920;const _bz=X.beat.bgBegin(ctx,w,h);bg(ctx,w,h,th,"lyrics");X.beat.bgEnd(ctx,w,h,_bz);
   const sl=curLyric();if(!sl)return;const fresh=Math.min(1,(now()-X.LY().changed)/350);
   const lf=ftpl("lyrics",th.font);const lm=txtM("l");let size=112*k*lm,rows;const lay=()=>{ctx.font=lf.replace("{s}",size|0);rows=sl.lines.flatMap(l=>wrap(ctx,l,w*(lm>1?.92:.86)));};
   lay();while(rows.length*size*th.lh>h*(lm>1?.78:.66)&&size>46*k){size-=4*k;lay();}
   ctx.globalAlpha=fresh;ctx.fillStyle=th.fg;ctx.textAlign="center";ctx.textBaseline="middle";
-  const bh=rows.length*size*th.lh;rows.forEach((l,i)=>ctx.fillText(l,w/2,h*.47-bh/2+size*th.lh*(i+.5)));ctx.globalAlpha=1;
+  const bh=rows.length*size*th.lh;rows.forEach((l,i)=>X.beat.fillText(ctx,l,w/2,h*.47-bh/2+size*th.lh*(i+.5)));ctx.globalAlpha=1;
   ctx.globalAlpha=.85;ctx.font=ftpl("ref",th.refFont).replace("{s}",40*k|0);ctx.fillStyle=th.ref;ctx.textAlign="center";ctx.textBaseline="middle";
   ctx.fillText(((X.LY().song?.title||"")+(sl.label?"  ·  "+sl.label:"")).toUpperCase(),w/2,h-90*k);ctx.globalAlpha=1;
 }
@@ -65,6 +65,7 @@ function drawTopicSlide(ctx,w,h){
 }
 
 function projNeedsDraw(t){
+  if(X.beat.needsDraw())return true;   // beat effects keep the projector moving
   if(X.pgmToProj()||X.projMirror())return true;
   const L=S.live,sig=[L?`${L.bi}:${L.c}:${L.vs}-${L.ve}`:"",S.slide,S.changedAt,S.theme,X.translation(),projIdle.value,idleText.value,$("#idleLogo").checked,LOGO.complete,X.fontsVer(),
     $("#optProj").checked,$("#vzSize").value,$("#lzSize").value,OV.ly.on,$("#lyProj").checked,X.LY().idx,X.LY().changed,X.LY().song?.id,OV.pt.on,$("#ptProj").checked,OV.pt.idx,OV.pt.changed,$("#ptMode").value,$("#ptText").value,

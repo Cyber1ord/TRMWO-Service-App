@@ -238,6 +238,9 @@ textarea.inp,.field textarea{resize:vertical;line-height:1.45}
 
 dialog{background:var(--panel);color:var(--fg);border:1px solid var(--line-2);border-radius:10px;padding:0;width:min(520px,calc(100vw - 32px))}
 dialog::backdrop{background:#000a}
+.btchips{display:flex;flex-wrap:wrap;gap:8px}.btchips button{border:1px solid var(--line-2);border-radius:999px;padding:5px 14px;background:var(--panel-2,transparent);color:var(--muted);font:inherit;cursor:pointer}.btchips button[aria-pressed=true]{border-color:var(--gold,#f2b030);color:var(--gold,#f2b030);background:#f2b03018}
+.vcseg{display:flex;border:1px solid var(--line-2);border-radius:9px;overflow:hidden;margin:6px 0}.vcseg button{flex:1;padding:8px;background:transparent;border:0;color:var(--fg);font:inherit;cursor:pointer}.vcseg button[aria-pressed=true]{background:var(--gold,#f2b030);color:#1a1200;font-weight:700}.lbl2{font:600 11px/1 var(--cond);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:14px 0 6px}.vctbl{width:100%;border-collapse:collapse;margin:8px 0}.vctbl th,.vctbl td{padding:7px 10px;border-top:1px solid var(--line-2);text-align:left}.vctbl th{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border-top:0}.vctbl td.vcbest{color:var(--gold,#f2b030);font-weight:700}#vcTestMsg.warn{color:#ff8a80}
+
 dialog .ph{font-size:14px;color:var(--fg)}
 .ltlist{display:flex;flex-direction:column;gap:6px;margin:10px 0;max-height:260px;overflow:auto}
 .ltrow{display:flex;align-items:center;gap:10px;padding:7px 9px;border:1px solid var(--line-2);border-radius:8px;background:var(--panel-2)}.ltrow.on{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
@@ -1860,7 +1863,7 @@ Finish what God started in you</textarea></div>
       <div class="lyrow">
         <div class="lyleft">
           <div class="lyq"><input class="inp" id="lyQuick" placeholder="🔍 Search songs…" aria-label="Search saved songs" autocomplete="off"><div class="lyqres" id="lyQuickRes" hidden></div></div>
-          <div class="grp"><button class="btn" id="btnLY" type="button" aria-pressed="false">Lyrics <kbd>Y</kbd></button><button class="btn sm" id="lyPrev" aria-label="Previous lyric">▲</button><span class="tm" id="lyPos"></span><button class="btn sm" id="lyNext" aria-label="Next lyric">▼</button><button class="btn sm folsw" id="folLy" type="button" aria-pressed="true" title="Follow along: mark the lines already sung">Follow</button></div>
+          <div class="grp"><button class="btn" id="btnLY" type="button" aria-pressed="false">Lyrics <kbd>Y</kbd></button><button class="btn sm" id="lyPrev" aria-label="Previous lyric">▲</button><span class="tm" id="lyPos"></span><button class="btn sm" id="lyNext" aria-label="Next lyric">▼</button><button class="btn sm folsw" id="folLy" type="button" aria-pressed="true" title="Follow along: mark the lines already sung">Follow</button><button class="btn sm" id="lyBehind" type="button" title="The screen is behind the singer: go to the next line now, and follow the singer with more freedom for 20 seconds">Behind</button><button class="btn sm" id="lyAhead" type="button" title="The screen is ahead of the singer: go back one line, and hold the follower for 8 seconds">Ahead</button><button class="btn sm folsw" id="btnBeat" type="button" aria-pressed="false" title="Beat effects: let the lyrics and/or their background move with the music. Click for the choices.">♪ Beat</button></div>
           <div class="lysetbox"><div class="lysethd">Set list <span id="lySetCount"></span></div><div class="lysetl" id="lySetList" aria-label="Set list: songs in the order they will be sung"></div></div>
         </div>
         <button class="lynow" hidden id="lyNow" type="button" data-open="lyrics"><b>No song loaded</b><span>Open Lyrics to pick a song</span></button>
@@ -1918,6 +1921,7 @@ Finish what God started in you</textarea></div>
           <select class="inp" id="lEngine" style="width:108px;min-width:0;text-overflow:ellipsis;padding-left:6px;padding-right:2px" aria-label="Speech engine" title="Speech engine. Automatic listens on this computer and, when there is internet, also uses the online service to catch more references."><option value="auto" title="Automatic: offline on this computer plus the online service when there is internet">Automatic</option><option value="offline" title="Offline only">Offline</option><option value="accurate" title="Offline, accurate (fast computers)">Offline, accurate</option><option value="online" title="Online only">Online</option><option value="whisper" title="Whisper (fast)">Whisper (fast)</option><option value="whisperacc" title="Whisper (more accurate)">Whisper (accurate)</option><option value="whisperbest" title="Whisper (best, strong computers)">Whisper (best)</option><option value="whisperturbo" title="Whisper turbo (newest, most accurate, strong computers)">Whisper turbo</option><option value="everything" title="Everything: Whisper + offline + online">Everything</option></select>
           <button class="btn sm" id="btnWh" type="button" title="Whisper settings: names to recognise, live words, graphics card">Whisper…</button>
           <select class="inp" id="lMic" style="width:112px;min-width:0;text-overflow:ellipsis;padding-left:6px;padding-right:2px" aria-label="Listening microphone" title="Which microphone the verse detection listens to"><option value="prog" title="Listen to the same microphone as the program">Mic: program</option><option value="default" title="Listen to the default microphone of this computer">Mic: default</option></select>
+          <button class="btn sm" id="btnVc" type="button" title="Voice cleanup: makes words easier to hear over music, for the listener only. Click to choose how much.">🎙 Voice cleanup<span id="vcLv" style="color:var(--gold,#f2b030)"></span></button>
           <div class="lmeter" id="lMeter" role="status" aria-live="polite" title="Shows whether the listening microphone hears anything"><canvas id="lCanvas" width="240" height="36" aria-hidden="true"></canvas><span id="lState">Not listening</span><span class="lengine" id="lEngineBadge" hidden></span></div>
         </div>
         <div class="line" style="gap:10px;margin:0"><label class="check" style="font-size:12px" title="Lifts a quiet or distant microphone and pulls back a loud one, only for verse detection (the stream is not affected)"><input type="checkbox" id="lAuto" checked> Automatic listening level <span class="tm" id="lGain"></span></label>
@@ -2440,6 +2444,45 @@ Finish what God started in you</textarea></div>
     <label class="check"><input type="checkbox" id="tplAuto"> Open the last loaded or saved template when the app starts</label>
     <div class="line"><button class="btn sm" id="tplExport">Export all to a file</button><button class="btn sm" id="tplImport">Import from a file…</button><input type="file" id="tplFile" accept=".json,application/json" hidden></div>
     <div class="line" style="justify-content:flex-end"><button class="btn" data-close>Close</button></div>
+  </div>
+</dialog>
+
+<dialog id="dlgBeat">
+  <div class="ph">♪ Beat effects <span class="spacer"></span><canvas id="btLed" width="70" height="30" style="width:70px;height:30px"></canvas><span id="btBpmTxt" class="hint" style="margin:0;min-width:130px;text-align:right"></span><button class="btn sm" data-close type="button">Close ✕</button></div>
+  <div class="pb">
+    <div class="hint">Lets the lyrics and their background move with the music. The beat is found from the sound going out (the mix from your mixer). Gentle smooth pulses only, never a flash.</div>
+    <label class="check"><input type="checkbox" id="btOn"> <b>Beat effects on</b></label>
+    <div class="lbl2">What moves with the beat (pick one or both)</div>
+    <div class="btchips" data-g="what"><button type="button" data-k="bg" aria-pressed="false">Background</button><button type="button" data-k="ly" aria-pressed="false">Lyrics</button></div>
+    <div id="btBgBox"><div class="lbl2">Background effect</div><div class="btchips" data-g="bgfx"><button type="button" data-k="glow" aria-pressed="false">Glow pulse</button><button type="button" data-k="zoom" aria-pressed="false">Slow zoom</button><button type="button" data-k="sway" aria-pressed="false">Sway</button><button type="button" data-k="breathe" aria-pressed="false">Colour breathe</button></div></div>
+    <div id="btLyBox"><div class="lbl2">Lyrics effect</div><div class="btchips" data-g="lyfx"><button type="button" data-k="pulse" aria-pressed="false">Soft pulse</button><button type="button" data-k="lift" aria-pressed="false">Lift</button><button type="button" data-k="glow" aria-pressed="false">Glow</button><button type="button" data-k="ripple" aria-pressed="false">Letters ripple</button></div></div>
+    <div class="lbl2">Strength</div>
+    <div style="display:flex;align-items:center;gap:12px"><input type="range" id="btStr" min="0" max="100" step="1" value="38" style="flex:1"><span id="btStrTxt" class="hint" style="margin:0;width:90px"></span></div>
+    <div class="lbl2">Speed</div>
+    <div class="btchips" data-g="spd"><button type="button" data-k="1" aria-pressed="false">With the beat</button><button type="button" data-k="0.5" aria-pressed="false">Half speed</button><button type="button" data-k="2" aria-pressed="false">Double</button></div>
+    <label class="check" style="margin-top:12px"><input type="checkbox" id="btOnly"> Only while music is playing <span class="hint" style="margin:0">(rests when the pastor speaks)</span></label>
+    <label class="check"><input type="checkbox" id="btMan"> Tap tempo / set the beat by hand <span class="hint" style="margin:0">(for slow songs the app can't hear)</span></label>
+    <div id="btManBox" style="display:none;gap:10px;align-items:center;margin:6px 0"><button class="btn sm" id="btTap" type="button">Tap the beat</button><label class="hint" style="margin:0">BPM <input class="inp" type="number" id="btBpm" min="40" max="220" value="100" style="width:70px;height:26px"></label></div>
+    <div class="hint">The effects show on the program, stream, recording and projector while lyrics are on screen.</div>
+  </div>
+</dialog>
+
+<dialog id="dlgVc">
+  <div class="ph">🎙 Voice cleanup <span class="spacer"></span><button class="btn sm" data-close type="button">Close ✕</button></div>
+  <div class="pb">
+    <div class="hint">Makes words easier to hear over music, only for verse detection and lyrics following. The stream and recording sound are not changed.</div>
+    <div class="vcseg" id="vcSeg" role="group" aria-label="Voice cleanup"><button type="button" data-k="off" aria-pressed="false">Off</button><button type="button" data-k="light" aria-pressed="true">Light</button><button type="button" data-k="strong" aria-pressed="false">Strong</button></div>
+    <div class="hint" id="vcDesc"></div>
+    <div class="hint">Works with the Offline and Whisper listeners. The online engine uses the microphone directly, so cleanup cannot reach it.</div>
+    <div class="lbl2">Related</div>
+    <label class="check"><input type="checkbox" id="vcAuto"> Automatic listening level</label>
+    <div style="display:flex;align-items:center;gap:10px"><span class="hint" style="margin:0;width:96px">Listening mic</span><canvas id="vcMeter" width="300" height="24" style="flex:1;max-width:300px;height:24px;border-radius:5px;background:#0a101c;border:1px solid var(--line-2)"></canvas></div>
+    <div class="hint" id="vcMeterTxt" style="margin:0"></div>
+    <div class="lbl2">Test with a recording</div>
+    <div class="hint">Play a recording of your own service. The app listens to its first minute three ways and shows which catches the most. Nothing goes on air. Takes about 3 minutes.</div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><label class="btn sm" style="cursor:pointer">Choose recording…<input type="file" id="vcPick" accept="audio/*,video/*" hidden></label><span id="vcFile" class="hint" style="margin:0">No recording chosen</span><button class="btn sm" id="vcGo" type="button">Start test</button></div>
+    <div class="hint" id="vcTestMsg"></div>
+    <div id="vcRes" hidden><table id="vcTbl" class="vctbl"></table><div class="hint" id="vcAdvice"></div><button class="btn" id="vcUse" type="button" hidden>Use Light</button></div>
   </div>
 </dialog>
 
@@ -3357,6 +3400,8 @@ if(typeof module!=="undefined")module.exports={BOOKS,normalize,detectRefs,Bible,
 <script src="js/keys.js"></script>
 <script src="js/layedit.js"></script>
 <script src="js/listenmeter.js"></script>
+<script src="js/voicecleanup.js"></script>
+<script src="js/beat.js"></script>
 <script src="js/sounds.js"></script>
 <script src="js/graphics.js"></script>
 <script src="js/timer.js"></script>
@@ -5626,7 +5671,8 @@ function drawLyricsFrame(ctx,W,H,a,mode){
   const vx=right?-vw*(1-q):camT+vw*(1-q);ctx.globalAlpha=q;ctx.beginPath();ctx.rect(vx,0,vw,H);ctx.clip();ctx.translate(vx,0);drawLyricsSlide(ctx,vw,H);ctx.restore();
 }
 let projSig="",projUntil=0,projMirror=false,fontsVer=0;
-const M_lyricsdraw=window.TRMWO_lyricsdraw({pvGate:(...a)=>pvGate(...a),OV,THEMES,S,projIdle,idleText,LOGO,NM,BBC,pjx,pgm,OV_NAMES,now:(...a)=>now(...a),txtM:(...a)=>txtM(...a),
+const M_beat=window.TRMWO_beat({store,$:(...a)=>$(...a),audio:()=>audio,lyOn:()=>OV.ly.on});
+const M_lyricsdraw=window.TRMWO_lyricsdraw({beat:M_beat,pvGate:(...a)=>pvGate(...a),OV,THEMES,S,projIdle,idleText,LOGO,NM,BBC,pjx,pgm,OV_NAMES,now:(...a)=>now(...a),txtM:(...a)=>txtM(...a),
   oFontC:(...a)=>oFontC(...a),wrap:(...a)=>wrap(...a),rbb:(...a)=>rbb(...a),bgTheme:(...a)=>bgTheme(...a),bg:(...a)=>bg(...a),ftpl:(...a)=>ftpl(...a),
   ptItems:(...a)=>ptItems(...a),$:(...a)=>$(...a),centerText:(...a)=>centerText(...a),drawGfx:(...a)=>drawGfx(...a),
   drawClockOv:(...a)=>drawClockOv(...a),drawTimerOv:(...a)=>drawTimerOv(...a),drawCountdown:(...a)=>drawCountdown(...a),
@@ -6955,9 +7001,11 @@ function lyListen(text){
   if(!songs.length)return;
   // following: lyrics on screen, the singer moves on → the next matching line, preferring the lines just ahead
   if(LY.song&&OV.ly.on&&$("#lyFollow").checked&&now()-(LY.followAt||0)>1200){
+    if(LY.holdUntil&&now()<LY.holdUntil)return;   // the operator pressed Ahead: the follower waits a moment
+    const cu=!!(LY.catchUp&&now()<LY.catchUp);    // the operator pressed Behind: follow with more freedom, and look further ahead
     const hw=wordsOf(text).slice(-10);if(hw.length>=3){const ix=songIdx().find(x=>x.s.id===LY.song.id);
-      if(ix){let bj=-1,bs=0;for(const sl of ix.slides){const [sc,L]=slideScore(hw,sl.w);if(L<3)continue;const d=sl.i-LY.idx,near=d===1?.12:d>1&&d<=3?.06:d===0?.04:0;if(sc+near>bs){bs=sc+near;bj=sl.i;}}
-        if(bj>=0&&bj!==LY.idx&&bs>=.6){gotoLyric(bj);LY.followAt=now();}}}
+      if(ix){let bj=-1,bs=0;for(const sl of ix.slides){const [sc,L]=slideScore(hw,sl.w);if(L<3)continue;const d=sl.i-LY.idx,near=d===1?.12:d>1&&d<=(cu?5:3)?(cu?.1:.06):d===0?.04:0;if(sc+near>bs){bs=sc+near;bj=sl.i;}}
+        if(bj>=0&&bj!==LY.idx&&bs>=(cu?.45:.6)){gotoLyric(bj);LY.followAt=now();}}}
     return;
   }
   // not loaded (or not on screen): suggest the saved song
@@ -7070,6 +7118,7 @@ setInterval(()=>{const el=$("#lGain");if(el)setTxt(el,listen.on&&LM.boost&&lAuto
 lEngine.onchange=()=>{store.set("lEngine",lEngine.value);if(listen.on){stopListening();startListening();}};
 const engineMode=()=>!SR&&lEngine.value==="online"?"offline":lEngine.value;   // auto | offline | accurate | online
 function onSpeech(text,final){
+  if(M_voicecleanup.feed(text,final))return;   // a voice cleanup test is counting words
   LM.words=now();text=applyLearned((text||"").trim());
   if(final){if(text){listen.finals.push(text);trAdd("speech",text);handleText(text,true);}listen.interim="";}
   else{listen.interim=text;if(text)handleText(text,false);}
@@ -7080,6 +7129,7 @@ function onSpeech(text,final){
 const M_verswitch=window.TRMWO_verswitch({$:(...a)=>$(...a),toast:(...a)=>toast(...a),setVersion:(...a)=>setVersion(...a),translation:()=>translation});
 function onHelperSpeech(text,final){
   text=applyLearned((text||"").trim());if(!text)return;LM.words=now();
+  if(M_voicecleanup.feed(text,final))return;   // a voice cleanup test is counting words
   const sw=M_verswitch.hear(text);   // “in the NIV”: switch the version first, so a verse said in the same breath shows in it
   const refs=detectRefs(text,{final,last:S.last});if(refs.length){if(sw)sw.then(()=>onRefs(refs));else onRefs(refs);return;}
   if(final){listen.onTail=(listen.onTail+" "+text).split(" ").slice(-40).join(" ");quoteCheck(text,listen.onTail);}
@@ -7468,6 +7518,11 @@ function loadSong(...a){return M_songs.loadSong(...a);}
 function stepLyric(...a){return M_songs.stepLyric(...a);}
 function gotoLyric(...a){return M_songs.gotoLyric(...a);}
 function songMatches(...a){return M_songs.songMatches(...a);}
+// Behind / Ahead: one tap corrects the lyrics follower
+$("#lyBehind").onclick=()=>{if(!LY.song||!LY.slides.length){toast("Load a song first.",2000);return;}
+  gotoLyric(Math.min(LY.slides.length-1,(LY.idx||0)+1));LY.catchUp=now()+20000;LY.holdUntil=0;LY.followAt=now();toast("Catching up: following the singer with more freedom for 20 seconds.",2500);};
+$("#lyAhead").onclick=()=>{if(!LY.song||!LY.slides.length){toast("Load a song first.",2000);return;}
+  gotoLyric(Math.max(0,(LY.idx||0)-1));LY.holdUntil=now()+8000;LY.catchUp=0;LY.followAt=now();toast("Holding the follower for 8 seconds.",2500);};
 function renderLyrics(...a){return M_songs.renderLyrics(...a);}
 /* ---------- v1.28 follow along: highlight the words of the verse as they are read, and the lyric lines as they are sung (the operator's view only) ---------- */
 var FOL={on:store.get("folOn",true),toks:[],p:0,key:"",lyKey:"",lyDone:0};
@@ -7942,7 +7997,10 @@ let pgmToProj=false;
    // kept for older remotes; there is no button any more
 
 
-const M_listenmeter=window.TRMWO_listenmeter({audio,listen,OFF,$:(...a)=>$(...a),ensureAudio:(...a)=>ensureAudio(...a),now:(...a)=>now(...a),
+const M_voicecleanup=window.TRMWO_voicecleanup({store,$:(...a)=>$(...a),toast:(...a)=>toast(...a),readDb:(...a)=>readDb(...a),ensureAudio:(...a)=>ensureAudio(...a),LM:()=>LM,
+  listenOn:()=>listen.on,startListening:()=>startListening(),stopListening:()=>stopListening(),engineReady:()=>!!(OFF.rec||WHS.on),
+  refs:t=>detectRefs(t,{final:true,last:S.last}).length,lyrics:t=>songs.length?(songMatch(t,true).length?1:0):0});
+const M_listenmeter=window.TRMWO_listenmeter({vcBuild:ctx=>M_voicecleanup.build(ctx),audio,listen,OFF,$:(...a)=>$(...a),ensureAudio:(...a)=>ensureAudio(...a),now:(...a)=>now(...a),
   listMics:(...a)=>listMics(...a),toast:(...a)=>toast(...a),readDb:(...a)=>readDb(...a),lAuto:(...a)=>lAuto(...a),audioDevs:()=>audioDevs});
 const {LM}=M_listenmeter;
 function startListenMeter(...a){return M_listenmeter.startListenMeter(...a);}
@@ -8075,7 +8133,7 @@ $("#secDrop")?.addEventListener("click",()=>{SEC.pending=null;SEC.n=Math.max(0,S
 setInterval(()=>{if(SEC.s!=null){SEC.src=secBase()||SEC.src;if(!rec.mr)secEnd();else secUi();}else if(rec.mr)SEC.src=secBase()||SEC.src;},1000);
 addEventListener("keydown",e=>{if(e.altKey&&e.code==="KeyM"&&!e.ctrlKey&&!e.metaKey){e.preventDefault();secToggle();}});
 try{prInit();}catch(e){console.error("presets",e);}
-window.TRMWO_DEBUG={onSpeech,handleText,M_pnotes,M_sermonnotes,M_transcript,M_verswitch,onHelperSpeech,detectRefs,get translation(){return translation;},setVersion,renderVerSel,PV,PVSH,pvTake,pvLabel,get ovPvwMode(){return ovPvwMode;},get LTX(){return LTX;},gfxRt,get gfx(){return gfx;},KEYL,PSHOW,S,OV,keyLayer,presetToggle,gfxToggle,showRef,takePend,drawPreviewOverlays,pvx,pvw,pgm,CLN,recSource,qpApply,qpFill,QPU,VH,hlGo,DUCK,duckSet,STG,get live(){return live;},get SND(){return SND;},SA,saWatch,healthWatch,saLock,bkNow,bkCollect,bkRestore,saCfg,LP,lpApply,lpWatch,lpDetect,PERF,SYS,ECO,rec,get audio(){return audio;},addFrameInput,FRM,pcAttach,pcLeave,addInput,cutTo,setPreview,get programId(){return programId;},get previewId(){return previewId;},get inputs(){return inputs;},quoteAdd,showQuote,get quotes(){return QT.list();},drawStatus,AGC,whFeed,WHS,WHSET,drawVerseSbs,drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
+window.TRMWO_DEBUG={M_beat,LY,get songs(){return songs;},loadSong,gotoLyric,lyListen,toggleOv,onSpeech,handleText,get LM(){return LM;},OFF,M_voicecleanup,M_pnotes,M_sermonnotes,M_transcript,M_verswitch,onHelperSpeech,detectRefs,get translation(){return translation;},setVersion,renderVerSel,PV,PVSH,pvTake,pvLabel,get ovPvwMode(){return ovPvwMode;},get LTX(){return LTX;},gfxRt,get gfx(){return gfx;},KEYL,PSHOW,S,OV,keyLayer,presetToggle,gfxToggle,showRef,takePend,drawPreviewOverlays,pvx,pvw,pgm,CLN,recSource,qpApply,qpFill,QPU,VH,hlGo,DUCK,duckSet,STG,get live(){return live;},get SND(){return SND;},SA,saWatch,healthWatch,saLock,bkNow,bkCollect,bkRestore,saCfg,LP,lpApply,lpWatch,lpDetect,PERF,SYS,ECO,rec,get audio(){return audio;},addFrameInput,FRM,pcAttach,pcLeave,addInput,cutTo,setPreview,get programId(){return programId;},get previewId(){return previewId;},get inputs(){return inputs;},quoteAdd,showQuote,get quotes(){return QT.list();},drawStatus,AGC,whFeed,WHS,WHSET,drawVerseSbs,drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
 let templates=store.get("templates",{});
 const M_templates=window.TRMWO_templates({bkNow:(...a)=>bkNow(...a),PERSIST,FCFG,OVS_DEF,store,OV,NM,TM,idb,KEYL,BUILTINS,$:(...a)=>$(...a),readField:(...a)=>readField(...a),
   nmHide:(...a)=>nmHide(...a),nmPanel:(...a)=>nmPanel(...a),writeField:(...a)=>writeField(...a),renderQueue:(...a)=>renderQueue(...a),

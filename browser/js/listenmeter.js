@@ -24,13 +24,16 @@ async function startListenMeter(){
     LM.stream=s;LM.label=s.getAudioTracks()[0]?.label||"";$("#lMeter").title="Listening to: "+(LM.label||"the default microphone");
     // listening chain (never mixed into the stream): mic → automatic level → meter, offline engine, online engine
     const src=ctx.createMediaStreamSource(s);LM.src=src;LM.boost=ctx.createGain();LM.boost.gain.value=LM.gainNow||1;
-    LM.an=ctx.createAnalyser();LM.an.fftSize=1024;src.connect(LM.boost);LM.boost.connect(LM.an);
+    LM.an=ctx.createAnalyser();LM.an.fftSize=1024;
+    // voice cleanup (filters) sits between the microphone and everything that listens
+    if(X.vcBuild){LM.vc=X.vcBuild(ctx);src.connect(LM.vc.in);LM.vc.out.connect(LM.boost);}else src.connect(LM.boost);
+    LM.boost.connect(LM.an);
     try{LM.dst=ctx.createMediaStreamDestination();LM.boost.connect(LM.dst);LM.track=LM.dst.stream.getAudioTracks()[0];}catch{LM.dst=null;LM.track=null;}
     LM.loud=0;LM.quiet=now();
     if(!X.audioDevs().some(d=>d.label))listMics();
   }catch(e){LM.err="Level unavailable";if(e&&e.name==="NotAllowedError")toast("The microphone is blocked for this app. Allow it from the icon in the address bar (or Windows Settings → Privacy → Microphone), then press Start listening again.",7000);}
 }
-function stopListenMeter(){try{LM.src&&LM.src.disconnect();LM.boost&&LM.boost.disconnect();}catch{}LM.src=LM.boost=LM.dst=LM.track=null;LM.stream&&LM.stream.getTracks().forEach(t=>t.stop());LM.stream=null;LM.an=null;LM.lvl=-90;LM.sound=LM.speech=false;}
+function stopListenMeter(){try{if(LM.vc){LM.vc.in.disconnect();LM.vc.out.disconnect();}}catch{}LM.vc=null;try{LM.src&&LM.src.disconnect();LM.boost&&LM.boost.disconnect();}catch{}LM.src=LM.boost=LM.dst=LM.track=null;LM.stream&&LM.stream.getTracks().forEach(t=>t.stop());LM.stream=null;LM.an=null;LM.lvl=-90;LM.sound=LM.speech=false;}
 const lcv=$("#lCanvas");
 function drawListenMeter(){
   const c=lcv.getContext("2d"),W=lcv.width,H=lcv.height;c.clearRect(0,0,W,H);
