@@ -1014,6 +1014,8 @@ body.grouped .grail{display:flex;position:sticky;top:var(--hdr,52px);align-self:
 body.grouped .grail::-webkit-scrollbar{display:none}
 body.grouped .shell{grid-template-columns:76px minmax(0,1fr)}
 body.grouped #railHot{display:none!important}
+/* the side panels open to the right of the menu strip, never under it */
+body.grouped .drawer,body.grouped.railauto .drawer{left:76px;width:min(440px,calc(100vw - 76px))}body.grouped .drawer.wide,body.grouped.railauto .drawer.wide{width:min(540px,calc(100vw - 76px))}
 .grail .g{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px;border-radius:10px;border:1px solid transparent;background:none;color:var(--muted);font:600 10px var(--cond);letter-spacing:.06em;text-transform:uppercase;flex:none}
 .grail .g svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .grail .g:before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:2px;background:var(--gc,#888)}
