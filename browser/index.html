@@ -233,6 +233,13 @@ textarea.inp,.field textarea{resize:vertical;line-height:1.45}
 .conf{font:700 10.5px var(--mono,monospace);padding:2px 5px;border-radius:3px;margin-left:5px;border:1px solid transparent}.conf.hi{color:#36d27a;background:#36d27a1c;border-color:#36d27a55}.conf.mid{color:#f2b134;background:#f2b1341c;border-color:#f2b13455}.conf.lo{color:#ff7b7f;background:#e5484d1c;border-color:#e5484d55}
 .tag.quote{color:var(--info);border-color:#5aa9ff66}
 .tag.meaning{color:#c9a6ff;border-color:#b58cff66}
+.tag.near{color:var(--info);border-color:#5aa9ff66}.tag.story{color:#f2b134;border-color:#f2b13466}
+#sugBox{border:1px dashed #b58cff66;border-radius:8px;padding:6px 8px;margin:2px 0 8px;background:#b58cff0d}
+#sugBox .sughd{display:flex;align-items:center;gap:8px;margin-bottom:5px}#sugBox .sughd b{font:700 12px var(--cond);letter-spacing:.1em;text-transform:uppercase;color:#c9a6ff}
+#sugBox .sughd span{font-size:11.5px;color:var(--muted);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sugList{display:flex;flex-direction:column;gap:5px;max-height:none}
+#sugList .item{background:#141a26;border-color:#b58cff44}#sugList .item .t{-webkit-line-clamp:1}
+#sugList .item .why{font:500 11.5px var(--ui);color:#c9a6ff;letter-spacing:0;text-transform:none}
 .tag.context{color:var(--gold);border-color:#f2b13466}
 .tm{font:500 11px var(--mono);color:var(--faint)}
 .banner{background:#f2b13414;border:1px solid #f2b13455;border-radius:6px;padding:8px 10px;font-size:12.5px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -2046,6 +2053,7 @@ Finish what God started in you</textarea></div>
           <button class="btn" id="btnSim">Test</button>
           <button class="btn" id="btnSimClose" type="button" title="Close the test box (Esc)" aria-label="Close the test box">✕</button>
         </div>
+        <div id="sugBox" hidden><div class="sughd"><b>Suggested</b><span>stories and verses retold in other words · waits for you</span><button class="btn sm" id="sugClear" type="button" title="Dismiss all suggestions">Dismiss</button></div><div class="list" id="sugList"></div></div>
         <div class="ph" style="padding:4px 0;border:0;flex-wrap:wrap;row-gap:4px">Detected <span class="spacer"></span><button class="btn sm" id="btnPn" style="display:none" type="button" title="The preacher's notes: send a sentence to air as a lower third, with a pulpit Stage view">Preacher notes…</button><button class="btn sm" id="btnSn" type="button" title="Sermon notes after the service: a summary, key points, scriptures, quotes and post drafts">Sermon notes…</button><button class="btn sm" id="btnTr" type="button" title="The full sermon transcript with times: saved as the service goes; export as text, subtitles or Word">Transcript…</button><button class="btn sm" id="btnTeach" type="button" title="Teach the listener words it gets wrong in your church">Teach…</button><button class="btn sm" id="btnSimShow" style="display:none" type="button" title="Type a sentence to test the detection">Test…</button><button class="btn sm" id="btnClearDet">Clear list</button><button class="btn sm" id="btnClearAll" style="display:none" title="Clear the transcript and the detected list">Clear all</button></div>
         <div class="list" id="detList"></div>
       </div>
@@ -7018,11 +7026,54 @@ let detected=store.get("detected",[]);
 let queue=store.get("queue",[]);
 const seen=new Map();
 const keyOf=r=>r.bi+":"+r.c+":"+r.vs+"-"+r.ve;
+/* ---------- the suggestion lane: every detector that is not sure votes here; one entry per verse, a few at a time, nothing goes on screen by itself ---------- */
+const SUGL={list:[],lastAt:0,wait:null,tm:0};
+const SG_WHY={meaning:"same meaning",near:"similar words",quote:"quoted",story:"story"};
+const sameV=(a,b)=>a.bi===b.bi&&a.c===b.c&&a.vs===b.vs;
+function sugDrop(r){const n=SUGL.list.length;SUGL.list=SUGL.list.filter(x=>!sameV(x,r));if(SUGL.wait&&sameV(SUGL.wait,r))SUGL.wait=null;if(SUGL.list.length!==n)renderSug();}
+function suggest(r){
+  if(r.vs==null)return;if(S.live&&sameV(S.live,r))return;
+  if(detected.some(d=>d.kind!=="story"&&d.kind!=="topic"&&sameV(d,r)&&Date.now()-(d.time||0)<600000))return;   // already called a moment ago
+  const ex=SUGL.list.find(x=>sameV(x,r));
+  if(ex){   // a second detector points at the same verse: stronger together
+    if(!ex.why.includes(r.kind)){ex.why.push(r.kind);if(typeof ex.score==="number"||typeof r.score==="number")ex.score=Math.min(.97,Math.max(ex.score||0,r.score||0)+.08);}
+    else if(typeof r.score==="number")ex.score=Math.max(ex.score||0,r.score);
+    if(r.title&&!ex.title)ex.title=r.title;ex.time=Date.now();renderSug();return;}
+  const it={bi:r.bi,c:r.c,vs:r.vs,ve:r.ve==null?r.vs:r.ve,why:[r.kind],title:r.title||"",time:Date.now()};if(typeof r.score==="number")it.score=Math.min(.99,Math.round(r.score*100)/100);
+  const gap=10000-(now()-SUGL.lastAt);
+  if(gap>0){   // not more than one new suggestion every 10 seconds: keep the best one that arrives meanwhile
+    if(!SUGL.wait||(it.score||.8)>(SUGL.wait.score||.8))SUGL.wait=it;
+    clearTimeout(SUGL.tm);SUGL.tm=setTimeout(()=>{const w=SUGL.wait;SUGL.wait=null;if(w)sugAdd(w);},gap+50);return;}
+  sugAdd(it);
+}
+function sugAdd(it){if(S.live&&sameV(S.live,it))return;if(SUGL.list.some(x=>sameV(x,it)))return;SUGL.lastAt=now();it.time=Date.now();SUGL.list.unshift(it);SUGL.list=SUGL.list.slice(0,3);renderSug();}
+function sugTake(it){SUGL.list=SUGL.list.filter(x=>x!==it);const d={bi:it.bi,c:it.c,vs:it.vs,ve:it.ve,kind:it.why.includes("story")?"search":it.why[0],time:Date.now()};if(typeof it.score==="number")d.score=it.score;
+  detected=detected.filter(x=>!(x.kind!=="story"&&x.kind!=="topic"&&sameV(x,d)));detected.unshift(d);detected=detected.slice(0,60);store.set("detected",detected);renderSug();renderDetected();showRef(d);}
+function renderSug(){
+  const box=$("#sugBox"),list=$("#sugList");if(!box||!list)return;box.hidden=!SUGL.list.length;list.innerHTML="";
+  for(const it of SUGL.list){
+    const el=document.createElement("div");el.className="item";el.innerHTML='<div class="r"></div><div class="b"></div><div class="t"></div>';
+    const rr=el.querySelector(".r");rr.textContent=Bible.label(it.bi,it.c,it.vs,it.ve)+" ";
+    const tg=document.createElement("span");tg.className="tag "+(it.why.includes("story")?"story":it.why[0]);tg.textContent=it.why.includes("story")?"Story":it.why.length>1?it.why.length+" signals":({meaning:"Meaning",near:"Similar",quote:"Quoted"}[it.why[0]]||it.why[0]);rr.appendChild(tg);
+    if(typeof it.score==="number"){const pc=Math.round(it.score*100),cf=document.createElement("span");cf.className="conf "+(pc>=85?"hi":pc>=70?"mid":"lo");cf.textContent=pc+"%";cf.title="How sure the listener is";rr.appendChild(cf);}
+    const why=document.createElement("span");why.className="why";why.textContent=it.title||(it.why.length>1?it.why.map(w=>SG_WHY[w]||w).join(" + "):"");if(why.textContent)rr.appendChild(why);
+    el.querySelector(".t").textContent=Bible.get(it.bi,it.c,it.vs)??"";
+    const b=el.querySelector(".b"),s=document.createElement("button");s.className="btn sm primary";s.type="button";s.textContent="Show";s.title="Put this verse on screen";s.onclick=()=>sugTake(it);
+    const q=document.createElement("button");q.className="btn sm";q.type="button";q.textContent="+ Queue";q.onclick=()=>{addQueue(it);SUGL.list=SUGL.list.filter(x=>x!==it);renderSug();};
+    const x=document.createElement("button");x.className="btn sm";x.type="button";x.textContent="✕";x.title="Not this one";x.setAttribute("aria-label","Dismiss this suggestion");x.onclick=()=>{SUGL.list=SUGL.list.filter(y=>y!==it);renderSug();};
+    b.append(s,q,x);list.appendChild(el);}
+}
+setInterval(()=>{const t=Date.now(),n=SUGL.list.length;SUGL.list=SUGL.list.filter(x=>t-x.time<120000);if(SUGL.list.length!==n)renderSug();},5000);   // an ignored suggestion fades out after two minutes
+$("#sugClear").onclick=()=>{SUGL.list=[];SUGL.wait=null;renderSug();};
 function onRefs(refs,source,opts){
   for(const r of refs){
     if(r.vs==null&&r.kind==="chapter"){r.vs=1;r.ve=1;}
+    /* two lanes: a reference that was called (or a verse recited almost word for word) goes on screen; anything less sure only suggests */
+    if(r.kind==="meaning"||r.kind==="near"||r.kind==="story"||(r.kind==="quote"&&!(r.score>=.9))){suggest(r);continue;}
     const k=keyOf(r);const last=seen.get(k);if(last&&now()-last<20000)continue;seen.set(k,now());
-    const item={bi:r.bi,c:r.c,vs:r.vs,ve:r.ve,kind:r.kind,time:Date.now()};if(typeof r.score==="number")item.score=Math.round(r.score*100)/100;
+    const item={bi:r.bi,c:r.c,vs:r.vs,ve:r.ve,kind:r.kind,time:Date.now()};if(typeof r.score==="number")item.score=Math.min(.99,Math.round(r.score*100)/100);
+    detected=detected.filter(d=>!(d.bi===r.bi&&d.c===r.c&&d.vs===r.vs&&d.kind!=="story"&&d.kind!=="topic"));   // one entry per verse: the newest moves to the top
+    sugDrop(r);
     detected.unshift(item);detected=detected.slice(0,60);store.set("detected",detected);
     try{trAdd("heard",Bible.label(r.bi,r.c,r.vs,r.ve)+(r.kind==="quote"?" (quoted)":r.kind==="meaning"?" (suggested by meaning)":""));}catch{}
     if(r.kind!=="meaning")S.last={bi:r.bi,c:r.c,vs:r.vs,ve:r.ve};
@@ -7110,7 +7161,9 @@ function renderTranscript(){
 function storyCheck(text){
   if(!Bible.loaded())return;
   for(const st of findStories(text,{heard:true})){const k="story:"+st.title,last=seen.get(k);if(last&&now()-last<300000)continue;seen.set(k,now());
-    detected.unshift({kind:"story",title:st.title,refs:st.refs,time:Date.now()});trAdd("story",st.title);detected=detected.slice(0,60);store.set("detected",detected);renderDetected();}
+    trAdd("story",st.title);const f=st.refs&&st.refs[0];if(f){const v=f.whole?1:(f.vs||1),t0=Date.now();
+      setTimeout(()=>{if(detected.some(d=>(d.time||0)>=t0-300))return;   // the same words turned out to be a verse being called or recited: no story
+        suggest({bi:f.bi,c:f.c,vs:v,ve:v,kind:"story",title:st.title});},1300);}}
 }
 const M_topics=window.TRMWO_topics({pvMode:()=>ovPvwMode,pvVerse:()=>pvVerse(),S,seen,store,listen,XIDX,now:(...a)=>now(...a),trAdd:(...a)=>trAdd(...a),$:(...a)=>$(...a),
   verseToPreview:(...a)=>verseToPreview(...a),showRef:(...a)=>showRef(...a),renderDetected:(...a)=>renderDetected(...a),
@@ -7168,6 +7221,7 @@ function askNearVerse(text){
   const seen=new Set();all=all.sort((a,b)=>b.score-a.score).filter(x=>{const k=x.bi+":"+x.c+":"+x.vs;if(seen.has(k))return false;seen.add(k);return true;}).slice(0,3);
   const c=all.filter(x=>!(S.live&&S.live.bi===x.bi&&S.live.c===x.c&&S.live.vs===x.vs)&&!(S.pend&&S.pend.bi===x.bi&&S.pend.c===x.c&&S.pend.vs===x.vs));
   if(!c.length)return;
+  ASK.last=now();suggest({bi:c[0].bi,c:c[0].c,vs:c[0].vs,ve:c[0].ve||c[0].vs,kind:"near",score:c[0].score});return;
   askShow({type:"verse",heard:text,cands:c});
 }
 // "jog chapter three", "jog three sixteen": a word in the place of a book name that sounds like one
@@ -8273,7 +8327,7 @@ $("#secDrop")?.addEventListener("click",()=>{SEC.pending=null;SEC.n=Math.max(0,S
 setInterval(()=>{if(SEC.s!=null){SEC.src=secBase()||SEC.src;if(!rec.mr)secEnd();else secUi();}else if(rec.mr)SEC.src=secBase()||SEC.src;},1000);
 addEventListener("keydown",e=>{if(e.altKey&&e.code==="KeyM"&&!e.ctrlKey&&!e.metaKey){e.preventDefault();secToggle();}});
 try{prInit();}catch(e){console.error("presets",e);}
-window.TRMWO_DEBUG={M_meaning,Index,M_designer,M_beat,LY,get songs(){return songs;},loadSong,gotoLyric,lyListen,toggleOv,onSpeech,handleText,get LM(){return LM;},OFF,M_voicecleanup,M_pnotes,M_sermonnotes,M_transcript,M_verswitch,onHelperSpeech,detectRefs,get translation(){return translation;},setVersion,renderVerSel,PV,PVSH,pvTake,pvLabel,get ovPvwMode(){return ovPvwMode;},get LTX(){return LTX;},gfxRt,get gfx(){return gfx;},KEYL,PSHOW,S,OV,keyLayer,presetToggle,gfxToggle,showRef,takePend,drawPreviewOverlays,pvx,pvw,pgm,CLN,recSource,qpApply,qpFill,QPU,VH,hlGo,DUCK,duckSet,STG,get live(){return live;},get SND(){return SND;},SA,saWatch,healthWatch,saLock,bkNow,bkCollect,bkRestore,saCfg,LP,lpApply,lpWatch,lpDetect,PERF,SYS,ECO,rec,get audio(){return audio;},addFrameInput,FRM,pcAttach,pcLeave,addInput,cutTo,setPreview,get programId(){return programId;},get previewId(){return previewId;},get inputs(){return inputs;},quoteAdd,showQuote,get quotes(){return QT.list();},drawStatus,AGC,whFeed,WHS,WHSET,drawVerseSbs,drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
+window.TRMWO_DEBUG={SUGL,suggest,M_meaning,Index,M_designer,M_beat,LY,get songs(){return songs;},loadSong,gotoLyric,lyListen,toggleOv,onSpeech,handleText,get LM(){return LM;},OFF,M_voicecleanup,M_pnotes,M_sermonnotes,M_transcript,M_verswitch,onHelperSpeech,detectRefs,get translation(){return translation;},setVersion,renderVerSel,PV,PVSH,pvTake,pvLabel,get ovPvwMode(){return ovPvwMode;},get LTX(){return LTX;},gfxRt,get gfx(){return gfx;},KEYL,PSHOW,S,OV,keyLayer,presetToggle,gfxToggle,showRef,takePend,drawPreviewOverlays,pvx,pvw,pgm,CLN,recSource,qpApply,qpFill,QPU,VH,hlGo,DUCK,duckSet,STG,get live(){return live;},get SND(){return SND;},SA,saWatch,healthWatch,saLock,bkNow,bkCollect,bkRestore,saCfg,LP,lpApply,lpWatch,lpDetect,PERF,SYS,ECO,rec,get audio(){return audio;},addFrameInput,FRM,pcAttach,pcLeave,addInput,cutTo,setPreview,get programId(){return programId;},get previewId(){return previewId;},get inputs(){return inputs;},quoteAdd,showQuote,get quotes(){return QT.list();},drawStatus,AGC,whFeed,WHS,WHSET,drawVerseSbs,drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
 let templates=store.get("templates",{});
 const M_templates=window.TRMWO_templates({bkNow:(...a)=>bkNow(...a),PERSIST,FCFG,OVS_DEF,store,OV,NM,TM,idb,KEYL,BUILTINS,$:(...a)=>$(...a),readField:(...a)=>readField(...a),
   nmHide:(...a)=>nmHide(...a),nmPanel:(...a)=>nmPanel(...a),writeField:(...a)=>writeField(...a),renderQueue:(...a)=>renderQueue(...a),
