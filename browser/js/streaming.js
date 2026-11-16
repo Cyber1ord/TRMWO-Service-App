@@ -119,7 +119,8 @@ function renderStats(){
   const s=live.stats;if(!s)return;
   const on=live.dests.filter(d=>dActive(d.id));
   const txt=(live.standby?"STANDBY PICTURE ON AIR · ":"")+`On air to ${on.map(d=>d.name+(dState(d.id)==="live"?"":" ("+dState(d.id)+")")).join(" + ")||"no destination"} · ${pgm.height}p · ${s.fps??PERF.fps} fps · upload ${live.kbps||"…"} kbps · speed ${s.speed}x · ${String(s.time).split(".")[0]}`;
-  $("#streamStats").textContent=txt+(live.info?"\nVideo: "+live.info:"")+(live.warn?"\n⚠ "+live.warn:"");$("#livePill").title=txt;
+  const lk=live.direct&&live.lock&&live.lock.t0?`\nSound lock: ${Math.abs(live.lock.ms)<40?"holding":"correcting"} (${live.lock.ms>0?"+":""}${live.lock.ms} ms, correcting ${live.lock.ppm>0?"+":""}${live.lock.ppm} ppm${live.lock.fixes?", "+live.lock.fixes+" jump"+(live.lock.fixes>1?"s":"")+" repaired":""})`:"";
+  $("#streamStats").textContent=txt+(live.info?"\nVideo: "+live.info:"")+lk+(live.warn?"\n⚠ "+live.warn:"");$("#livePill").title=txt;
 }
 function goLive(only){
   if(live.state==="connecting")return;
@@ -240,16 +241,49 @@ setInterval(sfOptions,1000);setTimeout(sfOptions,300);
 /* Direct sound route: an AudioWorklet (its own thread, so the busy page can't make it stutter) hands raw 32-bit sound to the helper in small blocks.
  * Every message carries one tag byte first: 0 = picture (WebM), 1 = sound. */
 const routeDirect=()=>$("#streamRoute").value==="direct"&&!!(audio.ctx&&audio.ctx.audioWorklet)&&!!audio.sTap;
-const PCM_CODE=`class P extends AudioWorkletProcessor{constructor(){super();this.n=2048;this.k=0;this.b=new Float32Array(this.n*2);}
-process(i){const x=i[0]||[],a=x[0],c=x[1]||a,L=128;for(let j=0;j<L;j++){this.b[(this.k+j)*2]=a?a[j]:0;this.b[(this.k+j)*2+1]=c?c[j]:0;}this.k+=L;
-if(this.k>=this.n){const o=this.b;this.b=new Float32Array(this.n*2);this.k=0;this.port.postMessage(o.buffer,[o.buffer]);}return true;}}registerProcessor("trmwo-pcm",P);`;
+/* The Direct route's sound, with a clock lock.
+   The picture is timed by the computer's clock and the sound by the sound card's clock. The two are never exactly alike, so over a long
+   service they drift apart (YouTube then drops and stutters the sound; Facebook repairs it quietly). The worklet below re-times the sound by
+   a few parts per million (far too little to hear) so that the number of samples sent always matches the computer's clock.
+   r = how many incoming samples are used for each outgoing one (1 = untouched). A 32-point windowed-sinc filter keeps the high notes clean. */
+const PCM_CODE=`const TAPS=32,PH=256,FC=0.94,TB=new Float32Array((PH+1)*TAPS);
+const I0=x=>{let s=1,t=1;for(let k=1;k<26;k++){t*=(x/(2*k))*(x/(2*k));s+=t;}return s;},BETA=9,H=TAPS/2;
+for(let p=0;p<=PH;p++){const f=p/PH;let sum=0;for(let t=0;t<TAPS;t++){const x=t-(H-1)-f,u=x/H,w=Math.abs(u)<1?I0(BETA*Math.sqrt(1-u*u))/I0(BETA):0;
+  const v=(Math.abs(x)<1e-9?FC:Math.sin(Math.PI*FC*x)/(Math.PI*x))*w;TB[p*TAPS+t]=v;sum+=v;}for(let t=0;t<TAPS;t++)TB[p*TAPS+t]/=sum;}
+class P extends AudioWorkletProcessor{
+constructor(){super();this.n=2048;this.k=0;this.b=new Float32Array(this.n*2);this.r=1;this.pos=0;this.pad=0;this.skip=0;
+  this.hl=new Float32Array(TAPS+128);this.hr=new Float32Array(TAPS+128);this.fill=TAPS;   // the last few samples are kept so the filter can look back
+  this.port.onmessage=e=>{const m=e.data||{};if(typeof m.r==="number")this.r=Math.max(.995,Math.min(1.005,m.r));if(m.pad>0)this.pad+=m.pad|0;if(m.skip>0)this.skip+=m.skip|0;};}
+out(l,r){this.b[this.k*2]=l;this.b[this.k*2+1]=r;if(++this.k>=this.n){const o=this.b;this.b=new Float32Array(this.n*2);this.k=0;this.port.postMessage(o.buffer,[o.buffer]);}}
+process(i){const x=i[0]||[],a=x[0],c=x[1]||a,L=128;
+  while(this.pad>0){this.out(0,0);this.pad--;}   // a large gap (the sound engine stopped for a moment): filled once with silence
+  let s=0;if(this.skip>0){s=Math.min(L,this.skip);this.skip-=s;}
+  const hl=this.hl,hr=this.hr,T=TAPS;let f=this.fill;
+  for(let j=s;j<L;j++){hl[f]=a?a[j]:0;hr[f]=c?c[j]:0;f++;}
+  // write every outgoing sample whose 8 neighbours are in hand
+  while(this.pos+T<=f){const ip=Math.floor(this.pos),fr=this.pos-ip,pf=fr*PH,p0=Math.floor(pf),w=pf-p0,o0=p0*T,o1=o0+T;let l=0,r=0;
+    for(let t=0;t<T;t++){const k=TB[o0+t]*(1-w)+TB[o1+t]*w;l+=hl[ip+t]*k;r+=hr[ip+t]*k;}this.out(l,r);this.pos+=this.r;}
+  const keep=Math.max(0,Math.floor(this.pos));if(keep>0){hl.copyWithin(0,keep,f);hr.copyWithin(0,keep,f);f-=keep;this.pos-=keep;}this.fill=f;
+  return true;}}
+registerProcessor("trmwo-pcm",P);`;
 async function pcmStart(){
   pcmStop();const ctx=audio.ctx;
   if(!live.pcmReady){const url=URL.createObjectURL(new Blob([PCM_CODE],{type:"text/javascript"}));try{await ctx.audioWorklet.addModule(url);live.pcmReady=ctx;}finally{URL.revokeObjectURL(url);}}
   const node=new AudioWorkletNode(ctx,"trmwo-pcm",{numberOfInputs:1,numberOfOutputs:1,channelCount:2,channelCountMode:"explicit",outputChannelCount:[1]});
   const mute=ctx.createGain();mute.gain.value=0;
+  /* the clock lock: count what has been sent, compare with the computer's clock, and steer the worklet gently */
+  const K=live.lock={t0:0,sent:0,best:1e9,at:0,r:1,ms:0,ppm:0,fixes:0,skew:live.lockSkew||0},rate=ctx.sampleRate;
+  const wall=()=>performance.now()*(1+K.skew/1e6);   // skew: only for testing the lock with a deliberately wrong clock
   node.port.onmessage=e=>{const ws=live.ws;if(!ws||ws.readyState!==1)return;
-    try{ws.send(new Blob([new Uint8Array([1]),e.data]));}catch{}};
+    try{ws.send(new Blob([new Uint8Array([1]),e.data]));}catch{}
+    const t=wall();if(!K.t0){K.t0=t;K.at=t;K.sent=0;return;}K.sent+=e.data.byteLength/8;
+    const off=(t-K.t0)/1000-K.sent/rate;   // seconds the sound is behind the clock (+) or ahead of it (-)
+    if(off<K.best)K.best=off;              // a busy moment delays a message; the least-delayed one in each window is the true figure
+    if(t-K.at<4000)return;const o=K.best;K.best=1e9;K.at=t;K.ms=Math.round(o*1000);
+    if(Math.abs(o)>.25){   // far out (the sound engine paused, or the computer slept): put it right at once
+      const n=Math.round(Math.abs(o)*rate);node.port.postMessage(o>0?{pad:n}:{skip:n});K.fixes++;K.at=t+1500;return;}
+    K.i=Math.max(-.0012,Math.min(.0012,(K.i||0)+o*.0015));   // remembers the steady difference between the two clocks, so the gap closes to zero
+    const r=1-Math.max(-.002,Math.min(.002,o*.02+K.i));K.r=r;K.ppm=Math.round((1-r)*1e6);node.port.postMessage({r});};
   audio.sTap.connect(node);node.connect(mute);mute.connect(ctx.destination);live.pcm={node,mute};
 }
 function pcmStop(){const p=live.pcm;live.pcm=null;if(!p)return;try{p.node.port.onmessage=null;audio.sTap.disconnect(p.node);p.node.disconnect();p.mute.disconnect();}catch{}}

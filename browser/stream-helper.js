@@ -1021,7 +1021,11 @@ function listenAudio(s) {
   });
 }
 function sessionAudio(s, pcm) {
-  if (s.aSock && !s.aSock.destroyed) { if (s.aSock.writableLength < 4e6) s.aSock.write(pcm); return; }
+  if (s.aSock && !s.aSock.destroyed) {
+    // the encoder is not keeping up: sound that cannot be passed on is replaced later by the same length of silence, so the sound never slips against the picture
+    if (s.aSock.writableLength < 4e6) { if (s.aDrop > 0 && s.aSock.writableLength < 1e6) { const n = Math.min(s.aDrop, 1 << 20); s.aSock.write(Buffer.alloc(n)); s.aDrop -= n; } s.aSock.write(pcm); }
+    else s.aDrop = (s.aDrop || 0) + pcm.length;
+    return; }
   if (s.aWait && s.enc && s.aQ.length < 120) s.aQ.push(Buffer.from(pcm));   // the encoder is still connecting: keep up to a few seconds
 }
 // video from the app
