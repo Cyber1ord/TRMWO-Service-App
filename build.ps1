@@ -30,12 +30,17 @@ $Dist  = Join-Path $Root "dist"
 $UA    = @{ "User-Agent" = "trmwo-build" }
 
 function Step($m) { Write-Host ""; Write-Host "==> $m" -ForegroundColor Cyan }
+# the same file from more than one place: the first that answers is used
+function Get-Any($urls, $dest) {
+  foreach ($u in $urls) { try { Get-File $u $dest; return } catch { Write-Warning "$u failed ($($_.Exception.Message))" } }
+  throw "Couldn't download $(Split-Path $dest -Leaf) from any of its sources."
+}
 function Get-File($url, $dest) {
   if (Test-Path $dest) { Write-Host "    using cached $(Split-Path $dest -Leaf)"; return }
   Write-Host "    downloading $url"
   for ($try = 1; $try -le 6; $try++) {
     try { Invoke-WebRequest -Uri $url -OutFile "$dest.part" -Headers $UA -UseBasicParsing -TimeoutSec 600; break }
-    catch { if ($try -eq 6) { throw }; Write-Host "    download failed ($($_.Exception.Message)); retrying in $($try*15)s"; Start-Sleep -Seconds ($try*15) }
+    catch { if ($try -eq 6 -or "$($_.Exception.Message)" -match "404") { throw }; Write-Host "    download failed ($($_.Exception.Message)); retrying in $($try*15)s"; Start-Sleep -Seconds ($try*15) }
   }
   Move-Item "$dest.part" $dest -Force
 }
@@ -272,7 +277,7 @@ Write-Host ("    engine {0:N1} MB, light model {1:N1} MB, accurate model {2:N1} 
 Step "Bible text (KJV) and cross-references"
 $Dd = Join-Path $App "data"; New-Item -ItemType Directory $Dd -Force | Out-Null
 $kjv = Join-Path $Cache "kjv.json"
-Get-File "https://cdn.jsdelivr.net/gh/thiagobodruk/bible@master/json/en_kjv.json" $kjv
+Get-Any @("https://cdn.jsdelivr.net/gh/thiagobodruk/bible@master/json/en_kjv.json", "https://raw.githubusercontent.com/thiagobodruk/bible/master/json/en_kjv.json") $kjv
 Copy-Item $kjv (Join-Path $Dd "kjv.json") -Force
 $xz = Join-Path $Cache "cross-references.zip"
 Get-File "https://a.openbible.info/data/cross-references.zip" $xz
@@ -296,7 +301,7 @@ foreach ($b in $more) {
   if ($LASTEXITCODE -ne 0) { throw "The $($b.code.ToUpper()) Bible couldn't be prepared." }
 }
 $bbe = Join-Path $Cache "bbe.json"
-Get-File "https://cdn.jsdelivr.net/gh/thiagobodruk/bible@master/json/en_bbe.json" $bbe
+Get-Any @("https://cdn.jsdelivr.net/gh/thiagobodruk/bible@master/json/en_bbe.json", "https://raw.githubusercontent.com/thiagobodruk/bible/master/json/en_bbe.json") $bbe
 Copy-Item $bbe (Join-Path $Dd "bbe.json") -Force
 Set-Content (Join-Path $Dd "README.txt") "Bible data for Revival Studio (all public domain except the cross references)`r`n`r`nkjv.json: King James Version, from github.com/thiagobodruk/bible`r`nbbe.json: Bible in Basic English, from github.com/thiagobodruk/bible`r`nasv.json: American Standard Version (1901), from github.com/bibleapi/bibleapi-bibles-json`r`nweb.json: World English Bible, from eBible.org via github.com/seven1m/open-bibles`r`nbsb.json: Berean Standard Bible (public domain since 2023), from github.com/seven1m/open-bibles`r`nxrefs.json: Cross references from OpenBible.info (https://www.openbible.info/labs/cross-references/), licensed CC BY"
 
