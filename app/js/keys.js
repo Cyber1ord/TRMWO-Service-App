@@ -66,8 +66,9 @@ function comboOf(e){
   if(["Shift","Control","Alt","Meta"].includes(k))return "";
   return (e.ctrlKey||e.metaKey?"Ctrl+":"")+(e.altKey?"Alt+":"")+(e.shiftKey&&k.length>1||e.shiftKey&&/^[A-Z0-9]$/.test(k)?"Shift+":"")+k;
 }
+const RESERVED=new Set(["Ctrl+Shift+E"]);   // Super admin: fixed, never assignable
 let keyIndex=new Map();
-function keyBuild(){keyIndex=new Map();for(const a of KEY_ACTIONS)for(const c of keysOf(a[0]))keyIndex.set(c,a);keyLabels();}
+function keyBuild(){keyIndex=new Map();for(const a of KEY_ACTIONS)for(const c of keysOf(a[0]))if(!RESERVED.has(c))keyIndex.set(c,a);keyLabels();}
 // the small key labels on the buttons follow the chosen keys
 function keyLabels(){
   for(const [sel,id] of [["#btnCut","cut"],["#btnAuto","auto"],["#btnLT","nm"],["#btnTP","tp"],["#btnPT","pt"],["#btnTK","tk"],["#btnLY","ly"],["#btnClear","clear"]]){
@@ -114,6 +115,7 @@ document.addEventListener("keydown",e=>{
   if(!KEYS_LISTEN.id)return;e.preventDefault();e.stopPropagation();
   if(e.key==="Escape"){KEYS_LISTEN.id=null;renderKeys();return;}
   const c=comboOf(e);if(!c)return;const id=KEYS_LISTEN.id;
+  if(RESERVED.has(c)){$("#keyWarn").hidden=false;$("#keyWarnT").textContent=`${keyLabel(c)} is kept for the Super admin panel and cannot be used for anything else. Choose another key.`;$("#keySwap").hidden=true;return;}
   if(/^(Shift\+)?[1-9]$/.test(c)){$("#keyWarn").hidden=false;$("#keyWarnT").textContent=`${keyLabel(c)} is kept for putting inputs on preview. Choose another key, or add Ctrl or Alt.`;$("#keySwap").hidden=true;return;}
   const other=KEY_ACTIONS.find(a=>a[0]!==id&&keysOf(a[0]).includes(c));
   if(other){$("#keyWarn").hidden=false;$("#keyWarnT").innerHTML="";const t=$("#keyWarnT");t.append(Object.assign(document.createElement("b"),{textContent:keyLabel(c)})," is already used by ",Object.assign(document.createElement("b"),{textContent:other[1]}),".");

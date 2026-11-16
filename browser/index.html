@@ -967,6 +967,9 @@ dialog.addsel{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 40px)}
 body.arranging #rail>button:not(#railArr),body.arranging #topbar>*:not(.brand):not(#winBtns){outline:1px dashed var(--gold);outline-offset:-2px;cursor:grab}
 body.arranging #topbar>*:not(.brand) *{pointer-events:none}
 body.arranging #rail>button *{pointer-events:none}
+body.layoutlocked #railArr,body.layoutlocked .occgrip,body.layoutlocked #arrBar{display:none!important}
+body.layoutlocked .occh{cursor:default}
+body.layoutlocked .occv{opacity:.25}
 body.arranging #rail,body.arranging #topbar{overflow:visible}
 .arrdrag{opacity:.4}.arrL{box-shadow:inset 3px 0 0 var(--gold)}.arrR{box-shadow:inset -3px 0 0 var(--gold)}.arrT{box-shadow:inset 0 3px 0 var(--gold)}.arrB{box-shadow:inset 0 -3px 0 var(--gold)}
 
@@ -2094,6 +2097,11 @@ Finish what God started in you</textarea></div>
   </div>
   <div class="ezmeter"><i id="ezL"></i><i id="ezR"></i></div>
 </div>
+<dialog id="dlgSa" style="width:min(420px,calc(100vw - 32px))"><div class="ph">Super admin <span class="hint" style="margin-left:auto">Ctrl+Shift+E</span></div><div class="pb">
+ <div id="saGate"><div class="hint">Enter the super admin password.</div><input class="inp" id="saPw" type="password" autocomplete="off" placeholder="Password" style="margin:8px 0"><div class="line" style="justify-content:flex-end"><button class="btn" type="button" onclick="document.getElementById('dlgSa').close()">Cancel</button><button class="btn primary" id="saGo" type="button">Open</button></div></div>
+ <div id="saSet" hidden><div class="hint">Choose a super admin password (6 or more characters). It is kept only on this computer and cannot be recovered, so keep it safe.</div><input class="inp" id="saNew" type="password" autocomplete="new-password" placeholder="New password" style="margin:8px 0 4px"><input class="inp" id="saNew2" type="password" autocomplete="new-password" placeholder="Type it again" style="margin:4px 0 8px"><div class="line" style="justify-content:flex-end"><button class="btn" type="button" onclick="document.getElementById('dlgSa').close()">Cancel</button><button class="btn primary" id="saSetGo" type="button">Save password</button></div></div>
+ <div id="saMain" hidden><div class="hint" style="margin-bottom:8px">Lock settings: when locked, nobody can use Arrange, move or collapse the On air blocks, or change the dashboard layout. Only this panel unlocks them. Status: <b id="saLockTxt"></b></div><button class="btn primary" id="saLock" type="button" aria-pressed="false" style="width:100%"></button><div class="line" style="justify-content:space-between;margin-top:12px"><button class="btn sm" id="saChg" type="button">Change password</button><button class="btn" id="sa2Close" type="button">Close</button></div></div>
+ <div class="hint" id="saMsg" style="margin-top:6px"></div></div></dialog>
 <dialog id="dlgEz" style="width:min(380px,calc(100vw - 32px))"><div class="ph" id="ezTitle">Admin code</div><div class="pb"><div class="hint" id="ezMsg"></div><input class="inp" id="ezCode" type="password" inputmode="numeric" autocomplete="off" placeholder="Code" style="margin:8px 0"><div class="line" style="justify-content:flex-end"><button class="btn" id="ezCancel" type="button">Cancel</button> <button class="btn primary" id="ezOk" type="button">OK</button></div></div></dialog>
 <style>#easyMode{position:fixed;inset:0;z-index:9000;background:#0a0e15;display:flex;flex-direction:column;padding:18px;gap:16px}#easyMode[hidden]{display:none}
 .ezhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.ezhead b{font:800 26px Inter,system-ui;color:#f2c14e;margin-right:8px}.ezpill{font:700 16px Inter,system-ui;padding:8px 14px;border-radius:999px;background:#222a36;color:#9fb0c6}.ezpill.on{background:#b3261e;color:#fff}.ezpill.ok{background:#12351f;color:#7ef0ad}.ezpill.bad{background:#3a1210;color:#ff8a80}.ezpill.warn{background:#3a3010;color:#f2c14e}
@@ -3442,6 +3450,7 @@ if(typeof module!=="undefined")module.exports={BOOKS,normalize,detectRefs,Bible,
 <script src="js/keys.js"></script>
 <script src="js/layedit.js"></script>
 <script src="js/listenmeter.js"></script>
+<script src="js/superadmin.js"></script>
 <script src="js/voicecleanup.js"></script>
 <script src="js/beat.js"></script>
 <script src="js/sounds.js"></script>
@@ -5713,6 +5722,7 @@ function drawLyricsFrame(ctx,W,H,a,mode){
   const vx=right?-vw*(1-q):camT+vw*(1-q);ctx.globalAlpha=q;ctx.beginPath();ctx.rect(vx,0,vw,H);ctx.clip();ctx.translate(vx,0);drawLyricsSlide(ctx,vw,H);ctx.restore();
 }
 let projSig="",projUntil=0,projMirror=false,fontsVer=0;
+const M_superadmin=window.TRMWO_superadmin({store,$,toast});
 const M_beat=window.TRMWO_beat({store,$:(...a)=>$(...a),audio:()=>audio,lyOn:()=>OV.ly.on});
 const M_lyricsdraw=window.TRMWO_lyricsdraw({beat:M_beat,pvGate:(...a)=>pvGate(...a),OV,THEMES,S,projIdle,idleText,LOGO,NM,BBC,pjx,pgm,OV_NAMES,now:(...a)=>now(...a),txtM:(...a)=>txtM(...a),
   oFontC:(...a)=>oFontC(...a),wrap:(...a)=>wrap(...a),rbb:(...a)=>rbb(...a),bgTheme:(...a)=>bgTheme(...a),bg:(...a)=>bg(...a),ftpl:(...a)=>ftpl(...a),
@@ -8340,7 +8350,7 @@ LOGO.addEventListener("load",()=>{fontsVer++;});
 const sum=()=>{const t=document.getElementById("lyPT"),o=document.getElementById("ocLySum");if(o)o.textContent=t&&t.textContent&&!/No song/.test(t.textContent)?t.textContent:""};
 ids.forEach(id=>{const c=document.getElementById(id);if(!c)return;const h=c.querySelector(".occh");
 const set=v=>{c.classList.toggle("col",v);h.setAttribute("aria-expanded",String(!v));};set(!!st[id]);
-h.addEventListener("click",e=>{if(e.target.closest("[data-open]"))return;const v=!c.classList.contains("col");set(v);st[id]=v;try{localStorage.setItem("ocCol",JSON.stringify(st))}catch{}});});
+h.addEventListener("click",e=>{if(document.body.classList.contains("layoutlocked"))return;if(e.target.closest("[data-open]"))return;const v=!c.classList.contains("col");set(v);st[id]=v;try{localStorage.setItem("ocCol",JSON.stringify(st))}catch{}});});
 setInterval(sum,800);sum();})();
 
 /* drag to reorder the On air blocks */
@@ -8348,7 +8358,7 @@ setInterval(sum,800);sum();})();
 const el=id=>document.getElementById(id);
 ids.forEach(id=>{const b=el(id);if(!b)return;const g=document.createElement("span");g.className="occgrip";g.textContent="⠿";g.title="Drag to move this block up or down";g.setAttribute("aria-label","Drag to reorder");
  const h=b.querySelector(".occh");if(h){h.insertBefore(g,h.firstChild);}else b.insertBefore(g,b.firstChild);
- g.addEventListener("mousedown",()=>b.draggable=true);g.addEventListener("mouseup",()=>b.draggable=false);
+ g.addEventListener("mousedown",()=>{if(!document.body.classList.contains("layoutlocked"))b.draggable=true;});g.addEventListener("mouseup",()=>b.draggable=false);
  b.addEventListener("dragstart",e=>{if(!b.draggable)return e.preventDefault();b.classList.add("dragging");e.dataTransfer.setData("text/plain",id);e.dataTransfer.effectAllowed="move";});
  b.addEventListener("dragend",()=>{b.draggable=false;b.classList.remove("dragging");ids.forEach(i=>el(i)&&el(i).classList.remove("dropbefore","dropafter"));});
  b.addEventListener("dragover",e=>{e.preventDefault();const r=b.getBoundingClientRect(),after=e.clientY>r.top+r.height/2;ids.forEach(i=>el(i)&&el(i).classList.remove("dropbefore","dropafter"));b.classList.add(after?"dropafter":"dropbefore");});
@@ -8375,13 +8385,14 @@ cfg.forEach(c=>{
  c.box.addEventListener("drop",e=>{if(!drag||drag.c!==c)return;const it=kids(c).find(k=>k.contains(e.target));if(!it||it===drag.it){clr();drag=null;return;}e.preventDefault();const r=it.getBoundingClientRect(),vert=c.box===rail&&getComputedStyle(rail).flexDirection==="column",after=vert?e.clientY>r.top+r.height/2:e.clientX>r.left+r.width/2;c.box.insertBefore(drag.it,after?it.nextSibling:it);clr();drag=null;save();});
  c.box.addEventListener("dragend",()=>{clr();drag=null;});
 });
-function setMode(on){document.body.classList.toggle("arranging",on);bar.hidden=!on;tg.setAttribute("aria-pressed",String(on));cfg.forEach(c=>kids(c).forEach(e=>e.draggable=on));if(on)rail.classList.add("show");}
+function setMode(on){if(on&&document.body.classList.contains("layoutlocked"))return;document.body.classList.toggle("arranging",on);bar.hidden=!on;tg.setAttribute("aria-pressed",String(on));cfg.forEach(c=>kids(c).forEach(e=>e.draggable=on));if(on)rail.classList.add("show");}
 tg.addEventListener("click",e=>{e.stopPropagation();setMode(!document.body.classList.contains("arranging"));});
 document.getElementById("arrDone").onclick=()=>setMode(false);
 document.getElementById("arrReset").onclick=()=>{cfg.forEach((c,i)=>{const by={};kids(c).forEach(e=>by[key(e)]=e);const anchor=c.box===rail?document.getElementById("railArr"):document.getElementById("winBtns");defaults[i].forEach(k=>{if(by[k])c.box.insertBefore(by[k],anchor||null);});try{localStorage.removeItem(c.name)}catch{}});};
 /* while arranging, a click only picks the button up: it must not open or run it */
 ["click","mousedown"].forEach(t=>document.addEventListener(t,e=>{if(!document.body.classList.contains("arranging"))return;const b=e.target.closest&&e.target.closest("#rail>button,#topbar>*");if(b&&b.id!=="railArr"&&!e.target.closest("#arrBar")&&t==="click"){e.preventDefault();e.stopPropagation();}},true));
 })();
+
 </script>
 <div id="lpCard" role="dialog" aria-label="Low-power suggestion" hidden></div>
 <div id="warnStack"><div id="lpWarn" role="alert" hidden></div><div id="saWarn" role="alert" hidden></div></div>
