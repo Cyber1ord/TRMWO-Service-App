@@ -2,7 +2,7 @@
  * The app always loads the newest version when online, and the saved copy when offline.
  * Fonts are kept after first use. The Bible, songs and settings are stored by the app itself. */
 const CACHE = "trmwo-v1";
-const CORE = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "logo.png"];
+const CORE = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "logo.png", "logo-signal.png"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(CORE.map(u => c.add(u).catch(() => {})))).then(() => self.skipWaiting()));
