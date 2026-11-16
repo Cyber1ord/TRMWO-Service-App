@@ -248,8 +248,15 @@ textarea.inp,.field textarea{resize:vertical;line-height:1.45}
 .transcript .interim{color:var(--muted);font-style:italic}
 .listen-dot{width:10px;height:10px;border-radius:50%;background:var(--faint);display:inline-block}
 .listen-dot.on{background:var(--pgm);animation:pulse 1.2s infinite}
+/* the simple Listen tab (Advanced not ticked) shows a moving wave on the button while it listens; its height follows the microphone */
+.lwave{display:none;align-items:center;gap:2px;height:16px;width:24px;vertical-align:-3px;margin-right:3px;transform:scaleY(var(--lv,.55));transition:transform .14s ease-out}
+.lwave i{flex:1;height:100%;border-radius:2px;background:#39d98a;transform:scaleY(.3);animation:lwave 1s ease-in-out infinite}
+.lwave i:nth-child(1){animation-delay:-.9s}.lwave i:nth-child(2){animation-delay:-.6s}.lwave i:nth-child(3){animation-delay:-.3s}.lwave i:nth-child(4){animation-delay:-.75s}.lwave i:nth-child(5){animation-delay:-.45s}
+.lwave.quiet i{background:var(--faint)}
+@keyframes lwave{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
+body:not(.ladv) #btnListen .lwave{display:inline-flex}body:not(.ladv) #btnListen .listen-dot.on{display:none}
 @keyframes pulse{50%{opacity:.35}}
-@media (prefers-reduced-motion:reduce){.listen-dot.on{animation:none}}
+@media (prefers-reduced-motion:reduce){.listen-dot.on{animation:none}.lwave i{animation:none;transform:scaleY(.8)}}
 .list{display:flex;flex-direction:column;gap:6px;max-height:330px;overflow:auto}
 .item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;align-items:start;background:var(--panel-2);border:1px solid var(--line);border-radius:6px;padding:7px 9px}
 .item.live{border-color:var(--gold)}
@@ -263,6 +270,7 @@ textarea.inp,.field textarea{resize:vertical;line-height:1.45}
 .tag.meaning{color:#c9a6ff;border-color:#b58cff66}
 .tag.near{color:var(--info);border-color:#5aa9ff66}.tag.story{color:#f2b134;border-color:#f2b13466}
 #sugBox{border:1px dashed #b58cff66;border-radius:8px;padding:6px 8px;margin:2px 0 8px;background:#b58cff0d}
+#sugBox .item{position:relative;overflow:hidden}#sugBox .sugbar{position:absolute;left:0;bottom:0;height:2px;width:100%;background:#b58cff;transform-origin:left;animation:sugrun 15s linear forwards;pointer-events:none}@keyframes sugrun{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 #sugBox .sughd{display:flex;align-items:center;gap:8px;margin-bottom:5px}#sugBox .sughd b{font:700 12px var(--cond);letter-spacing:.1em;text-transform:uppercase;color:#c9a6ff}
 #sugBox .sughd span{font-size:11.5px;color:var(--muted);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #sugBox #sugList,.app>.col:last-child>.panel:first-child .tabpanel #sugList{display:flex;flex-direction:column;gap:5px;max-height:none;min-height:0;flex:none;overflow:visible}
@@ -2081,7 +2089,7 @@ Finish what God started in you</textarea></div>
           <button class="btn" id="btnSim">Test</button>
           <button class="btn" id="btnSimClose" type="button" title="Close the test box (Esc)" aria-label="Close the test box">✕</button>
         </div>
-        <div id="sugBox" hidden><div class="sughd"><b>Suggested</b><span>stories and verses retold in other words · waits for you</span><button class="btn sm" id="sugClear" type="button" title="Dismiss all suggestions">Dismiss</button></div><div class="list" id="sugList"></div></div>
+        <div id="sugBox" hidden><div class="sughd"><b>Suggested</b><span>stories and verses retold in other words · clears after 15 seconds</span><button class="btn sm" id="sugClear" type="button" title="Dismiss all suggestions">Dismiss</button></div><div class="list" id="sugList"></div></div>
         <div class="ph" style="padding:4px 0;border:0;flex-wrap:wrap;row-gap:4px">Detected <span class="spacer"></span><button class="btn sm" id="btnPn" style="display:none" type="button" title="The preacher's notes: send a sentence to air as a lower third, with a pulpit Stage view">Preacher notes…</button><button class="btn sm" id="btnSn" type="button" title="Sermon notes after the service: a summary, key points, scriptures, quotes and post drafts">Sermon notes…</button><button class="btn sm" id="btnTr" type="button" title="The full sermon transcript with times: saved as the service goes; export as text, subtitles or Word">Transcript…</button><button class="btn sm" id="btnTeach" type="button" title="Teach the listener words it gets wrong in your church">Teach…</button><button class="btn sm" id="btnSimShow" style="display:none" type="button" title="Type a sentence to test the detection">Test…</button><button class="btn sm" id="btnClearDet">Clear list</button><button class="btn sm" id="btnClearAll" style="display:none" title="Clear the transcript and the detected list">Clear all</button></div>
         <div class="list" id="detList"></div>
       </div>
@@ -7124,9 +7132,12 @@ function renderSug(){
     const b=el.querySelector(".b"),s=document.createElement("button");s.className="btn sm primary";s.type="button";s.textContent="Show";s.title="Put this verse on screen";s.onclick=()=>sugTake(it);
     const q=document.createElement("button");q.className="btn sm";q.type="button";q.textContent="+ Queue";q.onclick=()=>{addQueue(it);SUGL.list=SUGL.list.filter(x=>x!==it);renderSug();};
     const x=document.createElement("button");x.className="btn sm";x.type="button";x.textContent="✕";x.title="Not this one";x.setAttribute("aria-label","Dismiss this suggestion");x.onclick=()=>{SUGL.list=SUGL.list.filter(y=>y!==it);renderSug();};
-    b.append(s,q,x);list.appendChild(el);}
+    b.append(s,q,x);
+    const bar=document.createElement("i");bar.className="sugbar";bar.style.animationDuration=SUG_STAY+"ms";bar.style.animationDelay=-Math.min(SUG_STAY,Math.max(0,Date.now()-it.time))+"ms";el.appendChild(bar);   // thin line that runs out as the 15 seconds pass
+    list.appendChild(el);}
 }
-setInterval(()=>{const t=Date.now(),n=SUGL.list.length;SUGL.list=SUGL.list.filter(x=>t-x.time<120000);if(SUGL.list.length!==n)renderSug();},5000);   // an ignored suggestion fades out after two minutes
+const SUG_STAY=15000;   // a suggestion nobody shows or queues clears itself after 15 seconds
+setInterval(()=>{const t=Date.now(),n=SUGL.list.length;SUGL.list=SUGL.list.filter(x=>t-x.time<SUG_STAY);if(SUGL.list.length!==n)renderSug();},500);
 $("#sugClear").onclick=()=>{SUGL.list=[];SUGL.wait=null;renderSug();};
 function onRefs(refs,source,opts){
   for(const r of refs){
@@ -7411,7 +7422,7 @@ async function listenRecover(){
 }
 async function startListening(){
   WHS.err="";listen.on=true;listen.t0=now();listen.hinted=0;listen.onTail="";
-  $("#btnListen").innerHTML='<span class="listen-dot on"></span> Stop listening';$("#btnListen").classList.remove("green");
+  $("#btnListen").innerHTML='<span class="listen-dot on"></span><span class="lwave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span> Stop listening';$("#btnListen").classList.remove("green");
   if(!listen.finals.length)$("#transcript").innerHTML='<span class="hint">Listening…</span>';
   await startListenMeter();
   if(!listen.on)return;
@@ -8675,7 +8686,7 @@ window.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e
 
 /* Listen tab: only Start listening, language and version show; Advanced reveals the rest */
 (function(){const c=document.getElementById("lAdvOn"),b=document.getElementById("lAdv");if(!c||!b)return;let on=false;try{on=localStorage.getItem("listenAdv")==="1";}catch{}
-const set=v=>{c.checked=v;b.hidden=!v;};set(on);c.addEventListener("change",()=>{set(c.checked);try{localStorage.setItem("listenAdv",c.checked?"1":"0");}catch{}window.dispatchEvent(new Event("resize"));});})();
+const set=v=>{c.checked=v;b.hidden=!v;document.body.classList.toggle("ladv",v);};set(on);c.addEventListener("change",()=>{set(c.checked);try{localStorage.setItem("listenAdv",c.checked?"1":"0");}catch{}window.dispatchEvent(new Event("resize"));});})();
 </script>
 <div id="lpCard" role="dialog" aria-label="Low-power suggestion" hidden></div>
 <div id="warnStack"><div id="lpWarn" role="alert" hidden></div><div id="saWarn" role="alert" hidden></div></div>

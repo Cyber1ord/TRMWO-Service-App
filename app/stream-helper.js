@@ -890,7 +890,7 @@ async function preflightEnc(q) {
     try { p = spawn(P.bin, args, { stdio: ["ignore", "ignore", "pipe"], ...NOWIN }); } catch (e) { return done({ ok: false, error: "couldn't start ffmpeg: " + e.message, encoder: name }); }
     const tm = setTimeout(() => { try { p.kill(); } catch {} done({ ok: false, error: "The test took longer than 40 seconds: this computer cannot encode " + h + "p at " + fps + " fps.", encoder: name, h, fps, slow: true }); }, 40000);
     p.stderr.on("data", d => { err = (err + d).slice(-800); });
-    p.on("error", e => { clearTimeout(tm); done({ ok: false, error: e.message, encoder: name }); });
+    p.on("error", e => { clearTimeout(tm); done({ ok: false, error: e.code === "ENOENT" ? "ffmpeg (the program that encodes video and sound) was not found on this computer. Streaming and recording need it." : e.message, encoder: name }); });
     p.on("close", c => { clearTimeout(tm); const took = (Date.now() - t0) / 1000;
       if (c !== 0) return done({ ok: false, error: "The " + name + " could not start (" + (err.split("\n").filter(Boolean).pop() || "code " + c) + ").", encoder: name, hw });
       done({ ok: true, encoder: name, hw, h, fps, kbps: kb, took: +took.toFixed(2), speed: +(sec / took).toFixed(2) }); });

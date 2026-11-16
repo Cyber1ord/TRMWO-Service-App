@@ -9,6 +9,8 @@ if ! command -v node >/dev/null 2>&1; then
   exit 1
 fi
 URL="http://localhost:8090"
+# the ffmpeg that comes in this folder: let macOS run it (a downloaded program is blocked until this is done)
+if [ -f ffmpeg/ffmpeg ]; then chmod +x ffmpeg/ffmpeg 2>/dev/null; xattr -dr com.apple.quarantine ffmpeg 2>/dev/null; fi
 # open the app as a window with no address bar (Chrome, Edge or Brave); Safari can't do that, so it opens normally
 open_app() {
   for B in "Google Chrome" "Microsoft Edge" "Brave Browser"; do

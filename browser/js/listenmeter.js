@@ -22,7 +22,8 @@ async function startListenMeter(){
     catch(e){if(!id||e.name==="NotAllowedError")throw e;s=await navigator.mediaDevices.getUserMedia({audio:base});}
     if(!listen.on){s.getTracks().forEach(t=>t.stop());return;}
     LM.stream=s;LM.label=s.getAudioTracks()[0]?.label||"";
-    {const tr=s.getAudioTracks()[0];if(tr)tr.onended=()=>{if(LM.stream===s&&listen.on&&X.micLost)X.micLost();};}   // unplugged: the app waits for it and listens again by itself$("#lMeter").title="Listening to: "+(LM.label||"the default microphone");
+    {const tr=s.getAudioTracks()[0];if(tr)tr.onended=()=>{if(LM.stream===s&&listen.on&&X.micLost)X.micLost();};}   // unplugged: the app waits for it and listens again by itself
+    $("#lMeter").title="Listening to: "+(LM.label||"the default microphone");
     // listening chain (never mixed into the stream): mic → automatic level → meter, offline engine, online engine
     const src=ctx.createMediaStreamSource(s);LM.src=src;LM.boost=ctx.createGain();LM.boost.gain.value=LM.gainNow||1;
     LM.an=ctx.createAnalyser();LM.an.fftSize=1024;
@@ -48,6 +49,9 @@ function drawListenMeter(){
   const f=Math.max(0,Math.min(1,(LM.lvl+60)/60)),seg=12,gap=3,n=Math.floor((W+gap)/(seg+gap));
   for(let i=0;i<n;i++){const x=i*(seg+gap),on=i/n<f;
     c.fillStyle=on?(i/n>.85?"#e5484d":i/n>.65?"#f2b134":"#2fbf71"):"#1a212b";c.fillRect(x,6,seg,H-12);}
+  // the wave on the Stop listening button rises and falls with the microphone (written only when it changes)
+  {const q=!listen.on?0:LM.err?3:Math.round(f*6),k=q+(LM.lvl>-48||LM.err?10:0);
+    if(k!==LM.wv){LM.wv=k;const w=document.querySelector("#btnListen .lwave");if(w){w.style.setProperty("--lv",(.28+.72*q/6).toFixed(2));w.classList.toggle("quiet",k<10);}else LM.wv=-1;}}
   let st,cls;
   if(!listen.on){st="Not listening";cls="";}
   else if(now()-LM.words<2500){st="Hearing words";cls="words";}
