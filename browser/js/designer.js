@@ -1,7 +1,9 @@
 /* Revival Studio: Overlay Designer
  * Loaded before the app (see index.html). The app calls TRMWO_designer() once and hands over what this part borrows from the rest of the app.
  * Draw your own overlays on a 16:9 canvas: text, boxes and pictures. Text can be tied to live things (the verse, the song line, the clock, the service timer).
- * Each design becomes a button in On air; it goes through Preview first and Take like the other overlays. */
+ * Each design becomes a button in On air; it goes through Preview first and Take like the other overlays.
+ * Two things can be saved for later: a whole design as "my template" (it joins the starting points in New design), and a "look"
+ * (colours, fonts, sizes and animation, without the text or positions) that can be put on any other design. */
 window.TRMWO_designer=function(X){
 const $=X.$,store=X.store,toast=(...a)=>X.toast(...a),now=()=>X.now();
 const W0=1280,H0=720;
@@ -12,11 +14,16 @@ const ANIMS={fade:"Fade",up:"Slide up",left:"Slide in from the left",zoom:"Zoom"
 const uid=()=>Math.random().toString(36).slice(2,9);
 /* Designs are kept in the app's own database (room for pictures). The small settings store is only read once, for designs made before this. */
 let DS=store.get("designs",[]);if(!Array.isArray(DS))DS=[];
-const DKEY="designs:v1";let saveT=0,loaded=false;
+const DKEY="designs:v1",TKEY="designs:tpl:v1",LKEY="designs:look:v1";let saveT=0,loaded=false;
+let TPL=[],LK=[],lkSel="",undo=null;   // my templates, my looks, the look picked in the list, and the last look applied (so it can be undone)
+const kvT={};
+const saveKV=(key,get)=>{clearTimeout(kvT[key]);kvT[key]=setTimeout(async()=>{if(!loaded)return;try{await X.idb().put(key,JSON.stringify(get()));}catch(e){toast("That could not be saved: "+(e&&e.message||e)+".",6000);}},250);};
 const save=()=>{clearTimeout(saveT);saveT=setTimeout(async()=>{if(!loaded)return;   // never write before the saved designs have been read
   try{await X.idb().put(DKEY,JSON.stringify(DS));try{localStorage.removeItem("smx:designs");}catch{}}
   catch(e){toast("The designs could not be saved: "+(e&&e.message||e)+". Use smaller pictures or free some space.",6000);}},250);};
-setTimeout(async()=>{try{const raw=await X.idb().get(DKEY);if(raw){const v=JSON.parse(raw);if(Array.isArray(v)){DS=v;refresh();if(dlg&&dlg.open){cur=DS[0]||null;sel=null;ui();props();}}}}catch{}loaded=true;if(DS.length)save();},0);   // after the app has finished starting, when its database is ready
+setTimeout(async()=>{try{const raw=await X.idb().get(DKEY);if(raw){const v=JSON.parse(raw);if(Array.isArray(v)){DS=v;refresh();if(dlg&&dlg.open){cur=DS[0]||null;sel=null;ui();props();}}}}catch{}
+  for(const [k,set] of [[TKEY,v=>{TPL=v;}],[LKEY,v=>{LK=v;}]]){try{const r=await X.idb().get(k);if(r){const v=JSON.parse(r);if(Array.isArray(v))set(v.filter(x=>x&&typeof x==="object"));}}catch{}}
+  loaded=true;if(DS.length)save();if(dlg&&dlg.open)props();},0);   // after the app has finished starting, when its database is ready
 const byId=id=>DS.find(d=>d.id===id);
 const rt=new Map(),rtPv=new Map();   // on/off and fade clock for the program and for Preview
 const R=(m,id)=>{let r=m.get(id);if(!r){r={on:false,t:-1e9};m.set(id,r);}return r;};
@@ -102,6 +109,28 @@ const refresh=()=>{try{X.refresh();}catch{}};
 const nameOf=id=>{const d=byId(id);return d?d.name||"Design":"Design";};
 const anyOn=()=>[...rt.values()].some(r=>r.on);
 
+/* ---------- my templates and my looks ---------- */
+const STYLE_KEYS={text:["font","size","color","bold","italic","shadow","align"],box:["fill","op","r","stroke","sw","shape"],img:["op"]};
+const clone=o=>JSON.parse(JSON.stringify(o));
+function lookOf(d){const o={anim:d.anim||"fade",dur:d.dur||450,auto:d.auto||0,text:[],box:[],img:[]};
+  for(const it of d.items){const ks=STYLE_KEYS[it.type];if(!ks)continue;const v={};for(const k of ks)if(it[k]!==undefined)v[k]=it[k];o[it.type].push(v);}return o;}
+/* the nth text of the design gets the nth saved text style (and the same for boxes and pictures); when the design has more of a kind than the look, the last saved one is reused */
+function applyLook(d,L){const before={items:JSON.stringify(d.items),anim:d.anim,dur:d.dur,auto:d.auto},n={text:0,box:0,img:0};
+  for(const it of d.items){const arr=L[it.type];if(!arr||!arr.length)continue;const v=arr[Math.min(n[it.type]++,arr.length-1)];for(const k of STYLE_KEYS[it.type])if(k in v)it[k]=v[k];}
+  d.anim=L.anim||d.anim;d.dur=L.dur||d.dur;d.auto=L.auto==null?d.auto:L.auto;return {id:d.id,...before};}
+function putByName(list,o){const i=list.findIndex(x=>String(x.name).toLowerCase()===o.name.toLowerCase());if(i>=0){o.id=list[i].id;list[i]=o;return true;}list.push(o);return false;}
+function askName(title,def,ok){
+  const m=document.createElement("dialog");m.style.cssText="width:min(380px,calc(100vw - 32px));padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--fg)";
+  m.innerHTML='<div class="ph" style="margin-bottom:8px"></div><input class="inp" id="anIn" maxlength="40" style="width:100%" spellcheck="false"><div class="line" style="justify-content:flex-end;margin-top:10px;gap:6px"><button class="btn" id="anX" type="button">Cancel</button><button class="btn primary" id="anOk" type="button">Save</button></div>';
+  m.querySelector(".ph").textContent=title;const i=m.querySelector("#anIn");i.value=def||"";document.body.appendChild(m);
+  const go=()=>{const v=i.value.trim();if(!v){i.focus();return;}m.close();ok(v);};
+  m.querySelector("#anOk").onclick=go;m.querySelector("#anX").onclick=()=>m.close();i.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();go();}};
+  m.addEventListener("close",()=>m.remove());m.addEventListener("click",e=>{if(e.target===m)m.close();});m.showModal();i.focus();i.select();}
+function saveTemplate(name){const t={id:uid(),name,anim:cur.anim||"fade",dur:cur.dur||450,auto:cur.auto||0,items:clone(cur.items)};const over=putByName(TPL,t);saveKV(TKEY,()=>TPL);
+  toast((over?"Updated my template “":"Saved my template “")+name+"”. It is in New design, under My templates.",4500);}
+function saveLook(name){const L=Object.assign({id:uid(),name},lookOf(cur));putByName(LK,L);lkSel=LK.find(x=>x.name.toLowerCase()===name.toLowerCase()).id;saveKV(LKEY,()=>LK);
+  toast("Saved the look “"+name+"”. Apply it to any design from the Design panel.",4500);props();}
+
 /* ---------- the editor ---------- */
 let dlg=null,cv=null,cx=null,sel=null,cur=null,drag=null,raf=0;
 function css(){if(document.getElementById("dsgCss"))return;const s=document.createElement("style");s.id="dsgCss";s.textContent=`
@@ -148,7 +177,7 @@ function build(){
 }
 function shrink(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),i=new Image();i.onload=()=>{const m=Math.min(1,640/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(i.naturalWidth*m));c.height=Math.max(1,Math.round(i.naturalHeight*m));c.getContext("2d").drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL("image/png"));};i.onerror=()=>{URL.revokeObjectURL(u);rej();};i.src=u;});}
 const curItem=()=>cur&&cur.items.find(i=>i.id===sel)||null;
-function changed(){save();refresh();}
+function changed(){undo=null;save();refresh();}
 function open(id){build();if(id)cur=byId(id);if(!cur)cur=DS[0]||null;sel=null;if(!dlg.open)dlg.showModal();ui();props();if(!raf)raf=requestAnimationFrame(loop);}
 function ui(){
   const L=$("#dsgList");L.innerHTML="";
@@ -161,6 +190,14 @@ function newMenu(){
   m.innerHTML='<div class="ph" style="margin-bottom:8px">Start from</div><div style="display:flex;flex-direction:column;gap:6px" id="tpl"></div><div class="line" style="justify-content:flex-end;margin-top:10px"><button class="btn" id="tplX" type="button">Cancel</button></div>';
   document.body.appendChild(m);
   Object.entries(TEMPLATES).forEach(([k,t])=>{const b=document.createElement("button");b.className="btn";b.type="button";b.textContent=t.name;b.onclick=()=>{const d={id:uid(),name:t.name,anim:"up",dur:500,auto:0,items:t.items()};DS.push(d);cur=d;sel=null;save();refresh();m.close();ui();props();};m.querySelector("#tpl").appendChild(b);});
+  const box=m.querySelector("#tpl"),hd=document.createElement("div");hd.className="ph";hd.style.cssText="margin:10px 0 2px";hd.textContent="My templates";box.appendChild(hd);
+  if(!TPL.length){const h=document.createElement("div");h.className="hint";h.textContent="Templates you save appear here. Open a design and press “Save as my template”.";box.appendChild(h);}
+  TPL.forEach(t=>{const row=document.createElement("div");row.style.cssText="display:flex;gap:4px";
+    const b=document.createElement("button");b.className="btn";b.type="button";b.style.cssText="flex:1;text-align:left";b.textContent=t.name;
+    b.onclick=()=>{const d={id:uid(),name:t.name,anim:t.anim||"up",dur:t.dur||500,auto:t.auto||0,items:clone(t.items||[]).map(i=>({...i,id:uid()}))};DS.push(d);cur=d;sel=null;save();refresh();m.close();ui();props();};
+    const x=document.createElement("button");x.className="btn sm red";x.type="button";x.textContent="✕";x.title="Delete this template";x.setAttribute("aria-label","Delete the template "+t.name);
+    x.onclick=()=>{if(x.dataset.a!=="1"){x.dataset.a="1";x.textContent="Sure?";setTimeout(()=>{x.dataset.a="";x.textContent="✕";},3000);return;}TPL=TPL.filter(y=>y!==t);saveKV(TKEY,()=>TPL);row.remove();};
+    row.append(b,x);box.appendChild(row);});
   m.querySelector("#tplX").onclick=()=>m.close();m.addEventListener("close",()=>m.remove());m.addEventListener("click",e=>{if(e.target===m)m.close();});m.showModal();
 }
 function addItem(type){
@@ -184,6 +221,19 @@ function props(){
     ["Comes in",selEl(ANIMS,cur.anim||"fade",v=>{cur.anim=v;changed();})],
     ["Speed (ms)",inp("number",cur.dur||450,v=>{cur.dur=Math.max(100,Math.min(3000,v||450));changed();},{min:100,max:3000,step:50})],
     ["Hide after (s)",inp("number",cur.auto||0,v=>{cur.auto=Math.max(0,v||0);changed();},{min:0,max:600,title:"0 keeps it on until you hide it"})]]));
+  const sv=document.createElement("div");sv.className="tb";sv.style.marginTop="4px";
+  const mk=(t,tip,fn)=>{const b=document.createElement("button");b.className="btn sm";b.type="button";b.textContent=t;b.title=tip;b.onclick=fn;return b;};
+  sv.append(mk("Save as my template","Keep this whole design (shapes, text, pictures, positions) as a starting point for new designs",()=>askName("Save this design as my template",cur.name,saveTemplate)),
+    mk("Save this look","Keep only the colours, fonts, sizes and animation, to put on other designs",()=>askName("Save this look",cur.name,saveLook)));
+  P.append(sv,h("My looks"));
+  if(!LK.length){const t=document.createElement("div");t.className="hint";t.textContent="No saved looks yet. Style a design, then press “Save this look”.";P.append(t);}
+  else{const o={};LK.forEach(x=>{o[x.id]=x.name;});if(!LK.some(x=>x.id===lkSel))lkSel=LK[0].id;
+    const row=document.createElement("div");row.className="tb";const pick=selEl(o,lkSel,v=>{lkSel=v;});pick.style.flex="1";pick.style.minWidth="0";
+    const ap=mk("Apply","Put this look on the current design. Text and positions stay as they are.",()=>{const L=LK.find(x=>x.id===lkSel);if(!L)return;const u=applyLook(cur,L);changed();undo=u;props();toast("Applied the look “"+L.name+"”.",3000);});
+    const dl=mk("✕","Delete this saved look",()=>{if(dl.dataset.a!=="1"){dl.dataset.a="1";dl.textContent="Sure?";setTimeout(()=>{dl.dataset.a="";dl.textContent="✕";},3000);return;}LK=LK.filter(x=>x.id!==lkSel);lkSel="";saveKV(LKEY,()=>LK);props();});dl.classList.add("red");
+    row.append(pick,ap,dl);P.append(row);
+    const hint=document.createElement("div");hint.className="hint";hint.textContent="The look goes to items by kind and order: the first text gets the first saved text style, and so on.";P.append(hint);}
+  if(undo&&undo.id===cur.id)P.append(mk("Undo that look","Put the design back as it was before the look",()=>{cur.items=JSON.parse(undo.items);cur.anim=undo.anim;cur.dur=undo.dur;cur.auto=undo.auto;sel=null;changed();props();}));
   const del=document.createElement("button");del.className="btn sm red";del.type="button";del.textContent="Delete this design";del.style.marginTop="4px";
   del.onclick=()=>{if(del.dataset.a!=="1"){del.dataset.a="1";del.textContent="Sure? Click again";setTimeout(()=>{del.dataset.a="";del.textContent="Delete this design";},3000);return;}DS=DS.filter(d=>d!==cur);rt.delete(cur.id);cur=DS[0]||null;sel=null;save();refresh();ui();props();};
   const it=curItem();
