@@ -962,6 +962,14 @@ dialog.addsel{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 40px)}
 .reltabs .relclr{margin-left:6px;padding:2px 8px;font-size:11px}
 
 .lyrow{position:relative}
+#arrBar{position:fixed;bottom:18px;z-index:400;left:50%;transform:translateX(-50%);display:flex;gap:10px;align-items:center;background:#0a0d12;border:1px solid var(--gold);border-radius:10px;padding:8px 12px;box-shadow:0 8px 30px #000a;font-size:13px}
+#arrBar[hidden]{display:none}
+body.arranging #rail>button:not(#railArr),body.arranging #topbar>*:not(.brand):not(#winBtns){outline:1px dashed var(--gold);outline-offset:-2px;cursor:grab}
+body.arranging #topbar>*:not(.brand) *{pointer-events:none}
+body.arranging #rail>button *{pointer-events:none}
+body.arranging #rail,body.arranging #topbar{overflow:visible}
+.arrdrag{opacity:.4}.arrL{box-shadow:inset 3px 0 0 var(--gold)}.arrR{box-shadow:inset -3px 0 0 var(--gold)}.arrT{box-shadow:inset 0 3px 0 var(--gold)}.arrB{box-shadow:inset 0 -3px 0 var(--gold)}
+
 .occblk{flex:none}
 .occblk .qkrow{display:flex;align-items:center;gap:8px;padding:0 2px}
 .occblk .qkrow .gfxhd{width:auto;display:flex;flex-direction:row;padding:0}
@@ -1193,6 +1201,7 @@ body:not(.lay-studio) .tbarcol{contain:size;min-height:176px}
   <span class="winbtns" id="winBtns" hidden><button type="button" id="winMin" title="Minimise the app window" aria-label="Minimise">&#x2013;</button><button type="button" id="winMax" title="Maximise or full screen" aria-label="Maximise">&#x25A2;</button><button type="button" class="wclose" id="winClose" title="Close Revival Studio" aria-label="Close the app">&#x2715;</button></span>
 </header>
 
+<div id="arrBar" hidden><span>Drag the buttons in the left menu or the top bar to put them in the order you like.</span><button class="btn sm" id="arrReset" type="button">Reset order</button><button class="btn sm primary" id="arrDone" type="button">Done</button></div>
 <div id="railHot" aria-hidden="true"></div>
 <div class="shell">
 <nav class="rail" id="rail" aria-label="Setup">
@@ -1214,6 +1223,7 @@ body:not(.lay-studio) .tbarcol{contain:size;min-height:176px}
   <button type="button" id="btnEasy" title="Easy mode: big buttons for volunteers. Leaving needs an admin code."><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg><span>Easy</span></button>
   <button type="button" id="btnTemplates" title="Templates"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg><span>Templates</span></button>
   <button type="button" id="btnCredits" title="About this app: version and credits"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r=".6" fill="currentColor"/></svg><span>Credits</span></button>
+  <button type="button" id="railArr" aria-pressed="false" title="Arrange: drag the left menu and the top bar buttons into the order you like"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v16M8 4 5 7M8 4l3 3M16 20V4M16 20l-3-3M16 20l3-3"/></svg><span>Arrange</span></button>
   <button type="button" id="railPin" aria-pressed="false" title="The left menu hides itself when you are not using it. Click to keep it showing."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3-1-6zM12 14v7"/></svg><span>Auto-hide</span></button>
   <button type="button" id="btnHelp" title="Keys"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg><span>Keys</span></button>
 </nav>
@@ -8247,7 +8257,7 @@ initPersist();ovButtons();tmRender();renderTmList();
   const hide=()=>{clearTimeout(tm);tm=setTimeout(()=>{if(auto&&!rail.matches(":hover")&&!(rail.contains(document.activeElement)&&document.activeElement.matches(":focus-visible")))rail.classList.remove("show");},450);};
   hot.addEventListener("mouseenter",show);rail.addEventListener("mouseenter",show);rail.addEventListener("mouseleave",hide);hot.addEventListener("mouseleave",hide);
   rail.addEventListener("focusin",show);rail.addEventListener("focusout",hide);
-  rail.addEventListener("click",e=>{const b=e.target.closest("button");if(b&&b.id!=="railPin"&&auto)hide();});
+  rail.addEventListener("click",e=>{const b=e.target.closest("button");if(b&&b.id!=="railPin"&&b.id!=="railArr"&&auto)hide();});
   pin.onclick=()=>{auto=!auto;store.set("railAuto",auto);apply();toast(auto?"The left menu now hides itself. Move the mouse to the left edge to open it.":"The left menu stays showing.",2600);};
   apply();
 }
@@ -8346,6 +8356,31 @@ ids.forEach(id=>{const b=el(id);if(!b)return;const g=document.createElement("spa
 });
 function save(){try{localStorage.setItem("ocOrder",JSON.stringify([...host.children].map(c=>c.id).filter(i=>ids.includes(i))))}catch{}}
 try{const o=JSON.parse(localStorage.getItem("ocOrder")||"[]");o.forEach(i=>{const b=el(i);if(b&&ids.includes(i))host.appendChild(b);});ids.forEach(i=>{if(!o.includes(i)&&el(i))host.appendChild(el(i));});}catch{}
+})();
+
+/* arrange the left menu and the top bar by dragging */
+(function(){const rail=document.getElementById("rail"),top=document.getElementById("topbar"),bar=document.getElementById("arrBar"),tg=document.getElementById("railArr");if(!rail||!top||!tg)return;
+const key=e=>e.id||e.dataset.open||e.getAttribute("title")||"";
+const cfg=[{box:rail,sel:c=>c.tagName==="BUTTON"&&c.id!=="railArr"&&c.id!=="railPin",name:"railOrder"},{box:top,sel:c=>!c.classList.contains("brand")&&c.id!=="winBtns",name:"topOrder"}];
+const kids=c=>[...c.box.children].filter(c.sel);
+const defaults=cfg.map(c=>kids(c).map(key));
+function restore(c,i){let o=[];try{o=JSON.parse(localStorage.getItem(c.name)||"[]")}catch{}if(!o.length)return;const by={};kids(c).forEach(e=>by[key(e)]=e);const anchor=c.box===rail?document.getElementById("railArr"):document.getElementById("winBtns");
+ o.forEach(k=>{const e=by[k];if(e){c.box.insertBefore(e,anchor||null);delete by[k];}});Object.values(by).forEach(e=>c.box.insertBefore(e,anchor||null));}
+cfg.forEach(restore);
+const save=()=>cfg.forEach(c=>{try{localStorage.setItem(c.name,JSON.stringify(kids(c).map(key)))}catch{}});
+let drag=null;const clr=()=>document.querySelectorAll(".arrL,.arrR,.arrT,.arrB,.arrdrag").forEach(e=>e.classList.remove("arrL","arrR","arrT","arrB","arrdrag"));
+cfg.forEach(c=>{
+ c.box.addEventListener("dragstart",e=>{if(!document.body.classList.contains("arranging"))return;const t=e.target.closest&&e.target.closest("*");const it=kids(c).find(k=>k===t);if(!it)return;drag={it,c};it.classList.add("arrdrag");e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",key(it));});
+ c.box.addEventListener("dragover",e=>{if(!drag||drag.c!==c)return;const it=kids(c).find(k=>k.contains(e.target));if(!it||it===drag.it)return;e.preventDefault();document.querySelectorAll(".arrL,.arrR,.arrT,.arrB").forEach(x=>x.classList.remove("arrL","arrR","arrT","arrB"));const r=it.getBoundingClientRect(),vert=c.box===rail&&getComputedStyle(rail).flexDirection==="column";it.classList.add(vert?(e.clientY>r.top+r.height/2?"arrB":"arrT"):(e.clientX>r.left+r.width/2?"arrR":"arrL"));});
+ c.box.addEventListener("drop",e=>{if(!drag||drag.c!==c)return;const it=kids(c).find(k=>k.contains(e.target));if(!it||it===drag.it){clr();drag=null;return;}e.preventDefault();const r=it.getBoundingClientRect(),vert=c.box===rail&&getComputedStyle(rail).flexDirection==="column",after=vert?e.clientY>r.top+r.height/2:e.clientX>r.left+r.width/2;c.box.insertBefore(drag.it,after?it.nextSibling:it);clr();drag=null;save();});
+ c.box.addEventListener("dragend",()=>{clr();drag=null;});
+});
+function setMode(on){document.body.classList.toggle("arranging",on);bar.hidden=!on;tg.setAttribute("aria-pressed",String(on));cfg.forEach(c=>kids(c).forEach(e=>e.draggable=on));if(on)rail.classList.add("show");}
+tg.addEventListener("click",e=>{e.stopPropagation();setMode(!document.body.classList.contains("arranging"));});
+document.getElementById("arrDone").onclick=()=>setMode(false);
+document.getElementById("arrReset").onclick=()=>{cfg.forEach((c,i)=>{const by={};kids(c).forEach(e=>by[key(e)]=e);const anchor=c.box===rail?document.getElementById("railArr"):document.getElementById("winBtns");defaults[i].forEach(k=>{if(by[k])c.box.insertBefore(by[k],anchor||null);});try{localStorage.removeItem(c.name)}catch{}});};
+/* while arranging, a click only picks the button up: it must not open or run it */
+["click","mousedown"].forEach(t=>document.addEventListener(t,e=>{if(!document.body.classList.contains("arranging"))return;const b=e.target.closest&&e.target.closest("#rail>button,#topbar>*");if(b&&b.id!=="railArr"&&!e.target.closest("#arrBar")&&t==="click"){e.preventDefault();e.stopPropagation();}},true));
 })();
 </script>
 <div id="lpCard" role="dialog" aria-label="Low-power suggestion" hidden></div>
