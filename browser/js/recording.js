@@ -58,6 +58,7 @@ $("#btnRecCfg").onclick=()=>{$("#rcSize").textContent=`${pgm.width}×${pgm.heigh
 function recFinish(btn){bakStop();rec.mr=null;rec.hws=null;btn.textContent="● Record";btn.classList.add("red");$("#recPill").classList.remove("rec");$("#recPill").textContent="REC 00:00:00";$("#recPill").hidden=true;if(rec.vs){rec.vs.getTracks().forEach(t=>t.stop());rec.vs=null;}}
 $("#btnRec").onclick=async()=>{
   const btn=$("#btnRec");
+  if(rec.autoT){clearInterval(rec.autoT);rec.autoT=0;btn.textContent="● Record";toast("Stopped waiting for the recorder. Press Record to start a new recording.",4000);return;}
   if(rec.mr){if(rec.hws&&rec.stopping)return;rec.stopping=true;try{rec.mr.stop();}catch{}return;}
   if(!window.MediaRecorder||!pgm.captureStream){toast("Recording needs Chrome or Edge.");return;}
   ensureAudio();rec.stopping=false;
@@ -113,6 +114,18 @@ async function bakStart(folder,name){
 }
 function bakDetach(){const n=BAK.node,m=BAK.mute;BAK.node=BAK.mute=null;try{if(n){n.port.onmessage=null;audio.mOut.disconnect(n);n.disconnect();}if(m)m.disconnect();}catch{}}
 function bakStop(now_){bakDetach();const ws=BAK.ws;if(!ws)return;if(now_||ws.readyState!==1){BAK.ws=null;try{ws.close();}catch{}return;}try{ws.send(JSON.stringify({type:"bak-stop"}));}catch{}setTimeout(()=>{if(BAK.ws===ws){BAK.ws=null;try{ws.close();}catch{}}},30000);}
+/* The recorder went away in the middle of a recording (it restarted, or the connection dropped): keep trying for ten minutes and
+   carry on in a new file by itself, so the rest of the service is not lost while nobody is looking at this screen. */
+function recAutoResume(btn){
+  clearInterval(rec.autoT);let n=0;btn.textContent="● Record (resuming…)";
+  rec.autoT=setInterval(async()=>{
+    if(rec.mr||rec.hws){clearInterval(rec.autoT);rec.autoT=0;return;}            // someone pressed Record already
+    if(++n>200){clearInterval(rec.autoT);rec.autoT=0;btn.textContent="● Record";toast("The built-in recorder did not come back, so the recording was not continued. Press Record to start again.",12000);return;}
+    recH.info=null;if(!(await recInfo()))return;
+    if(rec.mr||rec.hws||!rec.autoT)return;
+    clearInterval(rec.autoT);rec.autoT=0;rec.stopping=false;toast("The recorder is back: recording continues in a new file.",6000);recHelper(btn);
+  },3000);
+}
 function recHelper(btn){
   const id=$("#rcFmt").value,pr=recH.info.presets.find(x=>x.id===id);
   if(!pr||!pr.ok){toast("That format isn't available on this computer. Pick another in Recording settings.");return;}
@@ -144,12 +157,17 @@ function recHelper(btn){
     else if(m.type==="rec-error"){clearTimeout(t);fail("Recording couldn't start: "+m.message);}
     else if(m.type==="error"){clearTimeout(t);fail(m.message);}
     else if(m.type==="rec-ended"){const p=m.path||rec.hpath;try{ws.onclose=null;ws.close();}catch{}
+      const byItself=!!rec.mr&&!rec.stopping,ran=now()-rec.start;   // it ended although nobody pressed Stop (the recorder was closed or restarted)
       if(m.ok)toast(`Recording saved: ${p}${rec.hbytes?" ("+fmtBytes(rec.hbytes)+")":""}`,8000);else toast("The recording ended with a problem"+(m.message?": "+m.message:"")+". What was recorded is in "+p,9000);
-      recFinish(btn);}
+      try{if(rec.mr&&rec.mr.state!=="inactive"){rec.mr.onstop=null;rec.mr.stop();}}catch{}
+      recFinish(btn);
+      if(byItself&&ran>10000&&(rec.autoN=(rec.autoN||0)+1)<=5)recAutoResume(btn);}
   };
   ws.onclose=()=>{clearTimeout(t);if(rec.hws!==ws)return;
-    if(rec.mr&&!rec.stopping)toast("The connection to the built-in recorder was lost, so the recording stopped. The file so far is saved at "+rec.hpath+". Press Record to continue in a new file.",10000);
-    try{if(rec.mr&&rec.mr.state!=="inactive"){rec.mr.onstop=null;rec.mr.stop();}}catch{}recFinish(btn);};
+    const lost=!!(rec.mr&&!rec.stopping);
+    if(lost)toast("The connection to the built-in recorder was lost. The file so far is saved at "+rec.hpath+". Recording will continue in a new file as soon as the recorder is back.",10000);
+    try{if(rec.mr&&rec.mr.state!=="inactive"){rec.mr.onstop=null;rec.mr.stop();}}catch{}recFinish(btn);
+    if(lost)recAutoResume(btn);};
 }
 $("#ccGrade").onclick=()=>{if(X.ccInp()){$("#dlgCamCfg").close();openGrade(X.ccInp());}};
 $("#btnSnap").onclick=()=>pgm.toBlob(b=>b&&saveBlob(b,`program-${stamp()}.png`));

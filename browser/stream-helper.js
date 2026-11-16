@@ -29,7 +29,17 @@ const execFile = _cp.execFile;
 function killKids() { for (const c of KIDS) { try { c.kill("SIGKILL"); } catch {} } KIDS.clear(); }
 process.on("exit", killKids);
 global.TRMWO_KILL = killKids;
-for (const sg of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(sg, () => { killKids(); process.exit(0); });
+// When the helper is asked to close while something is being recorded, the recorder gets up to three seconds to finish its file properly first.
+function finishRecordings() {
+  return new Promise(done => {
+    let recs = []; try { recs = [...activeRecs]; } catch {}
+    if (!recs.length) return done();
+    for (const r of recs) { r.stopping = true; try { r.ff.stdin.end(); } catch {} }
+    let n = 0; const t = setInterval(() => { let left = 0; try { left = activeRecs.size; } catch {} if (!left || ++n > 30) { clearInterval(t); done(); } }, 100);
+  });
+}
+global.TRMWO_FINISH = finishRecordings;
+for (const sg of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(sg, () => { finishRecordings().then(() => { killKids(); process.exit(0); }); });
 
 const PORT = +(process.env.PORT || 8090);
 const HOST = process.env.HOST || "127.0.0.1";   // only this computer can connect
@@ -1172,6 +1182,7 @@ function recArgs(o, out) {
   else if (pr.a === "opus") args.push("-c:a", "libopus", "-b:a", ak + "k");
   else if (pr.a === "pcm") args.push("-c:a", pr.ext === "mxf" ? "pcm_s16le" : "pcm_s16le", "-ar", "48000");
   if (pr.ext === "mp4" || pr.ext === "mov" || pr.ext === "m4a") args.push("-movflags", "+frag_keyframe+empty_moov+default_base_moof");   // still playable if the recording is cut off
+  args.push("-flush_packets", "1");   // every piece goes to the disk at once, so a crash or power cut loses a second at most, even on a quiet picture
   args.push("-y", out);
   return { args, pr };
 }

@@ -120,7 +120,7 @@ async function pickSource() {
 global.TRMWO_ELECTRON = {
   openWindow,
   closeWindow: () => { if (win && !win.isDestroyed()) { quitting = false; const w = win; win = null; w.destroy(); trayUp(); } },
-  quit: () => { quitting = true; try { global.TRMWO_KILL && global.TRMWO_KILL(); } catch {} app.quit(); setTimeout(() => app.exit(0), 6000); },
+  quit: () => { quitting = true; const end = () => { try { global.TRMWO_KILL && global.TRMWO_KILL(); } catch {} app.quit(); setTimeout(() => app.exit(0), 6000); }; let f = null; try { f = global.TRMWO_FINISH && global.TRMWO_FINISH(); } catch {} if (f && f.then) f.then(end, end); else end(); },   // a recording in progress is closed properly first
   winAction: act => { if (!win || win.isDestroyed()) return false; if (act === "min") win.minimize(); else if (act === "max") { if (win.isFullScreen()) win.setFullScreen(false); else if (win.isMaximized()) win.unmaximize(); else win.maximize(); } return true; },
   getLogin: () => { try { return app.getLoginItemSettings({ args: ["--background"] }).openAtLogin; } catch { return false; } },
   setLogin: on => { try { app.setLoginItemSettings({ openAtLogin: !!on, args: ["--background"] }); } catch {} },
