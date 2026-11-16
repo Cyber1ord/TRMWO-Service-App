@@ -21,7 +21,8 @@ async function startListenMeter(){
     else try{s=await navigator.mediaDevices.getUserMedia({audio:id?{...base,deviceId:{exact:id}}:base});}
     catch(e){if(!id||e.name==="NotAllowedError")throw e;s=await navigator.mediaDevices.getUserMedia({audio:base});}
     if(!listen.on){s.getTracks().forEach(t=>t.stop());return;}
-    LM.stream=s;LM.label=s.getAudioTracks()[0]?.label||"";$("#lMeter").title="Listening to: "+(LM.label||"the default microphone");
+    LM.stream=s;LM.label=s.getAudioTracks()[0]?.label||"";
+    {const tr=s.getAudioTracks()[0];if(tr)tr.onended=()=>{if(LM.stream===s&&listen.on&&X.micLost)X.micLost();};}   // unplugged: the app waits for it and listens again by itself$("#lMeter").title="Listening to: "+(LM.label||"the default microphone");
     // listening chain (never mixed into the stream): mic → automatic level → meter, offline engine, online engine
     const src=ctx.createMediaStreamSource(s);LM.src=src;LM.boost=ctx.createGain();LM.boost.gain.value=LM.gainNow||1;
     LM.an=ctx.createAnalyser();LM.an.fftSize=1024;

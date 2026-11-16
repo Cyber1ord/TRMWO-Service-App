@@ -3872,7 +3872,21 @@ async function listMics(){
   }catch{}
 }
 const micSel=document.createElement("select");micSel.id="micSel";micSel.className="inp";micSel.setAttribute("aria-label","Microphone or mixer input");micSel.innerHTML='<option value="">Off</option>';
-async function connectMic(id,quiet){
+/* A microphone or sound card that drops out for a moment (a bumped cable, a USB hiccup) is opened again by itself as soon as the computer sees it,
+   so the stream does not stay silent until somebody notices. Choosing another microphone, or Off, cancels the waiting. */
+let micRc=0;
+function micRecover(id,label){
+  clearInterval(micRc);if(!id)return;let busy=false;
+  micRc=setInterval(async()=>{
+    if(audio.mic){clearInterval(micRc);micRc=0;return;}if(busy)return;busy=true;
+    try{const devs=await navigator.mediaDevices.enumerateDevices(),d=devs.find(x=>x.kind==="audioinput"&&x.deviceId===id)||(label?devs.find(x=>x.kind==="audioinput"&&x.label===label):null);
+      if(d){await connectMic(d.deviceId,true,true);
+        if(audio.mic){clearInterval(micRc);micRc=0;toast("The microphone is back and connected again.",4000);try{logEv("Microphone reconnected by itself: "+(label||id),"info");}catch{}
+          if(listen.on&&$("#lMic").value==="prog"){stopListening();startListening();}}}}catch{}
+    busy=false;},2000);
+}
+async function connectMic(id,quiet,again){
+  if(!again){clearInterval(micRc);micRc=0;}
   ensureAudio();
   if(audio.micStream){audio.micStream.getTracks().forEach(t=>t.stop());audio.micStream=null;}
   if(audio.mic){try{audio.mic.disconnect();}catch{}audio.mic=null;}
@@ -3882,7 +3896,8 @@ async function connectMic(id,quiet){
     const s=await navigator.mediaDevices.getUserMedia({audio:id==="__ask"?{echoCancellation:false,noiseSuppression:false,autoGainControl:false}:{deviceId:{exact:id},echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
     audio.micStream=s;audio.mic=audio.ctx.createMediaStreamSource(s);audio.mic.connect(strips.get("mic").in);
     const t=s.getAudioTracks()[0];audio.micDev=t.getSettings?.().deviceId||(id==="__ask"?"":id);
-    t.onended=()=>{toast("The microphone was unplugged or switched off.",4000);audio.mic=null;renderMixerSoon();};
+    t.onended=()=>{const want=audio.micDev||id,lab=t.label||"";toast("The microphone"+(lab?" ("+lab+")":"")+" was unplugged or switched off. It reconnects by itself when it is back.",7000);try{logEv("Microphone lost: "+(lab||want),"error");}catch{}
+      audio.mic=null;renderMixerSoon();if(want&&want!=="__ask")micRecover(want,lab);};
     store.set("micDev",audio.micDev);store.set("micLabel",t.label||"");
     mxChannels(strips.get("mic"),t.getSettings?.().channelCount||2);
     await listMics();micSel.value=audio.micDev;
@@ -4228,6 +4243,23 @@ $("#camAddOk").onclick=async()=>{
 // keep decoding it at full speed even when its input tile is folded, scrolled away or the inputs panel is closed
 const vHost=(()=>{const d=document.createElement("div");d.setAttribute("aria-hidden","true");d.style.cssText="position:fixed;left:0;top:0;width:8px;height:8px;overflow:hidden;opacity:.01;pointer-events:none;z-index:-1;contain:strict";document.body.appendChild(d);return d;})();
 function mkVideo(){const v=document.createElement("video");v.muted=true;v.playsInline=true;v.autoplay=false;v.preload="auto";v.disablePictureInPicture=true;v.disableRemotePlayback=true;v.style.cssText="width:8px;height:8px";vHost.appendChild(v);return v;}
+/* A camera that drops out (unplugged, a USB hiccup) is opened again by itself when the computer sees it again. */
+function camRecover(inp){
+  if(inp._rc)return;const tr0=inp.stream&&inp.stream.getVideoTracks()[0],label=tr0&&tr0.label||"",st=tr0&&tr0.getSettings?tr0.getSettings():{};let busy=false;
+  inp._rc=setInterval(async()=>{
+    if(!inputs.includes(inp)){clearInterval(inp._rc);inp._rc=0;return;}if(busy)return;busy=true;
+    try{const devs=await navigator.mediaDevices.enumerateDevices(),d=devs.find(x=>x.kind==="videoinput"&&x.deviceId===inp.deviceId)||(label?devs.find(x=>x.kind==="videoinput"&&x.label===label):null);
+      if(d){const s=await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:d.deviceId},width:{ideal:st.width||1920},height:{ideal:st.height||1080},frameRate:{ideal:st.frameRate||30}},audio:false});
+        clearInterval(inp._rc);inp._rc=0;try{inp.stream&&inp.stream.getTracks().forEach(t=>t.stop());}catch{}
+        inp.stream=s;inp.deviceId=d.deviceId;inp.el.srcObject=s;inp.el.play().catch(()=>{});inp.ended=false;inp._lost=0;renderInputs();
+        try{if(inp.akey&&mixCfg(inp.akey).a)camAudioSet(inp,true);}catch{}
+        toast(inp.name+" is back.",3500);try{logEv("Camera reconnected by itself: "+inp.name,"info");}catch{}}}catch{}
+    busy=false;},3000);
+}
+setInterval(()=>{for(const inp of inputs){if(inp.type!=="camera"||!inp.deviceId||inp._rc)continue;const tr=inp.stream&&inp.stream.getVideoTracks()[0];
+  if(tr&&tr.readyState==="ended"){if(!inp.ended){inp.ended=true;renderInputs();}
+    if(!inp._lost){inp._lost=1;toast(inp.name+" was unplugged or switched off. It comes back by itself when it is plugged in again.",7000);try{logEv("Camera lost: "+inp.name,"error");}catch{}}
+    camRecover(inp);}}},3000);
 // a video that stops by itself (the browser saving power, a decoding hiccup) is started again; one paused on purpose stays paused
 setInterval(()=>{for(const i of inputs){const v=i.el;if(!v||v.tagName!=="VIDEO"||i.userPaused||i.ended)continue;
   if(v.parentNode!==vHost)vHost.appendChild(v);
@@ -7363,6 +7395,20 @@ function engineBadge(){const b=$("#lEngineBadge");if(!b)return;
   const off=!!OFF.rec,on=!!listen.rec;b.hidden=!listen.on||!(off||on);
   const wh=WHS.on;b.hidden=!listen.on||!(off||on||wh);
   b.textContent=wh&&off?(on?"Whisper + offline + online":"Whisper + offline"):wh?(on?"Whisper + online":"Whisper"):off&&on?"Offline + online":off?"Offline":"Online";if(WHS.err&&!wh&&listen.on){b.hidden=false;b.textContent=(b.textContent&&!/^Whisper: starting/.test(b.textContent)?b.textContent+" · ":"")+"Whisper failed";b.title=WHS.err;}else b.title="";b.classList.toggle("off",off||wh);}
+/* The listener's own microphone dropped out: wait for it (up to 20 seconds before settling for another one) and start listening again by itself. */
+async function listenRecover(){
+  if(!listen.on||listen.recovering)return;listen.recovering=true;
+  toast("The listening microphone was unplugged or switched off. Listening starts again by itself when it is back.",7000);
+  const want=$("#lMic").value;let n=0;
+  while(listen.on){
+    await new Promise(r=>setTimeout(r,2500));if(!listen.on)break;n++;
+    if(want==="prog"){if(!audio.mic)continue;}   // shared with the program microphone: that one reconnects first
+    else if(want!=="default"&&n<8){try{const d=await navigator.mediaDevices.enumerateDevices();if(!d.some(x=>x.kind==="audioinput"&&x.deviceId===want))continue;}catch{}}
+    stopEngine();stopListenMeter();await startListenMeter();
+    if(LM.stream){await startEngines();toast("Listening again"+(LM.label?" on "+LM.label:"")+".",4000);break;}
+  }
+  listen.recovering=false;
+}
 async function startListening(){
   WHS.err="";listen.on=true;listen.t0=now();listen.hinted=0;listen.onTail="";
   $("#btnListen").innerHTML='<span class="listen-dot on"></span> Stop listening';$("#btnListen").classList.remove("green");
@@ -7579,12 +7625,22 @@ async function whSend(wav){
       let j=null;try{j=await (await fetch(helperHttp()+"/whisper/transcribe?beam="+whBeamN()+"&prompt="+encodeURIComponent(whHint(prev)),{method:"POST",headers:{"x-trmwo":"whisper","content-type":"audio/wav"},body:b})).json();}catch{}
       if(!WHS.on||WHS.gen!==gen)break;
       if(j&&j.ok){whPace(b.size,j.ms);const t=String(j.text||"").trim();const keep=listen.interim;
-        if(t&&!/^(?:you|thank you\.?|thanks for watching!?|\.+)$/i.test(t)){WHS.nw=0;onSpeech(t,true);if(OFF.fast&&keep){listen.interim=keep;renderTranscript();}}
+        if(t&&!/^(?:you|thank you\.?|thanks for watching!?|\.+)$/i.test(t)){WHS.nw=0;WHS.rsN=0;onSpeech(t,true);if(OFF.fast&&keep){listen.interim=keep;renderTranscript();}}
         else{WHS.nw=(WHS.nw||0)+1;WHS.lastRaw=j.raw||"";if(!OFF.fast)onSpeech("",false);whWarn(false);}}
-      else if(j&&j.error==="not-running"){toast("The Whisper engine stopped. Listening restarts it.",5000);onSpeech("",false);break;}
+      else if(j&&j.error==="not-running"){onSpeech("",false);const t=now();   // the engine went away in the middle of listening: start it again by itself (a few times at most)
+        if(t-(WHS.rsAt||0)>20000){WHS.rsAt=t;WHS.rsN=(WHS.rsN||0)+1;
+          if(WHS.rsN<=6){toast("The Whisper engine stopped. Starting it again…",5000);try{logEv("Whisper engine stopped; restarting it","error");}catch{}setTimeout(()=>{if(listen.on)startEngines();},300);}
+          else toast("The Whisper engine keeps stopping. Choose a lighter Whisper or the Offline engine in the Speech list.",10000);}
+        break;}
       else{WHS.nw=(WHS.nw||0)+1;WHS.lastErr=(j&&j.error)||"no answer from the engine";if(!OFF.fast)onSpeech("",false);whWarn(true);}}}
   finally{WHS.busy=false;}
 }
+/* The sound engine must never stay stopped: if the computer pauses it (a sound device was unplugged or changed, the laptop woke up), it is started again at once. */
+const ACW={at:0,n:0};
+setInterval(()=>{const c=audio.ctx;if(!c||c.state==="running"||c.state==="closed")return;
+  c.resume().then(()=>{if(c.state==="running"&&ACW.n){ACW.n=0;try{logEv("The sound engine was started again","info");}catch{}}}).catch(()=>{});
+  if(!ACW.n++){try{logEv("The sound engine was paused by the computer ("+c.state+"); starting it again","error");}catch{}}
+  else if(ACW.n===4&&now()-ACW.at>60000){ACW.at=now();toast("⚠ The sound is paused by the computer. Click anywhere in the app, and check the sound device.",9000);}},2000);
 /* the app's helper (built-in server) is checked every few seconds: if it stops answering the operator is told, and listening
    starts again by itself when it is back. If the ministry has withdrawn this computer, the activation page comes back (never during a stream or recording). */
 const HW={fails:0,down:false};
@@ -8225,7 +8281,7 @@ let pgmToProj=false;
 const M_voicecleanup=window.TRMWO_voicecleanup({store,$:(...a)=>$(...a),toast:(...a)=>toast(...a),readDb:(...a)=>readDb(...a),ensureAudio:(...a)=>ensureAudio(...a),LM:()=>LM,
   listenOn:()=>listen.on,startListening:()=>startListening(),stopListening:()=>stopListening(),engineReady:()=>!!(OFF.rec||WHS.on),
   refs:t=>detectRefs(t,{final:true,last:S.last}).length,lyrics:t=>songs.length?(songMatch(t,true).length?1:0):0});
-const M_listenmeter=window.TRMWO_listenmeter({vcBuild:ctx=>M_voicecleanup.build(ctx),audio,listen,OFF,$:(...a)=>$(...a),ensureAudio:(...a)=>ensureAudio(...a),now:(...a)=>now(...a),
+const M_listenmeter=window.TRMWO_listenmeter({micLost:()=>listenRecover(),vcBuild:ctx=>M_voicecleanup.build(ctx),audio,listen,OFF,$:(...a)=>$(...a),ensureAudio:(...a)=>ensureAudio(...a),now:(...a)=>now(...a),
   listMics:(...a)=>listMics(...a),toast:(...a)=>toast(...a),readDb:(...a)=>readDb(...a),lAuto:(...a)=>lAuto(...a),audioDevs:()=>audioDevs});
 const {LM}=M_listenmeter;
 function startListenMeter(...a){return M_listenmeter.startListenMeter(...a);}
