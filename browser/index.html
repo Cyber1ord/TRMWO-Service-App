@@ -2389,13 +2389,14 @@ Finish what God started in you</textarea></div>
   </div>
 </dialog>
 
-<dialog id="dlgRcv" style="width:min(520px,calc(100vw - 32px))">
-  <div class="ph">TRMWO closed unexpectedly</div>
+<dialog id="dlgRcv" style="width:min(560px,calc(100vw - 32px));border-color:var(--gold)">
+  <div class="ph" style="color:var(--gold);font-size:20px">Resume the service?</div>
   <div class="pb">
-    <div class="hint" id="rcvInfo"></div>
+    <div id="rcvInfo"></div>
+    <ul id="rcvList" style="margin:8px 0 10px;padding-left:20px;line-height:1.6"></ul>
     <label class="check" id="rcvRecW"><input type="checkbox" id="rcvRec"> Start recording again (a new file; the earlier one is kept)</label>
-    <div class="hint">Going live again is never done for you: the stream may still be running in the helper, and you decide when viewers see it.</div>
-    <div class="line wrap"><button class="btn primary" id="rcvGo">Restore</button><button class="btn" id="rcvNo">Start fresh</button></div>
+    <div class="hint" id="rcvLive">The stream was live. If the helper is still streaming, the app reconnects to it by itself. Otherwise press Go live: going live again is never done for you.</div>
+    <div class="line wrap" style="justify-content:flex-end"><button class="btn" id="rcvNo">Start fresh</button><button class="btn primary" id="rcvGo">Resume service</button></div>
   </div>
 </dialog>
 
@@ -3567,6 +3568,7 @@ if(typeof module!=="undefined")module.exports={BOOKS,normalize,detectRefs,Bible,
 <script src="js/listenmeter.js"></script>
 <script src="js/superadmin.js"></script>
 <script src="js/designer.js"></script>
+<script src="js/resume.js"></script>
 <script src="js/meaning.js"></script>
 <script src="js/voicecleanup.js"></script>
 <script src="js/beat.js"></script>
@@ -8014,7 +8016,7 @@ function tmoUi(...a){return M_timer.tmoUi(...a);}
 function tmoSet(...a){return M_timer.tmoSet(...a);}
 function drawTimerOv(...a){return M_timer.drawTimerOv(...a);}
 
-const M_recovery=window.TRMWO_recovery({TMO,OV,store,tx,inputsSnapshot:(...a)=>inputsSnapshot(...a),snapshot:(...a)=>snapshot(...a),
+const M_recovery=window.TRMWO_recovery({resumeInfo:()=>M_resume.info(),resumeDo:()=>M_resume.resume(),resumeBegin:()=>M_resume.begin(),TMO,OV,store,tx,inputsSnapshot:(...a)=>inputsSnapshot(...a),snapshot:(...a)=>snapshot(...a),
   byId:(...a)=>byId(...a),applySnapshot:(...a)=>applySnapshot(...a),inputsRestore:(...a)=>inputsRestore(...a),toast:(...a)=>toast(...a),
   finishTx:(...a)=>finishTx(...a),cutTo:(...a)=>cutTo(...a),renderInputs:(...a)=>renderInputs(...a),clkSet:(...a)=>clkSet(...a),
   tmoSet:(...a)=>tmoSet(...a),now:(...a)=>now(...a),tmPersist:(...a)=>tmPersist(...a),tmRender:(...a)=>tmRender(...a),
@@ -8449,7 +8451,12 @@ $("#secDrop")?.addEventListener("click",()=>{SEC.pending=null;SEC.n=Math.max(0,S
 setInterval(()=>{if(SEC.s!=null){SEC.src=secBase()||SEC.src;if(!rec.mr)secEnd();else secUi();}else if(rec.mr)SEC.src=secBase()||SEC.src;},1000);
 addEventListener("keydown",e=>{if(e.altKey&&e.code==="KeyM"&&!e.ctrlKey&&!e.metaKey){e.preventDefault();secToggle();}});
 try{prInit();}catch(e){console.error("presets",e);}
-window.TRMWO_DEBUG={goLive:(...a)=>goLive(...a),endLive:(...a)=>endLive(...a),get live(){return live;},SUGL,suggest,M_meaning,Index,M_designer,M_beat,LY,get songs(){return songs;},loadSong,gotoLyric,lyListen,toggleOv,onSpeech,handleText,get LM(){return LM;},OFF,M_voicecleanup,M_pnotes,M_sermonnotes,M_transcript,M_verswitch,onHelperSpeech,detectRefs,get translation(){return translation;},setVersion,renderVerSel,PV,PVSH,pvTake,pvLabel,get ovPvwMode(){return ovPvwMode;},get LTX(){return LTX;},gfxRt,get gfx(){return gfx;},KEYL,PSHOW,S,OV,keyLayer,presetToggle,gfxToggle,showRef,takePend,drawPreviewOverlays,pvx,pvw,pgm,CLN,recSource,qpApply,qpFill,QPU,VH,hlGo,DUCK,duckSet,STG,get live(){return live;},get SND(){return SND;},SA,saWatch,healthWatch,saLock,bkNow,bkCollect,bkRestore,saCfg,LP,lpApply,lpWatch,lpDetect,PERF,SYS,ECO,rec,get audio(){return audio;},addFrameInput,FRM,pcAttach,pcLeave,addInput,cutTo,setPreview,get programId(){return programId;},get previewId(){return previewId;},get inputs(){return inputs;},quoteAdd,showQuote,get quotes(){return QT.list();},drawStatus,AGC,whFeed,WHS,WHSET,drawVerseSbs,drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
+/* crash-safe session: offers "Resume the service?" after an unexpected close (js/resume.js) */
+const M_resume=window.TRMWO_resume({store,$,toast,now:()=>now(),LY:()=>LY,S:()=>S,OV:()=>OV,live:()=>live,rec:()=>rec,songs:()=>songs,
+  label:r=>Bible.label(r.bi,r.c,r.vs,r.ve),nmIndex:()=>NMS&&NMS.list?NMS.list.findIndex(m=>m.id===NM.drawId):-1,nmShow:i=>nmShow(i),
+  designs:()=>M_designer.list(),designShow:id=>M_designer.showNow(id),loadSong:(...a)=>loadSong(...a),gotoLyric:i=>gotoLyric(i),
+  showRef:(...a)=>showRef(...a),ovButtons:()=>ovButtons()});
+window.TRMWO_DEBUG={M_resume,showRef:(...a)=>showRef(...a),get S(){return S;},get OV(){return OV;},goLive:(...a)=>goLive(...a),endLive:(...a)=>endLive(...a),get live(){return live;},SUGL,suggest,M_meaning,Index,M_designer,M_beat,LY,get songs(){return songs;},loadSong,gotoLyric,lyListen,toggleOv,onSpeech,handleText,get LM(){return LM;},OFF,M_voicecleanup,M_pnotes,M_sermonnotes,M_transcript,M_verswitch,onHelperSpeech,detectRefs,get translation(){return translation;},setVersion,renderVerSel,PV,PVSH,pvTake,pvLabel,get ovPvwMode(){return ovPvwMode;},get LTX(){return LTX;},gfxRt,get gfx(){return gfx;},KEYL,PSHOW,S,OV,keyLayer,presetToggle,gfxToggle,showRef,takePend,drawPreviewOverlays,pvx,pvw,pgm,CLN,recSource,qpApply,qpFill,QPU,VH,hlGo,DUCK,duckSet,STG,get live(){return live;},get SND(){return SND;},SA,saWatch,healthWatch,saLock,bkNow,bkCollect,bkRestore,saCfg,LP,lpApply,lpWatch,lpDetect,PERF,SYS,ECO,rec,get audio(){return audio;},addFrameInput,FRM,pcAttach,pcLeave,addInput,cutTo,setPreview,get programId(){return programId;},get previewId(){return previewId;},get inputs(){return inputs;},quoteAdd,showQuote,get quotes(){return QT.list();},drawStatus,AGC,whFeed,WHS,WHSET,drawVerseSbs,drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
 let templates=store.get("templates",{});
 const M_templates=window.TRMWO_templates({bkNow:(...a)=>bkNow(...a),PERSIST,FCFG,OVS_DEF,store,OV,NM,TM,idb,KEYL,BUILTINS,$:(...a)=>$(...a),readField:(...a)=>readField(...a),
   nmHide:(...a)=>nmHide(...a),nmPanel:(...a)=>nmPanel(...a),writeField:(...a)=>writeField(...a),renderQueue:(...a)=>renderQueue(...a),
