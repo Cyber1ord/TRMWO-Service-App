@@ -38,11 +38,31 @@ function sysRows(){
   rows.push({k:"Render time per frame",v:(PERF.avg||0).toFixed(1)+" ms",bar:100*(PERF.avg||0)/(1000/tgt),c:lvl(100*(PERF.avg||0)/(1000/tgt),60,90),note:`A frame has ${(1000/tgt).toFixed(0)} ms at ${tgt} fps`});
   if(performance.memory)rows.push({k:"App memory (browser)",v:gb(performance.memory.usedJSHeapSize),bar:100*performance.memory.usedJSHeapSize/performance.memory.jsHeapSizeLimit,c:"",note:""});
   if(!SYS.ok)rows.push({k:"Processor, memory and encoders",v:"—",bar:null,c:"",note:"Shown when the app runs with its built-in server (the installed app)."});
-  return rows;
+  return [...soundRows(),{head:"Computer"},...rows];
+}
+/* ---------- sound monitor: what comes in to the mixer, what the stream encoder receives and makes, and what goes to each platform ---------- */
+const kb=k=>k>=1000?(k/1000).toFixed(2).replace(/0$/,"")+" Mbps":Math.round(k)+" kbps";
+function soundRows(){
+  const out=[{head:"Sound"}],S=X.snd?X.snd():null,sr=X.sampleRate?X.sampleRate():48000,j=SYS.ok&&SYS.j?SYS.j.snd:null;
+  const ins=(S&&S.strips||[]).filter(x=>x.key!=="master");
+  if(!ins.length)out.push({k:"Sound coming in",v:"none",bar:null,c:"",note:"No sound source is in the mixer yet (add a microphone or a camera with sound in Sound)."});
+  for(const x of ins){const db=x.db,lv=db<=-60?0:Math.min(100,(db+60)/60*100);
+    out.push({k:"In: "+x.name,v:db<=-60?"silent":Math.round(db)+" dB",bar:lv,c:db>-3?"warn":"",note:`${(sr/1000).toFixed(sr%1000?1:0)} kHz, uncompressed into the mixer (${kb(sr*2*16/1000)} as 16-bit stereo)`+(db>-3?" · very hot: turn it down a little":"")});}
+  if(!j){out.push({k:"Sound to the stream",v:"not live",bar:null,c:"",note:SYS.ok?"Shown while you are live: what the encoder receives and sends to each platform.":"Shown when the app runs with its built-in server (the installed app)."});return out;}
+  out.push({k:"Into the stream encoder",v:j.direct?kb(j.inKbps):"≈ 192 kbps",bar:null,c:j.direct&&j.inKbps<100&&!j.standby?"warn":"ok",
+    note:j.direct?`Direct route: uncompressed ${(sr/1000).toFixed(0)} kHz stereo from the app (stays on this computer)`+(j.inKbps<100&&!j.standby?" · little or no sound is arriving":""):"Standard route: Opus inside the app's recording, made into AAC by the encoder"});
+  const quiet=j.aKbps<j.setKbps*.5;
+  out.push({k:"Out of the encoder",v:kb(j.aKbps),bar:Math.min(100,100*j.aKbps/Math.max(1,j.setKbps)),c:"ok",
+    note:`${j.codec}, 48 kHz, ${j.ch===1?"mono":"stereo"}, set to ${j.setKbps} kbps`+(quiet?" · lower while the sound is quiet: AAC spends fewer bits on silence":"")+` · picture ${kb(j.vKbps)}`});
+  if(!j.dests.length)out.push({k:"To platforms",v:"none",bar:null,c:"",note:"No destination is running."});
+  for(const d of j.dests){const a=d.akbps||j.aKbps,st=d.state;
+    out.push({k:"→ "+d.name,v:kb(a)+" sound",bar:null,c:st==="live"?"ok":st==="falling behind"?"warn":"",
+      note:(d.akbps?`Sound made again at ${d.akbps} kbps for this platform`:"Same sound as the encoder (copied, not made again)")+(d.out?` · ${kb(d.out)} in total`:"")+` · ${st}`});}
+  return out;
 }
 function sysUi(){
   const p=$("#sysPill"),j=SYS.j;
-  const rows=sysRows(),bad=rows.filter(r=>r.c==="bad"),warn=rows.filter(r=>r.c==="warn");
+  const rows=sysRows(),bad=rows.filter(r=>r.c==="bad"),warn=rows.filter(r=>r.c==="warn"&&!/^In: |^Into the stream|^→ /.test(r.k||""));
   const cls=bad.length?"slow":warn.length?"busy":"";
   setTxt(p,(SYS.ok&&j&&j.cpu!=null?"CPU "+Math.round(j.cpu)+"%":"CPU --")+(ECO.on?" ·ECO":""));
   // disk: free space where recordings go, and roughly how long you can still record
@@ -54,7 +74,8 @@ function sysUi(){
   // a short warning when something turns red
   const w=bad[0]?bad[0].k:"";if(w&&w!==SYS.warn&&!$("#dlgSys").open)toast("⚠ "+bad[0].k+": "+(bad[0].note||bad[0].v),5000);SYS.warn=w;
   if($("#dlgSys").open){const box=$("#sysList");box.innerHTML="";
-    for(const r of rows){const el=document.createElement("div");el.className="sysr "+r.c;
+    for(const r of rows){if(r.head){const h=document.createElement("div");h.className="sysh";h.textContent=r.head;box.appendChild(h);continue;}
+      const el=document.createElement("div");el.className="sysr "+r.c;
       el.innerHTML=`<div class="k"></div><div class="v"></div><div class="b"><i></i></div><div class="n"></div>`;
       el.querySelector(".k").textContent=r.k;el.querySelector(".v").textContent=r.v;el.querySelector(".n").textContent=r.note||"";
       const bi=el.querySelector(".b i");if(r.bar==null)el.querySelector(".b").style.visibility="hidden";else bi.style.width=Math.max(0,Math.min(100,r.bar)).toFixed(1)+"%";

@@ -416,10 +416,21 @@ function nvidia() {
     });
   });
 }
+/* the sound monitor (System monitor): sound arriving from the app, the sound the encoder makes, and what goes to each destination */
+function soundNow() {
+  const s = session; if (!s || s.ended || !s.cnt) return null;
+  const t = Date.now(), c = s.cnt, pv = s.cntPrev;
+  if (!pv || t - pv.t >= 800) { if (pv) { const sec = (t - pv.t) / 1000; s.rates = { a: Math.round((c.a - pv.a) * 8 / sec / 1000), v: Math.round((c.v - pv.v) * 8 / sec / 1000), in: Math.round((c.in - pv.in) * 8 / sec / 1000) }; } s.cntPrev = { t, a: c.a, v: c.v, in: c.in }; }
+  const R = s.rates || { a: 0, v: 0, in: 0 }, P = s.P || streamPlan(s.o);
+  return { direct: !!s.o.direct, inKbps: R.in, setKbps: P.ak, ch: P.ach, aKbps: R.a, vKbps: R.v, standby: s.source === "standby",
+    codec: P.aac === "aac_mf" ? "AAC (Windows)" : P.aac === "aac_at" ? "AAC (Apple)" : "AAC",
+    dests: [...s.dests.values()].map(d => ({ name: d.name || d.id, state: d.swapping ? "changing quality" : d.lagged ? "falling behind" : d.live ? "live" : (d.state || "connecting"), akbps: d.akbps || 0, out: d.out || 0 })) };
+}
 async function sysSample(detail, folder) {
   const cpu = cpuTotal(), self = selfCpu(), procs = [...PROCS.entries()];
   const r = { at: Date.now(), cpu, cores: os.cpus().length, model: ((os.cpus()[0] || {}).model || "").replace(/\s+/g, " ").trim(), mem: { total: os.totalmem(), free: os.freemem() }, helper: self, procs: [], disk: null, gpu: null, platform: process.platform };
   try { const dir = folder && folder.trim() ? folder.trim() : defaultRecDir(); let d = dir; while (d && !fs.existsSync(d)) { const up = path.dirname(d); if (up === d) break; d = up; } const st = fs.statfsSync(d); r.disk = { free: st.bavail * st.bsize, total: st.blocks * st.bsize, path: dir }; } catch {}
+  r.snd = soundNow();
   const pids = procs.map(([pid]) => pid);
   const ps = detail || pids.length ? await procSeconds(pids, detail && process.platform === "win32") : { cpu: {}, gpu: null };
   const now = Date.now(), n = os.cpus().length;
@@ -1026,6 +1037,10 @@ const maskUrl = u => u.replace(/\/[^/]*$/, "/****");
  *  - if the encoder itself stops, it is started again. */
 const sjson = (s, o) => { if (s.ws && !s.ws.closed) s.ws.json(o); };
 function fan(s, pk) {
+  // count picture and sound separately for the sound monitor (ffmpeg's MPEG-TS gives the 1st stream PID 0x100, the 2nd 0x101: the picture, then the sound)
+  { const c = s.cnt || (s.cnt = { a: 0, v: 0, in: 0 }); for (let i = 0; i + 188 <= pk.length; i += 188) { const pid = ((pk[i + 1] & 0x1f) << 8) | pk[i + 2]; if (pid !== 0x101 && pid !== 0x100) continue;
+    let o = 4; if (pk[i + 3] & 0x20) o += 1 + pk[i + 4]; if ((pk[i + 1] & 0x40) && o + 9 <= 188 && pk[i + o] === 0 && pk[i + o + 1] === 0 && pk[i + o + 2] === 1) o += 9 + pk[i + o + 8];   // only what the codec made: no packet or timing headers
+    const n = Math.max(0, 188 - o); if (pid === 0x101) c.a += n; else c.v += n; } }
   for (const d of s.dests.values()) {
     if (!d.proc || d.closed || d.swapping) continue;
     if (d.proc.stdin.writableLength > 12e6) { d.lagCount = (d.lagCount || 0) + 1; if (!d.lagged) { d.lagged = true; destHealth(s, d); } continue; }
@@ -1137,6 +1152,7 @@ function listenAudio(s) {
   });
 }
 function sessionAudio(s, pcm) {
+  (s.cnt || (s.cnt = { a: 0, v: 0, in: 0 })).in += pcm.length;
   if (s.aSock && !s.aSock.destroyed) {
     // the encoder is not keeping up: sound that cannot be passed on is replaced later by the same length of silence, so the sound never slips against the picture
     if (s.aSock.writableLength < 4e6) { if (s.aDrop > 0 && s.aSock.writableLength < 1e6) { const n = Math.min(s.aDrop, 1 << 20); s.aSock.write(Buffer.alloc(n)); s.aDrop -= n; } s.aSock.write(pcm); }
@@ -1266,7 +1282,8 @@ function startDest(s, out) {
       if (!line.trim()) continue;
       const m = line.match(/time=\s*(-?[\d:.]+).*?bitrate=\s*([\d.]+|N\/A)/);
       if (m) { const t = Date.now(); if (!d.live && /^\d/.test(m[1])) { d.live = true; d.state = "live"; d.tries = 0; d.since = t; destHealth(s, d); }
-        if (t - last > 900) { last = t; d.kbps = parseFloat(m[2]) || 0; const sp = line.match(/speed=\s*([\d.]+)/); d.slowCount = sp && +sp[1] < 0.9 ? d.slowCount + 1 : 0; destHealth(s, d, { time: m[1], kbps: d.kbps }); } continue; }
+        if (t - last > 900) { { const z = line.match(/size=\s*(\d+)\s*[kK]i?B/); if (z) { const kB = +z[1]; if (d.szAt && kB >= d.sz) d.out = Math.round((kB - d.sz) * 8.192 / ((t - d.szAt) / 1000)); d.sz = kB; d.szAt = t; } }
+          last = t; d.kbps = parseFloat(m[2]) || 0; const sp = line.match(/speed=\s*([\d.]+)/); d.slowCount = sp && +sp[1] < 0.9 ? d.slowCount + 1 : 0; destHealth(s, d, { time: m[1], kbps: d.kbps }); } continue; }
       if (/^\s*(frame=|size=)/.test(line)) continue;
       d.tail.push(line); if (d.tail.length > 20) d.tail.shift();
     }
