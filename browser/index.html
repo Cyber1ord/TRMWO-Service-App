@@ -643,7 +643,6 @@ label.check:has(#vcOn){display:none!important}
 .syslist{display:flex;flex-direction:column;gap:8px;margin:6px 0 10px}
 .sysr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;padding:8px 10px;background:var(--panel-2);border:1px solid var(--line-2);border-left:3px solid #2fbf71;border-radius:6px}
 .sysr.warn{border-left-color:var(--gold)}.sysr.bad{border-left-color:#e5484d;background:#e5484d14}.sysr:not(.ok):not(.warn):not(.bad){border-left-color:var(--line-2)}
-.sysh{font:700 12px/1 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);margin:8px 2px 0}.sysh:first-child{margin-top:0}
 .sysr .k{font-weight:600;font-size:13.5px}.sysr .v{font:600 13px var(--mono,monospace);text-align:right}
 .sysr .b{grid-column:1/-1;height:6px;background:#0b0f15;border-radius:3px;overflow:hidden}.sysr .b i{display:block;height:100%;width:0;background:#2fbf71;transition:width .4s}
 .sysr.warn .b i{background:var(--gold)}.sysr.bad .b i{background:#e5484d}
@@ -2253,7 +2252,7 @@ Finish what God started in you</textarea></div>
     <div class="line" style="align-items:center;gap:8px;margin-bottom:6px"><label for="ecoSel" style="font-weight:700">Eco mode</label>
       <select class="inp" id="ecoSel" title="Eco mode makes the small previews, thumbnails and meters update less often to save processor power. The program, stream and recording are never slowed."><option value="auto">Automatic (on when the processor is very busy)</option><option value="on">Always on</option><option value="off">Off</option></select></div>
     <div class="syslist" id="sysList"></div>
-    <div class="hint">Sound shows each source coming into the mixer, what the stream encoder receives and makes, and the sound going to each platform while you are live. Green is fine, amber is getting close, red needs attention. Encoder speed should stay at about 1.00x; below that the stream or recording stutters. The graphics card shows on computers that report it.</div>
+    <div class="hint">Green is fine, amber is getting close, red needs attention. Encoder speed should stay at about 1.00x; below that the stream or recording stutters. The graphics card shows on computers that report it.</div>
     <div class="line" style="justify-content:flex-end"><button class="btn primary" data-close>Close</button></div>
   </div>
 </dialog>
@@ -6198,7 +6197,7 @@ setInterval(()=>{
 
 const M_sysmon=window.TRMWO_sysmon({PERF,PF,ECO,$:(...a)=>$(...a),helperHttp:(...a)=>helperHttp(...a),streamKbps:(...a)=>streamKbps(...a),
   gpuInfo:(...a)=>gpuInfo(...a),setTxt:(...a)=>setTxt(...a),toast:(...a)=>toast(...a),ecoSet:(...a)=>ecoSet(...a),ecoApply:(...a)=>ecoApply(...a),
-  targetFps:()=>targetFps,snd:()=>SND,sampleRate:()=>audio.ctx?audio.ctx.sampleRate:48000});
+  targetFps:()=>targetFps});
 const {SYS,gb,hm}=M_sysmon;
 function sysUi(...a){return M_sysmon.sysUi(...a);}
 let targetFps=30,lastFrameAt=0,ticker=null,fallbackTick=null;
@@ -6234,7 +6233,7 @@ function srcCanvas(key,t){
 const {dbPos,drawStatus}=window.TRMWO_status({SYS,PERF,NET,AP,SND,S,strips,EVT,fmtTime:(...a)=>fmtTime(...a),now:(...a)=>now(...a),
   fmtBytes:(...a)=>fmtBytes(...a),streamKbps:(...a)=>streamKbps(...a),$:(...a)=>$(...a),gb:(...a)=>gb(...a),hm:(...a)=>hm(...a),
   byId:(...a)=>byId(...a),fmtRate:(...a)=>fmtRate(...a),renderSrc:(...a)=>renderSrc(...a),live:()=>live,rec:()=>rec,programId:()=>programId,
-  previewId:()=>previewId,AGC:()=>AGC,listen:()=>listen,inputs:()=>inputs,outWin:()=>outWin,RM:()=>RM});
+  previewId:()=>previewId,AGC:()=>AGC,listen:()=>listen,inputs:()=>inputs,outWin:()=>outWin,RM:()=>RM,sampleRate:()=>audio.ctx?audio.ctx.sampleRate:48000});
 /* ---------- screen copy with magnify ---------- */
 const MAG={video:null,stream:null,disp:"",cx:.5,cy:.5,tx:.5,ty:.5,poll:0};
 function drawMag(ctx,W,H){

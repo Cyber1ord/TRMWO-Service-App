@@ -62,10 +62,28 @@ function drawStatus(ctx,W,H,t){
   for(const [n,ok] of g.dots){ctx.fillStyle=ok?G:"#4a5566";ctx.beginPath();ctx.arc((dx+9)*k,(dy+8)*k,9*k,0,7);ctx.fill();tx(n,dx+28,dy+16,22,ok?"#e2e8f0":D,600);ctx.font=`600 ${22*k}px ${F}`;dx+=44+ctx.measureText(n).width/k+30;}
   const ev=EVT.msg&&now()-EVT.at<600000?EVT.msg:"";{let es=ev?"Last event · "+ev:"No problems reported";ctx.font=`500 ${22*k}px ${F}`;while(es.length>10&&ctx.measureText(es).width>1560*k)es=es.slice(0,-2);if(ev&&es.length<("Last event · "+ev).length)es=es.trimEnd()+"…";tx(es,40,dy+62,22,ev?A:D,500);}
   tx(g.agc?"AUTO GAIN ON · "+(g.agcDb>=0?"+":"")+g.agcDb.toFixed(1)+" dB":"AUTO GAIN OFF",1880,dy+62,20,g.agc?G:D,700,"right");
+  // sound bitrates: what comes in from each source, what the encoder makes, and what goes to each platform (badges in each platform's colour)
+  {const fy=dy+112,sn=SYS.ok&&SYS.j?SYS.j.snd:null,sr=X.sampleRate?X.sampleRate():48000;let fx=40;
+   const kbs=v=>v>=1000?(v/1000).toFixed(1)+" Mbps":Math.round(v)+" kbps";
+   const badge=(txt,col)=>{ctx.font=`800 ${18*k}px ${F}`;const w=Math.max(46,ctx.measureText(txt).width/k+20);ctx.fillStyle=col;ctx.beginPath();ctx.roundRect(fx*k,(fy-25)*k,w*k,34*k,8*k);ctx.fill();tx(txt,fx+w/2,fy-2,18,"#fff",800,"center");fx+=w+10;};
+   const num=(v,col)=>{ctx.font=`700 ${26*k}px ${M}`;tx(v,fx,fy,26,col,700,"left",M);fx+=ctx.measureText(v).width/k+30;};
+   const sep=s=>{tx(s,fx,fy,26,D,700);ctx.font=`700 ${26*k}px ${F}`;fx+=ctx.measureText(s).width/k+22;};
+   tx("SOUND",fx,fy,18,D,700);fx+=92;
+   const ins=SND.strips.filter(s=>s.key!=="master");
+   for(const s of ins.slice(0,4)){const kind=(strips.get(s.key)||{}).kind,nm=String(s.name||s.key);
+     badge(kind==="mic"||/mic/i.test(nm)?"MIC":/cam|phone/i.test(nm)?"CAM":nm.slice(0,4).toUpperCase(),"#3b4a63");num(s.db<=-59?"silent":kbs(sr*2*16/1000),s.db<=-59?D:"#e2e8f0");}
+   if(!ins.length){tx("no sound source",fx,fy,22,D,600);fx+=200;}
+   sep("→");
+   if(sn){badge("ENC","#5b4bb7");num(kbs(sn.aKbps),"#e2e8f0");
+     if(sn.dests.length)sep("→");
+     for(const d of sn.dests){const n=d.name||"",col=/youtube/i.test(n)?"#e0262b":/facebook/i.test(n)?"#2f6fe0":/twitch/i.test(n)?"#8a4fe0":/network/i.test(n)?"#2f8f6b":"#5c6b80",
+       ab=/youtube/i.test(n)?"YT":/facebook/i.test(n)?"FB":/twitch/i.test(n)?"TW":/network/i.test(n)?"NET":"RTMP";
+       badge(ab,col);num(kbs(d.akbps||sn.aKbps),d.state==="live"?G:d.state==="falling behind"?A:D);}}
+   else{badge("ENC","#3b4a63");num(g.live?"…":"off air",D);}}
   // sound meters, edge to edge across the bottom
   const rows=[{n:"MASTER L",db:SND.L,pk:SND.pkL,big:1},{n:"MASTER R",db:SND.R,pk:SND.pkR,big:1}];
   for(const s of SND.strips)if(s.key!=="master")rows.push({n:String(s.name||s.key).toUpperCase().slice(0,14),db:s.db,pk:s.pk});
-  const top=(dy+90)*k,bot=H-8*k,avail=bot-top,scaleH=26*k,lab=175*k,end=96*k;
+  const top=(dy+140)*k,bot=H-8*k,avail=bot-top,scaleH=26*k,lab=175*k,end=96*k;
   let units=0;rows.forEach(r=>units+=r.big?2:1);const un=Math.min(110*k,(avail-scaleH)/Math.max(1,units)),mx0=lab,mx1=W-end;
   let y=top;
   rows.forEach(r=>{const h=un*(r.big?2:1),bh=Math.max(4*k,h-6*k);
