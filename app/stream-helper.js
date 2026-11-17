@@ -22,6 +22,53 @@ const APP_VERSION = (() => { try { return require("fs").readFileSync(require("pa
 const fs = require("fs"), net = require("net");
 const path = require("path");
 const crypto = require("crypto");
+
+/* ---------- PTZ cameras: turn a motorised camera (ONVIF or VISCA over IP) for the "follow a person" button ----------
+ * The app sends a speed for each of pan, tilt and zoom (-1 to 1; all zero means stop). Only cameras on the local network are reachable. */
+const PTZ = { onvif: {}, udpSeq: 1 };
+const ptzHostOk = h => /^(10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|169\.254\.\d+\.\d+|127\.\d+\.\d+\.\d+|[a-z0-9-]+\.local|localhost)$/i.test(String(h || ""));
+function ptzPost(host, port, path, xml, user, pass) {
+  return new Promise((resolve, reject) => {
+    const req = http.request({ host, port, path, method: "POST", timeout: 4000, headers: { "content-type": 'application/soap+xml; charset=utf-8' } }, r => { let d = ""; r.on("data", c => { d += c; if (d.length > 2e5) r.destroy(); }); r.on("end", () => resolve({ status: r.statusCode, body: d })); });
+    req.on("timeout", () => req.destroy(new Error("no answer"))); req.on("error", reject);
+    const sec = (() => { if (!user) return ""; const nonce = crypto.randomBytes(16), created = new Date().toISOString().replace(/\.\d+Z$/, "Z"), dig = crypto.createHash("sha1").update(Buffer.concat([nonce, Buffer.from(created), Buffer.from(String(pass || ""))])).digest("base64");
+      return `<s:Header><Security xmlns="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-secext-1.0.xsd"><UsernameToken><Username>${String(user).replace(/[<>&]/g, "")}</Username><Password Type="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-username-token-profile-1.0#PasswordDigest">${dig}</Password><Nonce EncodingType="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-soap-message-security-1.0#Base64Binary">${nonce.toString("base64")}</Nonce><Created xmlns="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-utility-1.0.xsd">${created}</Created></UsernameToken></Security></s:Header>`; })();
+    req.end(`<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope">${sec}<s:Body>${xml}</s:Body></s:Envelope>`);
+  });
+}
+async function ptzOnvif(c, pan, tilt, zoom) {
+  const port = +c.port || 80, key = c.host + ":" + port; let I = PTZ.onvif[key];
+  if (!I) {   // find the camera's media and PTZ addresses and its first profile, once
+    let media = "/onvif/media_service", ptz = "/onvif/ptz_service";
+    try { const r = await ptzPost(c.host, port, "/onvif/device_service", '<GetCapabilities xmlns="http://www.onvif.org/ver10/device/wsdl"><Category>All</Category></GetCapabilities>', c.user, c.pass);
+      const pick = n => { const m = new RegExp("<[^>]*" + n + "[^>]*>\\s*<[^>]*XAddr[^>]*>([^<]+)<", "i").exec(r.body); if (!m) return null; try { return new URL(m[1].replace(/&amp;/g, "&")).pathname; } catch { return null; } };
+      media = pick("Media") || media; ptz = pick("PTZ") || ptz; } catch {}
+    const r = await ptzPost(c.host, port, media, '<GetProfiles xmlns="http://www.onvif.org/ver10/media/wsdl"/>', c.user, c.pass);
+    if (r.status === 401 || /NotAuthorized|Sender not Authorized/i.test(r.body)) throw new Error("wrong user name or password");
+    const m = /<[^>]*Profiles[^>]*token="([^"]+)"/i.exec(r.body); if (!m) throw new Error("the camera gave no profile (is ONVIF switched on in the camera?)");
+    I = PTZ.onvif[key] = { ptz, token: m[1] };
+  }
+  const T = `<ProfileToken>${I.token}</ProfileToken>`, ns = 'xmlns="http://www.onvif.org/ver20/ptz/wsdl"', ns2 = 'xmlns="http://www.onvif.org/ver10/schema"';
+  const xml = (pan || tilt || zoom)
+    ? `<ContinuousMove ${ns}>${T}<Velocity><PanTilt x="${pan.toFixed(2)}" y="${tilt.toFixed(2)}" ${ns2}/><Zoom x="${zoom.toFixed(2)}" ${ns2}/></Velocity></ContinuousMove>`
+    : `<Stop ${ns}>${T}<PanTilt>true</PanTilt><Zoom>true</Zoom></Stop>`;
+  const r = await ptzPost(c.host, port, I.ptz, xml, c.user, c.pass);
+  if (r.status >= 400) { delete PTZ.onvif[key]; throw new Error("the camera refused (" + r.status + ")"); }
+}
+function viscaPT(pan, tilt) {   // pan right and tilt up are positive
+  const sp = (v, max) => Math.max(1, Math.min(max, Math.round(Math.abs(v) * max)));
+  const p = pan > 0 ? 2 : pan < 0 ? 1 : 3, t = tilt > 0 ? 1 : tilt < 0 ? 2 : 3;
+  return [0x81, 0x01, 0x06, 0x01, pan ? sp(pan, 0x18) : 1, tilt ? sp(tilt, 0x14) : 1, p, t, 0xff];
+}
+function viscaZ(zoom) { return [0x81, 0x01, 0x04, 0x07, zoom > 0 ? 0x20 + Math.max(0, Math.min(7, Math.round(Math.abs(zoom) * 7))) : zoom < 0 ? 0x30 + Math.max(0, Math.min(7, Math.round(Math.abs(zoom) * 7))) : 0x00, 0xff]; }
+function ptzVisca(c, pan, tilt, zoom) {
+  const msgs = [viscaPT(pan, tilt), viscaZ(zoom)];
+  if (c.proto === "visca-tcp") return new Promise((res, rej) => { const s = net.connect({ host: c.host, port: +c.port || 5678, timeout: 3000 }); s.on("error", rej); s.on("timeout", () => s.destroy(new Error("no answer")));
+    s.on("connect", () => { for (const m of msgs) s.write(Buffer.from(m)); setTimeout(() => { s.destroy(); res(); }, 80); }); });
+  return new Promise((res, rej) => { const d = require("dgram").createSocket("udp4"); let n = 0;
+    for (const m of msgs) { const h = Buffer.alloc(8); h[0] = 0x01; h[1] = 0x00; h.writeUInt16BE(m.length, 2); h.writeUInt32BE(PTZ.udpSeq++ >>> 0, 4);
+      d.send(Buffer.concat([h, Buffer.from(m)]), +c.port || 52381, c.host, e => { if (e) { d.close(); return rej(e); } if (++n === msgs.length) setTimeout(() => { d.close(); res(); }, 60); }); } });
+}
 const _cp = require("child_process");
 const KIDS = new Set();   // every program the helper starts (ffmpeg, whisper, the speech window...) so none is left behind
 const spawn = (...a) => { const c = _cp.spawn(...a); KIDS.add(c); c.once("exit", () => KIDS.delete(c)); return c; };
@@ -411,6 +458,19 @@ const server = http.createServer((req, res) => {
   if (p === "/activate-state" && req.headers["x-trmwo"] === "activate") { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }); return res.end(JSON.stringify({ ...attemptState(loadAttempts()), expired: LIC_INFO.expired ? LIC_INFO.expires : null, trial: trState(), blocked: isRevoked("") })); }
   if ((p === "/index.html" || p === "/remote.html") && (TAMPERED || !sealOk(p.slice(1)))) { res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }); return res.end(TAMPER_PAGE); }
   if (!ACTIVE() && (p === "/index.html" || p === "/remote.html")) { res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }); return res.end(ACTIVATE_PAGE.replace(/__ID__/g, MACHINE_ID)); }
+  if (p === "/ptz" && req.method === "POST" && req.headers["x-trmwo"] === "ptz") {
+    let b = ""; req.on("data", c => { b += c; if (b.length > 4000) req.destroy(); });
+    req.on("end", async () => { const out = (o) => { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }); res.end(JSON.stringify(o)); };
+      try { const c = JSON.parse(b), n = v => Math.max(-1, Math.min(1, +v || 0));
+        if (!ptzHostOk(c.host)) return out({ error: "type the camera's address on your own network, for example 192.168.1.50" });
+        const pan = n(c.pan), tilt = n(c.tilt), zoom = n(c.zoom);
+        const send = (a, b, z) => (c.proto === "visca-udp" || c.proto === "visca-tcp") ? ptzVisca(c, a, b, z) : ptzOnvif(c, a, b, z);
+        await send(pan, tilt, zoom);
+        const wk = c.proto + c.host + ":" + (c.port || ""); clearTimeout(PTZ.dead && PTZ.dead[wk]); PTZ.dead = PTZ.dead || {};
+        if (pan || tilt || zoom) PTZ.dead[wk] = setTimeout(() => { send(0, 0, 0).catch(() => {}); }, 3000);   // no new order for 3 s (the app closed or froze): the camera stops by itself
+        out({ ok: true }); } catch (e) { out({ error: String((e && e.message) || e).slice(0, 160) }); } });
+    return;
+  }
   if (p === "/alive") { lastAlive = Date.now(); res.writeHead(204, { "cache-control": "no-store" }); return res.end(); }
   // the app's own minimise / maximise / close buttons (desktop app only; the header keeps web pages out)
   if (p === "/win" && req.method === "POST" && req.headers["x-trmwo"] === "win") {
