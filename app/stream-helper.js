@@ -1070,7 +1070,8 @@ function startEncoder(s) {
       if (m) { const t = Date.now(); if (t - lastStats > 900) { lastStats = t; const f = line.match(/frame=\s*(\d+).*?fps=\s*([\d.]+)/), b = line.match(/bitrate=\s*([\d.]+)/);
           slow = +m[2] < 0.93 ? slow + 1 : 0; if (slow === 5) sjson(s, { type: "log", level: "warn", message: "This computer can't encode fast enough. Lower the stream quality or close other programs." });
           { const d = line.match(/drop=\s*(\d+)/); hs.fps = f ? +f[2] : hs.fps; hs.frame = f ? +f[1] : hs.frame; hs.kbps = b ? +b[1] : hs.kbps; hs.speed = m[2]; if (d) hs.drop = +d[1]; }
-          sjson(s, { type: "stats", frame: f ? +f[1] : null, fps: f ? +f[2] : null, time: m[1], kbps: b ? +b[1] : 0, speed: m[2] }); } continue; }
+          { const z = line.match(/size=\s*(\d+)\s*[kK]i?B/); if (z) { const kB = +z[1]; if (hs.szAt && t > hs.szAt && kB >= hs.sz) hs.out = Math.round((kB - hs.sz) * 8.192 / ((t - hs.szAt) / 1000)); hs.sz = kB; hs.szAt = t; } }   // what actually goes out (picture + sound), over the last second
+          sjson(s, { type: "stats", frame: f ? +f[1] : null, fps: f ? +f[2] : null, time: m[1], kbps: b ? +b[1] : 0, out: hs.out || 0, speed: m[2] }); } continue; }
       if (/^\s*(frame=|size=)/.test(line)) continue;
       s.encTail.push(line); if (s.encTail.length > 30) s.encTail.shift();
     }
