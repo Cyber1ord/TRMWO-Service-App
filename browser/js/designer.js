@@ -64,7 +64,11 @@ function drawItem(ctx,it,k,D,sample){
     if(it.stroke&&it.sw>0){ctx.strokeStyle=it.stroke;ctx.lineWidth=it.sw*k;ctx.stroke();}
     ctx.restore();return;}
   if(it.type==="img"){const im=img(it.src);if(!im)return;ctx.save();ctx.globalAlpha*=Math.max(0,Math.min(1,(it.op==null?100:it.op)/100));
-    const iw=im.naturalWidth||1,ih=im.naturalHeight||1,s=Math.min(w/iw,h/ih),dw=iw*s,dh=ih*s;ctx.drawImage(im,x+(w-dw)/2,y+(h-dh)/2,dw,dh);ctx.restore();return;}
+    const iw=im.naturalWidth||1,ih=im.naturalHeight||1,fit=it.fit||"contain";
+    if(fit==="stretch")ctx.drawImage(im,x,y,w,h);
+    else{const s=fit==="cover"?Math.max(w/iw,h/ih):Math.min(w/iw,h/ih),dw=iw*s,dh=ih*s;if(fit==="cover"){ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();}ctx.drawImage(im,x+(w-dw)/2,y+(h-dh)/2,dw,dh);}
+    if(it.dim>0){ctx.globalAlpha=Math.max(0,Math.min(1,it.dim/100));ctx.fillStyle="#000";ctx.fillRect(x,y,w,h);}   // darkens the picture so text on it stays readable
+    ctx.restore();return;}
   if(it.type==="text"){
     const txt=bindText(it,D,sample);if(!txt)return;
     let size=(it.size||40)*k;const fam=(FONTS[it.font]||FONTS.barlow)[1];
@@ -133,6 +137,7 @@ function saveLook(name){const L=Object.assign({id:uid(),name},lookOf(cur));putBy
 
 /* ---------- the editor ---------- */
 let dlg=null,cv=null,cx=null,sel=null,cur=null,drag=null,raf=0;
+let SNAP=store.get("dsgSnap",true)!==false,GRID=!!store.get("dsgGrid",false),guides=[];const STEP=20;   // grid step on the 1280 × 720 canvas
 function css(){if(document.getElementById("dsgCss"))return;const s=document.createElement("style");s.id="dsgCss";s.textContent=`
 #dlgDsg{width:min(1240px,calc(100vw - 24px));height:min(820px,calc(100vh - 24px));padding:0;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--fg)}
 #dlgDsg[open]{display:flex;flex-direction:column}
@@ -155,9 +160,9 @@ function css(){if(document.getElementById("dsgCss"))return;const s=document.crea
 @media (max-width:900px){#dlgDsg .dbody{grid-template-columns:1fr}}`;document.head.appendChild(s);}
 function build(){
   if(dlg)return;css();dlg=document.createElement("dialog");dlg.id="dlgDsg";
-  dlg.innerHTML=`<div class="dh"><b>Overlay designer</b><span class="hint" id="dsgHint">Drag to move. Drag the corner to resize.</span><span style="flex:1"></span><button class="btn sm" id="dsgClose" type="button">Close ✕</button></div>
+  dlg.innerHTML=`<div class="dh"><b>Overlay designer</b><span class="hint" id="dsgHint">Drag to move. Drag the corner to resize. Pink lines show when items line up (hold Alt to move freely).</span><span style="flex:1"></span><button class="btn sm" id="dsgClose" type="button">Close ✕</button></div>
 <div class="dbody"><div class="dl"><button class="btn primary" id="dsgNew" type="button">＋ New design</button><div id="dsgList" class="dl"></div></div>
-<div class="dc"><div class="tb"><button class="btn sm" data-add="text" type="button">＋ Text</button><button class="btn sm" data-add="box" type="button">＋ Box</button><button class="btn sm" data-add="img" type="button">＋ Picture</button><span style="width:10px"></span><button class="btn sm" id="dsgFwd" type="button" title="Bring forward">▲ Forward</button><button class="btn sm" id="dsgBack" type="button" title="Send backward">▼ Back</button><button class="btn sm" id="dsgDup" type="button">Duplicate</button><button class="btn sm red" id="dsgDel" type="button">Delete</button><span style="flex:1"></span><button class="btn sm" id="dsgShow" type="button" aria-pressed="false">Show on program</button></div>
+<div class="dc"><div class="tb"><button class="btn sm" data-add="text" type="button">＋ Text</button><button class="btn sm" data-add="box" type="button">＋ Box</button><button class="btn sm" data-add="img" type="button">＋ Picture</button><span style="width:10px"></span><button class="btn sm" id="dsgSnap" type="button" aria-pressed="true" title="Items line up with each other, the edges and the centre of the screen while you drag. Hold Alt to move freely.">Snap</button><button class="btn sm" id="dsgGrid" type="button" aria-pressed="false" title="Show a grid and move items in even steps">Grid</button><span style="width:10px"></span><button class="btn sm" id="dsgFwd" type="button" title="Bring forward">▲ Forward</button><button class="btn sm" id="dsgBack" type="button" title="Send backward">▼ Back</button><button class="btn sm" id="dsgDup" type="button">Duplicate</button><button class="btn sm red" id="dsgDel" type="button">Delete</button><span style="flex:1"></span><button class="btn sm" id="dsgShow" type="button" aria-pressed="false">Show on program</button></div>
 <div class="cvw"><canvas id="dsgCv" width="1280" height="720"></canvas></div><div class="hint" id="dsgMsg"></div><input type="file" id="dsgFile" accept="image/*" hidden></div>
 <div class="dp" id="dsgProps"></div></div>`;
   document.body.appendChild(dlg);cv=$("#dsgCv");cx=cv.getContext("2d");
@@ -167,15 +172,25 @@ function build(){
   $("#dsgNew").onclick=newMenu;
   dlg.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>addItem(b.dataset.add));
   $("#dsgFwd").onclick=()=>moveZ(1);$("#dsgBack").onclick=()=>moveZ(-1);
+  const sw=(id,key,get,set)=>{const b=$(id),show=()=>{b.setAttribute("aria-pressed",String(get()));b.textContent=(get()?"✓ ":"")+key;};b.onclick=()=>{set(!get());show();};show();};
+  sw("#dsgSnap","Snap",()=>SNAP,v=>{SNAP=v;store.set("dsgSnap",v);});sw("#dsgGrid","Grid",()=>GRID,v=>{GRID=v;store.set("dsgGrid",v);});
   $("#dsgDup").onclick=()=>{const it=curItem();if(!it)return;const c=JSON.parse(JSON.stringify(it));c.id=uid();c.x+=20;c.y+=20;cur.items.push(c);sel=c.id;changed();props();};
   $("#dsgDel").onclick=()=>{if(!cur||!sel)return;cur.items=cur.items.filter(i=>i.id!==sel);sel=null;changed();props();};
   $("#dsgShow").onclick=()=>{if(!cur)return;toggle(cur.id);ui();};
-  $("#dsgFile").onchange=async e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(!f||!cur)return;try{const src=await shrink(f);const it=curItem();if(it&&it.type==="img"&&!it.src){it.src=src;}else{cur.items.push({id:uid(),type:"img",x:540,y:260,w:200,h:200,src,op:100});sel=cur.items[cur.items.length-1].id;}changed();props();}catch{toast("That picture could not be read.",3000);}};
+  $("#dsgFile").onchange=async e=>{const f=e.target.files&&e.target.files[0];e.target.value="";const bg=picBg;picBg=false;if(!f||!cur)return;
+    try{const it=curItem(),swap=it&&it.type==="img"&&!it.src,src=await shrink(f,(swap?it.bg:bg)?1920:640);
+      if(swap)it.src=src;
+      else if(bg){const old=cur.items.find(i=>i.bg);if(old){old.src=src;sel=old.id;}else{const n={id:uid(),type:"img",bg:true,x:0,y:0,w:W0,h:H0,src,op:100,fit:"cover",dim:0};cur.items.unshift(n);sel=n.id;}}
+      else{cur.items.push({id:uid(),type:"img",x:540,y:260,w:200,h:200,src,op:100});sel=cur.items[cur.items.length-1].id;}
+      changed();props();}catch{toast("That picture could not be read.",3000);}};
   cv.addEventListener("pointerdown",down);cv.addEventListener("pointermove",move);cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",up);
-  window.addEventListener("keydown",e=>{if(!dlg.open||e.target.closest("input,textarea,select"))return;if((e.key==="Delete"||e.key==="Backspace")&&sel){e.preventDefault();$("#dsgDel").click();}
-    const it=curItem();if(it&&e.key.startsWith("Arrow")){e.preventDefault();const s=e.shiftKey?10:1;if(e.key==="ArrowLeft")it.x-=s;if(e.key==="ArrowRight")it.x+=s;if(e.key==="ArrowUp")it.y-=s;if(e.key==="ArrowDown")it.y+=s;changed();props();}},true);
+  window.addEventListener("keydown",e=>{if(!dlg.open||!e.target||!e.target.closest||e.target.closest("input,textarea,select"))return;if((e.key==="Delete"||e.key==="Backspace")&&sel){e.preventDefault();$("#dsgDel").click();}
+    const it=curItem();if(it&&!it.bg&&e.key.startsWith("Arrow")){e.preventDefault();const s=e.shiftKey?10:1;if(e.key==="ArrowLeft")it.x-=s;if(e.key==="ArrowRight")it.x+=s;if(e.key==="ArrowUp")it.y-=s;if(e.key==="ArrowDown")it.y+=s;changed();props();}},true);
 }
-function shrink(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),i=new Image();i.onload=()=>{const m=Math.min(1,640/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(i.naturalWidth*m));c.height=Math.max(1,Math.round(i.naturalHeight*m));c.getContext("2d").drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL("image/png"));};i.onerror=()=>{URL.revokeObjectURL(u);rej();};i.src=u;});}
+/* small pictures are kept at 640 px at most; backgrounds at 1920 px. A picture with no see-through parts is stored as JPEG, which is far smaller. */
+function shrink(file,max){max=max||640;return new Promise((res,rej)=>{const u=URL.createObjectURL(file),i=new Image();i.onload=()=>{const m=Math.min(1,max/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(i.naturalWidth*m));c.height=Math.max(1,Math.round(i.naturalHeight*m));const g=c.getContext("2d");g.drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);
+  let clear=false;try{if(/png|webp|gif|svg/i.test(file.type)){const d=g.getImageData(0,0,c.width,c.height).data,st=Math.max(4,(d.length>>12)&~3);for(let k=3;k<d.length;k+=st)if(d[k]<250){clear=true;break;}}}catch{clear=true;}
+  res(clear?c.toDataURL("image/png"):c.toDataURL("image/jpeg",max>640?.88:.92));};i.onerror=()=>{URL.revokeObjectURL(u);rej();};i.src=u;});}
 const curItem=()=>cur&&cur.items.find(i=>i.id===sel)||null;
 function changed(){undo=null;save();refresh();}
 function open(id){build();if(id)cur=byId(id);if(!cur)cur=DS[0]||null;sel=null;if(!dlg.open)dlg.showModal();ui();props();if(!raf)raf=requestAnimationFrame(loop);}
@@ -202,10 +217,19 @@ function newMenu(){
 }
 function addItem(type){
   if(!cur){toast("Make a design first (New design).",2500);return;}
-  if(type==="img"){$("#dsgFile").click();return;}
+  if(type==="img"){picMenu();return;}
   const it=type==="text"?{id:uid(),type:"text",x:300,y:300,w:680,h:80,text:"Your text",bind:"",font:"barlow",size:48,bold:true,italic:false,color:"#ffffff",align:"center",shadow:true}
     :{id:uid(),type:"box",x:300,y:280,w:680,h:140,fill:"#0b1220",op:90,r:14,stroke:"#f2b134",sw:0,shape:"rect"};
   cur.items.push(it);sel=it.id;changed();props();
+}
+/* ＋ Picture asks which kind: a small picture (logo, badge) is shrunk to keep designs light; a background keeps its full size and sits behind everything */
+let picBg=false;
+function picMenu(){
+  const m=document.createElement("dialog");m.style.cssText="width:min(340px,calc(100vw - 32px));padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--fg)";
+  m.innerHTML='<div class="ph" style="margin-bottom:8px">Add a picture</div><div style="display:flex;flex-direction:column;gap:6px"><button class="btn" id="pmS" type="button" style="text-align:left">Small picture (logo, badge)</button><button class="btn" id="pmB" type="button" style="text-align:left">Full-screen background</button></div><div class="hint" style="margin-top:8px">A background keeps its full size, fills the screen and sits behind everything.</div><div class="line" style="justify-content:flex-end;margin-top:10px"><button class="btn" id="pmX" type="button">Cancel</button></div>';
+  document.body.appendChild(m);const go=bg=>{picBg=bg;m.close();$("#dsgFile").click();};
+  m.querySelector("#pmS").onclick=()=>go(false);m.querySelector("#pmB").onclick=()=>go(true);m.querySelector("#pmX").onclick=()=>m.close();
+  m.addEventListener("close",()=>m.remove());m.addEventListener("click",e=>{if(e.target===m)m.close();});m.showModal();
 }
 function moveZ(d){const it=curItem();if(!it)return;const a=cur.items,i=a.indexOf(it),j=i+d;if(j<0||j>=a.length)return;a.splice(i,1);a.splice(j,0,it);changed();}
 /* the properties panel */
@@ -238,8 +262,8 @@ function props(){
   del.onclick=()=>{if(del.dataset.a!=="1"){del.dataset.a="1";del.textContent="Sure? Click again";setTimeout(()=>{del.dataset.a="";del.textContent="Delete this design";},3000);return;}DS=DS.filter(d=>d!==cur);rt.delete(cur.id);cur=DS[0]||null;sel=null;save();refresh();ui();props();};
   const it=curItem();
   if(!it){const t=document.createElement("div");t.className="hint";t.textContent="Click an item on the canvas to change it, or add one with the buttons above.";P.append(t,del);return;}
-  P.append(h("Position"));
-  const g4=document.createElement("div");g4.className="pg4";[["x","X"],["y","Y"],["w","W"],["h","H"]].forEach(([k,l])=>{const c=document.createElement("div");c.append(Object.assign(document.createElement("div"),{textContent:l,className:"hint"}),inp("number",Math.round(it[k]),v=>{it[k]=v||0;changed();}));g4.appendChild(c);});P.append(g4);
+  if(!it.bg)P.append(h("Position"));
+  const g4=document.createElement("div");g4.className="pg4";[["x","X"],["y","Y"],["w","W"],["h","H"]].forEach(([k,l])=>{const c=document.createElement("div");c.append(Object.assign(document.createElement("div"),{textContent:l,className:"hint"}),inp("number",Math.round(it[k]),v=>{it[k]=v||0;changed();}));g4.appendChild(c);});if(!it.bg)P.append(g4);
   if(it.type==="text"){P.append(h("Text"),grid([
     ["Shows",selEl(BINDS,it.bind||"",v=>{it.bind=v;changed();props();})],
     ...(it.bind?[]:[["Text",Object.assign(document.createElement("textarea"),{className:"inp",rows:3,value:it.text||"",oninput(){it.text=this.value;changed();}})]]),
@@ -256,25 +280,47 @@ function props(){
     ["Corners",inp("number",it.r||0,v=>{it.r=Math.max(0,v||0);changed();},{min:0,max:300})],
     ["Outline",inp("color",it.stroke||"#f2b134",v=>{it.stroke=v;changed();})],
     ["Outline px",inp("number",it.sw||0,v=>{it.sw=Math.max(0,v||0);changed();},{min:0,max:40})]]));
-  if(it.type==="img"){P.append(h("Picture"),grid([["Opacity %",inp("number",it.op==null?100:it.op,v=>{it.op=Math.max(0,Math.min(100,v));changed();},{min:0,max:100})]]));
+  if(it.type==="img"){P.append(h(it.bg?"Background picture":"Picture"),grid([
+    ["Fit",selEl({cover:"Fill (crops the edges)",contain:"Fit inside",stretch:"Stretch"},it.fit||"contain",v=>{it.fit=v;changed();})],
+    ["Dim %",inp("range",it.dim||0,v=>{it.dim=Math.max(0,Math.min(80,+v||0));changed();},{min:0,max:80,step:1,title:"Darkens the picture so text on it stays readable"})],
+    ["Opacity %",inp("number",it.op==null?100:it.op,v=>{it.op=Math.max(0,Math.min(100,v));changed();},{min:0,max:100})]]));
+    if(it.bg){const t=document.createElement("div");t.className="hint";t.textContent="A background fills the screen, stays behind everything and is kept at full size. It doesn't move when you drag.";P.append(t);}
     const b=document.createElement("button");b.className="btn sm";b.type="button";b.textContent="Change picture";b.onclick=()=>{it.src="";$("#dsgFile").click();};P.append(b);}
   P.append(del);
 }
 /* canvas interaction */
 function pos(e){const r=cv.getBoundingClientRect();return {x:(e.clientX-r.left)/r.width*W0,y:(e.clientY-r.top)/r.height*H0,s:W0/r.width};}
 function hit(p){if(!cur)return null;for(let i=cur.items.length-1;i>=0;i--){const t=cur.items[i];if(p.x>=t.x&&p.x<=t.x+t.w&&p.y>=t.y&&p.y<=t.y+t.h)return t;}return null;}
+/* Lines an item can line up with: the edges and centre of the screen, and the edges and centres of the other items (not the background) */
+function snapLines(it){const xs=[0,W0/2,W0],ys=[0,H0/2,H0];for(const o of cur.items){if(o===it||o.bg)continue;xs.push(o.x,o.x+o.w);ys.push(o.y,o.y+o.h);if(o.w>=60)xs.push(o.x+o.w/2);if(o.h>=60)ys.push(o.y+o.h/2);}/* thin items give edges only, or the lines crowd together */return {xs,ys};}
+function nearest(v,list,thr){let best=null,d=thr;for(const l of list){const k=Math.abs(v-l);if(k<=d){d=k;best=l;}}return best;}
+const gridR=v=>Math.round(v/STEP)*STEP;
 function down(e){const p=pos(e);if(!cur)return;const s=curItem(),hs=16*p.s;
-  if(s&&p.x>=s.x+s.w-hs&&p.x<=s.x+s.w+hs&&p.y>=s.y+s.h-hs&&p.y<=s.y+s.h+hs){drag={m:"size",it:s,p,o:{w:s.w,h:s.h}};}
-  else{const t=hit(p);sel=t?t.id:null;if(t)drag={m:"move",it:t,p,o:{x:t.x,y:t.y}};props();}
+  if(s&&!s.bg&&p.x>=s.x+s.w-hs&&p.x<=s.x+s.w+hs&&p.y>=s.y+s.h-hs&&p.y<=s.y+s.h+hs){drag={m:"size",it:s,p,o:{w:s.w,h:s.h}};}
+  else{const t=hit(p);sel=t?t.id:null;if(t&&!t.bg)drag={m:"move",it:t,p,o:{x:t.x,y:t.y}};props();}   // a background can be selected but stays in place
   try{cv.setPointerCapture(e.pointerId);}catch{}}
 function move(e){if(!drag)return;const p=pos(e),dx=p.x-drag.p.x,dy=p.y-drag.p.y,it=drag.it;
-  if(drag.m==="move"){it.x=Math.round(drag.o.x+dx);it.y=Math.round(drag.o.y+dy);}else{it.w=Math.max(10,Math.round(drag.o.w+dx));it.h=Math.max(10,Math.round(drag.o.h+dy));}
+  guides=[];const free=e.altKey,thr=7*p.s,L=SNAP&&!free?snapLines(it):null;
+  if(drag.m==="move"){let x=Math.round(drag.o.x+dx),y=Math.round(drag.o.y+dy);
+    if(GRID&&!free){x=gridR(x);y=gridR(y);}
+    if(L){let bx=null,by=null;   // the closest of left / centre / right (and top / middle / bottom) wins
+      for(const [off] of [[0],[it.w/2],[it.w]]){const l=nearest(x+off,L.xs,thr);if(l!=null&&(bx==null||Math.abs(x+off-l)<Math.abs(x+bx.off-bx.l)))bx={off,l};}
+      for(const [off] of [[0],[it.h/2],[it.h]]){const l=nearest(y+off,L.ys,thr);if(l!=null&&(by==null||Math.abs(y+off-l)<Math.abs(y+by.off-by.l)))by={off,l};}
+      if(bx){x=Math.round(bx.l-bx.off);guides.push({v:bx.l});}if(by){y=Math.round(by.l-by.off);guides.push({h:by.l});}}
+    it.x=x;it.y=y;}
+  else{let w=Math.max(10,Math.round(drag.o.w+dx)),hh=Math.max(10,Math.round(drag.o.h+dy));
+    if(GRID&&!free){w=Math.max(STEP,gridR(it.x+w)-it.x);hh=Math.max(STEP,gridR(it.y+hh)-it.y);}
+    if(L){const lx=nearest(it.x+w,L.xs,thr),ly=nearest(it.y+hh,L.ys,thr);if(lx!=null&&lx-it.x>=10){w=Math.round(lx-it.x);guides.push({v:lx});}if(ly!=null&&ly-it.y>=10){hh=Math.round(ly-it.y);guides.push({h:ly});}}
+    it.w=w;it.h=hh;}
   save();}
-function up(){if(drag){drag=null;changed();props();}}
+function up(){guides=[];if(drag){drag=null;changed();props();}}
 function loop(){
   if(!dlg||!dlg.open){raf=0;return;}
   cx.clearRect(0,0,W0,H0);
   if(cur){const D=Object.assign({},SAMPLE,pickLive(data()));drawDesign(cx,W0,H0,cur,1,D,true);
+    if(GRID){cx.save();cx.lineWidth=1;for(let x=STEP;x<W0;x+=STEP){cx.strokeStyle=x%100===0?"rgba(255,255,255,.2)":"rgba(255,255,255,.07)";cx.beginPath();cx.moveTo(x+.5,0);cx.lineTo(x+.5,H0);cx.stroke();}
+      for(let y=STEP;y<H0;y+=STEP){cx.strokeStyle=y%100===0?"rgba(255,255,255,.2)":"rgba(255,255,255,.07)";cx.beginPath();cx.moveTo(0,y+.5);cx.lineTo(W0,y+.5);cx.stroke();}cx.restore();}
+    if(guides.length){cx.save();cx.strokeStyle="#ff4fd8";cx.lineWidth=2;for(const g of guides){cx.beginPath();if(g.v!=null){cx.moveTo(g.v,0);cx.lineTo(g.v,H0);}else{cx.moveTo(0,g.h);cx.lineTo(W0,g.h);}cx.stroke();}cx.restore();}
     const s=curItem();if(s){cx.save();cx.strokeStyle="#4ea1ff";cx.lineWidth=2;cx.setLineDash([8,5]);cx.strokeRect(s.x,s.y,s.w,s.h);cx.setLineDash([]);cx.fillStyle="#4ea1ff";cx.fillRect(s.x+s.w-8,s.y+s.h-8,16,16);cx.restore();}
     cx.save();cx.strokeStyle="rgba(255,255,255,.12)";cx.setLineDash([4,6]);cx.strokeRect(W0*.05,H0*.05,W0*.9,H0*.9);cx.restore();}   // title-safe area
   $("#dsgMsg").textContent=cur?"1280 × 720 canvas. The dotted frame is the safe area for TVs.":"";
