@@ -707,15 +707,19 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (/^\/ana-(state|frame|pick|file|url|cancel|frames|info)$/.test(p)) return anaRoute(p, req, res);
-  if (p === "/section" || p === "/clip" || p === "/clips" || p === "/clip-open" || p === "/clip-cancel" || p === "/pack" || p === "/pack-state" || p.startsWith("/backup-")) {
+  if (p === "/section" || p === "/clip" || p === "/clips" || p === "/clip-open" || p === "/clip-cancel" || p === "/pack" || p === "/pack-state" || p.startsWith("/thumb-") || p.startsWith("/backup-")) {
     const o = req.headers.origin || "", okOrigin = !o || o === "null" || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(o);
     const cors = okOrigin && o ? { "access-control-allow-origin": o, "access-control-allow-headers": "content-type, x-trmwo", "access-control-allow-methods": "POST, GET, OPTIONS" } : {};
     const send = (code, j) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", ...cors }); res.end(JSON.stringify(j)); };
     if (req.method === "OPTIONS") { res.writeHead(okOrigin ? 204 : 403, cors); return res.end(); }
     if (!okOrigin) return send(403, { error: "no" });
     if (p === "/pack-state") return send(200, packView());
+    if (p === "/thumb-state") return send(200, thumbView());
+    if (p === "/thumb-frame") { const q = new URL(req.url, "http://x").searchParams, f = thumbFile(+q.get("i"), q.get("full") === "1");
+      if (!f) return send(404, { error: "Not found" });
+      return f.then(fp => { if (!fp) return send(404, { error: "Not found" }); res.writeHead(200, { "content-type": "image/jpeg", "cache-control": "no-store" }); fs.createReadStream(fp).pipe(res); }); }
     if (p === "/clips") return send(200, { jobs: clipView(), ffass: hasFilter(FFMPEG, "subtitles") || hasFilter(FFMPEG, "ass"), hw: hwEncoder || "" });
-    if (req.method !== "POST" || req.headers["x-trmwo"] !== (p.startsWith("/clip") || p === "/pack" ? "clip" : "section")) return send(403, { error: "no" });
+    if (req.method !== "POST" || req.headers["x-trmwo"] !== (p.startsWith("/clip") || p === "/pack" || p.startsWith("/thumb-") ? "clip" : "section")) return send(403, { error: "no" });
     if (!ACTIVE()) return send(403, { error: "This computer isn't approved yet." });
     let body = ""; req.on("data", c => { body += c; if (body.length > 25e6) req.destroy(); });
     req.on("end", () => { let j = {}; try { j = JSON.parse(body || "{}"); } catch {}
@@ -723,6 +727,8 @@ const server = http.createServer((req, res) => {
       if (p === "/section") return sectionCut(j).then(r => send(200, r), e => send(200, { error: String(e && e.message || e) }));
       if (p === "/clip") return send(200, clipAdd(j));
       if (p === "/pack") return send(200, packStart(j));
+      if (p === "/thumb-frames") return send(200, thumbStart(j));
+      if (p === "/thumb-save") return send(200, thumbSave(j));
       const job = CLIPS.jobs.find(x => x.id === +j.id); if (!job) return send(404, { error: "Not found" });
       if (p === "/clip-cancel") { job.cancel = true; if (job.ff) try { job.ff.kill(); } catch {} if (job.state === "queued" || job.state === "waiting") job.state = "cancelled"; return send(200, { ok: true }); }
       if (job.out && fs.existsSync(job.out)) { const ex = require("child_process"); try { if (process.platform === "win32") ex.spawn("explorer", ["/select," + job.out], NOWIN).unref(); else if (process.platform === "darwin") ex.spawn("open", ["-R", job.out]).unref(); else ex.spawn("xdg-open", [path.dirname(job.out)]).unref(); } catch {} return send(200, { ok: true }); }
@@ -1585,6 +1591,34 @@ async function clipPump() {
 const PACK = { job: null };
 function packDir(src) { return path.join(path.dirname(src), path.basename(src).replace(/\.[^.]+$/, "") + " - Sermon pack"); }
 function packView() { const j = PACK.job; if (!j) return { job: null }; return { job: { id: j.id, state: j.state, steps: j.steps, dir: j.dir, err: j.err || "" } }; }
+/* ---------------- thumbnail: frames taken from the recording for the app to choose the best picture of the preacher ---------------- */
+const THUMB = { job: null };
+function ffDur(src) { return new Promise(res => { let e = ""; let ff; try { ff = spawn(FFMPEG, ["-hide_banner", "-i", src], { stdio: ["ignore", "ignore", "pipe"], ...NOWIN }); } catch { return res(0); }
+  ff.stderr.on("data", d => { e += d; }); ff.on("close", () => { const m = /Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(e); res(m ? (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]) : 0); }); ff.on("error", () => res(0)); }); }
+function ffFrame(src, t, out, w) { return new Promise(res => { let ff; try { ff = spawn(FFMPEG, ["-hide_banner", "-loglevel", "error", "-y", "-ss", String(Math.max(0, t).toFixed(2)), "-i", src, "-frames:v", "1", "-vf", `scale=${w}:-2`, "-q:v", "3", out], { stdio: "ignore", ...NOWIN }); } catch { return res(false); }
+  ff.on("close", c => res(c === 0 && fs.existsSync(out))); ff.on("error", () => res(false)); }); }
+function thumbView() { const j = THUMB.job; return j ? { job: { id: j.id, state: j.state, dur: j.dur, frames: j.frames.map(f => ({ i: f.i, t: f.t, ok: f.ok })), err: j.err || "" } } : { job: null }; }
+function thumbStart(o) {
+  const src = String(o.src || ""); if (!src || !fs.existsSync(src)) return { error: "The recording file wasn't found." };
+  if (THUMB.job && THUMB.job.state === "working" && THUMB.job.src === src) return { ok: true, id: THUMB.job.id };
+  const n = Math.max(6, Math.min(40, +o.n || 24)), dir = path.join(os.tmpdir(), "rs-thumb-" + Date.now());
+  try { fs.mkdirSync(dir, { recursive: true }); } catch (e) { return { error: e.message }; }
+  if (THUMB.job && THUMB.job.dir) try { fs.rmSync(THUMB.job.dir, { recursive: true, force: true }); } catch {}
+  const job = THUMB.job = { id: Date.now(), src, dir, state: "working", frames: [], dur: 0 };
+  (async () => {
+    job.dur = await ffDur(src); if (!job.dur) { job.state = "failed"; job.err = "Couldn't read the recording's length."; return; }
+    const a = Math.min(job.dur * .05, 60), b = job.dur - Math.min(job.dur * .05, 30);
+    for (let k = 0; k < n; k++) { if (THUMB.job !== job) return; const t = a + (b - a) * (k + .5) / n, f = { i: k, t, ok: false, file: path.join(dir, k + ".jpg") }; job.frames.push(f); f.ok = await ffFrame(src, t, f.file, 640); }
+    job.state = "done";
+  })();
+  return { ok: true, id: job.id };
+}
+function thumbFile(i, full) { const j = THUMB.job; if (!j) return null; const f = j.frames.find(x => x.i === i && x.ok); if (!f) return null;
+  if (!full) return Promise.resolve(f.file);
+  const out = path.join(j.dir, i + "-full.jpg"); return fs.existsSync(out) ? Promise.resolve(out) : ffFrame(j.src, f.t, out, 1920).then(ok => ok ? out : null); }
+function thumbSave(o) { const src = String(o.src || ""), m = /^data:image\/(jpeg|png);base64,(.+)$/.exec(String(o.data || "")); if (!src || !m) return { error: "Nothing to save." };
+  const dir = packDir(src); try { fs.mkdirSync(dir, { recursive: true }); const out = path.join(dir, "Thumbnail." + (m[1] === "png" ? "png" : "jpg")); fs.writeFileSync(out, Buffer.from(m[2], "base64")); log("Thumbnail saved: " + out); return { ok: true, file: out, dir }; }
+  catch (e) { return { error: e.message }; } }
 function packStart(o) {
   const src = String(o.src || ""); if (!src || !fs.existsSync(src)) return { error: "The recording file wasn't found. The sermon pack is made from a recording made with the built-in recorder." };
   if (PACK.job && PACK.job.state === "working") return { error: "A sermon pack is already being made." };

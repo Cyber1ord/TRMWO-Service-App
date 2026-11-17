@@ -30,13 +30,14 @@ let dlg=null;
 function build(){if(dlg)return;css();dlg=document.createElement("dialog");dlg.id="dlgPack";
   dlg.innerHTML=`<h3>Sermon pack</h3><div class="hint" id="pkSrc"></div>
   <div class="pk" id="pkList"></div>
+  <b class="sub">YouTube thumbnail</b><div id="pkThumb"></div>
   <b class="sub">Short clips (vertical, with captions)</b><div class="hint" id="pkClipHint">Picked from the strongest moments. Press Swap to choose another moment instead.</div><div id="pkClips"></div>
   <div class="line" style="justify-content:flex-end;gap:8px;margin-top:10px"><button class="btn" id="pkOpen" type="button" hidden>Open the folder</button><button class="btn" id="pkClose" type="button">Close</button><button class="btn primary" id="pkGo" type="button">Make the pack</button></div>`;
   document.body.appendChild(dlg);
   $("#pkClose").onclick=()=>dlg.close();$("#pkGo").onclick=make;
   $("#pkOpen").onclick=()=>fetch(X.helperHttp()+"/open-folder",{method:"POST",headers:{"content-type":"application/json","x-trmwo":"transcript"},body:JSON.stringify({folder:P.dir})}).catch(()=>{});
   dlg.addEventListener("close",()=>{if(!P.busy){clearInterval(P.poll);P.poll=0;}});}
-const ROWS=[["video","🎬","Full video"],["mp3","🎧","Sound only (MP3, even loudness for podcasts)"],["text","📝","Transcript and the verses used"],["clips","📱","3 short clips"]];
+const ROWS=[["video","🎬","Full video"],["mp3","🎧","Sound only (MP3, even loudness for podcasts)"],["text","📝","Transcript and the verses used"],["thumb","🖼","YouTube thumbnail (1280 × 720)"],["clips","📱","3 short clips"]];
 function listUi(st){const L=$("#pkList");L.innerHTML="";
   for(const [k,ic,t] of ROWS){const s=st&&st[k]||{s:"ready"},a=document.createElement("span"),b=document.createElement("span"),c=document.createElement("span");
     a.className="ic";a.textContent=ic;b.textContent=(k==="clips"?(P.picks.length===1?"1 short clip":P.picks.length+" short clips"):t)+(s.note?" · "+s.note:"");c.className="st "+s.s;c.textContent={ready:"",waiting:"waiting",working:"making…",done:"done",failed:"failed",none:"none"}[s.s]??s.s;if(s.err)c.title=s.err;L.append(a,b,c);}}
@@ -55,6 +56,7 @@ function open(path){build();P.src=path||P.src||store.get("packLast","");P.busy=f
   $("#pkSrc").textContent="From: "+P.src.split(/[\\/]/).pop()+" · saved in a folder beside the recording";
   let cands=[];try{cands=(X.smBuild()||[]).slice();}catch{}P.cands=cands;P.picks=[];
   for(const c of cands){if(P.picks.length>=3)break;if(!P.picks.some(p=>Math.min(p.e,c.e)-Math.max(p.s,c.s)>0))P.picks.push(c);}
+  try{X.thumb().mount($("#pkThumb"),P.src);}catch{$("#pkThumb").textContent="";}P.thumb=null;
   listUi(null);clipsUi();$("#pkGo").hidden=false;$("#pkGo").disabled=false;$("#pkOpen").hidden=true;$("#pkClose").textContent="Close";dlg.showModal();}
 /* make it: the helper builds the folder; the clips are queued as ordinary clip jobs that go into the pack's Clips folder */
 async function make(){if(P.busy)return;P.busy=true;$("#pkGo").disabled=true;clipsUi();
@@ -64,17 +66,20 @@ async function make(){if(P.busy)return;P.busy=true;$("#pkGo").disabled=true;clip
   let j;try{j=await send("/pack",{src:P.src,txt,srt,verses});}catch{j={error:"The sermon pack needs the app's helper (the installed app)."};}
   if(j.error){toast(j.error,7000);P.busy=false;$("#pkGo").disabled=false;clipsUi();return;}
   P.dir=j.dir;
+  // the thumbnail: the picture chosen in the dialog (or the best one), saved into the pack
+  P.thumb={s:"working"};(async()=>{const th=X.thumb();for(let i=0;i<90&&!th.ready();i++)await new Promise(r=>setTimeout(r,1000));
+    const r=th.ready()?await th.save():{error:"no picture could be taken from the recording"};P.thumb=r.error?{s:"failed",err:r.error}:{s:"done"};})();
   for(const [i,c] of P.picks.entries()){const words=String(c.text||"").replace(/[^\w ']+/g," ").trim().split(/\s+/).slice(0,5).join(" ");
     try{const r=await send("/clip",{src:P.src,start:c.s,dur:Math.max(5,Math.round(c.e-c.s)),name:`Clip ${i+1} - ${words||hms(c.s).replace(/:/g,"-")}`,vertical:true,captions:true,style:X.capStyle(),caps:X.hlCaps(c.s,c.e),pack:true});
       if(r&&r.id)P.clipIds.push(r.id);}catch{}}
   clearInterval(P.poll);P.poll=setInterval(poll,1500);poll();}
 async function poll(){
   let ps=null,cs=null;try{ps=(await (await fetch(X.helperHttp()+"/pack-state",{cache:"no-store"})).json()).job;}catch{}try{cs=(await (await fetch(X.helperHttp()+"/clips",{cache:"no-store"})).json()).jobs||[];}catch{}
-  const st={};if(ps)for(const s of ps.steps)st[s.k]={s:s.s,err:s.err};
+  const st={};if(ps)for(const s of ps.steps)st[s.k]={s:s.s,err:s.err};if(P.thumb)st.thumb=P.thumb;
   const mine=(cs||[]).filter(c=>P.clipIds.includes(c.id)),done=mine.filter(c=>c.state==="ready"||c.state==="done").length,bad=mine.filter(c=>c.state==="failed"||c.state==="cancelled").length;
   st.clips=!P.picks.length?{s:"none"}:{s:done+bad>=P.clipIds.length&&P.clipIds.length?(bad&&!done?"failed":"done"):"working",note:`${done} of ${P.picks.length} made`+(mine.some(c=>c.state==="cutting")?` (making one: ${Math.round(mine.find(c=>c.state==="cutting").pct||0)}%)`:"")+(mine.some(c=>c.state==="waiting")?" (waiting while the computer is busy)":"")};
   if(dlg&&dlg.open)listUi(st);
-  const allDone=ps&&ps.state!=="working"&&(st.clips.s!=="working");
+  const allDone=ps&&ps.state!=="working"&&(st.clips.s!=="working")&&!(P.thumb&&P.thumb.s==="working");
   if(allDone){clearInterval(P.poll);P.poll=0;P.busy=false;
     if(dlg&&dlg.open){$("#pkGo").hidden=true;$("#pkOpen").hidden=false;$("#pkClose").textContent="Done";}
     toast(ps.state==="done"&&st.clips.s!=="failed"?"The sermon pack is ready: "+P.dir:"The sermon pack is made, but some parts failed. Open it from Find → Sermon pack to see which.",8000);}}

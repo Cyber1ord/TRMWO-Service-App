@@ -3612,6 +3612,7 @@ if(typeof module!=="undefined")module.exports={BOOKS,normalize,detectRefs,Bible,
 <script src="js/clock.js"></script>
 <script src="js/highlights.js"></script>
 <script src="js/virality.js"></script>
+<script src="js/thumb.js"></script>
 <script src="js/sermonpack.js"></script>
 <script src="js/giving.js"></script>
 <script src="js/annloop.js"></script>
@@ -7954,10 +7955,13 @@ function smFaceTick(...a){return M_smartclips.smFaceTick(...a);}
 function smAna(...a){return M_smartclips.smAna(...a);}
 const M_virality=window.TRMWO_virality({store,$:(...a)=>$(...a),$$:(...a)=>$$(...a),SM,HL,toast:(...a)=>toast(...a),setTxt:(...a)=>setTxt(...a),hms:(...a)=>hms(...a),helperHttp:(...a)=>helperHttp(...a),
   hlT:()=>hlT(),hlUi:(...a)=>hlUi(...a),smUi:(...a)=>smUi(...a),smAna:(...a)=>smAna(...a),smOpenReview:(...a)=>smOpenReview(...a),smClampLen:(...a)=>M_smartclips.smClampLen(...a)});
+/* the automatic thumbnail (js/thumb.js): part of the sermon pack; also from Find */
+const M_thumb=window.TRMWO_thumb({$:(...a)=>$(...a),toast:(...a)=>toast(...a),sty:()=>sty(),oFont:(...a)=>oFont(...a),helperHttp:(...a)=>helperHttp(...a),hms:(...a)=>hms(...a),
+  saveBlob:(...a)=>saveBlob(...a),LOGO,lastRec:()=>store.get("packLast",""),title:()=>(($("#snTitleIn")||{}).value||($("#tpText")||{}).value||"").trim(),preacher:()=>(($("#ltName")||{}).value||"").trim()});window.TRMWO_THUMB=M_thumb;
 /* the sermon pack (js/sermonpack.js): offered when a recording ends; also from Find */
 const M_pack=window.TRMWO_sermonpack({store,$:(...a)=>$(...a),toast:(...a)=>toast(...a),hms:(...a)=>hms(...a),helperHttp:(...a)=>helperHttp(...a),
   smBuild:()=>M_smartclips.smBuild(),smWhy:(...a)=>smWhy(...a),HL:()=>HL,TR:()=>TR,trText:()=>M_transcript.trText(),trSrt:()=>M_transcript.trSrt(),
-  hlCaps:(...a)=>M_highlights.hlCaps(...a),capStyle:()=>M_virality?M_virality.capStyle():"clean"});window.TRMWO_PACK=M_pack;
+  hlCaps:(...a)=>M_highlights.hlCaps(...a),capStyle:()=>M_virality?M_virality.capStyle():"clean",thumb:()=>M_thumb});window.TRMWO_PACK=M_pack;
 function giveFromPresets(){try{const c=PRS.cfg.frame,n=Math.max(1,Math.min(3,c.acN||1)),a=[{bank:c.bank,name:c.sub,num:c.extra},{bank:c.bank2,name:c.name2,num:c.num2},{bank:c.bank3,name:c.name3,num:c.num3}].slice(0,n);return a.every(x=>!x.bank&&!x.name&&!x.num)?[]:a;}catch{return [];}}
 /* the giving screen and the announcements loop (js/giving.js, js/annloop.js) */
 const M_give=window.TRMWO_giving({$:(...a)=>$(...a),store,toast:(...a)=>toast(...a),now:()=>now(),sty:()=>sty(),oFont:(...a)=>oFont(...a),giveDefaults:()=>giveFromPresets(),openDrawer:k=>openDrawer(k)});
@@ -8752,6 +8756,7 @@ function collect(){const out=[];
   try{const M=window.TRMWO_DEBUG&&window.TRMWO_DEBUG.M_designer;if(M)M.list().forEach(d=>out.push({t:d.name,d:"Your design",g:"On air",f:()=>M.toggle(d.id)}));}catch{}
   out.push({t:"Giving screen",d:"Lower third (Q) or full screen (Shift+Q) with the accounts and a QR code",g:"Overlays",f:()=>window.TRMWO_GIVE&&window.TRMWO_GIVE.openUi()});
   out.push({t:"Announcements loop",d:"Slides, pictures, giving and music on a loop before and after the service",g:"Inputs",f:()=>window.TRMWO_LOOP&&window.TRMWO_LOOP.open()});
+  out.push({t:"Thumbnail",d:"A YouTube thumbnail from the last recording: the best picture of the preacher with the sermon title",g:"Recording",f:()=>window.TRMWO_THUMB&&window.TRMWO_THUMB.open()});
   out.push({t:"Sermon pack",d:"Video, MP3, transcript, verses used and 3 short clips from the last recording",g:"Recording",f:()=>window.TRMWO_PACK&&window.TRMWO_PACK.open()});
   out.push({t:"Guide",d:"A short tour of the screen: where the main things are",g:"Help",f:()=>window.TRMWO_GUIDE&&window.TRMWO_GUIDE.start()});
   out.push({t:on?"Use the classic menu":"Use the grouped menu",d:"Switch how the left menu looks",g:"Menu",f:()=>{on=!on;try{localStorage.setItem("groupedMenu",on?"1":"0");}catch{}apply();}});
