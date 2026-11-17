@@ -1863,7 +1863,7 @@ Finish what God started in you</textarea></div>
     <div class="line" style="justify-content:flex-end"><button class="btn" id="btnLiveRest" hidden title="Start every ticked stream that isn't running yet">Start the others</button><button class="btn primary" id="btnLive2">Start all</button></div>
   </div>
         <div class="pb" data-ovp="squal" hidden><b class="sub" style="border:0;padding:0">Quality (also used for recording)</b>
-    <div class="line" id="lpRow" style="align-items:center;flex-wrap:wrap;gap:6px"><button type="button" class="btn sm" id="lpBtn" title="For a computer without a dedicated graphics card: 720p, 30 fps, 4 Mbps, the lightest encoder, and Eco mode always on">⚡ Low-power profile</button><button type="button" class="btn sm" id="lpOff" hidden title="Put your own stream settings back">Back to my settings</button><button type="button" class="btn sm" id="safeBtn" title="Alarms, health, backup and lock for live services">🛡 Safety</button><span class="hint" id="lpHint" style="margin:0">For a PC without a dedicated graphics card.</span></div>
+    <div class="line" id="lpRow" style="align-items:center;flex-wrap:wrap;gap:6px"><button type="button" class="btn sm" id="benchBtn" title="About a minute, off air: checks what this computer can do and suggests the right stream setting">🧪 Test this computer</button><button type="button" class="btn sm" id="lpBtn" title="For a computer without a dedicated graphics card: 720p, 30 fps, 4 Mbps, the lightest encoder, and Eco mode always on">⚡ Low-power profile</button><button type="button" class="btn sm" id="lpOff" hidden title="Put your own stream settings back">Back to my settings</button><button type="button" class="btn sm" id="safeBtn" title="Alarms, health, backup and lock for live services">🛡 Safety</button><span class="hint" id="lpHint" style="margin:0">For a PC without a dedicated graphics card.</span></div>
     <div class="line" id="qpRow" style="align-items:center;flex-wrap:wrap;gap:6px"><span class="hint" style="margin:0">Preset:</span><select id="qpSel" title="One choice sets resolution, frame rate and bitrate for your network" style="min-width:230px"></select><button type="button" class="btn sm" id="qpSave" title="Keep the settings that are showing now as a preset of your own">Save current…</button><button type="button" class="btn sm" id="qpDel" hidden title="Remove this preset of yours">Delete</button><span class="hint" id="qpHint" style="margin:0;flex-basis:100%"></span></div>
     <div class="line">
       <div class="field grow"><span>Resolution</span>
@@ -3636,6 +3636,7 @@ if(typeof module!=="undefined")module.exports={BOOKS,normalize,detectRefs,Bible,
 <script src="js/thumb.js"></script>
 <script src="js/netbackup.js"></script>
 <script src="js/camguard.js"></script>
+<script src="js/bench.js"></script>
 <script src="js/sermonpack.js"></script>
 <script src="js/giving.js"></script>
 <script src="js/annloop.js"></script>
@@ -7978,6 +7979,10 @@ function smFaceTick(...a){return M_smartclips.smFaceTick(...a);}
 function smAna(...a){return M_smartclips.smAna(...a);}
 const M_virality=window.TRMWO_virality({store,$:(...a)=>$(...a),$$:(...a)=>$$(...a),SM,HL,toast:(...a)=>toast(...a),setTxt:(...a)=>setTxt(...a),hms:(...a)=>hms(...a),helperHttp:(...a)=>helperHttp(...a),
   hlT:()=>hlT(),hlUi:(...a)=>hlUi(...a),smUi:(...a)=>smUi(...a),smAna:(...a)=>smAna(...a),smOpenReview:(...a)=>smOpenReview(...a),smClampLen:(...a)=>M_smartclips.smClampLen(...a)});
+/* "Test this computer" (js/bench.js) */
+const M_bench=window.TRMWO_bench({$:(...a)=>$(...a),toast:(...a)=>toast(...a),helperHttp:(...a)=>helperHttp(...a),store,busy:()=>live.state!=="off"||!!rec.mr,
+  recFolder:()=>(($("#rcHDir")||{}).value||""),qpApply:v=>qpApply(v),lowPower:()=>{const b=$("#lpBtn");if(b&&!LP.on)b.click();}});window.TRMWO_BENCH=M_bench;
+{const b=$("#benchBtn");if(b)b.onclick=()=>M_bench.open();}
 /* camera guard (js/camguard.js) */
 const M_camguard=window.TRMWO_camguard({store,toast:(...a)=>toast(...a),inputs:()=>inputs,programId:()=>programId,previewId:()=>previewId,cutTo:id=>cutTo(id),busy:()=>!!(tx&&tx.active)});window.TRMWO_CG=M_camguard;
 {const c=$("#cgOn");if(c){c.checked=store.get("camGuard",true);c.onchange=()=>store.set("camGuard",c.checked);}}
@@ -8784,6 +8789,7 @@ function collect(){const out=[];
   try{const M=window.TRMWO_DEBUG&&window.TRMWO_DEBUG.M_designer;if(M)M.list().forEach(d=>out.push({t:d.name,d:"Your design",g:"On air",f:()=>M.toggle(d.id)}));}catch{}
   out.push({t:"Giving screen",d:"Lower third (Q) or full screen (Shift+Q) with the accounts and a QR code",g:"Overlays",f:()=>window.TRMWO_GIVE&&window.TRMWO_GIVE.openUi()});
   out.push({t:"Announcements loop",d:"Slides, pictures, giving and music on a loop before and after the service",g:"Inputs",f:()=>window.TRMWO_LOOP&&window.TRMWO_LOOP.open()});
+  out.push({t:"Test this computer",d:"About a minute: what this computer can do, and the stream setting to use",g:"Stream",f:()=>window.TRMWO_BENCH&&window.TRMWO_BENCH.open()});
   out.push({t:"Internet backup",d:"Move the stream to another connection (cable or backup Wi-Fi) when the internet stops",g:"Stream",f:()=>window.TRMWO_NET&&window.TRMWO_NET.open()});
   out.push({t:"Thumbnail",d:"A YouTube thumbnail from the last recording: the best picture of the preacher with the sermon title",g:"Recording",f:()=>window.TRMWO_THUMB&&window.TRMWO_THUMB.open()});
   out.push({t:"Sermon pack",d:"Video, MP3, transcript, verses used and 3 short clips from the last recording",g:"Recording",f:()=>window.TRMWO_PACK&&window.TRMWO_PACK.open()});

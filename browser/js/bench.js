@@ -1,0 +1,83 @@
+/* Revival Studio: "Test this computer"
+ * Loaded before the app (see index.html). The app calls TRMWO_bench() once.
+ * About a minute, off air, that tells a church what this computer can do and sets the stream to match:
+ *   1. Drawing: the program picture with four moving camera pictures, a lower third and text, at 1080p and 720p (how long one frame takes).
+ *   2. Encoding (the helper): turning that picture into the stream, on the graphics card if it has an encoder, and on the processor.
+ *   3. Upload speed (the helper: a small upload to Cloudflare, twice).
+ *   4. Saving speed of the recordings drive (the helper writes and removes a 200 MB file).
+ * Then one plain verdict: Full HD, HD, or the Low-power profile, with the bitrate the upload can carry and how many cameras to expect,
+ * and a button that applies it. */
+window.TRMWO_bench=function(X){
+const $=X.$,toast=(...a)=>X.toast(...a),http=p=>X.helperHttp()+p;
+const post=(p,b)=>fetch(http(p),{method:"POST",headers:{"content-type":"application/json","x-trmwo":"clip"},body:JSON.stringify(b||{})}).then(r=>r.json());
+let dlg=null,R=null,running=false;
+function gpuName(){try{const c=document.createElement("canvas"),gl=c.getContext("webgl");const e=gl&&gl.getExtension("WEBGL_debug_renderer_info");return e?String(gl.getParameter(e.UNMASKED_RENDERER_WEBGL)):"";}catch{return "";}}
+/* 1. drawing: how long one program frame takes with four cameras */
+async function drawTest(W,H,frames){const out=document.createElement("canvas");out.width=W;out.height=H;const g=out.getContext("2d",{willReadFrequently:false});
+  const src=[0,1,2,3].map(k=>{const c=document.createElement("canvas");c.width=1920;c.height=1080;const x=c.getContext("2d");const gr=x.createLinearGradient(0,0,1920,1080);gr.addColorStop(0,`hsl(${k*80},50%,30%)`);gr.addColorStop(1,`hsl(${k*80+60},60%,60%)`);x.fillStyle=gr;x.fillRect(0,0,1920,1080);
+    for(let i=0;i<400;i++){x.fillStyle=`hsla(${(i*37)%360},70%,60%,.5)`;x.fillRect(Math.random()*1920,Math.random()*1080,40,40);}return c;});
+  const times=[];let t=0;
+  for(let f=0;f<frames;f++){const t0=performance.now();t+=1/30;
+    // the moving cameras: fresh pictures every frame, like real video
+    src.forEach((c,k)=>{const x=c.getContext("2d");x.fillStyle=`hsl(${(f*7+k*90)%360},60%,50%)`;x.fillRect((f*23+k*300)%1800,(f*11+k*200)%960,120,120);});
+    g.drawImage(src[0],0,0,W,H);
+    g.save();g.filter="contrast(1.08) saturate(1.1)";g.drawImage(src[1],W*.62,H*.06,W*.34,H*.34);g.restore();
+    g.drawImage(src[2],W*.62,H*.44,W*.34,H*.34);g.globalAlpha=.6;g.drawImage(src[3],0,0,W,H);g.globalAlpha=1;
+    g.fillStyle="rgba(10,13,20,.85)";g.fillRect(W*.05,H*.78,W*.6,H*.14);g.fillStyle="#fff";g.font=`700 ${Math.round(H*.05)}px system-ui`;g.fillText("Pastor A. Raphael · Walking in Purpose "+f,W*.07,H*.87);
+    g.getImageData(0,0,1,1);   // wait for the frame to really finish
+    times.push(performance.now()-t0);if(f%10===9)await new Promise(r=>setTimeout(r,0));}
+  times.sort((a,b)=>a-b);return {avg:+(times.reduce((a,b)=>a+b)/times.length).toFixed(1),p90:+times[Math.floor(times.length*.9)].toFixed(1)};}
+/* the verdict */
+const QP=[{q:"b2",name:"Full HD 1080p, 30 fps, 6 Mbps",h:1080,need:9},{q:"b3",name:"Full HD 1080p, 30 fps, 4.5 Mbps",h:1080,need:7},{q:"b4",name:"HD 720p, 30 fps, 4 Mbps",h:720,need:6},{q:"b5",name:"HD 720p, 30 fps, 2.5 Mbps",h:720,need:4},{q:"b6",name:"SD 480p, 30 fps, 1.5 Mbps",h:480,need:2.5}];
+function verdict(r){const e=r.enc||{},hw=e.hw1080&&e.hw1080.ok?e.hw1080.speed:0,sw=e.sw1080&&e.sw1080.ok?e.sw1080.speed:0,sw7=e.sw720&&e.sw720.ok?e.sw720.speed:0;
+  const can1080=(hw>=1.5||sw>=1.6)&&r.d1080.p90<=16&&r.cores>=4&&r.ramGB>=8,can720=(hw>=1.5||sw>=1.3||sw7>=1.4)&&r.d720.p90<=16;
+  const maxH=can1080?1080:can720?720:0,up=r.upOk?r.up:0;
+  let pick=r.upOk?(QP.find(p=>p.h<=Math.max(maxH,480)&&p.need<=up)||QP[QP.length-1]):(QP.find(p=>p.h<=Math.max(maxH,480))||QP[QP.length-1]);   // upload not measured: choose by the computer alone
+  const low=!maxH;const perCam=r.d1080.avg/4,cams=Math.max(1,Math.min(8,Math.floor((maxH===1080?14:20)/Math.max(1,perCam*(maxH===1080?1:.5)))));
+  return {maxH,pick,low,cams,hwOk:hw>=1.5,enc:hw>=1.5?"graphics card ("+r.hw+")":"processor ("+r.sw+")"};}
+/* the dialog */
+function css(){if(document.getElementById("benchCss"))return;const s=document.createElement("style");s.id="benchCss";s.textContent=
+"#dlgBench{width:min(640px,calc(100vw - 24px));background:var(--panel);color:var(--fg);border:1px solid var(--line-2);border-radius:12px;padding:18px}#dlgBench::backdrop{background:#000a}"+
+"#dlgBench h3{margin:0 0 4px}#dlgBench .bl{display:grid;grid-template-columns:22px 1fr auto;gap:8px 10px;align-items:start;margin:12px 0}#dlgBench .bl .v{font:600 13px var(--mono,monospace);text-align:right}"+
+"#dlgBench .ok{color:#39d98a}#dlgBench .warn{color:var(--gold)}#dlgBench .bad{color:#ff6b6b}#dlgBench .vd{border:1px solid var(--gold);border-radius:10px;padding:12px 14px;margin:10px 0;background:#f2b13412}"+
+"#dlgBench .vd b{display:block;font-size:16px;margin-bottom:4px}";document.head.appendChild(s);}
+function build(){if(dlg)return;css();dlg=document.createElement("dialog");dlg.id="dlgBench";
+  dlg.innerHTML=`<h3>Test this computer</h3><div class="hint">About a minute. It checks how fast this computer can draw the program, make the stream, send it and save the recording, then suggests the right setting. Do it off air, with other programs closed.</div>
+  <div class="bl" id="bnList" role="status"></div><div id="bnVerdict"></div>
+  <div class="line" style="justify-content:flex-end;gap:8px"><button class="btn" id="bnClose" type="button">Close</button><button class="btn" id="bnApply" type="button" hidden>Use this setting</button><button class="btn primary" id="bnGo" type="button">Start the test</button></div>`;
+  document.body.appendChild(dlg);$("#bnClose").onclick=()=>dlg.close();$("#bnGo").onclick=run;}
+const ROWS=[["draw","🖼","Drawing the program (4 cameras + lower third)"],["enc","⚙️","Making the stream (encoding)"],["up","📶","Upload speed"],["disk","💾","Saving speed (recordings drive)"],["sys","🖥","Processor, memory, graphics"]];
+function row(k,cls,val,note){const L=$("#bnList");let r=L.querySelector(`[data-k="${k}"]`);
+  if(!r){const def=ROWS.find(x=>x[0]===k);const a=document.createElement("span"),b=document.createElement("span"),c=document.createElement("span");a.textContent=def[1];b.innerHTML=`<div>${def[2]}</div><div class="hint n" style="margin:0"></div>`;c.className="v";for(const e of [a,b,c])e.dataset.k=k;L.append(a,b,c);r=c;}
+  const v=L.querySelectorAll(`[data-k="${k}"]`);v[2].className="v "+(cls||"");v[2].textContent=val;v[1].querySelector(".n").textContent=note||"";}
+function listInit(){$("#bnList").innerHTML="";for(const [k] of ROWS)row(k,"","waiting","");$("#bnVerdict").innerHTML="";$("#bnApply").hidden=true;}
+async function run(){if(running)return;if(X.busy()){toast("End the stream and recording first: the test needs the whole computer.",5000);return;}
+  running=true;$("#bnGo").disabled=true;listInit();R={gpu:gpuName()};
+  try{
+    row("draw","warn","testing…");await new Promise(r=>setTimeout(r,50));
+    R.d1080=await drawTest(1920,1080,90);R.d720=await drawTest(1280,720,90);
+    row("draw",R.d1080.p90<=12?"ok":R.d1080.p90<=20?"warn":"bad",`${R.d1080.avg} ms`,`One 1080p frame takes ${R.d1080.avg} ms on average (${R.d720.avg} ms at 720p). A smooth 30 fps needs well under 33 ms for everything, so under about 12 ms here is comfortable.`);
+    let st;try{st=await post("/bench-start",{folder:X.recFolder()});}catch{st={error:"The encoder, upload and saving tests need the app's helper (the installed app)."};}
+    if(st.error){for(const k of ["enc","up","disk"])row(k,"warn","not tested",st.error);}
+    else{row("enc","warn","testing…");
+      for(let i=0;i<180;i++){await new Promise(r=>setTimeout(r,1000));let j;try{j=(await (await fetch(http("/bench-state"),{cache:"no-store"})).json()).job;}catch{continue;}
+        if(!j)continue;if(j.step==="upload")row("up","warn","testing…");if(j.step==="disk")row("disk","warn","testing…");
+        if(j.state!=="working"){Object.assign(R,j.res||{});break;}}
+      const e=R.enc||{},hw=e.hw1080,sw=e.sw1080,sw7=e.sw720;
+      const best=hw&&hw.ok?hw:sw;const sp=best&&best.ok?best.speed:0;
+      row("enc",sp>=1.5?"ok":sp>=1.1?"warn":"bad",sp?sp.toFixed(1)+"× real time":"failed",
+        (hw?`Graphics card encoder (${R.hw}): ${hw.ok?hw.speed+"× real time at 1080p":"did not work"}. `:"No graphics-card encoder found. ")+`Processor encoder (${R.sw}): ${sw&&sw.ok?sw.speed+"× at 1080p":"failed at 1080p"}${sw7?", "+(sw7.ok?sw7.speed+"× at 720p":"failed at 720p"):""}. 1.5× or more leaves room for everything else.`);
+      row("up",R.up>=10?"ok":R.up>=5?"warn":"bad",R.upOk?R.up.toFixed(1)+" Mbps":"failed",R.upOk?"Measured with two small uploads. For a steady stream use about two-thirds of this.":"Could not reach the internet test.");
+      const d=R.disk||{};row("disk",d.ok?(d.mbs>=60?"ok":d.mbs>=20?"warn":"bad"):"bad",d.ok?d.mbs+" MB/s":"failed",d.ok?"A Full HD recording needs about 2 MB/s; well above that leaves room for the recording and the lossless sound file together.":"Could not write to the recordings folder: "+(d.err||""));}
+    R.cores=R.cores||navigator.hardwareConcurrency||0;R.ramGB=R.ramGB||(navigator.deviceMemory||0);
+    row("sys",R.cores>=6&&R.ramGB>=16?"ok":R.cores>=4&&R.ramGB>=8?"warn":"bad",`${R.cores} cores · ${R.ramGB} GB`,(R.cpu?R.cpu+" · ":"")+(R.gpu?R.gpu.replace(/^ANGLE \(|\)$/g,""):""));
+    if(R.enc){const v=verdict(R);R.v=v;
+      $("#bnVerdict").innerHTML=`<div class="vd"><b></b><div class="t"></div></div>`;const vb=$("#bnVerdict .vd b"),vt=$("#bnVerdict .vd .t");
+      if(v.low){vb.textContent="Use the Low-power profile";vt.textContent=`This computer is too slow for a smooth 720p stream with several cameras. The Low-power profile (720p, 30 fps, lightest encoder, Eco mode) gives it the best chance. Expect 1–2 cameras. A graphics card with an encoder (NVIDIA GTX 1650 or newer) would make the biggest difference.`;}
+      else{vb.textContent="Suggested: "+v.pick.name;vt.textContent=`This computer can make a ${v.maxH}p stream on the ${v.enc}${v.pick.h<v.maxH&&R.upOk?", but the upload speed ("+R.up.toFixed(1)+" Mbps) is the limit, so a lighter setting is chosen":""}${R.upOk?"":" The upload speed could not be measured, so check that your internet can carry about "+v.pick.need+" Mbps."}. Expect about ${v.cams} camera${v.cams>1?"s":""} to run smoothly.${!v.hwOk?" A graphics card with an encoder would free the processor for more cameras and listening.":""}`;}
+      $("#bnApply").hidden=false;$("#bnApply").onclick=()=>{if(X.busy()){toast("End the stream and recording first.",4000);return;}if(v.low)X.lowPower();else X.qpApply(v.pick.q);toast("Stream setting changed to: "+(v.low?"Low-power profile":v.pick.name),5000);dlg.close();};}
+    X.store.set("benchLast",{at:Date.now(),R});
+  }finally{running=false;$("#bnGo").disabled=false;$("#bnGo").textContent="Test again";}}
+function open(){build();if(!running){const L=X.store.get("benchLast",null);listInit();if(L&&L.R){$("#bnVerdict").innerHTML=`<div class="hint">Last tested ${new Date(L.at).toLocaleString()}.${L.R.v?" Suggested then: "+(L.R.v.low?"Low-power profile":L.R.v.pick.name)+".":""}</div>`;}}dlg.showModal();}
+return {open,run,drawTest,verdict};
+};

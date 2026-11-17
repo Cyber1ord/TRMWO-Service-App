@@ -707,7 +707,7 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (/^\/ana-(state|frame|pick|file|url|cancel|frames|info)$/.test(p)) return anaRoute(p, req, res);
-  if (p === "/section" || p === "/clip" || p === "/clips" || p === "/clip-open" || p === "/clip-cancel" || p === "/pack" || p === "/pack-state" || p.startsWith("/thumb-") || p.startsWith("/net-") || p.startsWith("/backup-")) {
+  if (p === "/section" || p === "/clip" || p === "/clips" || p === "/clip-open" || p === "/clip-cancel" || p === "/pack" || p === "/pack-state" || p.startsWith("/thumb-") || p.startsWith("/net-") || p.startsWith("/bench-") || p.startsWith("/backup-")) {
     const o = req.headers.origin || "", okOrigin = !o || o === "null" || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(o);
     const cors = okOrigin && o ? { "access-control-allow-origin": o, "access-control-allow-headers": "content-type, x-trmwo", "access-control-allow-methods": "POST, GET, OPTIONS" } : {};
     const send = (code, j) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", ...cors }); res.end(JSON.stringify(j)); };
@@ -715,13 +715,14 @@ const server = http.createServer((req, res) => {
     if (!okOrigin) return send(403, { error: "no" });
     if (p === "/pack-state") return send(200, packView());
     if (p === "/net-state") return send(200, netView());
+    if (p === "/bench-state") return send(200, BENCH.job ? { job: { state: BENCH.job.state, step: BENCH.job.step, res: BENCH.job.res, err: BENCH.job.err || "" } } : { job: null });
     if (p === "/net-profiles") return wlanProfiles().then(l => send(200, { profiles: l, win: process.platform === "win32" }));
     if (p === "/thumb-state") return send(200, thumbView());
     if (p === "/thumb-frame") { const q = new URL(req.url, "http://x").searchParams, f = thumbFile(+q.get("i"), q.get("full") === "1");
       if (!f) return send(404, { error: "Not found" });
       return f.then(fp => { if (!fp) return send(404, { error: "Not found" }); res.writeHead(200, { "content-type": "image/jpeg", "cache-control": "no-store" }); fs.createReadStream(fp).pipe(res); }); }
     if (p === "/clips") return send(200, { jobs: clipView(), ffass: hasFilter(FFMPEG, "subtitles") || hasFilter(FFMPEG, "ass"), hw: hwEncoder || "" });
-    if (req.method !== "POST" || req.headers["x-trmwo"] !== (p.startsWith("/clip") || p === "/pack" || p.startsWith("/thumb-") || p.startsWith("/net-") ? "clip" : "section")) return send(403, { error: "no" });
+    if (req.method !== "POST" || req.headers["x-trmwo"] !== (p.startsWith("/clip") || p === "/pack" || p.startsWith("/thumb-") || p.startsWith("/net-") || p.startsWith("/bench-") ? "clip" : "section")) return send(403, { error: "no" });
     if (!ACTIVE()) return send(403, { error: "This computer isn't approved yet." });
     let body = ""; req.on("data", c => { body += c; if (body.length > 25e6) req.destroy(); });
     req.on("end", () => { let j = {}; try { j = JSON.parse(body || "{}"); } catch {}
@@ -732,6 +733,7 @@ const server = http.createServer((req, res) => {
       if (p === "/net-cfg") { for (const k of ["on", "prefer", "wifiA", "wifiB"]) if (k in j) NET.cfg[k] = k === "on" ? !!j[k] : String(j[k] || "").slice(0, 64); try { fs.writeFileSync(NET_FILE, JSON.stringify(NET.cfg)); } catch {} return send(200, netView()); }
       if (p === "/net-switch") { const to = String(j.to || ""); if (j.wifi) { wlanSwitch(to, "asked from the app"); return send(200, { ok: true }); }
         const i = NET.ifs[to]; if (!i || !i.ok) return send(200, { error: "That connection has no internet right now." }); NET.path = to; netEvent(`Moved to ${netName(i)} (asked from the app).`, "switch"); if (isLive()) netRebind("asked"); return send(200, netView()); }
+      if (p === "/bench-start") return send(200, benchStart(j));
       if (p === "/thumb-frames") return send(200, thumbStart(j));
       if (p === "/thumb-save") return send(200, thumbSave(j));
       const job = CLIPS.jobs.find(x => x.id === +j.id); if (!job) return send(404, { error: "Not found" });
@@ -1599,6 +1601,41 @@ const PACK = { job: null };
 function packDir(src) { return path.join(path.dirname(src), path.basename(src).replace(/\.[^.]+$/, "") + " - Sermon pack"); }
 function packView() { const j = PACK.job; if (!j) return { job: null }; return { job: { id: j.id, state: j.state, steps: j.steps, dir: j.dir, err: j.err || "" } }; }
 
+
+/* ---------------- "Test this computer": how fast this computer can make the stream's picture, send it and save it ---------------- */
+const BENCH = { job: null };
+function benchEnc(name, w, h, fps, secs) { return new Promise(res => {
+  const kb = h >= 1080 ? 6000 : 4000, t0 = Date.now(); let err = "", speed = 0, p;
+  try { p = spawn(FFMPEG, ["-hide_banner", "-nostats", "-progress", "pipe:2", "-f", "lavfi", "-i", `testsrc2=s=${w}x${h}:r=${fps}:d=${secs}`, "-f", "lavfi", "-i", `nullsrc=s=${w}x${h}:r=${fps}:d=${secs},geq=random(1)*255:128:128`,
+    "-filter_complex", "[0][1]blend=all_mode=overlay:all_opacity=0.25,format=yuv420p", ...encArgs(name, kb, fps, h, {}), "-f", "null", "-"], { stdio: ["ignore", "ignore", "pipe"], ...NOWIN }); }
+  catch (e) { return res({ name, ok: false, err: e.message }); }
+  p.stderr.on("data", d => { const t = String(d); err = (err + t).slice(-600); const m = /speed=\s*([\d.]+)x/.exec(t); if (m) speed = +m[1]; });
+  const tm = setTimeout(() => { try { p.kill(); } catch {} }, secs * 1000 * 4 + 8000);
+  p.on("close", c => { clearTimeout(tm); const real = (Date.now() - t0) / 1000; res({ name, ok: c === 0, speed: c === 0 ? +(speed || secs / real).toFixed(2) : 0, err: c === 0 ? "" : err.trim().split("\n").pop() }); });
+  p.on("error", e => { clearTimeout(tm); res({ name, ok: false, err: e.message }); }); }); }
+async function benchDisk(dir) {
+  const f = path.join(dir, ".rs-disk-test-" + Date.now() + ".tmp"), chunk = Buffer.alloc(4 << 20, 7), N = 50;   // 200 MB
+  try { fs.mkdirSync(dir, { recursive: true }); const fd = fs.openSync(f, "w"), t0 = Date.now(); for (let i = 0; i < N; i++) fs.writeSync(fd, chunk); fs.fsyncSync(fd); fs.closeSync(fd);
+    const mbs = Math.round(N * 4 / ((Date.now() - t0) / 1000)); fs.unlinkSync(f); return { ok: true, mbs }; }
+  catch (e) { try { fs.unlinkSync(f); } catch {} return { ok: false, err: e.message }; } }
+function benchStart(o) {
+  if (BENCH.job && BENCH.job.state === "working") return { ok: true, id: BENCH.job.id };
+  if (session && !session.ended) return { error: "End the stream first: the test needs the whole computer." };
+  const job = BENCH.job = { id: Date.now(), state: "working", step: "", res: {} };
+  (async () => {
+    const R = job.res; R.cores = os.cpus().length; R.cpu = (os.cpus()[0] || {}).model || ""; R.ramGB = Math.round(os.totalmem() / 1073741824); R.freeGB = +(os.freemem() / 1073741824).toFixed(1); R.os = os.platform() + " " + os.release();
+    job.step = "encoder"; const hw = await detectHw(); R.hw = hw || "";
+    const sw = hasEnc("libx264") ? "libx264" : "libopenh264"; R.sw = sw;
+    R.enc = {};
+    if (hw) { R.enc.hw1080 = await benchEnc(hw, 1920, 1080, 30, 8); }
+    R.enc.sw1080 = await benchEnc(sw, 1920, 1080, 30, 6);
+    if (!R.enc.sw1080.ok || R.enc.sw1080.speed < 1.3) R.enc.sw720 = await benchEnc(sw, 1280, 720, 30, 6);
+    job.step = "upload"; const u1 = await upProbe(); aqProbeAt = 0; const u2 = await upProbe(); R.up = Math.max(u1.ok ? u1.mbps : 0, u2.ok ? u2.mbps : 0); R.upOk = !!(u1.ok || u2.ok);
+    job.step = "disk"; R.disk = await benchDisk(o.folder && String(o.folder).trim() ? String(o.folder).trim() : defaultRecDir());
+    job.state = "done"; job.step = ""; log(`Test this computer: ${JSON.stringify(R)}`);
+  })().catch(e => { job.state = "failed"; job.err = String(e && e.message || e); });
+  return { ok: true, id: job.id };
+}
 /* ---------------- internet backup: watch each network and move the stream when the internet stops ----------------
  * Two ways, used together:
  *  - No gap: when the computer has two connections at once (a network cable and Wi-Fi), each is tested on its own, and the stream's
