@@ -1650,6 +1650,21 @@ Finish what God started in you</textarea></div>
         <label class="field"><span>Show for (seconds)</span><input class="inp" id="annDur" type="number" min="3" max="120" value="12" style="width:90px"></label>
         <div class="line"><button class="btn primary" id="annShow" type="button">▶ Show on program</button><button class="btn" id="annHide" type="button">Hide now</button></div>
       </div>
+      <div class="givebox" id="giveBox"><div class="ph" style="padding-left:0">Giving screen <span class="spacer"></span><kbd>Q</kbd>&nbsp;<kbd>Shift+Q</kbd></div>
+        <div class="hint">Your giving details over the program at the press of a key: <b>Q</b> for a lower third (the picture stays), <b>Shift+Q</b> for a full screen. Press the same key again to hide it. Uses the church colours and font from Overlays → Style.</div>
+        <canvas id="gvPrev" width="480" height="270" style="width:100%;max-width:480px;border-radius:10px;border:1px solid var(--line-2)"></canvas>
+        <label class="check" style="font-size:12px"><input type="checkbox" id="gvPrevFull"> Preview the full screen</label>
+        <label class="field"><span>Title</span><input class="inp" id="gvTitle" maxlength="60"></label>
+        <label class="field"><span>Message (optional)</span><input class="inp" id="gvMsg" maxlength="140"></label>
+        <div class="gvacc"><span class="hint">Accounts (up to three; leave a row empty if not used)</span>
+          <div class="gvrow"><input class="inp" id="gvB0" placeholder="Bank" aria-label="Bank 1"><input class="inp" id="gvN0" placeholder="Account number" aria-label="Account number 1"><input class="inp" id="gvA0" placeholder="Account name" aria-label="Account name 1"></div>
+          <div class="gvrow"><input class="inp" id="gvB1" placeholder="Bank" aria-label="Bank 2"><input class="inp" id="gvN1" placeholder="Account number" aria-label="Account number 2"><input class="inp" id="gvA1" placeholder="Account name" aria-label="Account name 2"></div>
+          <div class="gvrow"><input class="inp" id="gvB2" placeholder="Bank" aria-label="Bank 3"><input class="inp" id="gvN2" placeholder="Account number" aria-label="Account number 3"><input class="inp" id="gvA2" placeholder="Account name" aria-label="Account name 3"></div></div>
+        <label class="field"><span>Link for the QR code (payment page, or any text)</span><input class="inp" id="gvLink" maxlength="200" placeholder="https://"></label>
+        <div class="hint" id="gvQrWarn" hidden style="color:var(--pgm)">That link is too long for a QR code. Use a shorter link.</div>
+        <label class="field"><span>Words under the QR code</span><input class="inp" id="gvCap" maxlength="40"></label>
+        <div class="line"><button class="btn" id="gvLower" type="button" aria-pressed="false">Lower third <kbd>Q</kbd></button><button class="btn" id="gvFull" type="button" aria-pressed="false">Full screen <kbd>Shift+Q</kbd></button><button class="btn" id="gvHide" type="button">Hide</button></div>
+      </div>
       <div class="gslots" id="gSlots"></div>
       <input type="file" id="gFile" accept="image/png,image/webp,image/jpeg,image/gif,image/svg+xml" hidden>
     </div>
@@ -3598,6 +3613,8 @@ if(typeof module!=="undefined")module.exports={BOOKS,normalize,detectRefs,Bible,
 <script src="js/highlights.js"></script>
 <script src="js/virality.js"></script>
 <script src="js/sermonpack.js"></script>
+<script src="js/giving.js"></script>
+<script src="js/annloop.js"></script>
 <script src="js/announce.js"></script>
 <script src="js/directout.js"></script>
 <script src="js/sysmon.js"></script>
@@ -4094,7 +4111,7 @@ function addInput(def){
   renderInputs();updateAudioRouting();renderMixerSoon();
   return inp;
 }
-const BUILTINS={pattern:"Test pattern",scripture:"Scripture (full screen)",black:"Black",status:"System status board"};
+const BUILTINS={pattern:"Test pattern",scripture:"Scripture (full screen)",black:"Black",status:"System status board",loop:"Announcements loop"};
 function saveBuiltins(){store.set("builtins",Object.keys(BUILTINS).filter(k=>inputs.some(i=>i.type===k)));}
 function addBuiltin(type){if(inputs.some(i=>i.type===type))return;const inp=addInput({type,name:BUILTINS[type],fixed:true});saveBuiltins();return inp;}
 /* clear icons for the input tiles (drawn, so they stay sharp and readable at any size) */
@@ -4165,7 +4182,7 @@ function renderInputs(){
       try{M_tracking.attach(tile,inp);}catch{}
       const cg=tile.querySelector(".cg");if(cg){cg.onclick=()=>openGrade(inp);cg.classList.toggle("on",!!(gradeActive(gradeOf(inp))||frameActive(frameOf(inp))));}
       tile.querySelector(".fold").onclick=e=>{e.stopPropagation();inFold[inp.name]=!tileMini(inp);store.set("inFold",inFold);renderInputs();};
-      const cfg=tile.querySelector(".cfg");if(cfg)cfg.onclick=()=>inp.type==="frame"?FRM.openEditor(inp):inp.type==="slide"?editSlide(inp):inp.type==="multi"?openMulti(inp):inp.type==="camera"?openCamCfg(inp):openOrient(inp);
+      const cfg=tile.querySelector(".cfg");if(cfg)cfg.onclick=()=>inp.type==="loop"?window.TRMWO_LOOP.open():inp.type==="frame"?FRM.openEditor(inp):inp.type==="slide"?editSlide(inp):inp.type==="multi"?openMulti(inp):inp.type==="camera"?openCamCfg(inp):openOrient(inp);
       const pl=tile.querySelector(".pl");if(pl)pl.onclick=()=>{const m=inp.el||inp.media;if(m.paused){inp.userPaused=false;m.play();pl.innerHTML=ICO.pause;pl.title="Pause";}else{inp.userPaused=true;m.pause();pl.innerHTML=ICO.play;pl.title="Play";}};
     }
     tile.querySelector(".num").textContent=idx+1;
@@ -4173,6 +4190,7 @@ function renderInputs(){
     const cfg=tile.querySelector(".cfg");
     if(cfg){if(inp.type==="frame"){cfg.innerHTML=ICO.gear;cfg.title="Design this camera frame: window, offering details, announcements, colours";}
       else if(inp.type==="slide"){cfg.innerHTML=ICO.gear;cfg.title="Edit this slide: words, photo, colours and fonts";}
+      else if(inp.type==="loop"){cfg.innerHTML=ICO.gear;cfg.title="Set up the loop: slides, pictures, giving, music and service time";}
       else if(inp.type==="multi"){cfg.innerHTML=ICO.gear;cfg.title="Change the layout and which inputs it shows";}
       else if(inp.type==="camera"){const o=inp.orient||"normal";cfg.innerHTML=ICO.gear;cfg.classList.toggle("on",o!=="normal");cfg.title="Camera settings: camera, resolution, frame rate, picture, audio device";}
       else{const o=inp.orient||"normal";cfg.innerHTML=ICO.flip;cfg.classList.toggle("on",o!=="normal");cfg.title=`Picture: ${ORIENTS[o][0]}. Click for direct, mirror or upside down`;}
@@ -4585,7 +4603,7 @@ const FRM=window.TRMWO_frames({idb:()=>idb,toast:(...a)=>toast(...a),hexA:(...a)
   save:()=>saveFrames(),renamed:()=>{renderInputs();saveFrames();},
   drawLive:(ctx,w,h,t)=>{const s=byId(lastLiveId);if(!s||s.type==="frame"){ctx.fillStyle="#111";ctx.fillRect(0,0,w,h);return;}
     const sw=Math.max(w,h*16/9),sh=sw*9/16;ctx.save();ctx.translate((w-sw)/2,(h-sh)/2);try{drawInput(ctx,s,sw,sh,t);}catch{}ctx.restore();},
-  giveDefaults:()=>{try{const c=PRS.cfg.frame,n=Math.max(1,Math.min(3,c.acN||1)),a=[{bank:c.bank,name:c.sub,num:c.extra},{bank:c.bank2,name:c.name2,num:c.num2},{bank:c.bank3,name:c.name3,num:c.num3}].slice(0,n);return a.every(x=>!x.bank&&!x.name&&!x.num)?[]:a;}catch{return [];}}});
+  giveDefaults:()=>giveFromPresets()});
 function addFrameInput(kind,saved){
   const n=inputs.filter(i=>i.type==="frame").length+1,inp=addInput({type:"frame",name:saved?saved.name:(FRM.KINDS[kind]||"Camera frame")+(n>1?" "+n:""),fixed:true});
   inp.fr=saved?saved.fr:FRM.newFrame(kind);if(!saved)saveFrames();return inp;
@@ -4609,6 +4627,7 @@ function drawInput(ctx,inp,w,h,t,fit,depth){
     case "color":ctx.fillStyle=inp.color;ctx.fillRect(0,0,w,h);break;
     case "pattern":drawPattern(ctx,w,h,t);break;
     case "status":drawStatus(ctx,w,h,t);break;
+    case "loop":try{window.TRMWO_LOOP&&window.TRMWO_LOOP.draw(ctx,w,h);}catch(e){}break;
     case "scripture":drawScripture(ctx,w,h,t,true);break;
     case "slide":drawSlideInput(ctx,inp,w,h);break;
     case "frame":FRM.drawFrame(ctx,inp.fr,w,h,now()/1000,{noWin:!!depth});break;
@@ -5086,6 +5105,7 @@ function drawOverlays(ctx,W,H,t){
   if(tkA>0)xf(ctx,"tk",W,H,()=>drawTicker(ctx,W,H,k,t,tkA));
   ctx.globalAlpha=1;if(LTX)LTX.draw(ctx,W,H,k,tkA>0&&OVC.tk.pos!=="top"?tkH*tkA:0);ctx.globalAlpha=1;OPA=1;
   if(!PVPASS){try{drawClockOv(ctx,W,H);drawTimerOv(ctx,W,H);drawCountdown(ctx,W,H,t);}catch(e){}ctx.globalAlpha=1;}
+  try{window.TRMWO_GIVE&&window.TRMWO_GIVE.drawGive(ctx,W,H);}catch(e){}ctx.globalAlpha=1;   // the giving screen goes over everything (js/giving.js)
 }
 
 
@@ -7938,6 +7958,11 @@ const M_virality=window.TRMWO_virality({store,$:(...a)=>$(...a),$$:(...a)=>$$(..
 const M_pack=window.TRMWO_sermonpack({store,$:(...a)=>$(...a),toast:(...a)=>toast(...a),hms:(...a)=>hms(...a),helperHttp:(...a)=>helperHttp(...a),
   smBuild:()=>M_smartclips.smBuild(),smWhy:(...a)=>smWhy(...a),HL:()=>HL,TR:()=>TR,trText:()=>M_transcript.trText(),trSrt:()=>M_transcript.trSrt(),
   hlCaps:(...a)=>M_highlights.hlCaps(...a),capStyle:()=>M_virality?M_virality.capStyle():"clean"});window.TRMWO_PACK=M_pack;
+function giveFromPresets(){try{const c=PRS.cfg.frame,n=Math.max(1,Math.min(3,c.acN||1)),a=[{bank:c.bank,name:c.sub,num:c.extra},{bank:c.bank2,name:c.name2,num:c.num2},{bank:c.bank3,name:c.name3,num:c.num3}].slice(0,n);return a.every(x=>!x.bank&&!x.name&&!x.num)?[]:a;}catch{return [];}}
+/* the giving screen and the announcements loop (js/giving.js, js/annloop.js) */
+const M_give=window.TRMWO_giving({$:(...a)=>$(...a),store,toast:(...a)=>toast(...a),now:()=>now(),sty:()=>sty(),oFont:(...a)=>oFont(...a),giveDefaults:()=>giveFromPresets(),openDrawer:k=>openDrawer(k)});
+const M_loop=window.TRMWO_annloop({$:(...a)=>$(...a),store,toast:(...a)=>toast(...a),now:()=>now(),sty:()=>sty(),oFont:(...a)=>oFont(...a),idb:()=>idb,
+  inputs:()=>inputs,programId:()=>programId,cutTo:id=>cutTo(id),addBuiltin:k=>addBuiltin(k)});window.TRMWO_LOOP=M_loop;
 /* the recording clock and the helper line, used by the Mark button (sections cut from the recording) */
 const recT=()=>rec.mr&&rec.start?Math.max(0,(now()-rec.start)/1000):null;   // seconds into the recording being written
 const helperPost=async(path,body)=>{const r=await fetch(helperHttp()+path,{method:"POST",headers:{"content-type":"application/json","x-trmwo":"section"},body:JSON.stringify(body||{})});return r.json();};
@@ -8725,6 +8750,8 @@ const dlg=document.getElementById("dlgPal"),inp=document.getElementById("palIn")
 function collect(){const out=[];
   [...rail.children].filter(b=>b.tagName==="BUTTON"&&b.id!=="railPin").forEach(b=>{const lab=(b.querySelector("span")?.textContent||b.title||"").trim();if(!lab)return;const g=(b.dataset.grp||"").split(" ")[0];out.push({t:lab,d:b.dataset.desc||b.title||"",g:GN[g]||"",f:()=>b.click()});});
   try{const M=window.TRMWO_DEBUG&&window.TRMWO_DEBUG.M_designer;if(M)M.list().forEach(d=>out.push({t:d.name,d:"Your design",g:"On air",f:()=>M.toggle(d.id)}));}catch{}
+  out.push({t:"Giving screen",d:"Lower third (Q) or full screen (Shift+Q) with the accounts and a QR code",g:"Overlays",f:()=>window.TRMWO_GIVE&&window.TRMWO_GIVE.openUi()});
+  out.push({t:"Announcements loop",d:"Slides, pictures, giving and music on a loop before and after the service",g:"Inputs",f:()=>window.TRMWO_LOOP&&window.TRMWO_LOOP.open()});
   out.push({t:"Sermon pack",d:"Video, MP3, transcript, verses used and 3 short clips from the last recording",g:"Recording",f:()=>window.TRMWO_PACK&&window.TRMWO_PACK.open()});
   out.push({t:"Guide",d:"A short tour of the screen: where the main things are",g:"Help",f:()=>window.TRMWO_GUIDE&&window.TRMWO_GUIDE.start()});
   out.push({t:on?"Use the classic menu":"Use the grouped menu",d:"Switch how the left menu looks",g:"Menu",f:()=>{on=!on;try{localStorage.setItem("groupedMenu",on?"1":"0");}catch{}apply();}});
