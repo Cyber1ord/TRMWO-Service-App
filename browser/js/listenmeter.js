@@ -49,9 +49,6 @@ function drawListenMeter(){
   const f=Math.max(0,Math.min(1,(LM.lvl+60)/60)),seg=12,gap=3,n=Math.floor((W+gap)/(seg+gap));
   for(let i=0;i<n;i++){const x=i*(seg+gap),on=i/n<f;
     c.fillStyle=on?(i/n>.85?"#e5484d":i/n>.65?"#f2b134":"#2fbf71"):"#1a212b";c.fillRect(x,6,seg,H-12);}
-  // the wave on the Stop listening button rises and falls with the microphone (written only when it changes)
-  {const q=!listen.on?0:LM.err?3:Math.round(f*6),k=q+(LM.lvl>-48||LM.err?10:0);
-    if(k!==LM.wv){LM.wv=k;const w=document.querySelector("#btnListen .lwave");if(w){w.style.setProperty("--lv",(.28+.72*q/6).toFixed(2));w.classList.toggle("quiet",k<10);}else LM.wv=-1;}}
   let st,cls;
   if(!listen.on){st="Not listening";cls="";}
   else if(now()-LM.words<2500){st="Hearing words";cls="words";}
@@ -59,6 +56,12 @@ function drawListenMeter(){
   else if(LM.lvl>-48){st=LM.speech?"Hearing speech":"Hearing sound";cls=LM.speech?"words":"sound";}
   else{st="No sound";cls="quiet";}
   if(st!==LM.state){LM.state=st;$("#lState").textContent=st;$("#lMeter").className="lmeter "+cls;}
+  /* the wave on the Stop listening button (when Advanced is off): its height follows the microphone and its colour says what is heard,
+   * the same as the Advanced meter: green = words, gold = sound but no words yet, grey = no sound, red = the microphone cannot be used.
+   * Written only when it changes. */
+  {const q=!listen.on?0:LM.err?3:Math.round(f*6),wc=!listen.on?"":LM.err&&!LM.stream?"err":cls==="words"?"words":cls==="sound"?"sound":cls==="quiet"?"quiet":"sound",k=q+":"+wc;
+    if(k!==LM.wv){LM.wv=k;const w=document.querySelector("#btnListen .lwave");
+      if(w){w.style.setProperty("--lv",(.28+.72*q/6).toFixed(2));w.dataset.st=wc;}else LM.wv="";const b=$("#btnListen");if(b)b.title=listen.on?st+" · press to stop listening":"";}}
   if(listen.on&&!LM.err){const t=now();
     if(LM.lvl>-48)LM.loud=LM.loud||t;
     if(st==="No sound"&&t-listen.t0>9000&&!(listen.hinted&1)){listen.hinted|=1;

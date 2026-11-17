@@ -253,7 +253,7 @@ textarea.inp,.field textarea{resize:vertical;line-height:1.45}
 .lwave{display:none;align-items:center;gap:2px;height:16px;width:24px;vertical-align:-3px;margin-right:3px;transform:scaleY(var(--lv,.55));transition:transform .14s ease-out}
 .lwave i{flex:1;height:100%;border-radius:2px;background:#39d98a;transform:scaleY(.3);animation:lwave 1s ease-in-out infinite}
 .lwave i:nth-child(1){animation-delay:-.9s}.lwave i:nth-child(2){animation-delay:-.6s}.lwave i:nth-child(3){animation-delay:-.3s}.lwave i:nth-child(4){animation-delay:-.75s}.lwave i:nth-child(5){animation-delay:-.45s}
-.lwave.quiet i{background:var(--faint)}
+.lwave[data-st=words] i{background:#39d98a}.lwave[data-st=sound] i{background:var(--gold)}.lwave[data-st=quiet] i{background:var(--faint);animation-play-state:paused}.lwave[data-st=err] i{background:#e5484d;animation-play-state:paused}
 @keyframes lwave{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
 body:not(.ladv) #btnListen .lwave{display:inline-flex}body:not(.ladv) #btnListen .listen-dot.on{display:none}
 @keyframes pulse{50%{opacity:.35}}
@@ -7407,7 +7407,7 @@ lEngine.onchange=()=>{store.set("lEngine",lEngine.value);if(listen.on){stopListe
 const engineMode=()=>!SR&&lEngine.value==="online"?"offline":lEngine.value;   // auto | offline | accurate | online
 function onSpeech(text,final){
   if(M_voicecleanup.feed(text,final))return;   // a voice cleanup test is counting words
-  LM.words=now();text=applyLearned((text||"").trim());
+  text=applyLearned((text||"").trim());if(text)LM.words=now();   // an empty result (a pause, a timeout) is not "hearing words"
   if(final){if(text){listen.finals.push(text);trAdd("speech",text);handleText(text,true);try{M_meaning.feed(text);}catch{}}listen.interim="";}
   else{listen.interim=text;if(text)handleText(text,false);}
   if(listen.finals.length>200)listen.finals=listen.finals.slice(-100);
