@@ -4613,7 +4613,7 @@ function drawInput(ctx,inp,w,h,t,fit,depth){
     case "frame":FRM.drawFrame(ctx,inp.fr,w,h,now()/1000,{noWin:!!depth});break;
     case "black":break;
     default:if(inp.el){if(inp._grade===undefined){inp._grade=gradeOf(inp);if(gradeActive(inp._grade))inp.el.style.filter=gradeCss(inp._grade);}
-      drawFramed(ctx,inp,(inp._grade&&gradeFrame(inp,inp.el))||inp.el,w,h,fit);}
+      drawFramed(ctx,inp,gradeSrc(inp),w,h,fit);}
   }
 }
 /* ---------- picture frame per input: zoom, move, crop, rotate, soften, vignette (pictures, cameras, videos) ---------- */
@@ -4681,6 +4681,12 @@ const M_grading=window.TRMWO_grading({store,FR_DEF,FR_MOTION,FR_FX,orientKey:(..
   drawFramed:(...a)=>drawFramed(...a),idb:()=>idb,KEYL:()=>KEYL,inputs:()=>inputs});
 const {gradeOf,gradeActive}=M_grading;
 function gradeFrame(...a){return M_grading.gradeFrame(...a);}
+/* the picture of an input with its grading, plus the face-brightness lift from js/tracking.js when that is on (a mid-tone lift on top of the grade) */
+function gradeSrc(inp){const el=inp.el;if(inp._grade===undefined)inp._grade=gradeOf(inp);
+  const fl=inp._fl&&window.TRMWO_TRK?window.TRMWO_TRK.light(inp):0;
+  if(fl>=1){const g0=inp._grade||gradeOf(inp),b=g0.on?g0:{...g0,exp:0,bri:0,con:0,sat:0,gam:0,temp:0,tint:0,hue:0,lift:0,gain:0,sharp:0,lut:""};
+    return gradeFrame(inp,el,{...b,on:true,gam:Math.min(150,(b.gam||0)+fl)})||el;}
+  return (inp._grade&&gradeFrame(inp,el))||el;}
 function gradeSet(...a){return M_grading.gradeSet(...a);}
 function gradeCss(...a){return M_grading.gradeCss(...a);}
 function openGrade(...a){return M_grading.openGrade(...a);}
@@ -5515,7 +5521,7 @@ function drawPreviewOverlays(ctx,W,H,t){
   const n=now();
   // key layers (the person on top) tried on Preview
   for(const k of PV){if(!k.startsWith("key"))continue;const inp=byId(+k.slice(3));if(!inp||!inp.el||inp.id===programId)continue;if(inp._grade===undefined)inp._grade=gradeOf(inp);
-    try{ctx.save();drawFramed(ctx,inp,gradeFrame(inp,inp.el)||inp.el,W,H);}catch{}finally{ctx.restore();}}
+    try{ctx.save();drawFramed(ctx,inp,gradeSrc(inp),W,H);}catch{}finally{ctx.restore();}}
   // graphics: each slot gets its own on/off and fade clock for the Preview pass
   {let act=false;for(let i=0;i<gfxRt.length;i++){const k="g"+i,sh=PVSH[k]||(PVSH[k]={on:false,t:-1e9}),want=PV.has(k);if(sh.on!==want){sh.on=want;sh.t=n;}if(want||n-sh.t<2600)act=true;}
     if(act){for(let i=0;i<gfxRt.length;i++)pvSwap(gfxRt[i],PVSH["g"+i],["on","t"]);try{drawGfx(ctx,W,H,false);}catch(e){console.warn(e);}finally{for(let i=0;i<gfxRt.length;i++)pvSwap(gfxRt[i],PVSH["g"+i],["on","t"]);}}}
@@ -5870,7 +5876,7 @@ function drawKeyLayers(ctx,W,H){
   for(const inp of inputs){const on=KEYL.has(inp.id),t0=KEYA.get(inp.id)??-1e9,a=on?Math.min(1,(now()-t0)/350):Math.max(0,1-(now()-t0)/350);
     if(a<=0||!inp.el||inp.id===programId)continue;
     if(inp._grade===undefined)inp._grade=gradeOf(inp);
-    ctx.save();ctx.globalAlpha=a;drawFramed(ctx,inp,gradeFrame(inp,inp.el)||inp.el,W,H);ctx.restore();}
+    ctx.save();ctx.globalAlpha=a;drawFramed(ctx,inp,gradeSrc(inp),W,H);ctx.restore();}
 }
 /* lyrics over the whole picture, or beside the camera (camera ⅓, lyrics ⅔) */
 let lfTmp=null;

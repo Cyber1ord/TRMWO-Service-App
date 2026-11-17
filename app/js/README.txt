@@ -49,7 +49,7 @@ status.js       the system status board (one picture of everything going on, dra
 streaming.js    live streaming through the stream helper
 sysmon.js       the system monitor: processor, memory, frames, encoders, disk, graphics card
 templates.js    templates
-tracking.js     follow a person: the picture crops and pans, or a PTZ camera turns (ONVIF / VISCA), after you click the person
+tracking.js     follow a person (crop and pan, or turn a PTZ camera over ONVIF / VISCA) and keep the face well lit (lifts a face that is too dark)
 timer.js        the service timer and stage screen
 topics.js       topics search
 transcript.js   the sermon transcript
