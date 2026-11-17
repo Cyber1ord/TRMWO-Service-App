@@ -3597,6 +3597,7 @@ if(typeof module!=="undefined")module.exports={BOOKS,normalize,detectRefs,Bible,
 <script src="js/clock.js"></script>
 <script src="js/highlights.js"></script>
 <script src="js/virality.js"></script>
+<script src="js/sermonpack.js"></script>
 <script src="js/announce.js"></script>
 <script src="js/directout.js"></script>
 <script src="js/sysmon.js"></script>
@@ -7933,6 +7934,10 @@ function smFaceTick(...a){return M_smartclips.smFaceTick(...a);}
 function smAna(...a){return M_smartclips.smAna(...a);}
 const M_virality=window.TRMWO_virality({store,$:(...a)=>$(...a),$$:(...a)=>$$(...a),SM,HL,toast:(...a)=>toast(...a),setTxt:(...a)=>setTxt(...a),hms:(...a)=>hms(...a),helperHttp:(...a)=>helperHttp(...a),
   hlT:()=>hlT(),hlUi:(...a)=>hlUi(...a),smUi:(...a)=>smUi(...a),smAna:(...a)=>smAna(...a),smOpenReview:(...a)=>smOpenReview(...a),smClampLen:(...a)=>M_smartclips.smClampLen(...a)});
+/* the sermon pack (js/sermonpack.js): offered when a recording ends; also from Find */
+const M_pack=window.TRMWO_sermonpack({store,$:(...a)=>$(...a),toast:(...a)=>toast(...a),hms:(...a)=>hms(...a),helperHttp:(...a)=>helperHttp(...a),
+  smBuild:()=>M_smartclips.smBuild(),smWhy:(...a)=>smWhy(...a),HL:()=>HL,TR:()=>TR,trText:()=>M_transcript.trText(),trSrt:()=>M_transcript.trSrt(),
+  hlCaps:(...a)=>M_highlights.hlCaps(...a),capStyle:()=>M_virality?M_virality.capStyle():"clean"});window.TRMWO_PACK=M_pack;
 /* the recording clock and the helper line, used by the Mark button (sections cut from the recording) */
 const recT=()=>rec.mr&&rec.start?Math.max(0,(now()-rec.start)/1000):null;   // seconds into the recording being written
 const helperPost=async(path,body)=>{const r=await fetch(helperHttp()+path,{method:"POST",headers:{"content-type":"application/json","x-trmwo":"section"},body:JSON.stringify(body||{})});return r.json();};
@@ -8720,6 +8725,7 @@ const dlg=document.getElementById("dlgPal"),inp=document.getElementById("palIn")
 function collect(){const out=[];
   [...rail.children].filter(b=>b.tagName==="BUTTON"&&b.id!=="railPin").forEach(b=>{const lab=(b.querySelector("span")?.textContent||b.title||"").trim();if(!lab)return;const g=(b.dataset.grp||"").split(" ")[0];out.push({t:lab,d:b.dataset.desc||b.title||"",g:GN[g]||"",f:()=>b.click()});});
   try{const M=window.TRMWO_DEBUG&&window.TRMWO_DEBUG.M_designer;if(M)M.list().forEach(d=>out.push({t:d.name,d:"Your design",g:"On air",f:()=>M.toggle(d.id)}));}catch{}
+  out.push({t:"Sermon pack",d:"Video, MP3, transcript, verses used and 3 short clips from the last recording",g:"Recording",f:()=>window.TRMWO_PACK&&window.TRMWO_PACK.open()});
   out.push({t:"Guide",d:"A short tour of the screen: where the main things are",g:"Help",f:()=>window.TRMWO_GUIDE&&window.TRMWO_GUIDE.start()});
   out.push({t:on?"Use the classic menu":"Use the grouped menu",d:"Switch how the left menu looks",g:"Menu",f:()=>{on=!on;try{localStorage.setItem("groupedMenu",on?"1":"0");}catch{}apply();}});
   return out;}

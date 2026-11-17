@@ -158,7 +158,8 @@ function recHelper(btn){
     else if(m.type==="error"){clearTimeout(t);fail(m.message);}
     else if(m.type==="rec-ended"){const p=m.path||rec.hpath;try{ws.onclose=null;ws.close();}catch{}
       const byItself=!!rec.mr&&!rec.stopping,ran=now()-rec.start;   // it ended although nobody pressed Stop (the recorder was closed or restarted)
-      if(m.ok)toast(`Recording saved: ${p}${rec.hbytes?" ("+fmtBytes(rec.hbytes)+")":""}`,8000);else toast("The recording ended with a problem"+(m.message?": "+m.message:"")+". What was recorded is in "+p,9000);
+      if(m.ok)toast(`Recording saved: ${p}${rec.hbytes?" ("+fmtBytes(rec.hbytes)+")":""}`,8000);
+      if(m.ok&&!byItself)try{dispatchEvent(new CustomEvent("trmwo:rec-ended",{detail:{path:p,dur:ran/1000}}));}catch{}   // the sermon pack offers itselfelse toast("The recording ended with a problem"+(m.message?": "+m.message:"")+". What was recorded is in "+p,9000);
       try{if(rec.mr&&rec.mr.state!=="inactive"){rec.mr.onstop=null;rec.mr.stop();}}catch{}
       recFinish(btn);
       if(byItself&&ran>10000&&(rec.autoN=(rec.autoN||0)+1)<=5)recAutoResume(btn);}

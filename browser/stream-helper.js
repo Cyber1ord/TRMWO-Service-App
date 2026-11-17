@@ -707,20 +707,22 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (/^\/ana-(state|frame|pick|file|url|cancel|frames|info)$/.test(p)) return anaRoute(p, req, res);
-  if (p === "/section" || p === "/clip" || p === "/clips" || p === "/clip-open" || p === "/clip-cancel" || p.startsWith("/backup-")) {
+  if (p === "/section" || p === "/clip" || p === "/clips" || p === "/clip-open" || p === "/clip-cancel" || p === "/pack" || p === "/pack-state" || p.startsWith("/backup-")) {
     const o = req.headers.origin || "", okOrigin = !o || o === "null" || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(o);
     const cors = okOrigin && o ? { "access-control-allow-origin": o, "access-control-allow-headers": "content-type, x-trmwo", "access-control-allow-methods": "POST, GET, OPTIONS" } : {};
     const send = (code, j) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", ...cors }); res.end(JSON.stringify(j)); };
     if (req.method === "OPTIONS") { res.writeHead(okOrigin ? 204 : 403, cors); return res.end(); }
     if (!okOrigin) return send(403, { error: "no" });
+    if (p === "/pack-state") return send(200, packView());
     if (p === "/clips") return send(200, { jobs: clipView(), ffass: hasFilter(FFMPEG, "subtitles") || hasFilter(FFMPEG, "ass"), hw: hwEncoder || "" });
-    if (req.method !== "POST" || req.headers["x-trmwo"] !== (p.startsWith("/clip") ? "clip" : "section")) return send(403, { error: "no" });
+    if (req.method !== "POST" || req.headers["x-trmwo"] !== (p.startsWith("/clip") || p === "/pack" ? "clip" : "section")) return send(403, { error: "no" });
     if (!ACTIVE()) return send(403, { error: "This computer isn't approved yet." });
     let body = ""; req.on("data", c => { body += c; if (body.length > 25e6) req.destroy(); });
     req.on("end", () => { let j = {}; try { j = JSON.parse(body || "{}"); } catch {}
       if (p.startsWith("/backup-")) return send(200, backupRoute(p, j));
       if (p === "/section") return sectionCut(j).then(r => send(200, r), e => send(200, { error: String(e && e.message || e) }));
       if (p === "/clip") return send(200, clipAdd(j));
+      if (p === "/pack") return send(200, packStart(j));
       const job = CLIPS.jobs.find(x => x.id === +j.id); if (!job) return send(404, { error: "Not found" });
       if (p === "/clip-cancel") { job.cancel = true; if (job.ff) try { job.ff.kill(); } catch {} if (job.state === "queued" || job.state === "waiting") job.state = "cancelled"; return send(200, { ok: true }); }
       if (job.out && fs.existsSync(job.out)) { const ex = require("child_process"); try { if (process.platform === "win32") ex.spawn("explorer", ["/select," + job.out], NOWIN).unref(); else if (process.platform === "darwin") ex.spawn("open", ["-R", job.out]).unref(); else ex.spawn("xdg-open", [path.dirname(job.out)]).unref(); } catch {} return send(200, { ok: true }); }
@@ -1550,7 +1552,7 @@ function clipRun(job) {
       note("waiting", { why: live ? "the stream is busy" : "the computer is busy" }); await new Promise(r => setTimeout(r, 4000));
     }
     if (job.cancel) { note("cancelled"); return res(); }
-    const dir = clipsDir(job.src); try { fs.mkdirSync(dir, { recursive: true }); } catch (e) { note("failed", { err: "Can't make the Clips folder: " + e.message }); return res(); }
+    const dir = job.pack ? path.join(packDir(job.src), "Clips") : clipsDir(job.src); try { fs.mkdirSync(dir, { recursive: true }); } catch (e) { note("failed", { err: "Can't make the Clips folder: " + e.message }); return res(); }
     let out = path.join(dir, job.name + ".mp4"); for (let i = 2; fs.existsSync(out) && i < 500; i++) out = path.join(dir, `${job.name} (${i}).mp4`);
     const wantAss = job.captions || job.title || job.ref, assOk = hasFilter(FFMPEG, "subtitles") || hasFilter(FFMPEG, "ass");
     let ass = null; if (wantAss && assOk) { ass = path.join(dir, ".clip-" + job.id + ".ass"); try { fs.writeFileSync(ass, clipAss(job), "utf8"); } catch { ass = null; } }
@@ -1579,13 +1581,57 @@ async function clipPump() {
   if (CLIPS.busy) return; CLIPS.busy = true;
   try { for (let j; (j = CLIPS.jobs.find(x => x.state === "queued" || x.state === "waiting")); ) await clipRun(j); } finally { CLIPS.busy = false; }
 }
+/* ---------------- sermon pack: one folder after the service with the video, an MP3, the transcript, the verses used and the clips ---------------- */
+const PACK = { job: null };
+function packDir(src) { return path.join(path.dirname(src), path.basename(src).replace(/\.[^.]+$/, "") + " - Sermon pack"); }
+function packView() { const j = PACK.job; if (!j) return { job: null }; return { job: { id: j.id, state: j.state, steps: j.steps, dir: j.dir, err: j.err || "" } }; }
+function packStart(o) {
+  const src = String(o.src || ""); if (!src || !fs.existsSync(src)) return { error: "The recording file wasn't found. The sermon pack is made from a recording made with the built-in recorder." };
+  if (PACK.job && PACK.job.state === "working") return { error: "A sermon pack is already being made." };
+  const dir = packDir(src), base = path.basename(src).replace(/\.[^.]+$/, "");
+  const steps = [{ k: "video", t: "Full video", s: "waiting" }, { k: "mp3", t: "Sound only (MP3)", s: "waiting" }, { k: "text", t: "Transcript and verses", s: "waiting" }];
+  const job = PACK.job = { id: Date.now(), state: "working", steps, dir };
+  const set = (k, st, extra) => Object.assign(steps.find(x => x.k === k), { s: st }, extra || {});
+  const safe = t => String(t || "").replace(/\r/g, "");
+  (async () => {
+    try { fs.mkdirSync(dir, { recursive: true }); } catch (e) { job.state = "failed"; job.err = "Can't make the folder: " + e.message; return; }
+    // 1. the full video: a second name for the same file when it is on the same drive (instant, no extra space), else a copy
+    set("video", "working");
+    const vOut = path.join(dir, base + path.extname(src));
+    try { if (!fs.existsSync(vOut)) { try { fs.linkSync(src, vOut); } catch { await fs.promises.copyFile(src, vOut); } } set("video", "done", { file: path.basename(vOut) }); }
+    catch (e) { set("video", "failed", { err: e.message }); }
+    // 2. sound only: from the lossless sound file when the recorder made one, made even in loudness for podcasts (-16 LUFS)
+    set("mp3", "working");
+    const flac = path.join(path.dirname(src), base + " (sound, lossless).flac"), aSrc = fs.existsSync(flac) ? flac : src;
+    const mp3 = hasEnc("libmp3lame"), aOut = path.join(dir, base + (mp3 ? ".mp3" : ".m4a"));
+    await new Promise(res => {
+      let ff; try { ff = spawn(FFMPEG, ["-hide_banner", "-loglevel", "error", "-y", "-i", aSrc, "-vn", "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-ar", "44100", "-ac", "2", ...(mp3 ? ["-c:a", "libmp3lame", "-b:a", "128k"] : ["-c:a", "aac", "-b:a", "128k"]), aOut], { stdio: ["ignore", "ignore", "pipe"], ...NOWIN }); }
+      catch (e) { set("mp3", "failed", { err: e.message }); return res(); }
+      let err = ""; ff.stderr.on("data", d => { err = (err + d).slice(-400); }); job.ff = ff; trackProc(ff, "Sermon pack: sound");
+      ff.on("close", c => { job.ff = null; if (c === 0) set("mp3", "done", { file: path.basename(aOut) }); else set("mp3", "failed", { err: err.trim().split("\n").pop() || "code " + c }); res(); });
+      ff.on("error", e => { set("mp3", "failed", { err: e.message }); res(); });
+    });
+    // 3. the words: transcript (plain and subtitles) and the verses shown, with the time into the video
+    set("text", "working");
+    try {
+      if (o.txt) fs.writeFileSync(path.join(dir, "Transcript.txt"), safe(o.txt), "utf8");
+      if (o.srt) fs.writeFileSync(path.join(dir, "Transcript (subtitles).srt"), safe(o.srt), "utf8");
+      const vs = (Array.isArray(o.verses) ? o.verses : []).slice(0, 500).map(v => `${String(v.at || "").slice(0, 12)}  ${String(v.text || "").slice(0, 200)}`);
+      fs.writeFileSync(path.join(dir, "Verses used.txt"), (vs.length ? "Verses shown during the service (time into the video)\r\n\r\n" + vs.join("\r\n") : "No verses were shown on screen during this recording.") + "\r\n", "utf8");
+      set("text", "done", { file: o.txt ? "Transcript.txt" : "" });
+    } catch (e) { set("text", "failed", { err: e.message }); }
+    job.state = steps.some(x => x.s === "failed") ? "partly" : "done";
+    log(`Sermon pack made in ${dir}${job.state === "partly" ? " (some parts failed)" : ""}`);
+  })();
+  return { ok: true, dir };
+}
 function clipAdd(o) {
   const src = String(o.src || ""); if (!src || !fs.existsSync(src)) return { error: "The recording file wasn't found. Clips are cut from the recording made with the built-in recorder." };
   const dur = Math.max(5, Math.min(3600, +o.dur || 45)), start = Math.max(0, +o.start || 0);
   const name = String(o.name || "Clip").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 60) || "Clip";
   const caps = (Array.isArray(o.caps) ? o.caps : []).slice(0, 2000).map(c => ({ s: +c.s || 0, e: +c.e || 0, t: String(c.t || "").slice(0, 300) }));
   const track = (Array.isArray(o.track) ? o.track : []).slice(0, 4000).map(q => [+q[0], +q[1]]).filter(q => isFinite(q[0]) && isFinite(q[1]));
-  const job = { track, id: ++CLIPS.seq, src, start, dur, name, state: "queued", pct: 0, vertical: o.vertical !== false, captions: o.captions !== false, title: String(o.title || "").slice(0, 80), ref: String(o.ref || "").slice(0, 80), style: String(o.style || "clean"), enc: o.enc === "hardware" ? "hardware" : "software", caps, at: Date.now() };
+  const job = { pack: !!o.pack, track, id: ++CLIPS.seq, src, start, dur, name, state: "queued", pct: 0, vertical: o.vertical !== false, captions: o.captions !== false, title: String(o.title || "").slice(0, 80), ref: String(o.ref || "").slice(0, 80), style: String(o.style || "clean"), enc: o.enc === "hardware" ? "hardware" : "software", caps, at: Date.now() };
   CLIPS.jobs.push(job); if (CLIPS.jobs.length > 60) CLIPS.jobs = CLIPS.jobs.filter(j => j.state === "queued" || j.state === "waiting" || j.state === "cutting" || j === job).slice(-60);
   clipPump(); return { id: job.id };
 }
