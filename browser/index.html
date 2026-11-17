@@ -1821,7 +1821,7 @@ Finish what God started in you</textarea></div>
 <section data-drawer="stream" hidden>
         <div class="subtabs" role="tablist" aria-label="Stream settings">
           <button role="tab" aria-selected="true" data-ov="sdest">Destinations</button>
-          <button role="tab" aria-selected="false" data-ov="squal">Quality &amp; standby</button>
+          <button role="tab" aria-selected="false" data-ov="squal">Quality, standby &amp; backup</button>
         </div>
         <div class="pb" data-ovp="sdest">
     <div class="banner" id="helperBanner"><span id="helperMsg">Checking for the stream helper…</span></div>
@@ -1899,6 +1899,18 @@ Finish what God started in you</textarea></div>
     <div class="fxsec" style="margin-top:6px">Standby picture</div>
     <label class="check"><input type="checkbox" id="sbAuto"> Show it automatically if the app's picture stops (window freezes, closes or crashes)</label>
     <label class="check" title="When the internet can't carry a destination at your setting, it is lowered one step so it keeps playing, with a pop-up. It goes back to your setting by itself when the network is steady again. The recording is not affected."><input type="checkbox" id="streamAq" checked> Lower the stream quality by itself when the internet is slow, and restore it when it recovers</label>
+    <div class="fxsec" style="margin-top:6px">Internet backup</div>
+    <div id="netBox">
+      <label class="check"><input type="checkbox" id="netOn"> When the internet stops, move the stream to another connection by itself</label>
+      <div class="hint" id="netMode"></div>
+      <div class="line wrap" style="gap:8px;margin:4px 0"><label class="field" style="margin:0"><span>Main connection</span><select class="inp" id="netPrefer"><option value="lan">Network cable (LAN)</option><option value="wifi">Wi-Fi</option></select></label></div>
+      <div class="line wrap" id="netWifiRow" style="gap:8px;margin:4px 0"><label class="field" style="margin:0"><span>Main Wi-Fi network</span><select class="inp" id="netWA"></select></label><label class="field" style="margin:0"><span>Backup Wi-Fi network</span><select class="inp" id="netWB"></select></label></div>
+      <div class="hint" id="netNoWin" hidden>Moving between Wi-Fi networks by itself works on Windows. Both Wi-Fi networks must have been joined once on this computer so it knows their passwords.</div>
+      <div class="hint" id="netNow" role="status" style="font-family:var(--mono,monospace)"></div>
+      <pre class="hint" id="netLog" hidden style="white-space:pre-wrap;margin:4px 0"></pre>
+      <div class="line" style="gap:8px"><button class="btn sm" id="netUse" type="button">Use the other connection now</button><button class="btn sm" id="netWifi" type="button">Move Wi-Fi to the other network now</button></div>
+      <div class="hint">A connection counts as down after about 20 seconds without internet, not on a short blip. While you are live it never moves back by itself unless the one in use stops; off air it goes back to the main one after it has worked for a minute. The recording is never affected.</div>
+    </div>
     <div class="fxsec" style="margin-top:6px">Stream guard (heals by itself)</div>
     <label class="check"><input type="checkbox" id="sgBrb"> If the upload gets too slow, show the standby picture to viewers, and go back to the program when it recovers</label>
     <label class="check"><input type="checkbox" id="sgBk"> Backup: if YouTube or Facebook can't connect for 30 seconds, also start “your RTMP server” (fill it in above as the backup)</label>
@@ -3613,6 +3625,7 @@ if(typeof module!=="undefined")module.exports={BOOKS,normalize,detectRefs,Bible,
 <script src="js/highlights.js"></script>
 <script src="js/virality.js"></script>
 <script src="js/thumb.js"></script>
+<script src="js/netbackup.js"></script>
 <script src="js/sermonpack.js"></script>
 <script src="js/giving.js"></script>
 <script src="js/annloop.js"></script>
@@ -7955,6 +7968,8 @@ function smFaceTick(...a){return M_smartclips.smFaceTick(...a);}
 function smAna(...a){return M_smartclips.smAna(...a);}
 const M_virality=window.TRMWO_virality({store,$:(...a)=>$(...a),$$:(...a)=>$$(...a),SM,HL,toast:(...a)=>toast(...a),setTxt:(...a)=>setTxt(...a),hms:(...a)=>hms(...a),helperHttp:(...a)=>helperHttp(...a),
   hlT:()=>hlT(),hlUi:(...a)=>hlUi(...a),smUi:(...a)=>smUi(...a),smAna:(...a)=>smAna(...a),smOpenReview:(...a)=>smOpenReview(...a),smClampLen:(...a)=>M_smartclips.smClampLen(...a)});
+/* internet backup (js/netbackup.js; the work is in the helper) */
+const M_net=window.TRMWO_netbackup({$:(...a)=>$(...a),toast:(...a)=>toast(...a),helperHttp:(...a)=>helperHttp(...a),openDrawer:k=>openDrawer(k)});window.TRMWO_NET=M_net;
 /* the automatic thumbnail (js/thumb.js): part of the sermon pack; also from Find */
 const M_thumb=window.TRMWO_thumb({$:(...a)=>$(...a),toast:(...a)=>toast(...a),sty:()=>sty(),oFont:(...a)=>oFont(...a),helperHttp:(...a)=>helperHttp(...a),hms:(...a)=>hms(...a),
   saveBlob:(...a)=>saveBlob(...a),LOGO,lastRec:()=>store.get("packLast",""),title:()=>(($("#snTitleIn")||{}).value||($("#tpText")||{}).value||"").trim(),preacher:()=>(($("#ltName")||{}).value||"").trim()});window.TRMWO_THUMB=M_thumb;
@@ -8756,6 +8771,7 @@ function collect(){const out=[];
   try{const M=window.TRMWO_DEBUG&&window.TRMWO_DEBUG.M_designer;if(M)M.list().forEach(d=>out.push({t:d.name,d:"Your design",g:"On air",f:()=>M.toggle(d.id)}));}catch{}
   out.push({t:"Giving screen",d:"Lower third (Q) or full screen (Shift+Q) with the accounts and a QR code",g:"Overlays",f:()=>window.TRMWO_GIVE&&window.TRMWO_GIVE.openUi()});
   out.push({t:"Announcements loop",d:"Slides, pictures, giving and music on a loop before and after the service",g:"Inputs",f:()=>window.TRMWO_LOOP&&window.TRMWO_LOOP.open()});
+  out.push({t:"Internet backup",d:"Move the stream to another connection (cable or backup Wi-Fi) when the internet stops",g:"Stream",f:()=>window.TRMWO_NET&&window.TRMWO_NET.open()});
   out.push({t:"Thumbnail",d:"A YouTube thumbnail from the last recording: the best picture of the preacher with the sermon title",g:"Recording",f:()=>window.TRMWO_THUMB&&window.TRMWO_THUMB.open()});
   out.push({t:"Sermon pack",d:"Video, MP3, transcript, verses used and 3 short clips from the last recording",g:"Recording",f:()=>window.TRMWO_PACK&&window.TRMWO_PACK.open()});
   out.push({t:"Guide",d:"A short tour of the screen: where the main things are",g:"Help",f:()=>window.TRMWO_GUIDE&&window.TRMWO_GUIDE.start()});

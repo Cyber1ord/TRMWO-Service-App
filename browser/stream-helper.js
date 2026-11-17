@@ -430,7 +430,7 @@ async function sysSample(detail, folder) {
   const cpu = cpuTotal(), self = selfCpu(), procs = [...PROCS.entries()];
   const r = { at: Date.now(), cpu, cores: os.cpus().length, model: ((os.cpus()[0] || {}).model || "").replace(/\s+/g, " ").trim(), mem: { total: os.totalmem(), free: os.freemem() }, helper: self, procs: [], disk: null, gpu: null, platform: process.platform };
   try { const dir = folder && folder.trim() ? folder.trim() : defaultRecDir(); let d = dir; while (d && !fs.existsSync(d)) { const up = path.dirname(d); if (up === d) break; d = up; } const st = fs.statfsSync(d); r.disk = { free: st.bavail * st.bsize, total: st.blocks * st.bsize, path: dir }; } catch {}
-  r.snd = soundNow();
+  r.snd = soundNow(); r.net = netView();
   const pids = procs.map(([pid]) => pid);
   const ps = detail || pids.length ? await procSeconds(pids, detail && process.platform === "win32") : { cpu: {}, gpu: null };
   const now = Date.now(), n = os.cpus().length;
@@ -707,19 +707,21 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (/^\/ana-(state|frame|pick|file|url|cancel|frames|info)$/.test(p)) return anaRoute(p, req, res);
-  if (p === "/section" || p === "/clip" || p === "/clips" || p === "/clip-open" || p === "/clip-cancel" || p === "/pack" || p === "/pack-state" || p.startsWith("/thumb-") || p.startsWith("/backup-")) {
+  if (p === "/section" || p === "/clip" || p === "/clips" || p === "/clip-open" || p === "/clip-cancel" || p === "/pack" || p === "/pack-state" || p.startsWith("/thumb-") || p.startsWith("/net-") || p.startsWith("/backup-")) {
     const o = req.headers.origin || "", okOrigin = !o || o === "null" || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(o);
     const cors = okOrigin && o ? { "access-control-allow-origin": o, "access-control-allow-headers": "content-type, x-trmwo", "access-control-allow-methods": "POST, GET, OPTIONS" } : {};
     const send = (code, j) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", ...cors }); res.end(JSON.stringify(j)); };
     if (req.method === "OPTIONS") { res.writeHead(okOrigin ? 204 : 403, cors); return res.end(); }
     if (!okOrigin) return send(403, { error: "no" });
     if (p === "/pack-state") return send(200, packView());
+    if (p === "/net-state") return send(200, netView());
+    if (p === "/net-profiles") return wlanProfiles().then(l => send(200, { profiles: l, win: process.platform === "win32" }));
     if (p === "/thumb-state") return send(200, thumbView());
     if (p === "/thumb-frame") { const q = new URL(req.url, "http://x").searchParams, f = thumbFile(+q.get("i"), q.get("full") === "1");
       if (!f) return send(404, { error: "Not found" });
       return f.then(fp => { if (!fp) return send(404, { error: "Not found" }); res.writeHead(200, { "content-type": "image/jpeg", "cache-control": "no-store" }); fs.createReadStream(fp).pipe(res); }); }
     if (p === "/clips") return send(200, { jobs: clipView(), ffass: hasFilter(FFMPEG, "subtitles") || hasFilter(FFMPEG, "ass"), hw: hwEncoder || "" });
-    if (req.method !== "POST" || req.headers["x-trmwo"] !== (p.startsWith("/clip") || p === "/pack" || p.startsWith("/thumb-") ? "clip" : "section")) return send(403, { error: "no" });
+    if (req.method !== "POST" || req.headers["x-trmwo"] !== (p.startsWith("/clip") || p === "/pack" || p.startsWith("/thumb-") || p.startsWith("/net-") ? "clip" : "section")) return send(403, { error: "no" });
     if (!ACTIVE()) return send(403, { error: "This computer isn't approved yet." });
     let body = ""; req.on("data", c => { body += c; if (body.length > 25e6) req.destroy(); });
     req.on("end", () => { let j = {}; try { j = JSON.parse(body || "{}"); } catch {}
@@ -727,6 +729,9 @@ const server = http.createServer((req, res) => {
       if (p === "/section") return sectionCut(j).then(r => send(200, r), e => send(200, { error: String(e && e.message || e) }));
       if (p === "/clip") return send(200, clipAdd(j));
       if (p === "/pack") return send(200, packStart(j));
+      if (p === "/net-cfg") { for (const k of ["on", "prefer", "wifiA", "wifiB"]) if (k in j) NET.cfg[k] = k === "on" ? !!j[k] : String(j[k] || "").slice(0, 64); try { fs.writeFileSync(NET_FILE, JSON.stringify(NET.cfg)); } catch {} return send(200, netView()); }
+      if (p === "/net-switch") { const to = String(j.to || ""); if (j.wifi) { wlanSwitch(to, "asked from the app"); return send(200, { ok: true }); }
+        const i = NET.ifs[to]; if (!i || !i.ok) return send(200, { error: "That connection has no internet right now." }); NET.path = to; netEvent(`Moved to ${netName(i)} (asked from the app).`, "switch"); if (isLive()) netRebind("asked"); return send(200, netView()); }
       if (p === "/thumb-frames") return send(200, thumbStart(j));
       if (p === "/thumb-save") return send(200, thumbSave(j));
       const job = CLIPS.jobs.find(x => x.id === +j.id); if (!job) return send(404, { error: "Not found" });
@@ -1030,9 +1035,11 @@ function senderArgs(P, out) {
   const a = out.akbps && out.akbps !== P.ak ? ["-c:a", "aac", "-b:a", out.akbps + "k", "-ar", "48000"] : ["-c:a", "copy"];
   const srt = /^srt:\/\//i.test(out.url);
   return ["-hide_banner", "-loglevel", "info", "-stats_period", "1",
-    "-fflags", "+genpts+discardcorrupt+nobuffer", "-flags", "low_delay", "-f", "mpegts", "-i", "pipe:0",
+    "-fflags", "+genpts+discardcorrupt+nobuffer", "-flags", "low_delay", "-analyzeduration", "2500000", "-probesize", "2000000", "-f", "mpegts", "-i", "pipe:0",   // a new sender starts within a keyframe or so (not the default 5 s of looking)
     "-map", "0:v:0", "-map", "0:a:0?", ...v, ...a,
-    ...(srt ? ["-f", "mpegts", "-mpegts_flags", "+resend_headers"] : ["-f", "flv", "-flvflags", "no_duration_filesize", "-flush_packets", "1", "-max_interleave_delta", "1000000"]), out.url];
+    ...(srt ? ["-f", "mpegts", "-mpegts_flags", "+resend_headers"] : ["-f", "flv", "-flvflags", "no_duration_filesize", "-flush_packets", "1", "-max_interleave_delta", "1000000"]),
+    ...(!srt && netLocalAddr() ? ["-local_addr", netLocalAddr()] : []),   // internet backup: send through the connection that works
+    out.url];
 }
 function normOutput(u) { return typeof u === "string" ? { id: u, url: u, maxH: 0 } : (u && typeof u === "object" ? { id: String(u.id || u.url), name: String(u.name || ""), url: u.url, maxH: +u.maxH || 0, h: +u.h || 0, kbps: +u.kbps || 0, akbps: +u.akbps || 0 } : null); }
 function validOutput(o) { const u = o && o.url; return typeof u === "string" && (/^rtmps?:\/\/[^\s]+$/i.test(u) || /^srt:\/\/[\w.\-\[\]:]+(\?[\w=&%.\-]*)?$/i.test(u) || (process.env.ALLOW_FILE_OUTPUT && /^[\w./-]+\.(flv|ts)$/.test(u))); }
@@ -1591,6 +1598,103 @@ async function clipPump() {
 const PACK = { job: null };
 function packDir(src) { return path.join(path.dirname(src), path.basename(src).replace(/\.[^.]+$/, "") + " - Sermon pack"); }
 function packView() { const j = PACK.job; if (!j) return { job: null }; return { job: { id: j.id, state: j.state, steps: j.steps, dir: j.dir, err: j.err || "" } }; }
+
+/* ---------------- internet backup: watch each network and move the stream when the internet stops ----------------
+ * Two ways, used together:
+ *  - No gap: when the computer has two connections at once (a network cable and Wi-Fi), each is tested on its own, and the stream's
+ *    senders are tied to the one that works (ffmpeg's local_addr). When it stops, the senders start again on the other one (1–2 s).
+ *  - With a gap (Windows): when the Wi-Fi network has no internet, Wi-Fi is moved to the backup Wi-Fi network (netsh), which takes
+ *    5–15 s. When the stream is on the cable, this happens in the background and the stream does not notice.
+ * Rules: a connection counts as down after about 20 s of failed tests (a blip is not enough); while live it never goes back to the
+ * main connection by itself unless the one in use fails; off air it goes back after the main one has worked for a minute. */
+const NET = { cfg: { on: true, prefer: "lan", wifiA: "", wifiB: "" }, ifs: {}, path: "", wlan: null, ev: null, evId: 0, sw: 0, wifiBusy: false, log: [] };
+const NET_FILE = path.join(DATA_DIR, "network.json");
+try { Object.assign(NET.cfg, JSON.parse(fs.readFileSync(NET_FILE, "utf8"))); } catch {}
+const NET_TEST = !SEAL && process.env.TRMWO_NET_TEST ? (() => { try { return JSON.parse(process.env.TRMWO_NET_TEST); } catch { return null; } })() : null;
+const NET_PROBE = !SEAL && process.env.TRMWO_NET_PROBE || "", NET_FAIL = !SEAL && process.env.TRMWO_NET_FAIL || "";
+const NET_DOWN_MS = NET_TEST ? 6000 : 20000, NET_BACK_MS = NET_TEST ? 8000 : 60000;
+function netIfs() {   // real connections only: no loopback, virtual machines, VPNs or self-assigned addresses
+  if (NET_TEST) return NET_TEST;
+  const out = [];
+  for (const [name, list] of Object.entries(os.networkInterfaces())) {
+    if (/loopback|vethernet|virtual|vmware|hyper-v|vbox|bluetooth|tailscale|zerotier|wsl|docker|tap|tun|utun|awdl|llw|bridge/i.test(name)) continue;
+    const a = (list || []).find(x => x.family === "IPv4" && !x.internal && !/^169\.254\./.test(x.address)); if (!a) continue;
+    out.push({ name, ip: a.address, kind: /wi-?fi|wlan|wireless|airport/i.test(name) ? "wifi" : "lan" });
+  }
+  return out;
+}
+function netProbe1(ip, host, port) { return new Promise(res => { const t0 = Date.now();
+  const c = net.connect({ host, port, localAddress: ip, timeout: 3500 }); const done = ok => { try { c.destroy(); } catch {} res(ok ? Date.now() - t0 : -1); };
+  c.on("connect", () => done(true)); c.on("timeout", () => done(false)); c.on("error", () => done(false)); }); }
+async function netProbe(i) {
+  if (NET_FAIL) { try { if (fs.readFileSync(NET_FAIL, "utf8").split(/\s+/).includes(i.name)) return -1; } catch {} }
+  const targets = NET_PROBE ? [NET_PROBE.split(":")] : [["1.1.1.1", 443], ["8.8.8.8", 443], ["a.rtmp.youtube.com", 1935]];
+  for (const [h, p] of targets) { const ms = await netProbe1(i.ip, h, +p); if (ms >= 0) return ms; }
+  return -1;
+}
+function netEvent(text, kind) { NET.ev = { id: ++NET.evId, at: Date.now(), text, kind: kind || "info" }; NET.log.unshift(NET.ev); NET.log.length = Math.min(NET.log.length, 20); log("Internet backup: " + text);
+  if (session && !session.ended) sjson(session, { type: "net", text, kind: kind || "info" }); }
+const isLive = () => !!(session && !session.ended && [...session.dests.values()].some(d => !d.stopping));
+const netName = i => i ? (i.kind === "wifi" ? "Wi-Fi" + (NET.wlan && NET.wlan.ssid ? " (" + NET.wlan.ssid + ")" : "") : "the network cable" + (/^ethernet$/i.test(i.name) ? "" : " (" + i.name + ")")) : "";
+function netLocalAddr() { if (!NET.cfg.on) return ""; const list = Object.values(NET.ifs); if (list.length < 2) return ""; const i = NET.ifs[NET.path]; return i && i.ok ? i.ip : ""; }
+function netRebind(why) {   // move every running sender to the connection now in use
+  const s = session; if (!s || s.ended) return;
+  for (const d of s.dests.values()) { if (d.stopping || d.swapping || /^srt:/i.test(d.url || "")) continue;
+    d.swapping = true; d.lagged = false; d.next = { id: d.id, name: d.name, url: d.url, maxH: d.maxH, akbps: d.akbps, h: d.h, kbps: d.kbps }; clearTimeout(d.retry);
+    if (d.proc && !d.closed) { try { d.proc.kill("SIGKILL"); } catch {} } else aqSwap(s, d); }
+  log("Internet backup: streams moved (" + why + ")");
+}
+/* Windows Wi-Fi: what it is on, and moving it to another saved network */
+function netsh(args) { return new Promise(res => { if (process.platform !== "win32") return res(""); execFile("netsh", args, { timeout: 8000, windowsHide: true }, (e, out) => res(e ? "" : String(out || ""))); }); }
+const field = (txt, k) => { const m = new RegExp("^\\s*" + k + "\\s*:\\s*(.+)$", "mi").exec(txt); return m ? m[1].trim() : ""; };
+async function wlanNow() { const t = await netsh(["wlan", "show", "interfaces"]); if (!t) return null;
+  return { name: field(t, "Name"), state: field(t, "State"), ssid: field(t, "SSID"), signal: parseInt(field(t, "Signal")) || 0, profile: field(t, "Profile") }; }
+async function wlanProfiles() { const t = await netsh(["wlan", "show", "profiles"]); return [...t.matchAll(/^[ \t]{2,}[^:\n]+?[ \t]:[ \t]*([^\n]+?)[ \t]*$/gm)].map(m => m[1]).filter((x, i, a) => x && !/^<None>$/i.test(x) && a.indexOf(x) === i); }   // the indented "All User Profile : name" lines (any language)
+async function wlanVisible(ssid) { const t = await netsh(["wlan", "show", "networks"]); return !!ssid && new RegExp("^SSID \\d+\\s*:\\s*" + ssid.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*$", "mi").test(t); }
+async function wlanSwitch(to, why) {
+  if (NET.wifiBusy || !to) return false; NET.wifiBusy = true;
+  try {
+    if (!(await wlanVisible(to))) { netEvent(`The Wi-Fi network "${to}" can't be seen, so Wi-Fi stays where it is.`, "warn"); return false; }
+    const wi = Object.values(NET.ifs).find(i => i.kind === "wifi");
+    await netsh(["wlan", "connect", "name=" + to, ...(wi ? ["interface=" + (NET.wlan && NET.wlan.name || wi.name)] : [])]);
+    netEvent(`Wi-Fi moved to "${to}" (${why}).`, "switch");
+    const t0 = Date.now(); while (Date.now() - t0 < 25000) { await new Promise(r => setTimeout(r, 2500)); const w = await wlanNow(); if (w && w.state === "connected" && (w.ssid === to || w.profile === to)) { NET.wlan = w; return true; } }
+    netEvent(`Wi-Fi could not join "${to}".`, "warn"); return false;
+  } finally { NET.wifiBusy = false; }
+}
+async function netTick() {
+  const now = Date.now(), seen = netIfs(), keep = {};
+  for (const i of seen) { const o = NET.ifs[i.name] || { fails: 0, okSince: 0, downSince: 0 }; keep[i.name] = Object.assign(o, i); }
+  NET.ifs = keep;
+  if (process.platform === "win32" && !NET_TEST) NET.wlan = await wlanNow() || NET.wlan;
+  await Promise.all(Object.values(NET.ifs).map(async i => { const ms = await netProbe(i);
+    if (ms >= 0) { i.ms = ms; i.ok = true; i.fails = 0; i.downSince = 0; i.okSince = i.okSince || now; }
+    else { i.fails++; i.ms = -1; i.okSince = 0; i.downSince = i.downSince || now;
+      // on air, when the stream itself is also stuck on this connection, half the wait is enough
+      const stuck = i.name === NET.path && session && !session.ended && [...session.dests.values()].some(d => !d.stopping && (d.lagged || d.state === "retrying" || d.slowCount >= 4));
+      if (now - i.downSince >= (stuck ? NET_DOWN_MS / 2 : NET_DOWN_MS)) i.ok = false; } }));
+  if (!NET.cfg.on) { const any = Object.values(NET.ifs)[0]; NET.path = any ? any.name : ""; return; }
+  const list = Object.values(NET.ifs), pref = list.find(i => i.kind === NET.cfg.prefer && i.ok) || list.find(i => i.ok), cur = NET.ifs[NET.path];
+  if (!cur) { NET.path = pref ? pref.name : (list[0] ? list[0].name : ""); }
+  else if (!cur.ok && pref && pref.name !== cur.name) {   // the connection in use has stopped: move to one that works
+    NET.path = pref.name; netEvent(`No internet on ${netName(cur)} for ${Math.round((now - cur.downSince) / 1000)} s: the stream moved to ${netName(pref)}.`, "switch"); if (isLive()) netRebind("failover");
+  } else if (!isLive() && cur.ok && cur.kind !== NET.cfg.prefer) {   // off air: back to the main connection once it has worked for a while
+    const main = list.find(i => i.kind === NET.cfg.prefer && i.ok && now - i.okSince >= NET_BACK_MS);
+    if (main) { NET.path = main.name; netEvent(`Back on ${netName(main)}, the main connection.`, "info"); }
+  }
+  // Wi-Fi without internet: move Wi-Fi to the backup network (Windows). When the stream is on the cable this changes nothing on air.
+  const wi = list.find(i => i.kind === "wifi");
+  if (wi && !wi.ok && NET.cfg.wifiB && NET.wlan && NET.wlan.state === "connected" && !NET.wifiBusy) {
+    const other = NET.wlan.profile === NET.cfg.wifiB || NET.wlan.ssid === NET.cfg.wifiB ? NET.cfg.wifiA : NET.cfg.wifiB;
+    if (other) wlanSwitch(other, `no internet on "${NET.wlan.ssid}" for ${Math.round(NET_DOWN_MS / 1000)} s`).then(ok => { if (ok && isLive() && NET.path === wi.name) netRebind("Wi-Fi network changed"); });
+  } else if (wi && wi.ok && NET.cfg.wifiA && NET.wlan && (NET.wlan.profile === NET.cfg.wifiB || NET.wlan.ssid === NET.cfg.wifiB) && !isLive() && !NET.wifiBusy && now - wi.okSince > NET_BACK_MS * 2 && now - (NET.backTry || 0) > 300000) {
+    NET.backTry = now; wlanSwitch(NET.cfg.wifiA, "going back to the main Wi-Fi while off air");
+  }
+}
+function netView() { return { on: NET.cfg.on, prefer: NET.cfg.prefer, wifiA: NET.cfg.wifiA, wifiB: NET.cfg.wifiB, path: NET.path, win: process.platform === "win32",
+  ifs: Object.values(NET.ifs).map(i => ({ name: i.name, kind: i.kind, ok: !!i.ok && i.fails === 0, down: !i.ok, ms: i.ms, testing: i.fails > 0 && i.ok })),
+  wlan: NET.wlan ? { ssid: NET.wlan.ssid, signal: NET.wlan.signal, state: NET.wlan.state } : null, ev: NET.ev, log: NET.log.slice(0, 8) }; }
+let netRunning = false; setInterval(() => { if (netRunning) return; netRunning = true; netTick().catch(() => {}).finally(() => { netRunning = false; }); }, NET_TEST ? 2000 : 5000);
 /* ---------------- thumbnail: frames taken from the recording for the app to choose the best picture of the preacher ---------------- */
 const THUMB = { job: null };
 function ffDur(src) { return new Promise(res => { let e = ""; let ff; try { ff = spawn(FFMPEG, ["-hide_banner", "-i", src], { stdio: ["ignore", "ignore", "pipe"], ...NOWIN }); } catch { return res(0); }

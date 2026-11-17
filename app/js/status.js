@@ -80,10 +80,21 @@ function drawStatus(ctx,W,H,t){
        ab=/youtube/i.test(n)?"YT":/facebook/i.test(n)?"FB":/twitch/i.test(n)?"TW":/network/i.test(n)?"NET":"RTMP";
        badge(ab,col);num(kbs(d.akbps||sn.aKbps),d.state==="live"?G:d.state==="falling behind"?A:D);}}
    else{badge("ENC","#3b4a63");num(g.live?"…":"off air",D);}}
+  // internet: each connection with its delay, the one the stream uses marked, and the Wi-Fi network and signal
+  {const fy=dy+162,nt=SYS.ok&&SYS.j?SYS.j.net:null;let fx=40;
+   const badge=(txt,col)=>{ctx.font=`800 ${18*k}px ${F}`;const w=Math.max(46,ctx.measureText(txt).width/k+20);ctx.fillStyle=col;ctx.beginPath();ctx.roundRect(fx*k,(fy-25)*k,w*k,34*k,8*k);ctx.fill();tx(txt,fx+w/2,fy-2,18,"#fff",800,"center");fx+=w+10;};
+   const num=(v,col)=>{ctx.font=`700 ${26*k}px ${M}`;tx(v,fx,fy,26,col,700,"left",M);fx+=ctx.measureText(v).width/k+30;};
+   tx("INTERNET",fx,fy,18,D,700);fx+=120;
+   if(!nt||!nt.ifs.length){tx(nt?"no connection":"…",fx,fy,22,D,600);}
+   else for(const i of nt.ifs){const use=i.name===nt.path,lab=(i.kind==="wifi"?"WIFI":"LAN")+(use?" ●":"");
+     badge(lab,i.down?"#b3261e":use?"#1f7a4d":"#3b4a63");
+     if(i.kind==="wifi"&&nt.wlan&&nt.wlan.ssid){ctx.font=`600 ${22*k}px ${F}`;const ss=String(nt.wlan.ssid).slice(0,18)+(nt.wlan.signal?" "+nt.wlan.signal+"%":"");tx(ss,fx,fy,22,"#cbd5e1",600);fx+=ctx.measureText(ss).width/k+14;}
+     num(i.down?"no internet":i.ms>=0?i.ms+" ms":"testing…",i.down?R:i.testing?A:i.ms>=0?G:D);}
+   if(nt&&nt.ev&&Date.now()-nt.ev.at<120000){ctx.font=`600 ${20*k}px ${F}`;tx(nt.ev.text.slice(0,90),fx,fy,20,nt.ev.kind==="warn"?A:"#e2e8f0",600);}}
   // sound meters, edge to edge across the bottom
   const rows=[{n:"MASTER L",db:SND.L,pk:SND.pkL,big:1},{n:"MASTER R",db:SND.R,pk:SND.pkR,big:1}];
   for(const s of SND.strips)if(s.key!=="master")rows.push({n:String(s.name||s.key).toUpperCase().slice(0,14),db:s.db,pk:s.pk});
-  const top=(dy+140)*k,bot=H-8*k,avail=bot-top,scaleH=26*k,lab=175*k,end=96*k;
+  const top=(dy+192)*k,bot=H-8*k,avail=bot-top,scaleH=26*k,lab=175*k,end=96*k;
   let units=0;rows.forEach(r=>units+=r.big?2:1);const un=Math.min(110*k,(avail-scaleH)/Math.max(1,units)),mx0=lab,mx1=W-end;
   let y=top;
   rows.forEach(r=>{const h=un*(r.big?2:1),bh=Math.max(4*k,h-6*k);
