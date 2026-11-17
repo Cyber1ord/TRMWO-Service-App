@@ -1231,8 +1231,10 @@ function upProbe() {   // how much more this connection can send right now, meas
     const N = 1.2e6, body = Buffer.alloc(N, 1), t1 = Date.now(); let fin = false;
     const end = r => { if (!fin) { fin = true; aqProbeAt = Date.now(); aqProbeV = r; done(r); } };
     try {
-      const rq = https.request({ host: "speed.cloudflare.com", path: "/__up", method: "POST", timeout: 8000, headers: { "content-type": "application/octet-stream", "content-length": N } }, rs => { rs.resume(); rs.on("end", () => end({ ok: true, mbps: +(N * 8 / 1e6 / ((Date.now() - t1) / 1000)).toFixed(1) })); });
-      rq.on("error", () => end({ ok: false })); rq.on("timeout", () => { rq.destroy(); end({ ok: false }); }); rq.end(body);
+      const rq = https.request({ host: "speed.cloudflare.com", path: "/__up", method: "POST", timeout: 12000, headers: { "content-type": "application/octet-stream", "content-length": N } }, rs => { rs.resume(); rs.on("end", () => end({ ok: true, mbps: +(N * 8 / 1e6 / ((Date.now() - t1) / 1000)).toFixed(1) })); });
+      // a slow connection is still a result: on a time-out the speed reached so far is used (only "failed" when nothing went out at all)
+      const part = () => { const sent = (rq.socket && rq.socket.bytesWritten) || 0, secs = (Date.now() - t1) / 1000; return sent > 64e3 ? { ok: true, mbps: +(sent * 8 / 1e6 / secs).toFixed(2), partial: true } : { ok: false }; };
+      rq.on("error", () => end(part())); rq.on("timeout", () => { const r = part(); rq.destroy(); end(r); }); rq.end(body);
     } catch { end({ ok: false }); }
   });
 }
@@ -1611,8 +1613,9 @@ function packView() { const j = PACK.job; if (!j) return { job: null }; return {
 const BENCH = { job: null };
 function benchEnc(name, w, h, fps, secs) { return new Promise(res => {
   const kb = h >= 1080 ? 6000 : 4000, t0 = Date.now(); let err = "", speed = 0, p;
-  try { p = spawn(FFMPEG, ["-hide_banner", "-nostats", "-progress", "pipe:2", "-f", "lavfi", "-i", `testsrc2=s=${w}x${h}:r=${fps}:d=${secs}`, "-f", "lavfi", "-i", `nullsrc=s=${w}x${h}:r=${fps}:d=${secs},geq=random(1)*255:128:128`,
-    "-filter_complex", "[0][1]blend=all_mode=overlay:all_opacity=0.25,format=yuv420p", ...encArgs(name, kb, fps, h, {}), "-f", "null", "-"], { stdio: ["ignore", "ignore", "pipe"], ...NOWIN }); }
+  try { p = spawn(FFMPEG, ["-hide_banner", "-nostats", "-progress", "pipe:2", "-f", "lavfi", "-i", `testsrc2=s=${w}x${h}:r=${fps}:d=${secs}`,
+    // a moving test picture with grain (like a real camera), made cheaply so the source itself never limits the result (geq made it 0.5× on its own)
+    "-vf", "noise=alls=12:allf=t,format=yuv420p", ...encArgs(name, kb, fps, h, {}), "-f", "null", "-"], { stdio: ["ignore", "ignore", "pipe"], ...NOWIN }); }
   catch (e) { return res({ name, ok: false, err: e.message }); }
   p.stderr.on("data", d => { const t = String(d); err = (err + t).slice(-600); const m = /speed=\s*([\d.]+)x/.exec(t); if (m) speed = +m[1]; });
   const tm = setTimeout(() => { try { p.kill(); } catch {} }, secs * 1000 * 4 + 8000);
