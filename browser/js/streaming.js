@@ -70,7 +70,7 @@ function renderDests(){
       b.title=st==="off"||st==="error"?`Start streaming to ${SHORT[id]} only`:`${SHORT[id]}: ${st==="live"?{good:"running well",weak:"weak",bad:"not connected"}[hl]:st}${live.ds[id]?.note?" ("+live.ds[id].note+")":""}. Click to stop this stream only.`;
       b.onclick=()=>toggleDest(id);top.appendChild(b);}}
   $$("[data-sdst]").forEach(el=>{const id=el.dataset.sdst,st=dState(id),info=live.ds[id]||{};
-    el.textContent=st==="live"?"LIVE "+(info.since?fmtTime((now()-info.since)/1000):""):st==="retrying"?"Reconnecting…":st==="connecting"?"Connecting…":st==="error"?"Failed":"Off";
+    el.textContent=st==="live"?"LIVE "+(info.since?fmtTime((now()-info.since)/1000):"")+(live.aq&&live.aq[id]?" · "+live.aq[id].h+"p":""):st==="retrying"?"Reconnecting…":st==="connecting"?"Connecting…":st==="error"?"Failed":"Off";
     el.className="sdst"+(st==="live"?" live":st==="error"?" err":st!=="off"?" wait":"");
     if(dActive(id)){const dot=document.createElement("i");dot.className="hdot "+(st==="live"?info.health||"good":"bad");el.prepend(dot);
       if(info.note&&st==="live"){const n=document.createElement("span");n.className="sdnote";n.textContent=info.note+". Lower this stream's quality or restart it.";el.append(n);}}
@@ -105,7 +105,7 @@ function setLive(state){
   const label=state==="off"?null:state==="connecting"?"Connecting…":"End all";
   [["#btnLive","Go live"],["#btnLive2","Start all"]].forEach(([s,l])=>{const b=$(s);b.textContent=label||l;b.classList.toggle("red",state!=="off");b.classList.toggle("primary",state==="off");});
   $("#btnLiveRest").hidden=state!=="live";
-  if(state==="off"){live.ds={};live.standby=false;live.resuming=false;clearTimeout(live.rcTimer);}
+  if(state==="off"){live.ds={};live.standby=false;live.resuming=false;clearTimeout(live.rcTimer);live.aq={};live.aqAt={};aqPop();}
   renderDests();railLive();
 }
 function liveCleanup(){
@@ -120,8 +120,32 @@ function renderStats(){
   const on=live.dests.filter(d=>dActive(d.id));
   const txt=(live.standby?"STANDBY PICTURE ON AIR · ":"")+`On air to ${on.map(d=>d.name+(dState(d.id)==="live"?"":" ("+dState(d.id)+")")).join(" + ")||"no destination"} · ${pgm.height}p · ${s.fps??PERF.fps} fps · upload ${live.kbps||"…"} kbps · speed ${s.speed}x · ${String(s.time).split(".")[0]}`;
   const lk=live.direct&&live.lock&&live.lock.t0?`\nSound lock: ${Math.abs(live.lock.ms)<40?"holding":"correcting"} (${live.lock.ms>0?"+":""}${live.lock.ms} ms, correcting ${live.lock.ppm>0?"+":""}${live.lock.ppm} ppm${live.lock.fixes?", "+live.lock.fixes+" jump"+(live.lock.fixes>1?"s":"")+" repaired":""})`:"";
-  $("#streamStats").textContent=txt+(live.info?"\nVideo: "+live.info:"")+lk+(live.warn?"\n⚠ "+live.warn:"");$("#livePill").title=txt;
+  const aql=Object.entries(live.aq||{}).map(([id,a])=>`\nAutomatic quality: ${destName(id)} lowered to ${a.h}p · ${aqRate(a.kbps)} (your setting ${a.fullH}p · ${aqRate(a.fullKbps)} returns by itself)`).join("");
+  $("#streamStats").textContent=txt+(live.info?"\nVideo: "+live.info:"")+aql+lk+(live.warn?"\n⚠ "+live.warn:"");$("#livePill").title=txt;
 }
+/* ---------- automatic quality: the helper lowers a destination when the internet can't carry it, and puts it back by itself ---------- */
+const aqRate=k=>k>=1000?(k/1000).toFixed(1).replace(/\.0$/,"")+" Mbps":k+" kbps";
+function aqPop(kind,title,body,ms){
+  let p=document.getElementById("aqPop");clearTimeout(aqPop.t);
+  if(!kind){if(p)p.hidden=true;return;}
+  if(!p){p=document.createElement("div");p.id="aqPop";p.setAttribute("role","alert");
+    p.style.cssText="position:fixed;right:18px;top:calc(var(--hdr,52px) + 12px);z-index:90;width:min(430px,calc(100vw - 36px));border-radius:12px;padding:13px 40px 13px 16px;border:1px solid;box-shadow:0 14px 40px #000c;font-size:15px;line-height:1.4";
+    p.innerHTML='<b style="display:block;font:700 18px var(--cond);letter-spacing:.05em;margin-bottom:3px"></b><span></span><button type="button" aria-label="Close" style="position:absolute;right:8px;top:6px;background:none;border:0;color:inherit;font-size:18px;cursor:pointer;padding:4px 8px">✕</button>';
+    p.querySelector("button").onclick=()=>aqPop();document.body.appendChild(p);}
+  const warn=kind==="down";p.style.background=warn?"#2a1c05":"#08251a";p.style.borderColor=warn?"#f2a134":"#39d98a";p.style.color=warn?"#ffe2b0":"#c9f5e0";
+  p.querySelector("b").textContent=title;p.querySelector("b").style.color=warn?"#ffb648":"#39d98a";p.querySelector("span").textContent=body;p.hidden=false;
+  aqPop.t=setTimeout(()=>aqPop(),ms||15000);
+}
+function aqMsg(m){
+  live.aq=live.aq||{};live.aqAt=live.aqAt||{};live.aqAt[m.id]=now();
+  const nm=m.name||destName(m.id),cur=`${m.h}p · ${aqRate(m.kbps)}`,full=`${m.fullH}p · ${aqRate(m.fullKbps)}`;
+  if(m.level>0)live.aq[m.id]={level:m.level,h:m.h,kbps:m.kbps,fullH:m.fullH,fullKbps:m.fullKbps};else delete live.aq[m.id];
+  if(m.dir==="down")aqPop("down","⚠ Network slowed down",`${nm} was lowered to ${cur} so it keeps playing smoothly. It goes back to your setting (${full}) by itself when the network improves. Viewers may see a short pause while it changes.`,20000);
+  else if(m.level>0)aqPop("up","Network is improving",`${nm} was raised to ${cur}. It is still below your setting (${full}) and keeps climbing by itself.`,10000);
+  else aqPop("up","✓ Network is back",`${nm} is restored to your setting: ${full}.`,10000);
+  renderDests();renderStats();
+}
+const aqAny=()=>{const a=live.aq||{},ids=Object.keys(a);return ids.length?a[ids.sort((x,y)=>a[x].h-a[y].h)[0]]:null;};
 function goLive(only){
   if(live.state==="connecting")return;
   if(live.state!=="off"&&!Array.isArray(only)){$("#dlgEnd").showModal();return;}
@@ -137,7 +161,7 @@ function goLive(only){
   let ws;try{ws=liveSocket();}catch{failLive("The stream helper address isn't valid. It is usually ws://localhost:8090.");return;}
   const timer=setTimeout(()=>{if(live.state==="connecting")failLive("Can't reach the stream helper. Start it on this computer (see the setup guide), then press Go live again.");},6000);
   live.timer=timer;live.mime=pickStreamMime();
-  live.direct=routeDirect();ws.onopen=()=>ws.send(JSON.stringify({type:"start",encoder:$("#streamEnc").value,engine:$("#streamEng").value,inputH264:live.mime.h264&&canKeyframe(),autoStandby:$("#sbAuto").checked,outputs:d.map(destOut),audioProtect:store.get("streamProtect",true)!==false,audioKbps:+$("#streamAk").value||160,direct:live.direct,aacEncoder:$("#streamAac").value,directMs:+$("#streamDms").value||0,directRate:audio.ctx?audio.ctx.sampleRate:48000,audioCh:+$("#streamAch").value||2,videoKbps:streamKbps(),fps:+$("#streamFps").value||30,width:pgm.width,height:pgm.height}));
+  live.direct=routeDirect();ws.onopen=()=>ws.send(JSON.stringify({type:"start",encoder:$("#streamEnc").value,engine:$("#streamEng").value,inputH264:live.mime.h264&&canKeyframe(),autoStandby:$("#sbAuto").checked,autoQuality:!$("#streamAq")||$("#streamAq").checked,outputs:d.map(destOut),audioProtect:store.get("streamProtect",true)!==false,audioKbps:+$("#streamAk").value||160,direct:live.direct,aacEncoder:$("#streamAac").value,directMs:+$("#streamDms").value||0,directRate:audio.ctx?audio.ctx.sampleRate:48000,audioCh:+$("#streamAch").value||2,videoKbps:streamKbps(),fps:+$("#streamFps").value||30,width:pgm.width,height:pgm.height}));
 }
 const relayAddr=()=>$("#relayUrl").value.trim()||"ws://localhost:8090";
 function liveSocket(){const ws=new WebSocket(relayAddr());live.ws=ws;ws.onmessage=e=>{if(typeof e.data!=="string")return;let m;try{m=JSON.parse(e.data);}catch{return;}if(live.ws===ws)liveMsg(m);};ws.onclose=()=>{if(live.ws===ws)liveClosed();};return ws;}
@@ -146,6 +170,7 @@ function liveMsg(m){
   if(m.type==="ready"){clearTimeout(live.timer);sendStandbyImage();startEncoder();}
   else if(m.type==="resumed"){
     const off=Date.now()-now();live.resuming=false;clearTimeout(live.timer);
+    live.aq={};(m.dests||[]).forEach(d=>{if(d.aq)live.aq[d.id]=d.aq;});
     live.ds={};(m.dests||[]).forEach(d=>{live.ds[d.id]={state:d.state==="stopped"?"off":d.state,health:d.health,since:d.since?d.since-off:0};
       if(!live.dests.some(x=>x.id===d.id)){const k=d.id[0].toUpperCase()+d.id.slice(1),e=DESTS.find(x=>x[0]===k);live.dests.push(e?destOf(k,e[1]):{id:d.id,name:d.name||d.id});}});
     live.standby=!!m.manualStandby||!!m.standby;live.mime=live.mime||pickStreamMime();live.direct=!!m.direct;
@@ -158,12 +183,13 @@ function liveMsg(m){
     if(prev.state==="off"&&st!=="off"&&st!=="error")return;                 // a late message after it was stopped here
     live.ds[m.id]={...prev,state:st,health:m.health||prev.health||"good",note:"note" in m?m.note:prev.note||"",message:m.message||prev.message||"",since:st==="live"?(prev.since||now()):prev.since,kbps:m.kbps??prev.kbps};
     const nm=destName(m.id);
-    if(st==="live"&&prev.state!=="live")toast(`${nm} is live.`,2500);
+    if(st==="live"&&prev.state!=="live"&&!(live.aqAt&&live.aqAt[m.id]&&now()-live.aqAt[m.id]<30000))toast(`${nm} is live.`,2500);   // not after an automatic quality change: its own pop-up says it
     if(st==="retrying"&&prev.state!=="retrying")toast(`${nm} lost its connection. It keeps reconnecting by itself until you stop it.`,4500);
     if(st==="live"&&m.health==="weak"&&prev.health!=="weak")toast(`${nm} is weak: ${m.note||"the internet can't keep up"}. Lower its quality or restart it if it stays amber.`,6000);
     if(st==="error")toast(`${nm} couldn't start: ${m.message||"check its address and key"}`,7000);
     renderDests();renderStats();
   }
+  else if(m.type==="quality"){aqMsg(m);}
   else if(m.type==="log"){live.warn=m.message;renderStats();}
   else if(m.type==="info"){live.info=m.message;renderStats();}
   else if(m.type==="error"){clearTimeout(live.timer);if(live.resuming){live.resuming=false;}failLive(m.message);}

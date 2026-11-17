@@ -967,7 +967,7 @@ const maskUrl = u => u.replace(/\/[^/]*$/, "/****");
 const sjson = (s, o) => { if (s.ws && !s.ws.closed) s.ws.json(o); };
 function fan(s, pk) {
   for (const d of s.dests.values()) {
-    if (!d.proc || d.closed) continue;
+    if (!d.proc || d.closed || d.swapping) continue;
     if (d.proc.stdin.writableLength > 12e6) { d.lagCount = (d.lagCount || 0) + 1; if (!d.lagged) { d.lagged = true; destHealth(s, d); } continue; }
     if (d.lagged && d.proc.stdin.writableLength < 2e6) { d.lagged = false; destHealth(s, d); }
     d.proc.stdin.write(pk);
@@ -1096,7 +1096,7 @@ function resumeSession(s, ws) {
   s.ws = ws; s.needHeader = true; s.header = null;
   const old = s.enc; if (old) { s.encGen++; s.enc = null; try { old.stdin.end(); } catch {} setTimeout(() => { try { old.kill(); } catch {} }, 3000); }
   if (s.source === "app") goStandby(s);
-  ws.json({ type: "resumed", direct: !!s.o.direct, standby: s.source === "standby", manualStandby: s.manualStandby, started: s.started, dests: [...s.dests.values()].map(d => ({ id: d.id, name: d.name, state: d.state, health: d.health || "good", since: d.since || 0 })) });
+  ws.json({ type: "resumed", direct: !!s.o.direct, standby: s.source === "standby", manualStandby: s.manualStandby, started: s.started, dests: [...s.dests.values()].map(d => ({ id: d.id, name: d.name, state: d.state, health: d.health || "good", since: d.since || 0, aq: aqInfo(s, d) })) });
   log("The app reconnected to the running stream");
 }
 function destMsg(s, d, extra) { sjson(s, { type: "dest", id: d.id, state: d.state, health: d.health || "good", ...extra }); }
@@ -1109,6 +1109,75 @@ function destHealth(s, d, extra) {
   else if (d.expected && d.kbps && d.kbps < d.expected * 0.55 && Date.now() - (d.since || 0) > 20000) { h = "weak"; note = "Sending much less than the set bitrate"; }
   if (h !== d.health || note !== d.note) { d.health = h; d.note = note; destMsg(s, d, { note, ...(extra || {}) }); }
   else if (extra) destMsg(s, d, { note, ...extra });
+  if (s.o.autoQuality !== false && !d.swapping && !d.stopping) aqWatch(s, d, !!d.lagged || d.slowCount >= 4);
+}
+/* Automatic quality. When the internet can't carry a destination at the operator's setting (its sender is falling behind), that
+ * destination is restarted one step lower so it keeps playing; the app is told so it can show a pop-up. While it is lowered the helper
+ * keeps checking: after a quiet spell it measures the spare upload speed and, when there is room, goes one step back up, until the
+ * operator's own setting is restored. If a step up doesn't hold, it drops again and waits longer before the next try.
+ * Changing the quality means reconnecting that destination, so viewers may see a short pause each time. The recording is never touched. */
+const AQ_FAST = !SEAL && process.env.TRMWO_AQ_FAST === "1", AQ_TEST = !SEAL && process.env.TRMWO_AQ_TEST_FILE || "";
+const AQT = AQ_FAST ? { weak: 3000, settle: 6000, good: 6000, wait: 8000, max: 30000 } : { weak: 8000, settle: 20000, good: 45000, wait: 60000, max: 600000 };
+let aqTestAt = 0, aqTestV = null;
+function aqTest() { if (!AQ_TEST) return null; const n = Date.now(); if (n - aqTestAt > 700) { aqTestAt = n; try { aqTestV = JSON.parse(fs.readFileSync(AQ_TEST, "utf8")); } catch { aqTestV = null; } } return aqTestV; }
+function aqLadder(s, d) {   // step 0 is the operator's own setting; each next step is clearly lighter
+  const P = s.P, b = d.aq.base; let th = b.h && b.h < P.h ? b.h : P.h; if (d.maxH && d.maxH < th) th = d.maxH;
+  const kb = b.kbps ? Math.min(b.kbps, P.vb) : (th < P.h ? Math.min(P.vb, th >= 1080 ? 6000 : th >= 720 ? 4000 : 1500) : P.vb);
+  const L = [{ h: b.h, kbps: b.kbps, th, kb }];
+  const add = (h, k) => { const pv = L[L.length - 1]; h = Math.min(h, pv.th); k = Math.max(500, Math.round(k / 50) * 50); if (k < pv.kb * 0.8) L.push({ h, kbps: k, th: h, kb: k }); };
+  add(720, Math.min(kb * 0.45, 2500)); add(480, Math.min(kb * 0.22, 1200));
+  return L;
+}
+let aqProbeAt = 0, aqProbeV = null;
+function upProbe() {   // how much more this connection can send right now, measured with a small upload
+  const t = aqTest(); if (t && t.mbps != null) return Promise.resolve({ ok: true, mbps: +t.mbps });
+  if (aqProbeV && Date.now() - aqProbeAt < 15000) return Promise.resolve(aqProbeV);
+  return new Promise(done => {
+    const N = 1.2e6, body = Buffer.alloc(N, 1), t1 = Date.now(); let fin = false;
+    const end = r => { if (!fin) { fin = true; aqProbeAt = Date.now(); aqProbeV = r; done(r); } };
+    try {
+      const rq = https.request({ host: "speed.cloudflare.com", path: "/__up", method: "POST", timeout: 8000, headers: { "content-type": "application/octet-stream", "content-length": N } }, rs => { rs.resume(); rs.on("end", () => end({ ok: true, mbps: +(N * 8 / 1e6 / ((Date.now() - t1) / 1000)).toFixed(1) })); });
+      rq.on("error", () => end({ ok: false })); rq.on("timeout", () => { rq.destroy(); end({ ok: false }); }); rq.end(body);
+    } catch { end({ ok: false }); }
+  });
+}
+function aqInfo(s, d) { if (!d.aq || !d.aq.level) return null; const L = aqLadder(s, d), lv = L[d.aq.level] || L[L.length - 1]; return { level: d.aq.level, h: lv.th, kbps: lv.kb, fullH: L[0].th, fullKbps: L[0].kb }; }
+function aqSet(s, d, level, dir) {
+  const aq = d.aq, L = aqLadder(s, d), lv = L[level]; if (!lv || d.swapping) return;
+  const now = Date.now();
+  if (dir === "down") aq.wait = aq.lastUp && now - aq.lastUp < AQT.settle * 3 ? Math.min(AQT.max, (aq.wait || AQT.wait) * 2) : (aq.wait || AQT.wait);   // a step up that didn't hold: wait longer next time
+  else aq.lastUp = now;
+  aq.level = level; aq.changedAt = now; aq.weakSince = 0; aq.goodSince = 0;
+  d.swapping = true; d.lagged = false; d.next = { id: d.id, name: d.name, url: d.url, maxH: d.maxH, akbps: d.akbps, h: lv.h, kbps: lv.kbps }; clearTimeout(d.retry);
+  sjson(s, { type: "quality", id: d.id, name: d.name, dir, level, levels: L.length - 1, h: lv.th, kbps: lv.kb, fullH: L[0].th, fullKbps: L[0].kb });
+  log(`Automatic quality: ${d.name || d.id} ${dir === "down" ? "lowered" : "raised"} to ${lv.th}p at ${lv.kb} kbps (${level ? "step " + level + " of " + (L.length - 1) : "back at the operator's setting"})`);
+  if (d.proc && !d.closed) { const old = d.proc; try { old.stdin.end(); } catch {} setTimeout(() => { if (!d.closed) try { old.kill("SIGKILL"); } catch {} }, 2500); }
+  else aqSwap(s, d);
+}
+function aqSwap(s, d) {   // the old sender has gone: start the new one in its place
+  if (s.ended || s.stopping || d.stopping || s.dests.get(d.id) !== d || !d.next) return;
+  const out = d.next; d.next = null; d.closed = true; startDest(s, out);
+}
+function aqWatch(s, d, weak) {
+  const now = Date.now(), aq = d.aq || (d.aq = { level: 0, base: { h: d.h, kbps: d.kbps }, changedAt: now, weakSince: 0, goodSince: 0, wait: AQT.wait });
+  // the clearest sign of a slow connection: video waiting to be sent is piling up behind this sender (more than about 2.5 seconds of it)
+  const back = d.proc && !d.closed ? d.proc.stdin.writableLength : 0; if (back > Math.max(4e5, (s.P.vb + s.P.ak) * 125 * 2.5)) weak = true;
+  const t = aqTest(); if (t && t.weak != null) weak = !!t.weak;
+  if (d.state !== "live") { aq.weakSince = 0; aq.goodSince = 0; return; }
+  if (weak) {
+    aq.goodSince = 0; aq.weakSince = aq.weakSince || now;
+    if (now - aq.weakSince >= AQT.weak && now - aq.changedAt >= AQT.settle && aq.level < aqLadder(s, d).length - 1) aqSet(s, d, aq.level + 1, "down");
+    return;
+  }
+  aq.weakSince = 0; aq.goodSince = aq.goodSince || now;
+  if (aq.level > 0 && !aq.probing && now - aq.goodSince >= AQT.good && now - aq.changedAt >= (aq.wait || AQT.wait)) {
+    aq.probing = true; const L = aqLadder(s, d), need = (L[aq.level - 1].kb - L[aq.level].kb) / 1000 * 1.3;
+    upProbe().then(r => {
+      aq.probing = false; if (s.ended || d.stopping || d.swapping || s.dests.get(d.id) !== d || aq.level === 0 || aq.weakSince) return;
+      if (r.ok && r.mbps < need) { aq.goodSince = Date.now(); log(`Automatic quality: ${d.name || d.id} stays lowered (spare upload ${r.mbps} Mbps, ${need.toFixed(1)} needed)`); return; }
+      aqSet(s, d, aq.level - 1, "up");   // there is room (or it couldn't be measured): go one step up; it drops again if the network can't hold it
+    });
+  }
 }
 function startDest(s, out) {
   if (!s || s.ended) return;
@@ -1116,7 +1185,9 @@ function startDest(s, out) {
   if (!validOutput(out)) { sjson(s, { type: "dest", id: out && out.id, state: "error", message: "The server address should start with rtmp:// or rtmps://." }); return; }
   let d = s.dests.get(out.id);
   if (d && d.proc && !d.closed) return;                       // already running
+  const aqKeep = d && !d.stopping ? d.aq : null;
   d = { ...out, tries: d && !d.stopping ? d.tries : 0, state: "connecting", stopping: false, tail: [], closed: false, live: false, slowCount: 0, health: "bad" };
+  if (aqKeep) d.aq = aqKeep;
   d.expected = (out.kbps || s.P.vb) + (out.akbps || s.P.ak);
   s.dests.set(d.id, d);
   let p;
@@ -1129,6 +1200,7 @@ function startDest(s, out) {
   let last = 0;
   p.stderr.setEncoding("utf8");
   p.stderr.on("data", chunk => {
+    if (d.swapping) return;   // being replaced by a sender at another quality
     for (const line of chunk.split(/\r|\n/)) {
       if (!line.trim()) continue;
       const m = line.match(/time=\s*(-?[\d:.]+).*?bitrate=\s*([\d.]+|N\/A)/);
@@ -1140,6 +1212,7 @@ function startDest(s, out) {
   });
   p.on("close", code => {
     d.closed = true;
+    if (d.swapping && !d.stopping && !s.ended) { aqSwap(s, d); return; }
     if (d.stopping || s.ended) { d.state = "stopped"; d.health = ""; destMsg(s, d, {}); log(`Stopped ${d.name || "destination"}`); return; }
     const why = d.tail.filter(l => /error|refused|failed|denied|invalid|unable|forbidden|timed out|broken|reset/i.test(l)).slice(-2).join(" · ") || `connection ended (code ${code})`;
     // never give up by itself: wait a little longer each time (up to 15 s) and connect again

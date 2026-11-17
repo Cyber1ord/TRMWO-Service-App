@@ -60,7 +60,8 @@ let helperT;$("#relayUrl").addEventListener("input",()=>{clearTimeout(helperT);h
 $("#btnStreamSet").onclick=()=>streamOpen()?closeDrawer():openStreamDlg();
 $$("[data-reveal]").forEach(b=>b.onclick=()=>{const i=$("#"+b.dataset.reveal);i.type=i.type==="password"?"text":"password";b.textContent=i.type==="password"?"Show":"Hide";});
 setInterval(()=>{
-  if(X.live().state==="live"){$("#livePill").textContent="LIVE "+fmtTime((now()-X.live().start)/1000);
+  if(X.live().state==="live"){const aq=Object.values(X.live().aq||{}).sort((x,y)=>x.h-y.h)[0],lp=$("#livePill"),txt="LIVE "+fmtTime((now()-X.live().start)/1000)+(aq?" · REDUCED "+aq.h+"p":"");
+    if(lp.textContent!==txt)lp.textContent=txt;const cls="pill "+(aq?"warn":"live");if(lp.className!==cls)lp.className=cls;   // amber while a destination is lowered by the automatic quality
     X.live().tick=(X.live().tick||0)+1;if(X.live().tick%4===0){X.live().kbps=Math.round(X.live().bytes*8/1000/2);X.live().bytes=0;}
     if(X.live().ws&&X.live().ws.bufferedAmount>6e6){X.live().warn="The internet upload is too slow for this quality. Choose a lower quality next time.";renderStats();$("#livePill").classList.add("warn");}}
 },500);
