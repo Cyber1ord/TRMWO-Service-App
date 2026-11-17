@@ -13,9 +13,14 @@ const BACKGROUND = process.argv.includes("--background");
 try { app.setPath("userData", require("path").join(app.getPath("appData"), "TRMWO Service App")); } catch {}
 if (!app.requestSingleInstanceLock()) { app.quit(); return; }
 
-// the graphics card does the drawing; the window never slows down when covered or minimised
-for (const sw of ["force_high_performance_gpu", "enable-gpu-rasterization", "enable-zero-copy", "ignore-gpu-blocklist",
+// the graphics card does the drawing; the window never slows down when covered or minimised.
+// Safe graphics: if the graphics driver crashed twice in the last run, the next runs (for a week) let the browser engine decide which
+// graphics features to trust, instead of forcing them on. Delete "gpu-safe.json" in the app's data folder to try the fast way again.
+const GPU_SAFE_FILE = path.join(app.getPath("userData"), "gpu-safe.json");
+let GPU_SAFE = false; try { const g = JSON.parse(fs.readFileSync(GPU_SAFE_FILE, "utf8")); GPU_SAFE = !!g && Date.now() < g.until; if (!GPU_SAFE) fs.unlinkSync(GPU_SAFE_FILE); } catch {}
+for (const sw of ["force_high_performance_gpu", "enable-gpu-rasterization", ...(GPU_SAFE ? [] : ["enable-zero-copy", "ignore-gpu-blocklist"]),
   "disable-renderer-backgrounding", "disable-background-timer-throttling", "disable-backgrounding-occluded-windows"]) app.commandLine.appendSwitch(sw);
+let gpuCrashes = 0;
 app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
 app.commandLine.appendSwitch("disable-features", "CalculateNativeWinOcclusion,IntensiveWakeUpThrottling");
 app.setAppUserModelId("org.trmwo.serviceapp");
@@ -159,7 +164,8 @@ app.whenReady().then(() => setInterval(() => {
   const q = http.get({ host: "127.0.0.1", port: process.env.PORT || 8090, path: "/health", timeout: 3000 }, rs => { rs.resume(); wdFails = 0; });
   q.on("error", bad); q.on("timeout", () => q.destroy());
 }, 10000));
-app.on("child-process-gone", (e, d) => { try { global.TRMWO_HELPER.log("A background process stopped: " + d.type + " (" + d.reason + ")"); } catch {} });
+app.on("child-process-gone", (e, d) => { try { global.TRMWO_HELPER.log("A background process stopped: " + d.type + " (" + d.reason + ")"); } catch {}
+  if (d.type === "GPU" && d.reason !== "clean-exit" && !GPU_SAFE && ++gpuCrashes >= 2) { try { fs.writeFileSync(GPU_SAFE_FILE, JSON.stringify({ until: Date.now() + 7 * 864e5, why: d.reason })); global.TRMWO_HELPER.log("The graphics driver crashed twice: the app will start in safe graphics mode for a week"); } catch {} } });
 app.on("window-all-closed", () => { /* decided in afterClose() */ });
 
 /* ---------- automatic updates ----------

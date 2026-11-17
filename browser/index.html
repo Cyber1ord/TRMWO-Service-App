@@ -7981,7 +7981,7 @@ const M_virality=window.TRMWO_virality({store,$:(...a)=>$(...a),$$:(...a)=>$$(..
   hlT:()=>hlT(),hlUi:(...a)=>hlUi(...a),smUi:(...a)=>smUi(...a),smAna:(...a)=>smAna(...a),smOpenReview:(...a)=>smOpenReview(...a),smClampLen:(...a)=>M_smartclips.smClampLen(...a)});
 /* "Test this computer" (js/bench.js) */
 const M_bench=window.TRMWO_bench({$:(...a)=>$(...a),toast:(...a)=>toast(...a),helperHttp:(...a)=>helperHttp(...a),store,busy:()=>live.state!=="off"||!!rec.mr,
-  recFolder:()=>(($("#rcHDir")||{}).value||""),qpApply:v=>qpApply(v),lowPower:()=>{const b=$("#lpBtn");if(b&&!LP.on)b.click();}});window.TRMWO_BENCH=M_bench;
+  recFolder:()=>(($("#rcHDir")||{}).value||""),qpApply:v=>qpApply(v),browserEnc:async()=>{try{return await checkBrowserEnc();}catch{return undefined;}},recFromStream:()=>{const e=$("#rcEng");if(e){e.value="stream";e.dispatchEvent(new Event("change",{bubbles:true}));}},lowPower:()=>{const b=$("#lpBtn");if(b&&!LP.on)b.click();}});window.TRMWO_BENCH=M_bench;
 {const b=$("#benchBtn");if(b)b.onclick=()=>M_bench.open();}
 /* camera guard (js/camguard.js) */
 const M_camguard=window.TRMWO_camguard({store,toast:(...a)=>toast(...a),inputs:()=>inputs,programId:()=>programId,previewId:()=>previewId,cutTo:id=>cutTo(id),busy:()=>!!(tx&&tx.active)});window.TRMWO_CG=M_camguard;
@@ -8565,7 +8565,12 @@ function inputsSnapshot(...a){return M_templates.inputsSnapshot(...a);}
 function inputsRestore(...a){return M_templates.inputsRestore(...a);}
 function loadTemplate(...a){return M_templates.loadTemplate(...a);}
 
-const M_streaming=window.TRMWO_streaming({store,pgm,PERF,audio,$:(...a)=>$(...a),toast:(...a)=>toast(...a),$$:(...a)=>$$(...a),
+/* does this computer's browser engine make H.264 on a graphics chip? (MediaCapabilities: "power efficient" = hardware) */
+let BENC;async function checkBrowserEnc(w,h2,fps,kbps){if(!navigator.mediaCapabilities||!navigator.mediaCapabilities.encodingInfo)return BENC;
+  for(const [type,ct] of [["webrtc","video/H264"],["record",'video/webm;codecs="avc1.640028"']])try{const r=await navigator.mediaCapabilities.encodingInfo({type,video:{contentType:ct,width:w||1920,height:h2||1080,bitrate:(kbps||6000)*1000,framerate:fps||30}});if(r.supported){BENC=!!r.powerEfficient;return BENC;}}catch{}   // newer engines know only "webrtc": the same H.264 encoders
+  return BENC;}
+checkBrowserEnc();window.TRMWO_BENC=()=>BENC;window.TRMWO_checkBrowserEnc=checkBrowserEnc;
+const M_streaming=window.TRMWO_streaming({store,pgm,PERF,audio,browserEnc:()=>BENC,$:(...a)=>$(...a),toast:(...a)=>toast(...a),$$:(...a)=>$$(...a),
   streamOpen:(...a)=>streamOpen(...a),openStreamDlg:(...a)=>openStreamDlg(...a),fmtTime:(...a)=>fmtTime(...a),now:(...a)=>now(...a),
   setCls:(...a)=>setCls(...a),ensureAudio:(...a)=>ensureAudio(...a),resHeight:(...a)=>resHeight(...a),fillRates:(...a)=>fillRates(...a),
   applyProgramRes:(...a)=>applyProgramRes(...a),streamKbps:(...a)=>streamKbps(...a),byId:(...a)=>byId(...a),drawInput:(...a)=>drawInput(...a),

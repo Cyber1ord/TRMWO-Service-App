@@ -14,7 +14,7 @@ const REC_FORMATS=[["video/mp4;codecs=avc1.640028,mp4a.40.2","MP4 · H.264 + AAC
 function recFormats(){if(!window.MediaRecorder)return [];const out=[],seen=new Set();for(const f of REC_FORMATS){const fam=f[1].replace(/ \(.*$/,"");if(seen.has(fam)||!MediaRecorder.isTypeSupported(f[0]))continue;seen.add(fam);out.push(f);}return out;}
 // the built-in recorder (the helper) writes any format with ffmpeg; the browser recorder is the fallback
 const recH={info:null,base:""};
-const recUseHelper=()=>$("#rcEng").value==="helper"&&!!recH.info;
+const recUseHelper=()=>$("#rcEng").value!=="browser"&&!!recH.info;   // "From the stream" also uses the helper
 async function recInfo(){
   for(const base of ["",helperHttp()]){try{const r=await fetch(base+"/rec-info",{cache:"no-store"});if(r.ok){recH.info=await r.json();recH.base=base;return recH.info;}}catch{}}
   recH.info=null;return null;}

@@ -1150,7 +1150,7 @@ async function startSession(ws, o) {
   const P = streamPlan(o); P.w = +o.width || Math.round(P.h * 16 / 9); P.w -= P.w % 2;
   const s = session = { ws, o, P, started: Date.now(), ended: false, dests: new Map(), source: "app", lastData: Date.now(), header: null, needHeader: true, autoStandby: !!o.autoStandby, manualStandby: false };
   if (o.direct) { try { await listenAudio(s); } catch (e) { session = null; ws.json({ type: "error", message: "The direct sound route couldn't start (" + e.message + "). Choose Sound route: Standard and try again." }); return; } }
-  ws.json({ type: "info", message: buildArgs(o, s.aPort).info });
+  { const P0 = streamPlan(o); ws.json({ type: "info", message: buildArgs(o, s.aPort).info, enc: P0.copy ? "browser" : hwEncoder && P0.encoder === hwEncoder ? "gpu" : P0.encoder === "h264_videotoolbox" ? "gpu" : "cpu", encName: P0.copy ? "" : (HW_NAMES[P0.encoder] || P0.encoder) }); }   // who makes the stream: the app's own encoder, the graphics chip, or the processor
   if (!startEncoder(s)) { session = null; return; }
   s.watch = setInterval(() => { if (!s.ended && !s.stopping && s.source === "app" && Date.now() - s.lastData > 4000) goStandby(s); }, 1000);
   log(`Quality: ${o.width || "?"}x${o.height || "?"} @ ${o.fps || 30} fps, ${o.videoKbps} kbps`);

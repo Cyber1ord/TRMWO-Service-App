@@ -75,7 +75,20 @@ async function run(){if(running)return;if(X.busy()){toast("End the stream and re
       $("#bnVerdict").innerHTML=`<div class="vd"><b></b><div class="t"></div></div>`;const vb=$("#bnVerdict .vd b"),vt=$("#bnVerdict .vd .t");
       if(v.low){vb.textContent="Use the Low-power profile";vt.textContent=`This computer is too slow for a smooth 720p stream with several cameras. The Low-power profile (720p, 30 fps, lightest encoder, Eco mode) gives it the best chance. Expect 1–2 cameras. A graphics card with an encoder (NVIDIA GTX 1650 or newer) would make the biggest difference.`;}
       else{vb.textContent="Suggested: "+v.pick.name;vt.textContent=`This computer can make a ${v.maxH}p stream on the ${v.enc}${v.pick.h<v.maxH&&R.upOk?", but the upload speed ("+R.up.toFixed(1)+" Mbps) is the limit, so a lighter setting is chosen":""}${R.upOk?"":" The upload speed could not be measured, so check that your internet can carry about "+v.pick.need+" Mbps."}. Expect about ${v.cams} camera${v.cams>1?"s":""} to run smoothly.${!v.hwOk?" A graphics card with an encoder would free the processor for more cameras and listening.":""}`;}
-      $("#bnApply").hidden=false;$("#bnApply").onclick=()=>{if(X.busy()){toast("End the stream and recording first.",4000);return;}if(v.low)X.lowPower();else X.qpApply(v.pick.q);toast("Stream setting changed to: "+(v.low?"Low-power profile":v.pick.name),5000);dlg.close();};}
+      $("#bnApply").hidden=false;$("#bnApply").onclick=()=>{if(X.busy()){toast("End the stream and recording first.",4000);return;}if(v.low)X.lowPower();else X.qpApply(v.pick.q);if(R.useStreamRec)X.recFromStream();toast("Stream setting changed to: "+(v.low?"Low-power profile":v.pick.name)+(R.useStreamRec?". Recording set to “From the stream” (one encode instead of two).":""),7000);dlg.close();};}
+    // who does what on this computer
+    let be;try{be=await X.browserEnc();}catch{}
+    const sw=/swiftshader|basic render|llvmpipe|software/i.test(R.gpu||""),gname=(R.gpu||"").replace(/^ANGLE \(|\)$/g,"").replace(/,? ?(Direct3D|D3D)\d+.*$/i,"").slice(0,60);
+    const who=[["Drawing the program",sw?"processor (the graphics driver is not used)":"graphics: "+gname,sw?"bad":"ok"],
+      ["The app's video encoder",be===true?"graphics chip":be===false?"processor":"unknown",be===false?"warn":be?"ok":""],
+      ["The helper's encoder (when it has to re-encode)",R.hw?"graphics chip ("+R.hw.replace("h264_","").toUpperCase()+")":"processor ("+(R.sw||"x264")+")",R.hw?"ok":"warn"],
+      ["Recording",be===false&&!R.hw?"best “From the stream” (one encode instead of two)":"its own encode (or “From the stream” to save the computer)",""],
+      ["Listening","processor (one core)",""],["Face finding","graphics when available",""]];
+    const wd=document.createElement("div");wd.innerHTML='<b class="sub">Who does what on this computer</b>';const tb=document.createElement("div");tb.className="bl";tb.style.marginTop="4px";
+    for(const [a,b,c] of who){const x=document.createElement("span"),y=document.createElement("span"),z=document.createElement("span");x.textContent="•";y.textContent=a;z.className="v "+c;z.textContent=b;tb.append(x,y,z);}
+    wd.appendChild(tb);$("#bnVerdict").appendChild(wd);
+    if(sw)$("#bnVerdict").insertAdjacentHTML("beforeend",'<div class="hint warn">The graphics driver is not being used, so all drawing falls on the processor. Updating the graphics driver (Intel, AMD or NVIDIA website, or Windows Update) usually fixes this and makes the biggest difference on a light PC.</div>');
+    R.useStreamRec=(R.v&&R.v.low)||be===false;
     X.store.set("benchLast",{at:Date.now(),R});
   }finally{running=false;$("#bnGo").disabled=false;$("#bnGo").textContent="Test again";}}
 function open(){build();if(!running){const L=X.store.get("benchLast",null);listInit();if(L&&L.R){$("#bnVerdict").innerHTML=`<div class="hint">Last tested ${new Date(L.at).toLocaleString()}.${L.R.v?" Suggested then: "+(L.R.v.low?"Low-power profile":L.R.v.pick.name)+".":""}</div>`;}}dlg.showModal();}

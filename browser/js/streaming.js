@@ -146,7 +146,8 @@ function aqMsg(m){
   renderDests();renderStats();
 }
 const aqAny=()=>{const a=live.aq||{},ids=Object.keys(a);return ids.length?a[ids.sort((x,y)=>a[x].h-a[y].h)[0]]:null;};
-function goLive(only){
+function goLive(...a){live.encWarned=false;return goLive0(...a);}
+function goLive0(only){
   if(live.state==="connecting")return;
   if(live.state!=="off"&&!Array.isArray(only)){$("#dlgEnd").showModal();return;}
   const d=Array.isArray(only)?only:destinations();
@@ -191,7 +192,7 @@ function liveMsg(m){
   }
   else if(m.type==="quality"){aqMsg(m);}
   else if(m.type==="log"){live.warn=m.message;renderStats();}
-  else if(m.type==="info"){live.info=m.message;renderStats();}
+  else if(m.type==="info"){live.info=m.message;live.enc=m.enc||"";renderStats();encWarn(m);}
   else if(m.type==="error"){clearTimeout(live.timer);if(live.resuming){live.resuming=false;}failLive(m.message);}
   else if(m.type==="ended"){if(live.state==="ending"||!m.message)endedLive(live.resuming?"The stream had already ended.":"");else failLive("The stream stopped: "+m.message);}
 }
@@ -336,6 +337,11 @@ async function startEncoder(resumedAt){
   if(resumedAt)toast("Back in touch with the stream helper. The program is on the stream again.",4000);
   else toast("You're live on "+live.dests.map(d=>d.name).join(" and ")+". It can take 10–20 seconds to appear.",5000);
 }
+/* say once per stream when the video is being made on the processor instead of a graphics chip: the usual reason a light PC struggles */
+function encWarn(m){if(live.encWarned)return;
+  const say=t=>{live.encWarned=true;toast("⚠ "+t,12000);X.log&&X.log("Encoder: "+t);};
+  if(m.enc==="cpu")say("The stream is being made by the processor ("+(m.encName||"software")+"), because no graphics encoder was found. Expect high processor use; the Low-power profile helps. Updating the graphics driver can bring the graphics encoder back.");
+  else if(m.enc==="browser"&&X.browserEnc&&X.browserEnc()===false)say("The app's own video encoder is running on the processor on this computer. Expect high processor use; the Low-power profile helps. Updating the graphics driver usually fixes this.");}
 function endLive(){
   if(!live.ws||live.ws.readyState!==1){if(live.resuming){toast("Can't reach the stream helper right now, so the stream may still be running. Reconnecting; press End all again in a moment.",6000);return;}setLive("off");return;}
   setLive("ending");
