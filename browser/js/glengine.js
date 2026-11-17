@@ -9,7 +9,7 @@
  * Transitions it does not do (stinger, move, light leak, glass, puzzle, thunder) are left to the standard engine for those frames.
  * If WebGL is missing or lost, everything goes back to the standard engine on its own. */
 window.TRMWO_glengine=function(X){
-const E={mode:X.store.get("glEngine","off"),gl:null,c:null,P:null,dead:false,frames:0,fb:0,lost:0,why:""};
+const E={mode:X.store.get("glEngine","auto"),gl:null,c:null,P:null,dead:false,frames:0,fb:0,lost:0,why:""};
 const NOT=new Set(["stinger","move","lightleak","glass","puzzle","thunder"]);   // transitions left to the standard engine (any other name is drawn here; unknown ones as a fade, like the standard engine)
 const VS=`#version 300 es
 in vec2 p;uniform mat3 uM;uniform vec2 uR;uniform vec4 uS;out vec2 uv;
@@ -112,7 +112,29 @@ const FULL={sx:1,sy:1,ox:0,oy:0};
 const Zm=(s,W,H,dx=0)=>({sx:s,sy:s,ox:dx+W/2*(1-s),oy:H/2*(1-s)});
 /* the program picture (before overlays). true = drawn here; false = use the standard engine */
 const noGpu=()=>!!(window.TRMWO_BAL&&window.TRMWO_BAL.B.tier==="none");   // WebGL would be imitated in software: many times slower, never used
-function draw(t){if(E.mode!=="on")return false;if(noGpu()){E.why="no graphics chip: WebGL would be imitated in software, so the Standard engine draws";return false;}const tx=X.tx;
+/* Automatic (the default): the first time a camera is on the program while off air, both engines are timed for about two seconds and the
+   faster one is kept for this computer's graphics chip. Measured again only when the graphics chip or its driver changes (or by Test this
+   computer). Never measured or changed while live or recording. */
+const gpuKey=()=>(window.TRMWO_BAL&&window.TRMWO_BAL.B.raw)||"unknown";
+function auto(){const A=X.store.get("glAuto",null);return A&&A.gpu===gpuKey()?A:null;}
+function want(){if(noGpu())return false;if(E.mode==="on")return true;if(E.mode==="auto"){const a=auto();return !!(a&&a.pick==="on");}return false;}
+function draw(t){if(!want()){if(noGpu())E.why="no graphics chip: WebGL would be imitated in software, so the Standard engine draws";return false;}E.why="";return drawGL(t);}
+/* both engines timed on what is on the program now; each picture is finished and waited for, so the graphics chip's work counts too */
+function measure(){const x=X.pgx,flush=()=>x.getImageData(0,0,1,1);
+  const time=fn=>{for(let i=0;i<5;i++){fn();flush();}const t0=performance.now();for(let i=0;i<30;i++){fn();flush();}return (performance.now()-t0)/30;};
+  const std=time(()=>X.drawStd(X.now()));let ok=true;const gl=time(()=>{if(!drawGL(X.now()))ok=false;});
+  X.drawStd(X.now());return {std,gl:ok&&!E.dead?gl:Infinity};}
+function learn(std,gl,src){const pick=isFinite(gl)&&gl<std*.9?"on":"off";   // WebGL only when clearly faster (10%)
+  X.store.set("glAuto",{gpu:gpuKey(),pick,std:+std.toFixed(2),gl:isFinite(gl)?+gl.toFixed(2):null,at:Date.now(),src});
+  const msg=`Picture engine (Automatic): ${pick==="on"?"WebGL":"Standard"} is faster on this computer (Standard ${std.toFixed(1)} ms, WebGL ${isFinite(gl)?gl.toFixed(1)+" ms":"could not start"}), so it is used.`;
+  try{X.logEv(msg,"info");}catch{}if(src==="auto"&&E.mode==="auto")try{X.toast(msg,6000);}catch{}return pick;}
+function autoTry(){try{autoTry0();}catch(e){}}
+function autoTry0(){if(E.mode!=="auto"||E.measuring||noGpu()||document.hidden||auto())return;
+  if(X.busy()||X.tx.active||(window.TRMWO_BAL&&window.TRMWO_BAL.B.held))return;
+  const p=X.byId(X.programId());if(!p||!p.el||p.el.tagName!=="VIDEO"||p.el.readyState<2||!p.el.videoWidth)return;   // a moving camera picture gives the true answer
+  E.measuring=true;try{const r=measure();learn(r.std,r.gl,"auto");}catch(e){console.warn("glengine auto",e);}finally{E.measuring=false;}}
+setInterval(autoTry,3000);
+function drawGL(t){const tx=X.tx;
   if(tx.active&&NOT.has(tx.type))return false;
   const pgm=X.pgm;if(!init())return false;const gl=E.gl,W=pgm.width,H=pgm.height;
   if(E.c.width!==W||E.c.height!==H){E.c.width=W;E.c.height=H;}
@@ -142,7 +164,7 @@ function draw(t){if(E.mode!=="on")return false;if(noGpu()){E.why="no graphics ch
   }catch(e){console.warn("glengine draw",e);E.why="drawing failed: "+(e&&e.message||e);E.fail=(E.fail||0)+1;if(E.fail>=5){E.dead=true;}return false;}
   const px=X.pgx;px.save();px.setTransform(1,0,0,1,0,0);px.globalAlpha=1;px.globalCompositeOperation="copy";px.drawImage(E.c,0,0);px.restore();
   return true;}
-function setMode(m){E.mode=m==="on"?"on":"off";X.store.set("glEngine",E.mode);if(E.mode==="on"){E.dead=false;E.fail=0;}}
-const state=()=>({mode:E.mode,active:E.mode==="on"&&!!E.gl&&!E.dead,dead:E.dead,why:E.why,frames:E.frames,fb:E.fb,textures:E.tex?E.tex.size:0});
-const api={draw,setMode,state,E,noGpu};window.TRMWO_GLE=api;return api;
+function setMode(m){E.mode=m==="on"?"on":m==="auto"?"auto":"off";X.store.set("glEngine",E.mode);if(E.mode!=="off"){E.dead=false;E.fail=0;}}
+const state=()=>({mode:E.mode,auto:auto(),using:want()&&!!E.gl&&!E.dead?"webgl":"standard",active:want()&&!!E.gl&&!E.dead,dead:E.dead,why:E.why,frames:E.frames,fb:E.fb,textures:E.tex?E.tex.size:0});
+const api={draw,setMode,state,E,noGpu,measure,learn};window.TRMWO_GLE=api;return api;
 };

@@ -2288,7 +2288,7 @@ Finish what God started in you</textarea></div>
     <div class="line" style="align-items:center;gap:8px;margin-bottom:6px"><label for="ecoSel" style="font-weight:700">Eco mode</label>
       <select class="inp" id="ecoSel" title="Eco mode makes the small previews, thumbnails and meters update less often to save processor power. The program, stream and recording are never slowed."><option value="auto">Automatic (on when the processor is very busy)</option><option value="on">Always on</option><option value="off">Off</option></select></div>
     <div class="line" style="align-items:center;gap:8px;margin-bottom:6px"><label for="gleSel" style="font-weight:700">Picture engine</label>
-      <select class="inp" id="gleSel" title="How the program picture is put together. WebGL draws the cameras and most transitions on the graphics chip in one pass. Try both on this computer and keep the one that runs better: Test this computer measures both."><option value="off">Standard</option><option value="on">WebGL (graphics chip, new)</option></select></div>
+      <select class="inp" id="gleSel" title="How the program picture is put together. WebGL draws the cameras and most transitions on the graphics chip in one pass. Try both on this computer and keep the one that runs better: Test this computer measures both."><option value="auto">Automatic (the faster one on this computer)</option><option value="off">Standard</option><option value="on">WebGL (graphics chip)</option></select></div>
     <div class="syslist" id="sysList"></div>
     <div class="hint">Green is fine, amber is getting close, red needs attention. Encoder speed should stay at about 1.00x; below that the stream or recording stutters. The graphics card shows on computers that report it.</div>
     <div class="line" style="justify-content:flex-end"><button class="btn primary" data-close>Close</button></div>
@@ -4751,13 +4751,12 @@ function mvRects(...a){return M_multiview.mvRects(...a);}
 function drawMulti(...a){return M_multiview.drawMulti(...a);}
 const GLE=window.TRMWO_glengine({store,pgm,pgx,tx,layA,layB,lax,lbx,byId:(...a)=>byId(...a),programId:()=>programId,drawInput:(...a)=>drawInput(...a),
   gradeSrc:(...a)=>gradeSrc(...a),gradeOf:(...a)=>gradeOf(...a),frameOf:(...a)=>frameOf(...a),frameActive:(...a)=>frameActive(...a),motionFrame:(...a)=>motionFrame(...a),
-  now:(...a)=>now(...a),ease:(...a)=>ease(...a),finishTx:(...a)=>finishTx(...a)});
+  now:(...a)=>now(...a),ease:(...a)=>ease(...a),finishTx:(...a)=>finishTx(...a),drawStd:(...a)=>M_multiview.drawProgramBase(...a),
+  busy:()=>live.state!=="off"||!!rec.mr,toast:(...a)=>toast(...a),logEv:(...a)=>logEv(...a)});
 function drawProgramBase(...a){if(GLE.draw(a[0]))return;return M_multiview.drawProgramBase(...a);}
 /* Test this computer: both engines timed on what is on the program now (each picture finished and waited for, so the graphics chip's work counts too) */
-async function engineCompare(){if(GLE.noGpu())return {noGpu:true};const keep=GLE.state().mode,x=pgx,tx0=tx.active;if(tx0)return {err:"a transition is running"};
-  const time=on=>{GLE.setMode(on?"on":"off");for(let i=0;i<5;i++){drawProgramBase(now());x.getImageData(0,0,1,1);}const t0=performance.now();for(let i=0;i<40;i++){drawProgramBase(now());x.getImageData(0,0,1,1);}return (performance.now()-t0)/40;};
-  let std,gl;try{std=time(false);gl=time(true);if(!GLE.state().active)gl=Infinity;}finally{GLE.setMode(keep);}
-  const p=byId(programId);return {std,gl,what:p?"with “"+p.name+"” on the program":"with nothing on the program"};}   // the WebGL picture engine when it is switched on (js/glengine.js)
+async function engineCompare(){if(GLE.noGpu())return {noGpu:true};if(tx.active)return {err:"a transition is running"};
+  const r=GLE.measure(),p=byId(programId);return {...r,what:p?"with “"+p.name+"” on the program":"with nothing on the program"};}
 /* ---------- fonts for each kind of text ---------- */
 const FONT_CATS={verse:["Bible verse text","For God so loved the world"],ref:["Bible reference","JOHN 3:16 · KJV"],lyrics:["Song lyrics","Amazing grace, how sweet the sound"],
   nmName:["Now ministering: name","Pastor John Adeyemi"],nmRole:["Now ministering: role line","NOW MINISTERING"],nmSub:["Now ministering: second line","Senior Pastor, TRMWO"],topic:["Topic and points","Walking in Faith"],ticker:["Ticker","Welcome to our service"],welcome:["Welcome screen","Welcome to the House of God"],stage:["Stage timer words","OPENING PRAYER · Next: Sermon"]};

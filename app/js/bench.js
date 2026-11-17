@@ -67,7 +67,8 @@ async function run(){if(running)return;if(X.busy()){toast("End the stream and re
       else if(ec.noGpu)row("eng","ok","Standard","This computer has no working graphics chip for WebGL, so the Standard engine is the right one (WebGL would be imitated in software, many times slower).");
       else{const gl=ec.gl,sd=ec.std,win=gl<sd*.85?"gl":sd<gl*.85?"std":"same";
         row("eng",win==="gl"?"ok":"ok",win==="gl"?"WebGL":"Standard",`Standard ${sd.toFixed(1)} ms · WebGL ${isFinite(gl)?gl.toFixed(1)+" ms":"could not start"} per program picture${ec.what?" ("+ec.what+")":""}. `+(win==="gl"?"WebGL is faster here: it is suggested below.":win==="std"?"The Standard engine is faster here: keep it.":"About the same: keep Standard unless WebGL feels smoother."));
-        R.engPick=win==="gl"?"on":"off";}}
+        R.engPick=win==="gl"?"on":"off";
+        const G=window.TRMWO_GLE;if(G&&G.state().mode==="auto"){G.learn(sd,gl,"test");R.engPick=null;row("eng","ok",win==="gl"?"WebGL":"Standard",`Standard ${sd.toFixed(1)} ms · WebGL ${isFinite(gl)?gl.toFixed(1)+" ms":"could not start"} per program picture${ec.what?" ("+ec.what+")":""}. The picture engine is on Automatic, so it now uses ${G.state().auto&&G.state().auto.pick==="on"?"WebGL":"Standard"} on this computer.`);}}}
     let st;try{st=await post("/bench-start",{folder:X.recFolder()});}catch{st={error:"The encoder, upload and saving tests need the app's helper (the installed app)."};}
     if(st.error){for(const k of ["enc","up","disk"])row(k,"warn","not tested",st.error);}
     else{row("enc","warn","testing…");
