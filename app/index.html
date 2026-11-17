@@ -1912,6 +1912,7 @@ Finish what God started in you</textarea></div>
       <div class="hint">A connection counts as down after about 20 seconds without internet, not on a short blip. While you are live it never moves back by itself unless the one in use stops; off air it goes back to the main one after it has worked for a minute. The recording is never affected.</div>
     </div>
     <div class="fxsec" style="margin-top:6px">Stream guard (heals by itself)</div>
+    <label class="check"><input type="checkbox" id="cgOn"> If the camera on the program goes black, shows colour bars or loses its signal for over a second, cut to the camera in preview (or another camera that works)</label>
     <label class="check"><input type="checkbox" id="sgBrb"> If the upload gets too slow, show the standby picture to viewers, and go back to the program when it recovers</label>
     <label class="check"><input type="checkbox" id="sgBk"> Backup: if YouTube or Facebook can't connect for 30 seconds, also start “your RTMP server” (fill it in above as the backup)</label>
     <div class="hint" id="sgNote"></div>
@@ -3626,6 +3627,7 @@ if(typeof module!=="undefined")module.exports={BOOKS,normalize,detectRefs,Bible,
 <script src="js/virality.js"></script>
 <script src="js/thumb.js"></script>
 <script src="js/netbackup.js"></script>
+<script src="js/camguard.js"></script>
 <script src="js/sermonpack.js"></script>
 <script src="js/giving.js"></script>
 <script src="js/annloop.js"></script>
@@ -7968,6 +7970,9 @@ function smFaceTick(...a){return M_smartclips.smFaceTick(...a);}
 function smAna(...a){return M_smartclips.smAna(...a);}
 const M_virality=window.TRMWO_virality({store,$:(...a)=>$(...a),$$:(...a)=>$$(...a),SM,HL,toast:(...a)=>toast(...a),setTxt:(...a)=>setTxt(...a),hms:(...a)=>hms(...a),helperHttp:(...a)=>helperHttp(...a),
   hlT:()=>hlT(),hlUi:(...a)=>hlUi(...a),smUi:(...a)=>smUi(...a),smAna:(...a)=>smAna(...a),smOpenReview:(...a)=>smOpenReview(...a),smClampLen:(...a)=>M_smartclips.smClampLen(...a)});
+/* camera guard (js/camguard.js) */
+const M_camguard=window.TRMWO_camguard({store,toast:(...a)=>toast(...a),inputs:()=>inputs,programId:()=>programId,previewId:()=>previewId,cutTo:id=>cutTo(id),busy:()=>!!(tx&&tx.active)});window.TRMWO_CG=M_camguard;
+{const c=$("#cgOn");if(c){c.checked=store.get("camGuard",true);c.onchange=()=>store.set("camGuard",c.checked);}}
 /* internet backup (js/netbackup.js; the work is in the helper) */
 const M_net=window.TRMWO_netbackup({$:(...a)=>$(...a),toast:(...a)=>toast(...a),helperHttp:(...a)=>helperHttp(...a),openDrawer:k=>openDrawer(k)});window.TRMWO_NET=M_net;
 /* the automatic thumbnail (js/thumb.js): part of the sermon pack; also from Find */
