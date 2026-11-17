@@ -33,14 +33,18 @@ function verdict(r){const e=r.enc||{},hw=e.hw1080&&e.hw1080.ok?e.hw1080.speed:0,
   const can1080=(hw>=1.5||sw>=1.6)&&r.d1080.p90<=16&&r.cores>=4&&r.ramGB>=8,can720=(hw>=1.5||sw>=1.3||sw7>=1.4)&&r.d720.p90<=16;
   const maxH=can1080?1080:can720?720:0,up=r.upOk?r.up:0;
   let pick=r.upOk?(QP.find(p=>p.h<=Math.max(maxH,480)&&p.need<=up)||QP[QP.length-1]):(QP.find(p=>p.h<=Math.max(maxH,480))||QP[QP.length-1]);   // upload not measured: choose by the computer alone
-  const low=!maxH;const perCam=r.d1080.avg/4,cams=Math.max(1,Math.min(8,Math.floor((maxH===1080?14:20)/Math.max(1,perCam*(maxH===1080?1:.5)))));
-  return {maxH,pick,low,cams,hwOk:hw>=1.5,enc:hw>=1.5?"graphics card ("+r.hw+")":"processor ("+r.sw+")"};}
+  const low=!maxH;const perCam=r.d1080.avg/4,byDraw=Math.floor((maxH===1080?14:20)/Math.max(1,perCam*(maxH===1080?1:.5)));
+  // cameras: the drawing alone is not the limit; every camera also has to be taken in, decoded and kept in memory
+  const th=r.cores||4,gb=r.ramGB||4,byCpu=th<=4?2:th<=8?4:6,byRam=gb<=4?2:gb<=8?4:6,cams=Math.max(1,Math.min(8,byDraw,byCpu,byRam)-(hw>=1.5?0:1));
+  const upLow=r.upOk&&up<QP[QP.length-1].need;
+  return {maxH,pick,low,cams,upLow,hwOk:hw>=1.5,enc:hw>=1.5?"graphics card ("+r.hw+")":"processor ("+r.sw+")"};}
 /* the dialog */
 function css(){if(document.getElementById("benchCss"))return;const s=document.createElement("style");s.id="benchCss";s.textContent=
 "#dlgBench{width:min(640px,calc(100vw - 24px));background:var(--panel);color:var(--fg);border:1px solid var(--line-2);border-radius:12px;padding:18px}#dlgBench::backdrop{background:#000a}"+
 "#dlgBench h3{margin:0 0 4px}#dlgBench .bl{display:grid;grid-template-columns:22px 1fr auto;gap:8px 10px;align-items:start;margin:12px 0}#dlgBench .bl .v{font:600 13px var(--mono,monospace);text-align:right}"+
 "#dlgBench .ok{color:#39d98a}#dlgBench .warn{color:var(--gold)}#dlgBench .bad{color:#ff6b6b}#dlgBench .vd{border:1px solid var(--gold);border-radius:10px;padding:12px 14px;margin:10px 0;background:#f2b13412}"+
-"#dlgBench .vd b{display:block;font-size:16px;margin-bottom:4px}";document.head.appendChild(s);}
+"#dlgBench .vd b{display:block;font-size:16px;margin-bottom:4px}"+
+"#dlgBench .bl.who{grid-template-columns:12px minmax(150px,1fr) minmax(0,1.4fr)}#dlgBench .bl.who .v{text-align:left;white-space:normal;font-size:12px}";document.head.appendChild(s);}
 function build(){if(dlg)return;css();dlg=document.createElement("dialog");dlg.id="dlgBench";
   dlg.innerHTML=`<h3>Test this computer</h3><div class="hint">About a minute. It checks how fast this computer can draw the program, make the stream, send it and save the recording, then suggests the right setting. Do it off air, with other programs closed.</div>
   <div class="bl" id="bnList" role="status"></div><div id="bnVerdict"></div>
@@ -52,7 +56,7 @@ function row(k,cls,val,note){const L=$("#bnList");let r=L.querySelector(`[data-k
   const v=L.querySelectorAll(`[data-k="${k}"]`);v[2].className="v "+(cls||"");v[2].textContent=val;v[1].querySelector(".n").textContent=note||"";}
 function listInit(){$("#bnList").innerHTML="";for(const [k] of ROWS)row(k,"","waiting","");$("#bnVerdict").innerHTML="";$("#bnApply").hidden=true;}
 async function run(){if(running)return;if(X.busy()){toast("End the stream and recording first: the test needs the whole computer.",5000);return;}
-  running=true;$("#bnGo").disabled=true;listInit();R={gpu:gpuName()};
+  running=true;$("#bnGo").disabled=true;listInit();R={gpu:gpuName()};try{window.TRMWO_BAL&&window.TRMWO_BAL.hold(true);}catch{}
   try{
     row("draw","warn","testing…");await new Promise(r=>setTimeout(r,50));
     R.d1080=await drawTest(1920,1080,90);R.d720=await drawTest(1280,720,90);
@@ -77,12 +81,14 @@ async function run(){if(running)return;if(X.busy()){toast("End the stream and re
       row("up",R.up>=10?"ok":R.up>=5?"warn":"bad",R.upOk?R.up.toFixed(1)+" Mbps":"failed",R.upOk?"Measured with two small uploads. For a steady stream use about two-thirds of this.":"Could not reach the internet test.");
       const d=R.disk||{};row("disk",d.ok?(d.mbs>=60?"ok":d.mbs>=20?"warn":"bad"):"bad",d.ok?d.mbs+" MB/s":"failed",d.ok?"A Full HD recording needs about 2 MB/s; well above that leaves room for the recording and the lossless sound file together.":"Could not write to the recordings folder: "+(d.err||""));}
     R.cores=R.cores||navigator.hardwareConcurrency||0;R.ramGB=R.ramGB||(navigator.deviceMemory||0);
-    row("sys",R.cores>=6&&R.ramGB>=16?"ok":R.cores>=4&&R.ramGB>=8?"warn":"bad",`${R.cores} cores · ${R.ramGB} GB`,(R.cpu?R.cpu+" · ":"")+(R.gpu?R.gpu.replace(/^ANGLE \(|\)$/g,""):""));
+    row("sys",R.cores>=6&&R.ramGB>=16?"ok":R.cores>=4&&R.ramGB>=8?"warn":"bad",`${R.cores} threads · ${R.ramGB} GB`,(R.cpu?R.cpu+" · ":"")+(R.gpu?R.gpu.replace(/^ANGLE \(|\)$/g,""):""));
     if(R.enc){const v=verdict(R);R.v=v;
       $("#bnVerdict").innerHTML=`<div class="vd"><b></b><div class="t"></div></div>`;const vb=$("#bnVerdict .vd b"),vt=$("#bnVerdict .vd .t");
       if(v.low){vb.textContent="Use the Low-power profile";vt.textContent=`This computer is too slow for a smooth 720p stream with several cameras. The Low-power profile (720p, 30 fps, lightest encoder, Eco mode) gives it the best chance. Expect 1–2 cameras. A graphics card with an encoder (NVIDIA GTX 1650 or newer) would make the biggest difference.`;}
+      else if(v.upLow){vb.textContent="Your internet upload is too slow to stream right now";vt.textContent=`The upload measured ${R.up.toFixed(1)} Mbps. Even the lightest setting (${v.pick.name}) needs about ${v.pick.need} Mbps. Check with another speed test (fast.com or speedtest.net); if it really is this slow, use another connection (a different network or mobile data) before going live. The computer itself can make a ${v.maxH||480}p stream on the ${v.enc} with about ${v.cams} camera${v.cams>1?"s":""}.`;}
       else{vb.textContent="Suggested: "+v.pick.name;vt.textContent=`This computer can make a ${v.maxH}p stream on the ${v.enc}${v.pick.h<v.maxH&&R.upOk?", but the upload speed ("+R.up.toFixed(1)+" Mbps) is the limit, so a lighter setting is chosen":""}${R.upOk?"":" The upload speed could not be measured, so check that your internet can carry about "+v.pick.need+" Mbps."}. Expect about ${v.cams} camera${v.cams>1?"s":""} to run smoothly.${!v.hwOk?" A graphics card with an encoder would free the processor for more cameras and listening.":""}`;}
       $("#bnApply").hidden=false;$("#bnApply").onclick=()=>{if(X.busy()){toast("End the stream and recording first.",4000);return;}if(v.low)X.lowPower();else X.qpApply(v.pick.q);if(R.useStreamRec)X.recFromStream();if(R.engPick&&window.TRMWO_GLE){window.TRMWO_GLE.setMode(R.engPick);const gs=document.getElementById("gleSel");if(gs)gs.value=R.engPick;}toast("Stream setting changed to: "+(v.low?"Low-power profile":v.pick.name)+(R.useStreamRec?". Recording set to “From the stream” (one encode instead of two).":""),7000);dlg.close();};}
+    try{window.TRMWO_BAL&&window.TRMWO_BAL.hold(false);}catch{}   // the test's own load is over: the balancer's level from before the test is what the table shows
     // who does what on this computer
     let be;try{be=await X.browserEnc();}catch{}
     const sw=/swiftshader|basic render|llvmpipe|software/i.test(R.gpu||""),gname=(R.gpu||"").replace(/^ANGLE \(|\)$/g,"").replace(/,? ?(Direct3D|D3D)\d+.*$/i,"").slice(0,60);
@@ -91,13 +97,13 @@ async function run(){if(running)return;if(X.busy()){toast("End the stream and re
       ["The helper's encoder (when it has to re-encode)",R.hw?"graphics chip ("+R.hw.replace("h264_","").toUpperCase()+")":"processor ("+(R.sw||"x264")+")",R.hw?"ok":"warn"],
       ["Recording",be===false&&!R.hw?"best “From the stream” (one encode instead of two)":"its own encode (or “From the stream” to save the computer)",""],
       ["Listening","processor (one core)",""],["Face finding","graphics when available",""]];
-    const wd=document.createElement("div");wd.innerHTML='<b class="sub">Who does what on this computer</b>';const tb=document.createElement("div");tb.className="bl";tb.style.marginTop="4px";
+    const wd=document.createElement("div");wd.innerHTML='<b class="sub">Who does what on this computer</b>';const tb=document.createElement("div");tb.className="bl who";tb.style.marginTop="4px";
     for(const [a,b,c] of who){const x=document.createElement("span"),y=document.createElement("span"),z=document.createElement("span");x.textContent="•";y.textContent=a;z.className="v "+c;z.textContent=b;tb.append(x,y,z);}
     wd.appendChild(tb);$("#bnVerdict").appendChild(wd);
     if(sw)$("#bnVerdict").insertAdjacentHTML("beforeend",'<div class="hint warn">The graphics driver is not being used, so all drawing falls on the processor. Updating the graphics driver (Intel, AMD or NVIDIA website, or Windows Update) usually fixes this and makes the biggest difference on a light PC.</div>');
     R.useStreamRec=(R.v&&R.v.low)||be===false;
     X.store.set("benchLast",{at:Date.now(),R});
-  }finally{running=false;$("#bnGo").disabled=false;$("#bnGo").textContent="Test again";}}
+  }finally{try{window.TRMWO_BAL&&window.TRMWO_BAL.hold(false);}catch{}running=false;$("#bnGo").disabled=false;$("#bnGo").textContent="Test again";}}
 function open(){build();if(!running){const L=X.store.get("benchLast",null);listInit();if(L&&L.R){$("#bnVerdict").innerHTML=`<div class="hint">Last tested ${new Date(L.at).toLocaleString()}.${L.R.v?" Suggested then: "+(L.R.v.low?"Low-power profile":L.R.v.pick.name)+".":""}</div>`;}}dlg.showModal();}
 return {open,run,drawTest,verdict};
 };

@@ -61,7 +61,7 @@ function cheapBlur(ctx,src,sx,sy,sw,sh,dx,dy,dw,dh,px){const k=Math.max(2,Math.m
 /* blur by the full filter, unless there is no graphics chip or the computer is busy */
 const cheap=()=>B.tier==="none"||B.lvl>=1;
 /* 4. the balancer: called once a second with the frame numbers */
-function tick(p){if(document.hidden)return;const ECO=X.ECO;if(ECO.mode==="off"){if(B.lvl){B.lvl=0;B.why="Eco mode is off";}return;}
+function tick(p){if(document.hidden||B.held)return;const ECO=X.ECO;if(ECO.mode==="off"){if(B.lvl){B.lvl=0;B.why="Eco mode is off";}return;}
   if(ECO.mode==="on"){B.lvl=2;B.why="Eco mode is set to always";return;}
   const budget=1000/Math.max(15,p.target||30),late=p.fps&&p.fps<p.target*.9,heavy=p.avg>budget*.6,hot=p.cpu!=null&&p.cpu>=85;
   const calm=p.fps>=p.target-1&&p.avg<budget*.3&&!(p.cpu!=null&&p.cpu>=60);
@@ -85,5 +85,8 @@ function report(o={}){const g=B.tier==="none"?["processor (the graphics driver i
     ["Face finding (Follow a person)",fb==="webgl"?(B.tier==="none"?"processor (through a slow graphics stand-in)":"graphics"):fb?"processor ("+fb+")":"graphics when available",fb==="webgl"&&B.tier!=="none"?"ok":""],
     ["Listening and the sound mix","processor (in the background, one core)",""],
     ["Previews, thumbnails and meters",LV[B.lvl]+(B.lvl&&B.why?" ("+B.why+")":""),B.lvl>=2?"warn":B.lvl?"":"ok"]];}
-const api={B,tiny,cheap,cheapBlur,tick,sideN,report,levels:LV,classify,nice};window.TRMWO_BAL=api;return api;
+/* hold(true) while Test this computer loads the machine on purpose: the balancer must not react to that; hold(false) puts back the level from before */
+function hold(on){if(on){if(B.held)return;B.held={lvl:B.lvl,why:B.why};return;}
+  const k=B.held;B.held=null;if(!k)return;B.hi=B.lo=0;if(B.lvl!==k.lvl){const was=B.lvl;B.lvl=k.lvl;B.why=k.why;try{X.onLevel(k.lvl,was,"back to how it was before the test");}catch{}}}
+const api={B,hold,tiny,cheap,cheapBlur,tick,sideN,report,levels:LV,classify,nice};window.TRMWO_BAL=api;return api;
 };
