@@ -3636,6 +3636,7 @@ if(typeof module!=="undefined")module.exports={BOOKS,normalize,detectRefs,Bible,
 <script src="js/thumb.js"></script>
 <script src="js/netbackup.js"></script>
 <script src="js/camguard.js"></script>
+<script src="js/balance.js"></script>
 <script src="js/bench.js"></script>
 <script src="js/sermonpack.js"></script>
 <script src="js/giving.js"></script>
@@ -3664,6 +3665,9 @@ const store={get(k,d){try{const v=localStorage.getItem("smx:"+k);return v==null?
 // warnings (something failed, is missing, blocked or needs the operator) show red with a warning sign
 const WARN_RE=/^⚠|\b(?:can['’]?t|cannot|couldn['’]?t|could not|failed|fails|isn['’]?t|aren['’]?t|wasn['’]?t|not (?:found|running|connected|saved|allowed|available|reach)|no (?:microphone|camera|internet|connection|signal|space)|blocked|denied|error|lost|dropped|unplugged|switched off|problem|hears nothing|is over \d|no screens|needs (?:chrome|the app)|could be opened|too (?:slow|big|large)|needs? the internet|weak|almost full|disconnected|reconnecting|expired|ending soon|missing|invalid|wrong|should start with|add the .* key|turn on .* first)\b/i;
 /* ---------- event log: recent errors, stream drops and helper restarts, for the "Save log report" button and the status board ---------- */
+/* sharing the work between the processor and the graphics chip (js/balance.js) */
+const BAL=window.TRMWO_balance({get ECO(){return ECO;},onLevel:(to,was,why)=>{try{logEv("Balancing: "+BAL.levels[to]+" ("+why+")","info");}catch{}
+  if(to>=2&&!ECO.on)ecoApply(true);else if(to<2&&ECO.on&&ECO.mode==="auto")ecoApply(false);}});
 const LOGB=[];function logEv(m,kind){const t=new Date().toLocaleTimeString([],{hour12:false});LOGB.push(t+"  "+(kind?kind+": ":"")+String(m).slice(0,400));if(LOGB.length>400)LOGB.shift();try{EVT.msg=String(m).slice(0,140);EVT.at=Date.now();}catch{}}
 window.addEventListener("error",e=>logEv((e.message||"error")+(e.filename?" ("+String(e.filename).split("/").pop()+":"+e.lineno+")":""),"error"));
 window.addEventListener("unhandledrejection",e=>logEv(String(e.reason&&e.reason.message||e.reason),"error"));
@@ -4712,8 +4716,8 @@ function drawFramed(ctx,inp,src,w,h,fit){
     const mx=Math.max(0,(dw-w)/2),my=Math.max(0,(dh-h)/2);tx=Math.max(w/2-mx,Math.min(w/2+mx,tx));ty=Math.max(h/2-my,Math.min(h/2+my,ty));ctx.translate(tx,ty);}
   else ctx.translate(w/2+F.px/100*w,h/2+F.py/100*h);if(F.rot)ctx.rotate(F.rot*Math.PI/180);
   if(rq)ctx.rotate(o==="rot90"?Math.PI/2:-Math.PI/2);else if(o!=="normal")ctx.scale(o==="flip"?1:-1,o==="mirror"?1:-1);
-  if(F.blur)ctx.filter=`blur(${(F.blur*w/1280).toFixed(1)}px)`;
-  if(F.alpha!=null)ctx.globalAlpha=F.alpha;ctx.drawImage(src,sx,sy,sw,sh,-dw/2,-dh/2,dw,dh);ctx.filter="none";ctx.restore();fxDraw(ctx,F,w,h);
+  const bpx=F.blur?F.blur*w/1280:0,cb=bpx>.3&&BAL.cheap();if(bpx&&!cb)ctx.filter=`blur(${bpx.toFixed(1)}px)`;
+  if(F.alpha!=null)ctx.globalAlpha=F.alpha;if(cb)BAL.cheapBlur(ctx,src,sx,sy,sw,sh,-dw/2,-dh/2,dw,dh,bpx);else ctx.drawImage(src,sx,sy,sw,sh,-dw/2,-dh/2,dw,dh);ctx.filter="none";ctx.restore();fxDraw(ctx,F,w,h);
   if(F.vig){const g=ctx.createRadialGradient(w/2,h/2,Math.min(w,h)*.35,w/2,h/2,Math.max(w,h)*.72);g.addColorStop(0,"rgba(0,0,0,0)");g.addColorStop(1,`rgba(0,0,0,${(F.vig/100*.9).toFixed(2)})`);ctx.fillStyle=g;ctx.fillRect(0,0,w,h);}
 }
 function frameSet(inp,patch){const F={...frameOf(inp),...patch};frameMem[orientKey(inp)]=F;inp._frame=F;clearTimeout(frameSet.t);frameSet.t=setTimeout(()=>store.set("frame",frameMem),300);
@@ -4953,8 +4957,8 @@ function bgCam(ctx,w,h){
   const t=now(),dt=Math.min(100,t-(BBC.at||t));BBC.at=t;
   const target=S.live?(+$("#bbBlur").value||0):0;BBC.cur+=(target-BBC.cur)*Math.min(1,dt/260);if(Math.abs(target-BBC.cur)<.15)BBC.cur=target;
   const px=BBC.cur*w/1920,sc=1+px*.006,iw=el.videoWidth,ih=el.videoHeight,s2=Math.max(w/iw,h/ih)*sc;
-  ctx.save();if(px>.2)ctx.filter="blur("+px.toFixed(1)+"px)";
-  try{ctx.drawImage(el,(w-iw*s2)/2,(h-ih*s2)/2,iw*s2,ih*s2);}catch{}
+  const cb=px>.2&&BAL.cheap();ctx.save();if(px>.2&&!cb)ctx.filter="blur("+px.toFixed(1)+"px)";
+  try{if(cb)BAL.cheapBlur(ctx,el,0,0,iw,ih,(w-iw*s2)/2,(h-ih*s2)/2,iw*s2,ih*s2,px);else ctx.drawImage(el,(w-iw*s2)/2,(h-ih*s2)/2,iw*s2,ih*s2);}catch{}
   ctx.restore();ctx.fillStyle="rgba(0,0,0,"+((+$("#bbDim").value||0)/100)+")";ctx.fillRect(0,0,w,h);return true;
 }
 function bg(ctx,w,h,th,kind){const g=ctx.createLinearGradient(0,0,w*.4,h);g.addColorStop(0,th.bg[0]);g.addColorStop(1,th.bg[1]);ctx.fillStyle=g;ctx.fillRect(0,0,w,h);if(kind==="bible"&&bgCam(ctx,w,h))return;if(kind)bgFileDraw(ctx,w,h,kind);if(BGM.style!=="none")bgMotion(ctx,w,h,th);}
@@ -6002,10 +6006,10 @@ const PERF={n:0,ms:0,last:performance.now(),fps:0};
 const PF={acc:{},avg:{},cnt:0};
 function pfAdd(k,ms){PF.acc[k]=(PF.acc[k]||0)+ms;}
 const ECO={mode:store.get("ecoMode","auto"),on:false,hi:0,lo:0};   // mode: off | auto | on
-function ecoSet(m){ECO.mode=m;store.set("ecoMode",m);ECO.hi=ECO.lo=0;ecoApply(m==="on");}
+function ecoSet(m){ECO.mode=m;store.set("ecoMode",m);ECO.hi=ECO.lo=0;BAL.B.lvl=m==="on"?2:BAL.B.tier==="none"&&m!=="off"?1:0;BAL.B.hi=BAL.B.lo=0;ecoApply(m==="on");}
 function ecoApply(on){if(ECO.on===on)return;ECO.on=on;document.body.classList.toggle("eco",on);ecoUi();if(on)toast("Eco mode on: previews and meters update less often. The program, stream and recording are untouched.",5000);else toast("Eco mode off.",2500);}
 function ecoUi(){const p=$("#sysPill");if(p)sysUi();const s=$("#ecoSel");if(s&&s.value!==ECO.mode)s.value=ECO.mode;}
-const ECO_N=()=>ECO.on?4:1;   // thumbnails, meters and small previews draw 1 in N frames
+const ECO_N=()=>ECO.on?4:BAL.sideN();   // thumbnails, meters and small previews draw 1 in N frames
 /* the recording picture: the clean feed is the program before the graphics go on (copied once per frame, and only while recording) */
 const CLN={c:null,x:null,on:false,t0:0};
 function recSource(){
@@ -6024,7 +6028,7 @@ function render(){
   guard("the overlays",()=>liveLooks(()=>drawOverlays(pgx,pgm.width,pgm.height,t)));
   if(layEdit)drawGuides();
   lap("Program picture");
-  if(!ECO.on||frame%2===0)guard("the preview",()=>{drawInput(pvx,byId(previewId),640,360,t);drawPreviewOverlays(pvx,640,360,t);if(S.pend)drawPendPreview(pvx,640,360);});
+  if(!(ECO.on||BAL.B.lvl>=1)||frame%2===0)guard("the preview",()=>{drawInput(pvx,byId(previewId),640,360,t);drawPreviewOverlays(pvx,640,360,t);if(S.pend)drawPendPreview(pvx,640,360);});
   lap("Preview");
   guard("the projector picture",()=>{if(projNeedsDraw(t))liveLooks(()=>{drawProjector(t);if(NMS.proj&&NM.drawId&&(OV.lt.on||now()-OV.lt.t<NM_DUR))nmDraw(pjx,1920,1080);});});
   lap("Projector / screens");
@@ -6169,7 +6173,7 @@ function saShow(key,text){const w=$("#saWarn");if(Date.now()<(SA.snooze[key]||0)
   row.append(s,b);w.appendChild(row);w.hidden=false;saBeep();}
 function saClear(key){delete SA.seen[key];const w=$("#saWarn");if(w.hidden&&!w.children.length)return;w.querySelectorAll('[data-k="'+key+'"]').forEach(e=>e.remove());if(!w.children.length&&!w.hidden)w.hidden=true;}
 const SAC=document.createElement("canvas");SAC.width=32;SAC.height=18;const SAX=SAC.getContext("2d",{willReadFrequently:true});
-function saLuma(){try{SAX.drawImage(pgm,0,0,32,18);const d=SAX.getImageData(0,0,32,18).data;let s=0;for(let i=0;i<d.length;i+=4)s+=d[i]*.299+d[i+1]*.587+d[i+2]*.114;return s/(d.length/4);}catch{return 128;}}
+function saLuma(){try{const d=BAL.tiny(pgm,32,18);let s=0;for(let i=0;i<d.length;i+=4)s+=d[i]*.299+d[i+1]*.587+d[i+2]*.114;return s/(d.length/4);}catch{return 128;}}
 function saWatch(){
   const c=saCfg(),onAir=live.state==="live"||!!rec.mr;
   if(!onAir){SA.sil=SA.blk=0;["sil","frz","blk"].forEach(saClear);return;}
@@ -6232,8 +6236,7 @@ window.addEventListener("pagehide",()=>{try{if(Date.now()-store.get("bkLast",0)>
 setInterval(()=>{
   const n=performance.now(),secs=(n-PERF.last)/1000,fps=Math.round(PERF.n/secs),avg=PERF.n?PERF.ms/PERF.n:0,target=targetFps;
   {for(const k in PF.acc){PF.avg[k]=PF.acc[k]/Math.max(.5,secs)/10;PF.acc[k]=0;}   // % of one processor core used by the page
-   const cpu=SYS.ok&&SYS.j&&SYS.j.cpu;if(ECO.mode==="auto"&&cpu!=null){if(cpu>=85){ECO.hi++;ECO.lo=0;}else if(cpu<60){ECO.lo++;ECO.hi=0;}else{ECO.hi=ECO.lo=0;}
-     if(!ECO.on&&ECO.hi>=8)ecoApply(true);else if(ECO.on&&ECO.lo>=30)ecoApply(false);}}
+   const cpu=SYS.ok&&SYS.j&&SYS.j.cpu;try{BAL.tick({fps,avg,target,cpu:cpu==null?null:cpu});}catch(e){console.warn("balance",e);}}
   PERF.last=n;PERF.n=0;PERF.ms=0;PERF.fps=fps;PERF.avg=avg;(PERF.drops||(PERF.drops=[])).push(Math.max(0,target-fps));if(PERF.drops.length>60)PERF.drops.shift();
   const p=$("#perfPill"),cls=fps<target*.6?"slow":fps<target*.88?"busy":"ok";
   setTxt(p,`${fps} fps`);if(p._c!==cls){p.className="pill "+cls;p._c=cls;}
@@ -6675,14 +6678,14 @@ function prTitle(ctx,P,L,cx,cy,k,d,e,W){
     prSet(ctx,w,sz,fam,ls0);const wl=ctx.measureText(ln).width-ls0,left=cx-wl/2,dl=d-li*.18;
     const glyphs=()=>{const xs=[];for(let i=0;i<ln.length;i++)xs.push(left+ctx.measureText(ln.slice(0,i)).width);return xs;};
     if(anim==="focus"){const p=eo(dl/1.9);ctx.globalAlpha*=clamp01(dl/.8);const ls=(lsEm+(1-p)*.26)*sz;prSet(ctx,w,sz,fam,ls);const ww=ctx.measureText(ln).width-ls;
-      ctx.translate(cx,y);ctx.scale(1.05-.05*p,1.05-.05*p);try{ctx.filter="blur("+((1-p)*22*k).toFixed(1)+"px)";}catch{}ctx.fillText(ln,-ww/2,0);}
-    else if(anim==="zoom"){const p=eo(dl/1.2);ctx.globalAlpha*=clamp01(dl/.6);ctx.translate(cx,y);ctx.scale(1.35-.35*p,1.35-.35*p);try{ctx.filter="blur("+((1-p)*14*k).toFixed(1)+"px)";}catch{}ctx.fillText(ln,-wl/2,0);}
+      ctx.translate(cx,y);ctx.scale(1.05-.05*p,1.05-.05*p);try{if(!BAL.cheap())ctx.filter="blur("+((1-p)*22*k).toFixed(1)+"px)";}catch{}ctx.fillText(ln,-ww/2,0);}
+    else if(anim==="zoom"){const p=eo(dl/1.2);ctx.globalAlpha*=clamp01(dl/.6);ctx.translate(cx,y);ctx.scale(1.35-.35*p,1.35-.35*p);try{if(!BAL.cheap())ctx.filter="blur("+((1-p)*14*k).toFixed(1)+"px)";}catch{}ctx.fillText(ln,-wl/2,0);}
     else if(anim==="mask"){const p=eo(dl/1.2),ww=wl*1.1*p;ctx.beginPath();ctx.rect(cx-ww/2,y-sz,ww,sz*2);ctx.clip();ctx.globalAlpha*=clamp01(dl/.4);ctx.fillText(ln,left,y);ctx.restore();ctx.save();
       if(p<1){ctx.globalAlpha*=1-p;ctx.fillStyle="#ffffff";ctx.shadowColor=P.c1;ctx.shadowBlur=22*k;ctx.fillRect(cx+ww/2-1.5*k,y-sz*.55,3*k,sz*1.1);ctx.fillRect(cx-ww/2-1.5*k,y-sz*.55,3*k,sz*1.1);}}
     else if(anim==="shine"){const p=eo(dl/1.0);ctx.globalAlpha*=p;ctx.fillText(ln,left,y+(1-p)*sz*.35);
       const pos=((e*.42)%2.4)-.7,sg=ctx.createLinearGradient(left,0,left+wl,0),a=clamp01(pos-.14),b=clamp01(pos),c=clamp01(pos+.14);sg.addColorStop(0,"rgba(255,255,255,0)");sg.addColorStop(a,"rgba(255,255,255,0)");sg.addColorStop(b,"rgba(255,255,255,.95)");sg.addColorStop(c,"rgba(255,255,255,0)");sg.addColorStop(1,"rgba(255,255,255,0)");
       ctx.shadowBlur=0;ctx.fillStyle=sg;ctx.fillText(ln,left,y+(1-p)*sz*.35);}
-    else if(anim==="letters"){const xs=glyphs();for(let i=0;i<ln.length;i++){const p=eo((d-(gi+i)*.05)/.8);if(p<=0)continue;ctx.save();ctx.globalAlpha*=p;try{if(p<1)ctx.filter="blur("+((1-p)*9*k).toFixed(1)+"px)";}catch{}ctx.fillText(ln[i],xs[i],y+(1-p)*sz*.42);ctx.restore();}gi+=ln.length;}
+    else if(anim==="letters"){const xs=glyphs();for(let i=0;i<ln.length;i++){const p=eo((d-(gi+i)*.05)/.8);if(p<=0)continue;ctx.save();ctx.globalAlpha*=p;try{if(p<1&&!BAL.cheap())ctx.filter="blur("+((1-p)*9*k).toFixed(1)+"px)";}catch{}ctx.fillText(ln[i],xs[i],y+(1-p)*sz*.42);ctx.restore();}gi+=ln.length;}
     else if(anim==="flip"){const xs=glyphs();for(let i=0;i<ln.length;i++){const t0=(d-(gi+i)*.06)/.75,p=prBack(t0);if(t0<=0)continue;const gw=ctx.measureText(ln[i]).width;ctx.save();ctx.globalAlpha*=clamp01(t0*2.2);ctx.translate(xs[i]+gw/2,y);ctx.scale(1,Math.max(.001,p));ctx.fillText(ln[i],-gw/2,0);ctx.restore();}gi+=ln.length;}
     else if(anim==="type"){const xs=glyphs(),cnt=Math.floor(Math.max(0,d-.3)*15)-gi;const tot=ln.length;for(let i=0;i<Math.min(tot,Math.max(0,cnt));i++){ctx.fillText(ln[i],xs[i],y);}
       if(cnt<tot+10&&cnt>-1&&(cnt<tot||Math.floor(e*2.5)%2===0)){const ci=Math.min(tot,Math.max(0,cnt)),cxp=ci<tot?xs[ci]:left+wl;ctx.shadowColor=P.c1;ctx.shadowBlur=16*k;ctx.fillStyle=P.c1;ctx.fillRect(cxp+2*k,y-sz*.42,3.5*k,sz*.84);}gi+=tot;}
@@ -6839,7 +6842,13 @@ function ndiOutStart(kind){
   ws.onmessage=e=>{if(typeof e.data!=="string")return;const m=JSON.parse(e.data);
     if(m.type==="error"){toast("NDI: "+m.message,6000);chk.checked=false;ndiOutStop(kind);return;}
     if(m.type==="ready"){toast("NDI: sending “"+m.name+"”.",2600);
-      o.t=setInterval(()=>{if(ws.bufferedAmount>w*h*4*3)return;const src=kind==="pgm"?pgm:srcCanvas("pvw");cx.drawImage(src,0,0,w,h);buf.set(cx.getImageData(0,0,w,h).data,1);ws.send(buf);},1000/fps);
+      /* the picture is shrunk on the graphics chip and copied out without making the drawing wait (VideoFrame), with the old way as the fallback */
+      const gcv=document.createElement("canvas");gcv.width=w;gcv.height=h;const gx=gcv.getContext("2d",{alpha:false});
+      o.t=setInterval(()=>{if(ws.bufferedAmount>w*h*4*3||o.busy)return;const src=kind==="pgm"?pgm:srcCanvas("pvw");
+        if(o.async!==false&&window.VideoFrame){o.busy=true;let f=null;
+          try{gx.drawImage(src,0,0,w,h);f=new VideoFrame(gcv,{timestamp:Math.round(performance.now()*1000)});}catch{o.async=false;o.busy=false;try{f&&f.close();}catch{}return;}
+          f.copyTo(buf.subarray(1),{format:"RGBA"}).then(()=>{if(ws.readyState===1)ws.send(buf);},()=>{o.async=false;}).finally(()=>{o.busy=false;try{f.close();}catch{}});return;}
+        cx.drawImage(src,0,0,w,h);buf.set(cx.getImageData(0,0,w,h).data,1);ws.send(buf);},1000/fps);
       if(kind==="pgm"){ensureAudio();const c=audio.ctx,pr=c.createScriptProcessor(2048,2,2),mute=c.createGain();mute.gain.value=0;pr.onaudioprocess=ev=>{if(ws.readyState!==1||ws.bufferedAmount>2e6)return;
           const L=ev.inputBuffer.getChannelData(0),R=ev.inputBuffer.getChannelData(1),n=L.length,f=new Float32Array(n*2),b=new Uint8Array(1+n*8);f.set(L,0);f.set(R,n);b[0]=2;b.set(new Uint8Array(f.buffer),1);ws.send(b);};
         audio.mOut.connect(pr);pr.connect(mute);mute.connect(c.destination);o.proc=pr;}}};

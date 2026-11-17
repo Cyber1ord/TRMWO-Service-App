@@ -36,7 +36,7 @@ const fxRand=i=>((Math.imul(i+1,2654435761)>>>0)%1000)/1000;
 // before the picture is drawn: may fade, blur, clip or shake it; returns the opacity to use
 function fxNewBefore(ctx,an,u,out,x,y,w,h){
   const e=out?u*u*u:1-Math.pow(1-u,3);
-  if(an==="glass"){const bl=(1-e)*Math.max(5,w*.025);if(bl>.4)ctx.filter="blur("+bl.toFixed(1)+"px)";const sc=.94+.06*e,cx=x+w/2,cy=y+h/2;ctx.translate(cx,cy);ctx.scale(sc,sc);ctx.translate(-cx,-cy);return e;}
+  if(an==="glass"){const bl=(1-e)*Math.max(5,w*.025);if(bl>.4&&!(window.TRMWO_BAL&&window.TRMWO_BAL.cheap()))ctx.filter="blur("+bl.toFixed(1)+"px)";const sc=.94+.06*e,cx=x+w/2,cy=y+h/2;ctx.translate(cx,cy);ctx.scale(sc,sc);ctx.translate(-cx,-cy);return e;}
   if(an==="puzzle"){const cols=6,rows=4,tw=w/cols,th=h/rows;ctx.beginPath();for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const k=fxRand(r*cols+c),lt=Math.max(0,Math.min(1,e*1.7-k*.7));if(lt>0){const s=.5+.5*lt,cx=x+(c+.5)*tw,cy=y+(r+.5)*th;ctx.rect(cx-tw*s/2-.5,cy-th*s/2-.5,tw*s+1,th*s+1);}}ctx.clip();return 1;}
   if(an==="thunder"){const f=Math.sin(e*46)*.5+.5,on=e>=.72||f>.42;ctx.translate((1-e)*w*.012*Math.sin(e*95),0);return on?Math.max(.6,e):.12;}
   return e;   // light leak: a soft fade; the glow is added afterwards

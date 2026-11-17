@@ -32,7 +32,7 @@ function bg(ctx,W,H,t,acc){const g=ctx.createLinearGradient(0,0,W,H);g.addColorS
   ctx.save();ctx.globalAlpha=.16;ctx.fillStyle=acc;for(let i=0;i<3;i++){const r=H*(.45+.12*i),x=W*(.15+.35*i)+Math.sin(t/5200+i)*W*.04,y=H*(.8-.25*i)+Math.cos(t/6100+i)*H*.04;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();ctx.globalAlpha*=.7;}ctx.restore();}
 function slide(ctx,W,H,it,a,acc,fam,u){
   if(it.kind==="pic"){const im=L.pics.get(it.id);if(!im)return;const k=Math.min(W/im.width,H/im.height),w=im.width*k,h=im.height*k;
-    ctx.save();ctx.globalAlpha=.35;const kc=Math.max(W/im.width,H/im.height);ctx.filter="blur(30px)";ctx.drawImage(im,(W-im.width*kc)/2,(H-im.height*kc)/2,im.width*kc,im.height*kc);ctx.restore();
+    ctx.save();ctx.globalAlpha=.35;const kc=Math.max(W/im.width,H/im.height);if(window.TRMWO_BAL&&window.TRMWO_BAL.cheap())window.TRMWO_BAL.cheapBlur(ctx,im,0,0,im.width,im.height,(W-im.width*kc)/2,(H-im.height*kc)/2,im.width*kc,im.height*kc,30);else{ctx.filter="blur(30px)";ctx.drawImage(im,(W-im.width*kc)/2,(H-im.height*kc)/2,im.width*kc,im.height*kc);}ctx.restore();
     ctx.globalAlpha=a;ctx.drawImage(im,(W-w)/2,(H-h)/2,w,h);ctx.globalAlpha=1;return;}
   if(it.kind==="give"){const G=window.TRMWO_GIVE;if(!G)return;const keep={...G.G};G.G.mode="full";G.G.at=now()-2000;G.G.out=0;ctx.save();ctx.globalAlpha=a;G.drawGive(ctx,W,H);ctx.restore();Object.assign(G.G,keep);return;}
   const dy=(1-a)*30*u;ctx.save();ctx.globalAlpha=a;ctx.textBaseline="top";const x=W*.1,w=W*.8;

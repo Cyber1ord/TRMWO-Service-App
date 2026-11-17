@@ -83,7 +83,7 @@ const LIGHT={gentle:{floor:.22,ratio:.5,max:45},normal:{floor:.28,ratio:.6,max:7
 const LIGHTN={off:"Off",gentle:"Gentle",normal:"Normal",strong:"Strong"};
 let lc=null,lx=null;
 function frameLum(v){if(!lc){lc=document.createElement("canvas");lc.width=32;lc.height=18;lx=lc.getContext("2d",{willReadFrequently:true});}
-  try{lx.drawImage(v,0,0,32,18);const d=lx.getImageData(0,0,32,18).data;let L=0;for(let i=0;i<d.length;i+=4)L+=.2126*d[i]+.7152*d[i+1]+.0722*d[i+2];return L/(d.length/4)/255;}catch{return null;}}
+  try{const d=window.TRMWO_BAL?window.TRMWO_BAL.tiny(v,32,18):(lx.drawImage(v,0,0,32,18),lx.getImageData(0,0,32,18).data);let L=0;for(let i=0;i<d.length;i+=4)L+=.2126*d[i]+.7152*d[i+1]+.0722*d[i+2];return L/(d.length/4)/255;}catch{return null;}}
 function lightFrom(inp,face){const c=cfgOf(inp),P=LIGHT[c.light];const S=inp._fl||(inp._fl={gam:0,tg:0,t0:0});
   if(!P){S.tg=0;return;}
   if(!face||face.lum==null){if(Date.now()-(S.seen||0)>4000)S.tg=0;return;}

@@ -17,8 +17,8 @@ function check(i){const v=i.el,s=st.get(i.id)||{lastT:-1,lastMove:Date.now()};st
   if(tr&&(tr.readyState==="ended"))return "lost its signal";
   if(v.readyState<2||!v.videoWidth)return "has no picture";
   const now=Date.now();if(v.currentTime!==s.lastT){s.lastT=v.currentTime;s.lastMove=now;}else if(!v.paused&&now-s.lastMove>700)return "has stopped";
-  try{g.drawImage(v,0,0,32,18);}catch{return "";}
-  const d=g.getImageData(0,0,32,18).data,N=32*18;let sum=0,sq=0,max=0,bright=0,sat=0;const L=new Float32Array(N),R=new Float32Array(N),G=new Float32Array(N),B=new Float32Array(N);
+  let d;try{d=window.TRMWO_BAL?window.TRMWO_BAL.tiny(v,32,18):(g.drawImage(v,0,0,32,18),g.getImageData(0,0,32,18).data);}catch{return "";}   // shrunk on the graphics chip
+  const N=32*18;let sum=0,sq=0,max=0,bright=0,sat=0;const L=new Float32Array(N),R=new Float32Array(N),G=new Float32Array(N),B=new Float32Array(N);
   for(let p=0,k=0;k<N;k++,p+=4){const r=d[p]/255,gg=d[p+1]/255,b=d[p+2]/255,l=.2126*r+.7152*gg+.0722*b;L[k]=l;R[k]=r;G[k]=gg;B[k]=b;sum+=l;sq+=l*l;if(l>max)max=l;if(l>.3)bright++;const mx=Math.max(r,gg,b),mn=Math.min(r,gg,b);sat+=mx?(mx-mn)/mx:0;}
   const mean=sum/N,sd=Math.sqrt(Math.max(0,sq/N-mean*mean));
   if(mean<.05&&(max<.2||bright<N*.03))return "is black";

@@ -79,7 +79,7 @@ async function run(){if(running)return;if(X.busy()){toast("End the stream and re
     // who does what on this computer
     let be;try{be=await X.browserEnc();}catch{}
     const sw=/swiftshader|basic render|llvmpipe|software/i.test(R.gpu||""),gname=(R.gpu||"").replace(/^ANGLE \(|\)$/g,"").replace(/,? ?(Direct3D|D3D)\d+.*$/i,"").slice(0,60);
-    const who=[["Drawing the program",sw?"processor (the graphics driver is not used)":"graphics: "+gname,sw?"bad":"ok"],
+    const who=window.TRMWO_BAL?window.TRMWO_BAL.report({enc:{browser:be,hw:R.hw,sw:R.sw}}):[["Drawing the program",sw?"processor (the graphics driver is not used)":"graphics: "+gname,sw?"bad":"ok"],
       ["The app's video encoder",be===true?"graphics chip":be===false?"processor":"unknown",be===false?"warn":be?"ok":""],
       ["The helper's encoder (when it has to re-encode)",R.hw?"graphics chip ("+R.hw.replace("h264_","").toUpperCase()+")":"processor ("+(R.sw||"x264")+")",R.hw?"ok":"warn"],
       ["Recording",be===false&&!R.hw?"best “From the stream” (one encode instead of two)":"its own encode (or “From the stream” to save the computer)",""],

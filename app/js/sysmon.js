@@ -31,6 +31,8 @@ function sysRows(){
       rows.push({k:"Recording space",v:gb(j.disk.free)+" free",bar:100*(1-j.disk.free/j.disk.total),c:left<1200?"bad":left<3600?"warn":"ok",note:`About ${hm(left)} of recording left at the current quality`});}
   }
   {const g=gpuInfo();rows.push({k:"Graphics card drawing the app",v:g.soft?"OFF (software)":"On",bar:null,c:g.soft?"bad":"ok",note:g.soft?"Turn on graphics acceleration in Edge or Chrome settings (System), then restart the app.":g.name});}
+  {const BL=window.TRMWO_BAL;if(BL){const B=BL.B,t=B.tier==="card"?"Graphics card":B.tier==="built-in"?"Built-in graphics":B.tier==="none"?"Processor only":"Graphics";
+    rows.push({k:"Sharing the work",v:t+(B.lvl?" · "+(B.lvl>=2?"Eco":"Light"):""),bar:null,c:B.tier==="none"||B.lvl>=2?"warn":"ok",note:B.lvl?BL.levels[B.lvl]+(B.why?" — "+B.why:""):"Drawing on the "+(B.tier==="none"?"processor":"graphics chip")+"; side pictures at full speed"});}}
   rows.push({k:"Picture: frames per second",v:`${PERF.fps||0} of ${tgt}`,bar:100*(PERF.fps||0)/tgt,c:(PERF.fps||0)<tgt*.6?"bad":(PERF.fps||0)<tgt*.88?"warn":"ok",note:drops?`${Math.round(drops)} frames dropped in the last minute`:"No dropped frames in the last minute"});
   {const ks=Object.keys(PF.avg).sort((a,b)=>PF.avg[b]-PF.avg[a]),tot=ks.reduce((a,k)=>a+PF.avg[k],0);
    rows.push({k:"This app's own work (one core)",v:tot.toFixed(1)+"%",bar:tot,c:lvl(tot,60,90),note:ECO.on?"Eco mode is on":"Biggest first; Eco mode lowers the small ones"});
