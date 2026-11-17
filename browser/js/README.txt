@@ -13,6 +13,7 @@ directout.js    direct output of the picture to each screen
 duet.js         GoStream Duet pairing. The helper holds the network link to the Duet; this follows the Duet's cameras,
 grading.js      colour grading and LUTs per input (WebGL)
 graphics.js     graphics over the program
+guide.js        the first-run guide (a short skippable tour; Ctrl+K, type Guide, shows it again)
 headphones.js   headphone output and the mixer
 helperstart.js  starting the stream helper
 inputpick.js    the Add input window
