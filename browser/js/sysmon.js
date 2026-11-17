@@ -33,6 +33,7 @@ function sysRows(){
   {const g=gpuInfo();rows.push({k:"Graphics card drawing the app",v:g.soft?"OFF (software)":"On",bar:null,c:g.soft?"bad":"ok",note:g.soft?"Turn on graphics acceleration in Edge or Chrome settings (System), then restart the app.":g.name});}
   {const BL=window.TRMWO_BAL;if(BL){const B=BL.B,t=B.tier==="card"?"Graphics card":B.tier==="built-in"?"Built-in graphics":B.tier==="none"?"Processor only":"Graphics";
     rows.push({k:"Sharing the work",v:t+(B.lvl?" · "+(B.lvl>=2?"Eco":"Light"):""),bar:null,c:B.tier==="none"||B.lvl>=2?"warn":"ok",note:B.lvl?BL.levels[B.lvl]+(B.why?" — "+B.why:""):"Drawing on the "+(B.tier==="none"?"processor":"graphics chip")+"; side pictures at full speed"});}}
+  {const G=window.TRMWO_GLE;if(G){const st=G.state();rows.push({k:"Picture engine",v:st.mode==="on"?(st.active?"WebGL":"Standard (WebGL stopped)"):"Standard",bar:null,c:st.mode==="on"&&!st.active?"warn":"ok",note:st.mode==="on"?(st.active?"Cameras and most transitions drawn on the graphics chip in one pass":st.why||"WebGL could not start; the standard engine is drawing"):"Switch above to try the WebGL engine"});}}
   {const O=window.TRMWO_OVC;if(O){const st=O.stats(),L=sysmonOv,dd=st.draws-(L.d||0),dh=st.hits-(L.h||0);L.d=st.draws;L.h=st.hits;const pc=dd>0?Math.round(100*dh/dd):0;
     rows.push({k:"Overlays drawn once, reused",v:st.on?pc+"% of frames":"Off",bar:null,c:"",note:!st.on?"Switched off":pc?"The overlays on screen have not changed, so the finished picture is reused instead of drawing it again":"Nothing heavy and unchanged on screen right now (lower bars are simply drawn; moving overlays are drawn each frame)"});}}
   rows.push({k:"Picture: frames per second",v:`${PERF.fps||0} of ${tgt}`,bar:100*(PERF.fps||0)/tgt,c:(PERF.fps||0)<tgt*.6?"bad":(PERF.fps||0)<tgt*.88?"warn":"ok",note:drops?`${Math.round(drops)} frames dropped in the last minute`:"No dropped frames in the last minute"});
@@ -66,7 +67,7 @@ function sysUi(){
     setTxt($("#sysAt"),SYS.ok?"Updated "+new Date().toLocaleTimeString([], {hour12:false}):"");}
 }
 $("#diskPill").onclick=()=>$("#sysPill").click();
-$("#ecoSel").value=ECO.mode;$("#ecoSel").onchange=e=>ecoSet(e.target.value);if(ECO.mode==="on")setTimeout(()=>{try{ecoApply(true);}catch(e){console.warn("eco",e);}},0);   /* after the whole page script has run: it uses parts defined further down */
+$("#ecoSel").value=ECO.mode;$("#ecoSel").onchange=e=>ecoSet(e.target.value);{const g=$("#gleSel"),G=window.TRMWO_GLE;if(g&&G){g.value=G.state().mode;g.onchange=e=>{G.setMode(e.target.value);X.toast(e.target.value==="on"?"Picture engine: WebGL. The program is now put together on the graphics chip. Switch back here if anything looks wrong.":"Picture engine: Standard.",5000);};}}if(ECO.mode==="on")setTimeout(()=>{try{ecoApply(true);}catch(e){console.warn("eco",e);}},0);   /* after the whole page script has run: it uses parts defined further down */
 $("#sysPill").onclick=()=>{$("#dlgSys").showModal();sysUi();sysPoll();};
 $("#perfPill").style.cursor="pointer";$("#perfPill").onclick=()=>$("#sysPill").click();
 return {SYS,gb,hm,sysUi};

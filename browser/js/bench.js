@@ -46,7 +46,7 @@ function build(){if(dlg)return;css();dlg=document.createElement("dialog");dlg.id
   <div class="bl" id="bnList" role="status"></div><div id="bnVerdict"></div>
   <div class="line" style="justify-content:flex-end;gap:8px"><button class="btn" id="bnClose" type="button">Close</button><button class="btn" id="bnApply" type="button" hidden>Use this setting</button><button class="btn primary" id="bnGo" type="button">Start the test</button></div>`;
   document.body.appendChild(dlg);$("#bnClose").onclick=()=>dlg.close();$("#bnGo").onclick=run;}
-const ROWS=[["draw","🖼","Drawing the program (4 cameras + lower third)"],["enc","⚙️","Making the stream (encoding)"],["up","📶","Upload speed"],["disk","💾","Saving speed (recordings drive)"],["sys","🖥","Processor, memory, graphics"]];
+const ROWS=[["draw","🖼","Drawing the program (4 cameras + lower third)"],["eng","🎛","Picture engine: Standard or WebGL"],["enc","⚙️","Making the stream (encoding)"],["up","📶","Upload speed"],["disk","💾","Saving speed (recordings drive)"],["sys","🖥","Processor, memory, graphics"]];
 function row(k,cls,val,note){const L=$("#bnList");let r=L.querySelector(`[data-k="${k}"]`);
   if(!r){const def=ROWS.find(x=>x[0]===k);const a=document.createElement("span"),b=document.createElement("span"),c=document.createElement("span");a.textContent=def[1];b.innerHTML=`<div>${def[2]}</div><div class="hint n" style="margin:0"></div>`;c.className="v";for(const e of [a,b,c])e.dataset.k=k;L.append(a,b,c);r=c;}
   const v=L.querySelectorAll(`[data-k="${k}"]`);v[2].className="v "+(cls||"");v[2].textContent=val;v[1].querySelector(".n").textContent=note||"";}
@@ -57,6 +57,13 @@ async function run(){if(running)return;if(X.busy()){toast("End the stream and re
     row("draw","warn","testing…");await new Promise(r=>setTimeout(r,50));
     R.d1080=await drawTest(1920,1080,90);R.d720=await drawTest(1280,720,90);
     row("draw",R.d1080.p90<=12?"ok":R.d1080.p90<=20?"warn":"bad",`${R.d1080.avg} ms`,`One 1080p frame takes ${R.d1080.avg} ms on average (${R.d720.avg} ms at 720p). A smooth 30 fps needs well under 33 ms for everything, so under about 12 ms here is comfortable.`);
+    // the two picture engines, timed on what is on the program now (a camera on the program gives the truest answer)
+    {row("eng","warn","testing…");await new Promise(r=>setTimeout(r,30));let ec=null;try{ec=X.engineCompare?await X.engineCompare():null;}catch(e){ec={err:String(e&&e.message||e)};}R.eng=ec;
+      if(!ec||ec.err)row("eng","warn","not tested",ec&&ec.err||"");
+      else if(ec.noGpu)row("eng","ok","Standard","This computer has no working graphics chip for WebGL, so the Standard engine is the right one (WebGL would be imitated in software, many times slower).");
+      else{const gl=ec.gl,sd=ec.std,win=gl<sd*.85?"gl":sd<gl*.85?"std":"same";
+        row("eng",win==="gl"?"ok":"ok",win==="gl"?"WebGL":"Standard",`Standard ${sd.toFixed(1)} ms · WebGL ${isFinite(gl)?gl.toFixed(1)+" ms":"could not start"} per program picture${ec.what?" ("+ec.what+")":""}. `+(win==="gl"?"WebGL is faster here: it is suggested below.":win==="std"?"The Standard engine is faster here: keep it.":"About the same: keep Standard unless WebGL feels smoother."));
+        R.engPick=win==="gl"?"on":"off";}}
     let st;try{st=await post("/bench-start",{folder:X.recFolder()});}catch{st={error:"The encoder, upload and saving tests need the app's helper (the installed app)."};}
     if(st.error){for(const k of ["enc","up","disk"])row(k,"warn","not tested",st.error);}
     else{row("enc","warn","testing…");
@@ -75,7 +82,7 @@ async function run(){if(running)return;if(X.busy()){toast("End the stream and re
       $("#bnVerdict").innerHTML=`<div class="vd"><b></b><div class="t"></div></div>`;const vb=$("#bnVerdict .vd b"),vt=$("#bnVerdict .vd .t");
       if(v.low){vb.textContent="Use the Low-power profile";vt.textContent=`This computer is too slow for a smooth 720p stream with several cameras. The Low-power profile (720p, 30 fps, lightest encoder, Eco mode) gives it the best chance. Expect 1–2 cameras. A graphics card with an encoder (NVIDIA GTX 1650 or newer) would make the biggest difference.`;}
       else{vb.textContent="Suggested: "+v.pick.name;vt.textContent=`This computer can make a ${v.maxH}p stream on the ${v.enc}${v.pick.h<v.maxH&&R.upOk?", but the upload speed ("+R.up.toFixed(1)+" Mbps) is the limit, so a lighter setting is chosen":""}${R.upOk?"":" The upload speed could not be measured, so check that your internet can carry about "+v.pick.need+" Mbps."}. Expect about ${v.cams} camera${v.cams>1?"s":""} to run smoothly.${!v.hwOk?" A graphics card with an encoder would free the processor for more cameras and listening.":""}`;}
-      $("#bnApply").hidden=false;$("#bnApply").onclick=()=>{if(X.busy()){toast("End the stream and recording first.",4000);return;}if(v.low)X.lowPower();else X.qpApply(v.pick.q);if(R.useStreamRec)X.recFromStream();toast("Stream setting changed to: "+(v.low?"Low-power profile":v.pick.name)+(R.useStreamRec?". Recording set to “From the stream” (one encode instead of two).":""),7000);dlg.close();};}
+      $("#bnApply").hidden=false;$("#bnApply").onclick=()=>{if(X.busy()){toast("End the stream and recording first.",4000);return;}if(v.low)X.lowPower();else X.qpApply(v.pick.q);if(R.useStreamRec)X.recFromStream();if(R.engPick&&window.TRMWO_GLE){window.TRMWO_GLE.setMode(R.engPick);const gs=document.getElementById("gleSel");if(gs)gs.value=R.engPick;}toast("Stream setting changed to: "+(v.low?"Low-power profile":v.pick.name)+(R.useStreamRec?". Recording set to “From the stream” (one encode instead of two).":""),7000);dlg.close();};}
     // who does what on this computer
     let be;try{be=await X.browserEnc();}catch{}
     const sw=/swiftshader|basic render|llvmpipe|software/i.test(R.gpu||""),gname=(R.gpu||"").replace(/^ANGLE \(|\)$/g,"").replace(/,? ?(Direct3D|D3D)\d+.*$/i,"").slice(0,60);
