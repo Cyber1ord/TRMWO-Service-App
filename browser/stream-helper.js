@@ -1058,6 +1058,7 @@ function fan(s, pk) {
   { const c = s.cnt || (s.cnt = { a: 0, v: 0, in: 0 }); for (let i = 0; i + 188 <= pk.length; i += 188) { const pid = ((pk[i + 1] & 0x1f) << 8) | pk[i + 2]; if (pid !== 0x101 && pid !== 0x100) continue;
     let o = 4; if (pk[i + 3] & 0x20) o += 1 + pk[i + 4]; if ((pk[i + 1] & 0x40) && o + 9 <= 188 && pk[i + o] === 0 && pk[i + o + 1] === 0 && pk[i + o + 2] === 1) o += 9 + pk[i + o + 8];   // only what the codec made: no packet or timing headers
     const n = Math.max(0, 188 - o); if (pid === 0x101) c.a += n; else c.v += n; } }
+  if (s.tees) for (const r of s.tees) if (!r.ended && !r.stopping && r.ff.stdin.writableLength < 16e6) r.ff.stdin.write(pk);   // recordings made from the stream
   for (const d of s.dests.values()) {
     if (!d.proc || d.closed || d.swapping) continue;
     if (d.proc.stdin.writableLength > 12e6) { d.lagCount = (d.lagCount || 0) + 1; if (!d.lagged) { d.lagged = true; destHealth(s, d); } continue; }
@@ -1324,7 +1325,7 @@ function stopDest(s, id, quiet) {
   else if (!quiet) { d.state = "stopped"; destMsg(s, d, {}); }
 }
 function finishSession(s) {
-  if (s.ended) return; s.ended = true; if (session === s) session = null;
+  if (s.ended) return; s.ended = true; if (session === s) session = null; if (s.tees) for (const r of [...s.tees]) { stopRecording(r); if (!r.ws.closed) r.ws.json({ type: "rec-note", message: "The stream ended, so the recording made from it was finished and saved." }); }
   clearInterval(s.watch); stopSlate(s);
   if (s.aSrv) { try { s.aSrv.close(); } catch {} if (s.aSock) { try { s.aSock.destroy(); } catch {} } }
   for (const d of s.dests.values()) stopDest(s, d.id, true);
@@ -1455,19 +1456,23 @@ function startRecording(ws, o) {
   const name = String(o.name || "TRMWO Service").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 80) || "TRMWO Service";
   let out = path.join(dir, name + "." + pr.ext);
   for (let i = 2; fs.existsSync(out) && i < 1000; i++) out = path.join(dir, `${name} (${i}).${pr.ext}`);   // never overwrite an earlier recording
-  const { args } = recArgs(o, out);
+  // "From the stream": no second encode; the stream's own picture and sound are saved as they go out (only while live)
+  if (o.fromStream) { if (!session || session.ended) { ws.json({ type: "rec-error", message: "Recording from the stream works only while you are live. Go live first, or choose the built-in recorder in Recording settings." }); return null; }
+    out = out.replace(/\.[^.\\/]+$/, ".mkv"); for (let i = 2; fs.existsSync(out) && i < 1000; i++) out = path.join(dir, `${name} (${i}).mkv`); }
+  const { args } = o.fromStream ? { args: ["-hide_banner", "-loglevel", "info", "-stats_period", "1", "-fflags", "+genpts+discardcorrupt", "-analyzeduration", "2500000", "-probesize", "2000000", "-f", "mpegts", "-i", "pipe:0", "-map", "0:v:0", "-map", "0:a:0?", "-c", "copy", "-f", "matroska", out] } : recArgs(o, out);
   let ff; try { ff = spawn(FFMPEG, args, { stdio: ["pipe", "ignore", "pipe"], ...NOWIN }); } catch (e) { ws.json({ type: "rec-error", message: "Couldn't start the recorder: " + e.message }); return null; }
   const r = { ws, ff, out, dir, tail: [], start: Date.now(), ended: false, bytes: 0 }; trackProc(ff, "Recorder");
   activeRecs.add(r);
+  if (o.fromStream) { r.fromStream = true; r.sess = session; (session.tees || (session.tees = new Set())).add(r); }
   ff.stdin.on("error", () => {}); ff.on("error", () => {});
   ff.stderr.setEncoding("utf8");
   ff.stderr.on("data", c => { for (const l of c.split(/\r|\n/)) { if (!l.trim()) continue; const m = l.match(/size=\s*(\d+)\s*[kK]i?B.*?time=\s*([\d:.]+)/); if (m) { r.bytes = +m[1] * 1024; if (!ws.closed) ws.json({ type: "rec-stats", bytes: r.bytes, time: m[2] }); continue; } r.tail.push(l); if (r.tail.length > 20) r.tail.shift(); } });
-  ff.on("close", code => { r.ended = true; activeRecs.delete(r); const ok = code === 0 || r.stopping; if (!ws.closed) ws.json({ type: "rec-ended", ok, path: r.out, message: ok ? "" : r.tail.filter(l => /error|invalid|failed/i.test(l)).slice(-2).join(" · ") }); log(`Recording ${ok ? "saved" : "stopped with a problem"}: ${r.out}`); });
+  ff.on("close", code => { r.ended = true; activeRecs.delete(r); if (r.sess && r.sess.tees) r.sess.tees.delete(r); const ok = code === 0 || r.stopping; if (!ws.closed) ws.json({ type: "rec-ended", ok, path: r.out, message: ok ? "" : r.tail.filter(l => /error|invalid|failed/i.test(l)).slice(-2).join(" · ") }); log(`Recording ${ok ? "saved" : "stopped with a problem"}: ${r.out}`); });
   log(`Recording to ${out} (${pr.label})`);
   ws.json({ type: "rec-ready", path: out });
   return r;
 }
-function recData(r, data) { if (r && !r.ended && !r.stopping) r.ff.stdin.write(data); }
+function recData(r, data) { if (r && !r.ended && !r.stopping && !r.fromStream) r.ff.stdin.write(data); }
 function stopRecording(r) { if (!r || r.ended || r.stopping) return; r.stopping = true; try { r.ff.stdin.end(); } catch {} setTimeout(() => { if (!r.ended) try { r.ff.kill("SIGKILL"); } catch {} }, 20000); }
 /* ---------------- lossless sound backup: the programme sound saved as a FLAC file next to the recording ---------------- */
 function startBackup(ws, o) {

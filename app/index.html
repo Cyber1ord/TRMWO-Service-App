@@ -2564,7 +2564,7 @@ Finish what God started in you</textarea></div>
   <div class="pb">
     <div class="hint">The recording is the <b>program</b>: exactly what goes to the stream, with all overlays, lyrics and verses, and the master sound. Its picture size follows Stream setup → Resolution (now <span id="rcSize">1920×1080</span>).</div>
     <div class="ccgrid">
-      <label>Recorder</label><select class="inp" id="rcEng"><option value="helper" selected>Built-in recorder: every format, one file until you press Stop (recommended)</option><option value="browser">Browser only (MP4/WebM, for the browser version without the helper)</option></select>
+      <label>Recorder</label><select class="inp" id="rcEng"><option value="helper" selected>Built-in recorder: every format, one file until you press Stop (recommended)</option><option value="stream">From the stream: lightest for the computer (no second encode). Saves exactly what viewers get, only while live</option><option value="browser">Browser only (MP4/WebM, for the browser version without the helper)</option></select>
       <label>Format</label><select class="inp" id="rcFmt"></select>
       <label>Video encoder</label><select class="inp" id="rcEnc" title="Which part of the computer makes the recording's video. Each output has its own choice: the stream's is in Stream setup, clips are in Highlights."><option value="auto" selected>Automatic: graphics card when there is one</option><option value="hardware">Graphics card (light on the processor)</option><option value="software">Processor (best picture per size, heaviest)</option></select>
       <label>Video quality</label><select class="inp" id="rcVq"><option value="4000">Low · 4 Mbps (small files)</option><option value="8000" selected>Standard · 8 Mbps</option><option value="12000">High · 12 Mbps</option><option value="20000">Very high · 20 Mbps</option><option value="40000">Master · 40 Mbps (very large files)</option></select>
@@ -6888,7 +6888,7 @@ async function saveLogReport(){let h=null;for(const base of [recH.base||"",helpe
 $("#btnLogRep").onclick=saveLogReport;
 let _pgmStream=null;
 let recDir=null;
-const M_recording=window.TRMWO_recording({recSource:(...a)=>recSource(...a),pgm,audio,$:(...a)=>$(...a),helperHttp:(...a)=>helperHttp(...a),toast:(...a)=>toast(...a),
+const M_recording=window.TRMWO_recording({liveState:()=>live.state,recSource:(...a)=>recSource(...a),pgm,audio,$:(...a)=>$(...a),helperHttp:(...a)=>helperHttp(...a),toast:(...a)=>toast(...a),
   ensureAudio:(...a)=>ensureAudio(...a),now:(...a)=>now(...a),openGrade:(...a)=>openGrade(...a),_pgmStream:()=>_pgmStream,idb:()=>idb,
   recDir:()=>recDir,relayAddr:()=>relayAddr,ccInp:()=>ccInp,set__pgmStream:v=>_pgmStream=v,set_recDir:v=>recDir=v});
 const {rec,recH,fmtBytes}=M_recording;

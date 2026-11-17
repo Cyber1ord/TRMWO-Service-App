@@ -62,6 +62,8 @@ $("#btnRec").onclick=async()=>{
   if(rec.mr){if(rec.hws&&rec.stopping)return;rec.stopping=true;try{rec.mr.stop();}catch{}return;}
   if(!window.MediaRecorder||!pgm.captureStream){toast("Recording needs Chrome or Edge.");return;}
   ensureAudio();rec.stopping=false;
+  if($("#rcEng").value==="stream"){if(X.liveState()==="off"){toast("“From the stream” records only while you are live. Go live first, or choose the built-in recorder in Recording settings.",6000);return;}
+    if(!recH.info)await recInfo();if(recH.info){recFromStream(btn);return;}toast("The built-in recorder isn't reachable, so the browser recorder is used.",4000);}
   if($("#rcEng").value==="helper"){if(!recH.info)await recInfo();if(recH.info){recFill();recHelper(btn);return;}toast("The built-in recorder isn't reachable, so the browser recorder is used.",4000);}
   const type=$("#rcFmt").value||(recFormats()[0]||[""])[0],fmt=REC_FORMATS.find(f=>f[0]===type),ext=fmt?fmt[2]:"webm";
   rec.vs=X.recSource().captureStream(+$("#rcFps").value||30);   // its own frame rate, separate from the stream; the clean feed (no graphics) unless you chose Program
@@ -125,6 +127,30 @@ function recAutoResume(btn){
     if(rec.mr||rec.hws||!rec.autoT)return;
     clearInterval(rec.autoT);rec.autoT=0;rec.stopping=false;toast("The recorder is back: recording continues in a new file.",6000);recHelper(btn);
   },3000);
+}
+/* recording from the stream: the helper saves the stream's own picture and sound as they go out, so the computer encodes the video only once */
+function recFromStream(btn){
+  const name=`${($("#rcName").value||"TRMWO Service").replace(/[\\/:*?"<>|]+/g," ").trim()} ${stamp()}`;
+  let ws;try{ws=new WebSocket(X.relayAddr()());}catch{toast("Couldn't reach the built-in recorder.");return;}
+  rec.hws=ws;rec.bytes=0;rec.hpath="";rec.hbytes=0;btn.textContent="Starting…";
+  const fail=msg=>{toast(msg,7000);try{ws.close();}catch{}recFinish(btn);};
+  const t=setTimeout(()=>{if(!rec.mr)fail("The built-in recorder didn't answer.");},8000);
+  const preset=(recH.info.presets.find(x=>x.ok&&!x.audioOnly)||{}).id||"";
+  ws.onopen=()=>ws.send(JSON.stringify({type:"rec-start",fromStream:true,preset,folder:$("#rcHDir").value.trim(),name}));
+  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch{return;}
+    if(m.type==="rec-ready"){clearTimeout(t);rec.hpath=m.path;bakStart($("#rcHDir").value.trim(),m.path.split(/[\\/]/).pop().replace(/\.[^.]+$/,""));
+      rec.mr={state:"recording",fromStream:true,stop(){if(this.state==="inactive")return;this.state="inactive";rec.stopping=true;bakStop();btn.textContent="Saving…";try{ws.send(JSON.stringify({type:"rec-stop"}));}catch{}
+        setTimeout(()=>{if(rec.hws===ws){try{ws.close();}catch{}recFinish(btn);}},30000);}};
+      rec.start=now();btn.textContent="■ Stop";btn.classList.remove("red");$("#recPill").classList.add("rec");$("#recPill").hidden=false;
+      toast(`Recording from the stream to ${m.path}`,4000);}
+    else if(m.type==="rec-stats"){rec.hbytes=m.bytes;$("#recPill").title=`Recording from the stream · ${fmtBytes(m.bytes)} so far · ${rec.hpath}`;}
+    else if(m.type==="rec-note"){toast(m.message,8000);}
+    else if(m.type==="rec-error"||m.type==="error"){clearTimeout(t);fail("Recording couldn't start: "+m.message);}
+    else if(m.type==="rec-ended"){const p=m.path||rec.hpath;try{ws.onclose=null;ws.close();}catch{}const ran=now()-rec.start;
+      if(m.ok)toast(`Recording saved: ${p}${rec.hbytes?" ("+fmtBytes(rec.hbytes)+")":""}`,8000);else toast("The recording stopped with a problem: "+(m.message||""),8000);
+      if(m.ok)try{dispatchEvent(new CustomEvent("trmwo:rec-ended",{detail:{path:p,dur:ran/1000}}));}catch{}
+      bakStop();recFinish(btn);}};
+  ws.onclose=()=>{clearTimeout(t);if(rec.hws===ws&&rec.mr){toast("The connection to the recorder closed. The file so far is saved at "+rec.hpath,7000);recFinish(btn);}};
 }
 function recHelper(btn){
   const id=$("#rcFmt").value,pr=recH.info.presets.find(x=>x.id===id);
