@@ -36,6 +36,14 @@ function openWindow(url) {
     webPreferences: { backgroundThrottling: false, spellcheck: true }
   });
   win.removeMenu();
+  // the installed app is not a web page: F5, Ctrl/Cmd+R and Ctrl/Cmd+Shift+R do nothing here (a reload would blank the program and inputs mid-service)
+  win.webContents.on("before-input-event", (e, i) => {
+    if (i.type !== "keyDown") return;
+    const k = String(i.key || "").toLowerCase();
+    if (k === "f5" || ((i.control || i.meta) && k === "r")) e.preventDefault();
+  });
+  if (process.platform === "darwin") Menu.setApplicationMenu(Menu.buildFromTemplate([
+    { role: "appMenu" }, { role: "editMenu" }, { role: "windowMenu" }]));   // the Mac default menu has View > Reload; this one has none
   win.once("ready-to-show", () => { win.maximize(); win.show(); });
   win.loadURL(url || URL0);
   wireContents(win.webContents);
