@@ -2,7 +2,7 @@
  * Loaded before the app (see index.html). The app calls TRMWO_sysmon() once and hands over what this part borrows from the rest of the app.
  * Plain values are passed as they are; things that change later are passed as small functions (X.name()). */
 window.TRMWO_sysmon=function(X){
-const PERF=X.PERF,PF=X.PF,ECO=X.ECO;
+const PERF=X.PERF,PF=X.PF,ECO=X.ECO;const sysmonOv={};
 const $=X.$,helperHttp=(...a)=>X.helperHttp(...a),streamKbps=(...a)=>X.streamKbps(...a),gpuInfo=(...a)=>X.gpuInfo(...a),setTxt=(...a)=>X.setTxt(...a),toast=(...a)=>X.toast(...a),ecoSet=(...a)=>X.ecoSet(...a),ecoApply=(...a)=>X.ecoApply(...a);
 /* ---------- system monitor: processor, memory, frames, encoders, disk, graphics card ---------- */
 const SYS={j:null,ok:false,fail:0,warn:""};
@@ -33,6 +33,8 @@ function sysRows(){
   {const g=gpuInfo();rows.push({k:"Graphics card drawing the app",v:g.soft?"OFF (software)":"On",bar:null,c:g.soft?"bad":"ok",note:g.soft?"Turn on graphics acceleration in Edge or Chrome settings (System), then restart the app.":g.name});}
   {const BL=window.TRMWO_BAL;if(BL){const B=BL.B,t=B.tier==="card"?"Graphics card":B.tier==="built-in"?"Built-in graphics":B.tier==="none"?"Processor only":"Graphics";
     rows.push({k:"Sharing the work",v:t+(B.lvl?" · "+(B.lvl>=2?"Eco":"Light"):""),bar:null,c:B.tier==="none"||B.lvl>=2?"warn":"ok",note:B.lvl?BL.levels[B.lvl]+(B.why?" — "+B.why:""):"Drawing on the "+(B.tier==="none"?"processor":"graphics chip")+"; side pictures at full speed"});}}
+  {const O=window.TRMWO_OVC;if(O){const st=O.stats(),L=sysmonOv,dd=st.draws-(L.d||0),dh=st.hits-(L.h||0);L.d=st.draws;L.h=st.hits;const pc=dd>0?Math.round(100*dh/dd):0;
+    rows.push({k:"Overlays drawn once, reused",v:st.on?pc+"% of frames":"Off",bar:null,c:"",note:!st.on?"Switched off":pc?"The overlays on screen have not changed, so the finished picture is reused instead of drawing it again":"Nothing heavy and unchanged on screen right now (lower bars are simply drawn; moving overlays are drawn each frame)"});}}
   rows.push({k:"Picture: frames per second",v:`${PERF.fps||0} of ${tgt}`,bar:100*(PERF.fps||0)/tgt,c:(PERF.fps||0)<tgt*.6?"bad":(PERF.fps||0)<tgt*.88?"warn":"ok",note:drops?`${Math.round(drops)} frames dropped in the last minute`:"No dropped frames in the last minute"});
   {const ks=Object.keys(PF.avg).sort((a,b)=>PF.avg[b]-PF.avg[a]),tot=ks.reduce((a,k)=>a+PF.avg[k],0);
    rows.push({k:"This app's own work (one core)",v:tot.toFixed(1)+"%",bar:tot,c:lvl(tot,60,90),note:ECO.on?"Eco mode is on":"Biggest first; Eco mode lowers the small ones"});
