@@ -1224,19 +1224,40 @@ function aqLadder(s, d) {   // step 0 is the operator's own setting; each next s
   return L;
 }
 let aqProbeAt = 0, aqProbeV = null;
-function upProbe() {   // how much more this connection can send right now, measured with a small upload
-  const t = aqTest(); if (t && t.mbps != null) return Promise.resolve({ ok: true, mbps: +t.mbps });
-  if (aqProbeV && Date.now() - aqProbeAt < 15000) return Promise.resolve(aqProbeV);
+/* one upload to Cloudflare's speed test. Measured from the moment the secure connection is up until Cloudflare confirms it received
+   everything (status 200). An early answer (a refusal, or a reply before all the data went) is not a measurement: before, that showed
+   impossible speeds such as 1920 Mbps. */
+function upOnce(N, timeoutMs) {
   return new Promise(done => {
-    const N = 1.2e6, body = Buffer.alloc(N, 1), t1 = Date.now(); let fin = false;
-    const end = r => { if (!fin) { fin = true; aqProbeAt = Date.now(); aqProbeV = r; done(r); } };
+    const body = Buffer.alloc(N, 1); let t0 = 0, fin = false, rq = null;
+    const end = r => { if (!fin) { fin = true; done(r); } };
+    const sent = () => (rq && rq.socket && rq.socket.bytesWritten) || 0;
+    const part = () => { const s = sent(), secs = t0 ? (Date.now() - t0) / 1000 : 0; return s > 64e3 && secs > 0.2 ? { ok: true, mbps: +(s * 8 / 1e6 / secs).toFixed(2), partial: true } : { ok: false }; };
     try {
-      const rq = https.request({ host: "speed.cloudflare.com", path: "/__up", method: "POST", timeout: 12000, headers: { "content-type": "application/octet-stream", "content-length": N } }, rs => { rs.resume(); rs.on("end", () => end({ ok: true, mbps: +(N * 8 / 1e6 / ((Date.now() - t1) / 1000)).toFixed(1) })); });
-      // a slow connection is still a result: on a time-out the speed reached so far is used (only "failed" when nothing went out at all)
-      const part = () => { const sent = (rq.socket && rq.socket.bytesWritten) || 0, secs = (Date.now() - t1) / 1000; return sent > 64e3 ? { ok: true, mbps: +(sent * 8 / 1e6 / secs).toFixed(2), partial: true } : { ok: false }; };
+      rq = https.request({ host: "speed.cloudflare.com", path: "/__up", method: "POST", timeout: timeoutMs, headers: { "content-type": "application/octet-stream", "content-length": N } }, rs => {
+        const code = rs.statusCode; rs.resume();
+        rs.on("end", () => { const secs = t0 ? (Date.now() - t0) / 1000 : 0;
+          if (code !== 200 || sent() < N * 0.98 || !(secs > 0)) return end({ ok: false, early: true, code });   // all of it sent and accepted, or no measurement
+          end({ ok: true, mbps: +(N * 8 / 1e6 / secs).toFixed(2), secs }); });
+      });
+      rq.on("socket", so => { const go = () => { if (!t0) t0 = Date.now(); }; if (so.connecting) so.once("secureConnect", go); else go(); });   // a reused connection is already secure
       rq.on("error", () => end(part())); rq.on("timeout", () => { const r = part(); rq.destroy(); end(r); }); rq.end(body);
     } catch { end({ ok: false }); }
   });
+}
+function upProbe() {   // how much more this connection can send right now, measured with a small upload (also used while live, so it stays small)
+  const t = aqTest(); if (t && t.mbps != null) return Promise.resolve({ ok: true, mbps: +t.mbps });
+  if (aqProbeV && Date.now() - aqProbeAt < 15000) return Promise.resolve(aqProbeV);
+  return upOnce(1.2e6, 12000).then(r => { aqProbeAt = Date.now(); aqProbeV = r.ok ? { ok: true, mbps: +(+r.mbps).toFixed(1), partial: r.partial } : { ok: false }; return aqProbeV; });
+}
+/* Test this computer: the real upload speed. A small upload first; on a fast line a bigger one sized for about 2.5 seconds of sending
+   (a few MB on ordinary internet, at most 30 MB), because a small upload on a fast line is over before it can be timed properly */
+async function upMeasure() {
+  const t = aqTest(); if (t && t.mbps != null) return { ok: true, mbps: +t.mbps };
+  let r = await upOnce(2e6, 15000);
+  if (!r.ok) return r;
+  if (r.mbps > 12 && !r.partial) { const N = Math.round(Math.min(30e6, Math.max(4e6, r.mbps * 1e6 / 8 * 2.5))); const r2 = await upOnce(N, 15000); if (r2.ok) r = r2; }
+  return { ok: true, mbps: +(+r.mbps).toFixed(1), partial: !!r.partial };
 }
 function aqInfo(s, d) { if (!d.aq || !d.aq.level) return null; const L = aqLadder(s, d), lv = L[d.aq.level] || L[L.length - 1]; return { level: d.aq.level, h: lv.th, kbps: lv.kb, fullH: L[0].th, fullKbps: L[0].kb }; }
 function aqSet(s, d, level, dir) {
@@ -1612,7 +1633,7 @@ function packView() { const j = PACK.job; if (!j) return { job: null }; return {
 /* ---------------- "Test this computer": how fast this computer can make the stream's picture, send it and save it ---------------- */
 const BENCH = { job: null };
 function benchEnc(name, w, h, fps, secs) { return new Promise(res => {
-  const kb = h >= 1080 ? 6000 : 4000, t0 = Date.now(); let err = "", speed = 0, p;
+  const kb = h >= 2160 ? 25000 : h >= 1080 ? 6000 : 4000, t0 = Date.now(); let err = "", speed = 0, p;
   try { p = spawn(FFMPEG, ["-hide_banner", "-nostats", "-progress", "pipe:2", "-f", "lavfi", "-i", `testsrc2=s=${w}x${h}:r=${fps}:d=${secs}`,
     // a moving test picture with grain (like a real camera), made cheaply so the source itself never limits the result (geq made it 0.5× on its own)
     "-vf", "noise=alls=12:allf=t,format=yuv420p", ...encArgs(name, kb, fps, h, {}), "-f", "null", "-"], { stdio: ["ignore", "ignore", "pipe"], ...NOWIN }); }
@@ -1638,7 +1659,9 @@ function benchStart(o) {
     if (hw) { R.enc.hw1080 = await benchEnc(hw, 1920, 1080, 30, 8); }
     R.enc.sw1080 = await benchEnc(sw, 1920, 1080, 30, 6);
     if (!R.enc.sw1080.ok || R.enc.sw1080.speed < 1.3) R.enc.sw720 = await benchEnc(sw, 1280, 720, 30, 6);
-    job.step = "upload"; const u1 = await upProbe(); aqProbeAt = 0; const u2 = await upProbe(); R.up = Math.max(u1.ok ? u1.mbps : 0, u2.ok ? u2.mbps : 0); R.upOk = !!(u1.ok || u2.ok);
+    // 4K: only worth testing when the graphics encoder has plenty of room at 1080p (4K is four times the pixels)
+    if (hw && R.enc.hw1080 && R.enc.hw1080.ok && R.enc.hw1080.speed >= 3) R.enc.hw2160 = await benchEnc(hw, 3840, 2160, 30, 4);
+    job.step = "upload"; const u = await upMeasure(); R.up = u.ok ? u.mbps : 0; R.upOk = !!u.ok; R.upPartial = !!u.partial;
     job.step = "disk"; R.disk = await benchDisk(o.folder && String(o.folder).trim() ? String(o.folder).trim() : defaultRecDir());
     job.state = "done"; job.step = ""; log(`Test this computer: ${JSON.stringify(R)}`);
   })().catch(e => { job.state = "failed"; job.err = String(e && e.message || e); });

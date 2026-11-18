@@ -27,6 +27,31 @@ async function drawTest(W,H,frames){const out=document.createElement("canvas");o
     g.getImageData(0,0,1,1);   // wait for the frame to really finish
     times.push(performance.now()-t0);if(f%10===9)await new Promise(r=>setTimeout(r,0));}
   times.sort((a,b)=>a-b);return {avg:+(times.reduce((a,b)=>a+b)/times.length).toFixed(1),p90:+times[Math.floor(times.length*.9)].toFixed(1)};}
+/* the app's own video encoder at 4K: 90 moving 3840×2160 frames encoded as fast as it can (H.264 at 25 Mbps). 33 or more a second
+   keeps up with a 30 fps stream. prefer-hardware tells whether the graphics chip can do it. */
+async function appEnc4k(){if(!window.VideoEncoder||!window.VideoFrame)return {ok:false,why:"this app version cannot test it"};
+  const cfg={codec:"avc1.640033",width:3840,height:2160,bitrate:25e6,framerate:30,latencyMode:"realtime",avc:{format:"annexb"}};
+  let hw=false;try{hw=!!(await VideoEncoder.isConfigSupported({...cfg,hardwareAcceleration:"prefer-hardware"})).supported;}catch{}
+  let sup=false;try{sup=!!(await VideoEncoder.isConfigSupported(cfg)).supported;}catch{}if(!sup)return {ok:false,why:"4K H.264 is not available here",hw};
+  const c=document.createElement("canvas");c.width=3840;c.height=2160;const g=c.getContext("2d");let n=0,err=null;
+  const enc=new VideoEncoder({output:()=>{n++;},error:e=>{err=e;}});enc.configure({...cfg,hardwareAcceleration:hw?"prefer-hardware":"no-preference"});
+  const N=90,t0=performance.now();
+  for(let i=0;i<N&&!err;i++){g.fillStyle=`hsl(${i*4},45%,30%)`;g.fillRect(0,0,3840,2160);for(let k=0;k<30;k++){g.fillStyle=`hsl(${(k*31+i*9)%360},70%,55%)`;g.fillRect((k*251+i*37)%3600,(k*137+i*19)%2000,240,160);}
+    const f=new VideoFrame(c,{timestamp:Math.round(i*1e6/30)});enc.encode(f,{keyFrame:i%60===0});f.close();
+    while(enc.encodeQueueSize>3&&!err)await new Promise(r=>setTimeout(r,1));}
+  try{await enc.flush();}catch(e){err=err||e;}const secs=(performance.now()-t0)/1000;try{enc.close();}catch{}
+  if(err||!n)return {ok:false,why:String(err&&err.message||"failed"),hw};return {ok:true,fps:+(n/secs).toFixed(1),hw};}
+/* 4K: yes only when every link holds: drawing, the app's encoder, the graphics encoder in the helper, and the upload */
+function fourK(){if(!R.d2160){row("k4","bad","No",R.d1080&&R.d1080.avg>8?"This computer is already busy at 1080p (each frame takes "+R.d1080.avg+" ms), so 4K (four times the pixels) is out of reach. Use 1080p.":"Not tested.");return;}
+  const e=R.enc||{},nv=e.hw2160,ae=R.ae4k||{},need=35;
+  const parts=[["Drawing a 4K frame",R.d2160.avg<=18,R.d2160.avg+" ms (under 18 ms needed)"],
+    ["The app's encoder at 4K",ae.ok&&ae.fps>=33,ae.ok?ae.fps+" frames a second on the "+(ae.hw?"graphics chip":"processor")+" (33 or more needed)":"not available: "+(ae.why||"")],
+    ["The graphics encoder at 4K ("+(R.hw||"none")+")",!!(nv&&nv.ok&&nv.speed>=1.3),nv?(nv.ok?nv.speed+"× real time (1.3× or more needed)":"did not work"):R.hw?"not tested (too slow at 1080p)":"no graphics encoder"],
+    ["Upload",R.upOk&&R.up>=need,R.upOk?R.up.toFixed(0)+" Mbps (about "+need+" needed for a 25 Mbps 4K stream)":"not measured"]];
+  const comp=parts.slice(0,3).every(p=>p[1]),net=parts[3][1];R.k4={comp,net};
+  const txt=parts.map(p=>(p[1]?"✓ ":"✗ ")+p[0]+": "+p[2]).join(" · ");
+  row("k4",comp&&net?"ok":comp?"warn":"bad",comp&&net?"Yes":comp?"Computer yes":"No",
+    (comp&&net?"This computer and connection can stream 4K at 30 fps to YouTube (Facebook takes 1080p at most). Set Stream → 2160p, 30 fps, about 25 Mbps, and turn off “keep the stream at 1080p”. Try an unlisted stream first. ":comp?"The computer can do 4K, but the upload is too slow for it. ":"Not on this computer: 1080p is the right choice. ")+txt);}
 /* the verdict */
 const QP=[{q:"b2",name:"Full HD 1080p, 30 fps, 6 Mbps",h:1080,need:9},{q:"b3",name:"Full HD 1080p, 30 fps, 4.5 Mbps",h:1080,need:7},{q:"b4",name:"HD 720p, 30 fps, 4 Mbps",h:720,need:6},{q:"b5",name:"HD 720p, 30 fps, 2.5 Mbps",h:720,need:4},{q:"b6",name:"SD 480p, 30 fps, 1.5 Mbps",h:480,need:2.5}];
 function verdict(r){const e=r.enc||{},hw=e.hw1080&&e.hw1080.ok?e.hw1080.speed:0,sw=e.sw1080&&e.sw1080.ok?e.sw1080.speed:0,sw7=e.sw720&&e.sw720.ok?e.sw720.speed:0;
@@ -50,7 +75,7 @@ function build(){if(dlg)return;css();dlg=document.createElement("dialog");dlg.id
   <div class="bl" id="bnList" role="status"></div><div id="bnVerdict"></div>
   <div class="line" style="justify-content:flex-end;gap:8px"><button class="btn" id="bnClose" type="button">Close</button><button class="btn" id="bnApply" type="button" hidden>Use this setting</button><button class="btn primary" id="bnGo" type="button">Start the test</button></div>`;
   document.body.appendChild(dlg);$("#bnClose").onclick=()=>dlg.close();$("#bnGo").onclick=run;}
-const ROWS=[["draw","🖼","Drawing the program (4 cameras + lower third)"],["eng","🎛","Picture engine: Standard or WebGL"],["enc","⚙️","Making the stream (encoding)"],["up","📶","Upload speed"],["disk","💾","Saving speed (recordings drive)"],["sys","🖥","Processor, memory, graphics"]];
+const ROWS=[["draw","🖼","Drawing the program (4 cameras + lower third)"],["eng","🎛","Picture engine: Standard or WebGL"],["enc","⚙️","Making the stream (encoding)"],["up","📶","Upload speed"],["disk","💾","Saving speed (recordings drive)"],["k4","🎞","4K (2160p) stream, YouTube only"],["sys","🖥","Processor, memory, graphics"]];
 function row(k,cls,val,note){const L=$("#bnList");let r=L.querySelector(`[data-k="${k}"]`);
   if(!r){const def=ROWS.find(x=>x[0]===k);const a=document.createElement("span"),b=document.createElement("span"),c=document.createElement("span");a.textContent=def[1];b.innerHTML=`<div>${def[2]}</div><div class="hint n" style="margin:0"></div>`;c.className="v";for(const e of [a,b,c])e.dataset.k=k;L.append(a,b,c);r=c;}
   const v=L.querySelectorAll(`[data-k="${k}"]`);v[2].className="v "+(cls||"");v[2].textContent=val;v[1].querySelector(".n").textContent=note||"";}
@@ -69,8 +94,10 @@ async function run(){if(running)return;if(X.busy()){toast("End the stream and re
         row("eng",win==="gl"?"ok":"ok",win==="gl"?"WebGL":"Standard",`Standard ${sd.toFixed(1)} ms · WebGL ${isFinite(gl)?gl.toFixed(1)+" ms":"could not start"} per program picture${ec.what?" ("+ec.what+")":""}. `+(win==="gl"?"WebGL is faster here: it is suggested below.":win==="std"?"The Standard engine is faster here: keep it.":"About the same: keep Standard unless WebGL feels smoother."));
         R.engPick=win==="gl"?"on":"off";
         const G=window.TRMWO_GLE;if(G&&G.state().mode==="auto"){G.learn(sd,gl,"test");R.engPick=null;row("eng","ok",win==="gl"?"WebGL":"Standard",`Standard ${sd.toFixed(1)} ms · WebGL ${isFinite(gl)?gl.toFixed(1)+" ms":"could not start"} per program picture${ec.what?" ("+ec.what+")":""}. The picture engine is on Automatic, so it now uses ${G.state().auto&&G.state().auto.pick==="on"?"WebGL":"Standard"} on this computer.`);}}}
+    // 4K: only when 1080p is easy for this computer (otherwise 4K is clearly out of reach and the test would only take time)
+    if(R.d1080.avg<=8){row("k4","warn","testing…");await new Promise(r=>setTimeout(r,30));R.d2160=await drawTest(3840,2160,45);try{R.ae4k=await appEnc4k();}catch(e){R.ae4k={ok:false,why:String(e&&e.message||e)};}}
     let st;try{st=await post("/bench-start",{folder:X.recFolder()});}catch{st={error:"The encoder, upload and saving tests need the app's helper (the installed app)."};}
-    if(st.error){for(const k of ["enc","up","disk"])row(k,"warn","not tested",st.error);}
+    if(st.error){for(const k of ["enc","up","disk","k4"])row(k,"warn","not tested",st.error);}
     else{row("enc","warn","testing…");
       for(let i=0;i<180;i++){await new Promise(r=>setTimeout(r,1000));let j;try{j=(await (await fetch(http("/bench-state"),{cache:"no-store"})).json()).job;}catch{continue;}
         if(!j)continue;if(j.step==="upload")row("up","warn","testing…");if(j.step==="disk")row("disk","warn","testing…");
@@ -79,7 +106,8 @@ async function run(){if(running)return;if(X.busy()){toast("End the stream and re
       const best=hw&&hw.ok?hw:sw;const sp=best&&best.ok?best.speed:0;
       row("enc",sp>=1.5?"ok":sp>=1.1?"warn":"bad",sp?sp.toFixed(1)+"× real time":"failed",
         (hw?`Graphics card encoder (${R.hw}): ${hw.ok?hw.speed+"× real time at 1080p":"did not work"}. `:"No graphics-card encoder found. ")+`Processor encoder (${R.sw}): ${sw&&sw.ok?sw.speed+"× at 1080p":"failed at 1080p"}${sw7?", "+(sw7.ok?sw7.speed+"× at 720p":"failed at 720p"):""}. 1.5× or more leaves room for everything else.`);
-      row("up",R.up>=10?"ok":R.up>=5?"warn":"bad",R.upOk?R.up.toFixed(1)+" Mbps":"failed",R.upOk?"Measured with two small uploads. For a steady stream use about two-thirds of this.":"Could not reach the internet test.");
+      row("up",R.up>=10?"ok":R.up>=5?"warn":"bad",R.upOk?R.up.toFixed(1)+" Mbps":"failed",R.upOk?(R.upPartial?"The upload was slow and the test stopped early; this is the speed it reached. ":"Measured by uploading to Cloudflare's speed test. ")+"For a steady stream use about two-thirds of this.":"Could not reach the internet test.");
+      fourK();
       const d=R.disk||{};row("disk",d.ok?(d.mbs>=60?"ok":d.mbs>=20?"warn":"bad"):"bad",d.ok?d.mbs+" MB/s":"failed",d.ok?"A Full HD recording needs about 2 MB/s; well above that leaves room for the recording and the lossless sound file together.":"Could not write to the recordings folder: "+(d.err||""));}
     R.cores=R.cores||navigator.hardwareConcurrency||0;R.ramGB=R.ramGB||(navigator.deviceMemory||0);
     row("sys",R.cores>=6&&R.ramGB>=16?"ok":R.cores>=4&&R.ramGB>=8?"warn":"bad",`${R.cores} threads · ${R.ramGB} GB`,(R.cpu?R.cpu+" · ":"")+(R.gpu?R.gpu.replace(/^ANGLE \(|\)$/g,""):""));
@@ -93,7 +121,7 @@ async function run(){if(running)return;if(X.busy()){toast("End the stream and re
     // who does what on this computer
     let be;try{be=await X.browserEnc();}catch{}
     const sw=/swiftshader|basic render|llvmpipe|software/i.test(R.gpu||""),gname=(R.gpu||"").replace(/^ANGLE \(|\)$/g,"").replace(/,? ?(Direct3D|D3D)\d+.*$/i,"").slice(0,60);
-    const who=window.TRMWO_BAL?window.TRMWO_BAL.report({enc:{browser:be,hw:R.hw,sw:R.sw}}):[["Drawing the program",sw?"processor (the graphics driver is not used)":"graphics: "+gname,sw?"bad":"ok"],
+    const who=window.TRMWO_BAL?window.TRMWO_BAL.report({enc:{browser:(R.ae4k&&R.ae4k.hw)?true:be,hw:R.hw,sw:R.sw}}):[["Drawing the program",sw?"processor (the graphics driver is not used)":"graphics: "+gname,sw?"bad":"ok"],
       ["The app's video encoder",be===true?"graphics chip":be===false?"processor":"unknown",be===false?"warn":be?"ok":""],
       ["The helper's encoder (when it has to re-encode)",R.hw?"graphics chip ("+R.hw.replace("h264_","").toUpperCase()+")":"processor ("+(R.sw||"x264")+")",R.hw?"ok":"warn"],
       ["Recording",be===false&&!R.hw?"best “From the stream” (one encode instead of two)":"its own encode (or “From the stream” to save the computer)",""],
