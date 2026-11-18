@@ -17,6 +17,7 @@ const ease=x=>1-Math.pow(1-Math.max(0,Math.min(1,x)),3);
 /* on / off: the same key again hides it; the other key swaps the look */
 function toggle(mode){if(G.mode===mode&&!G.out){hide();return;}
   if(!accts().length&&!String(C.link||"").trim()){X.toast("Add the giving details first: Graphics → Giving screen.",5000);openUi();return;}
+  if(window.TRMWO_PROOF&&window.TRMWO_PROOF.gate("give",()=>toggle(mode)))return;   // a last spelling check before it goes on air
   G.mode=mode;G.at=now();G.out=0;ui();}
 function hide(){if(G.mode&&!G.out){G.out=now();setTimeout(()=>{if(G.out&&now()-G.out>=450){G.mode=null;G.out=0;ui();}},500);}ui();}
 function drawQr(ctx,x,y,s,M){const n=M.length,q=s/(n+4);ctx.fillStyle="#ffffff";rr(ctx,x,y,s,s,s*.06);ctx.fill();ctx.fillStyle="#111111";

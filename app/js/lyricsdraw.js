@@ -104,6 +104,7 @@ function ovButtons(){
 }
 function toggleOv(name){
   if(name==="ly"&&!OV.ly.on&&!curLyric()){toast("Load a song first.");openDrawer("lyrics");return;}
+  if(["tp","pt","tk"].includes(name)&&!OV[name].on&&window.TRMWO_PROOF&&window.TRMWO_PROOF.gate(name,()=>toggleOv(name)))return;   // a last spelling check before it goes on air (js/proof.js)
   if(["tp","pt","tk","ly"].includes(name)&&X.pvGate(name,OV[name].on))return;
   const o=OV[name];o.on=!o.on;o.t=now();if(name==="pt"&&o.on)OV.pt.changed=now();if(name==="ly"&&o.on)X.LY().changed=now();ovButtons();
 }

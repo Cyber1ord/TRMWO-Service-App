@@ -54,7 +54,8 @@ function drawAnn(ctx,W,H,t){
   }
   ctx.restore();
 }
-function annShow(){ANN.title=$("#annTitle").value;ANN.text=$("#annText").value;ANN.dur=Math.max(3,+$("#annDur").value||12);ANN.tpl=$("#annTpl").value;
+function annShow(){if(window.TRMWO_PROOF&&window.TRMWO_PROOF.gate("ann",()=>annShow()))return;   // a last spelling check before it goes on air
+  ANN.title=$("#annTitle").value;ANN.text=$("#annText").value;ANN.dur=Math.max(3,+$("#annDur").value||12);ANN.tpl=$("#annTpl").value;
   store.set("annTpl",ANN.tpl);store.set("annTitle",ANN.title);store.set("annText",ANN.text);store.set("annDur",ANN.dur);
   ANN.out=0;ANN.on=true;ANN.start=now();ANN.until=ANN.start+ANN.dur*1000;}
 function annHide(){if(ANN.on){ANN.on=false;ANN.until=now();ANN.out=now();}}

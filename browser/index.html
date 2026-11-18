@@ -3641,6 +3641,7 @@ if(typeof module!=="undefined")module.exports={BOOKS,normalize,detectRefs,Bible,
 <script src="js/balance.js"></script>
 <script src="js/ovcache.js"></script>
 <script src="js/glengine.js"></script>
+<script src="js/proof.js"></script>
 <script src="js/bench.js"></script>
 <script src="js/sermonpack.js"></script>
 <script src="js/giving.js"></script>
@@ -3670,6 +3671,7 @@ const store={get(k,d){try{const v=localStorage.getItem("smx:"+k);return v==null?
 const WARN_RE=/^⚠|\b(?:can['’]?t|cannot|couldn['’]?t|could not|failed|fails|isn['’]?t|aren['’]?t|wasn['’]?t|not (?:found|running|connected|saved|allowed|available|reach)|no (?:microphone|camera|internet|connection|signal|space)|blocked|denied|error|lost|dropped|unplugged|switched off|problem|hears nothing|is over \d|no screens|needs (?:chrome|the app)|could be opened|too (?:slow|big|large)|needs? the internet|weak|almost full|disconnected|reconnecting|expired|ending soon|missing|invalid|wrong|should start with|add the .* key|turn on .* first)\b/i;
 /* ---------- event log: recent errors, stream drops and helper restarts, for the "Save log report" button and the status board ---------- */
 const OVCACHE=window.TRMWO_ovcache({store});
+const M_proof=window.TRMWO_proof({store,$,toast:(...a)=>toast(...a),helperHttp:(...a)=>helperHttp(...a)});   // spelling and grammar (js/proof.js)
 /* sharing the work between the processor and the graphics chip (js/balance.js) */
 const BAL=window.TRMWO_balance({get ECO(){return ECO;},onLevel:(to,was,why)=>{try{logEv("Balancing: "+BAL.levels[to]+" ("+why+")","info");}catch{}
   if(to>=2&&!ECO.on)ecoApply(true);else if(to<2&&ECO.on&&ECO.mode==="auto")ecoApply(false);}});
@@ -8815,6 +8817,7 @@ function collect(){const out=[];
   try{const M=window.TRMWO_DEBUG&&window.TRMWO_DEBUG.M_designer;if(M)M.list().forEach(d=>out.push({t:d.name,d:"Your design",g:"On air",f:()=>M.toggle(d.id)}));}catch{}
   out.push({t:"Giving screen",d:"Lower third (Q) or full screen (Shift+Q) with the accounts and a QR code",g:"Overlays",f:()=>window.TRMWO_GIVE&&window.TRMWO_GIVE.openUi()});
   out.push({t:"Announcements loop",d:"Slides, pictures, giving and music on a loop before and after the service",g:"Inputs",f:()=>window.TRMWO_LOOP&&window.TRMWO_LOOP.open()});
+  out.push({t:"Spelling and grammar",d:"British English checking for every on-screen text box, typo fixes as you type, and Polish with AI",g:"Settings",f:()=>window.TRMWO_PROOF&&window.TRMWO_PROOF.open()});
   out.push({t:"Test this computer",d:"About a minute: what this computer can do, and the stream setting to use",g:"Stream",f:()=>window.TRMWO_BENCH&&window.TRMWO_BENCH.open()});
   out.push({t:"Internet backup",d:"Move the stream to another connection (cable or backup Wi-Fi) when the internet stops",g:"Stream",f:()=>window.TRMWO_NET&&window.TRMWO_NET.open()});
   out.push({t:"Thumbnail",d:"A YouTube thumbnail from the last recording: the best picture of the preacher with the sermon title",g:"Recording",f:()=>window.TRMWO_THUMB&&window.TRMWO_THUMB.open()});

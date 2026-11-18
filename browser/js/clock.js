@@ -44,7 +44,7 @@ $("#clkOn").onchange=e=>clkSet(e.target.checked);
 $("#clkPos").onchange=e=>{CLK.pos=e.target.value;clkSave();};$("#clkSize").onchange=e=>{CLK.size=e.target.value;clkSave();};$("#clkSec").onchange=e=>{CLK.sec=e.target.checked;clkSave();};
 function cdFillInputs(){const sel=$("#cdIn"),keep=CD.input;sel.innerHTML='<option value="">Stay on the current program</option>';for(const i of X.inputs()){const o=document.createElement("option");o.value=i.name;o.textContent=i.name;sel.appendChild(o);}sel.value=keep||"";}
 function cdSave(){store.set("cd",{on:CD.on,target:CD.target,start:CD.start,title:CD.title,sub:CD.sub,input:CD.input,timer:CD.timer,look:CD.look,sc:CD.sc});}
-function cdBegin(target){
+function cdBegin(target){if(window.TRMWO_PROOF&&window.TRMWO_PROOF.gate("cd",()=>cdBegin(target)))return;   // a last spelling check before it goes on air
   CD.title=$("#cdTitle").value.trim()||"Service begins in";CD.sub=$("#cdSub").value.trim();CD.input=$("#cdIn").value;CD.timer=$("#cdTimer").checked;
   CD.target=target;CD.start=Date.now();CD.on=true;CD.phase="count";CD.phaseAt=0;CD.shown=now();CD.test=false;cdSave();cdUi();
   toast("Countdown started. The program now shows the pre-service screen.",3500);
