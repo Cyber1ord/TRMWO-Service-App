@@ -67,11 +67,15 @@ exports.run = async (R, { startApp, wait }) => {
     await app.D(() => { const G = window.TRMWO_GIVE, c = G.cfg(); Object.assign(c, { title: "Tithes and offerings", msg: "Give", accts: [{ bank: "GTBank", num: "0123456789", name: "The Revivalists" }], link: "https://example.org/give", cap: "Scan to give" }); });
     for (const mode of ["full", "lower"]) {
       await app.D(m => { const G = window.TRMWO_GIVE; G.G.mode = null; G.G.out = 0; G.toggle(m); window.TRMWO_PROOF.C.gate = false; }, mode); await wait(1500);
-      const r = await app.D(() => { const O = window.TRMWO_OVC, c = document.getElementById("pgmCanvas"), x = c.getContext("2d");
+      const r = await app.D(async () => { const O = window.TRMWO_OVC, c = document.getElementById("pgmCanvas"), x = c.getContext("2d");
         const run = on => { O.setOn(on); for (let i = 0; i < 3; i++) { x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = "#345"; x.fillRect(0, 0, c.width, c.height); O.draw(x, c.width, c.height, k => window.TRMWO_DEBUG.drawOverlays(k, c.width, c.height)); } return x.getImageData(0, 0, c.width, c.height).data; };
-        const h0 = O.stats().hits, a = run(false), b = run(true); let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])) > 2) n++;
-        return { n, hits: O.stats().hits - h0 }; });
-      R.ok(`overlay cache: giving screen (${mode}) looks exactly the same`, r.n === 0, r.n + " pixels differ");
+        const diff = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])) > 2) n++; return n; };
+        // a fair comparison: fonts loaded, and the overlay settled (two plain drawings the same), so only the cache can make a difference
+        try { await document.fonts.ready; } catch {}
+        let a = run(false), settled = false; for (let k = 0; k < 30; k++) { await new Promise(r => setTimeout(r, 150)); const a2 = run(false); if (diff(a, a2) === 0) { settled = true; break; } a = a2; }
+        const h0 = O.stats().hits, b = run(true);
+        return { n: diff(a, b), hits: O.stats().hits - h0, settled }; });
+      R.ok(`overlay cache: giving screen (${mode}) looks exactly the same`, r.n === 0, r.n + " pixels differ" + (r.settled ? "" : " (the overlay never settled: it kept changing by itself)"));
       if (mode === "full") R.ok("overlay cache: the unchanged full-screen overlay is reused", r.hits >= 1, "reused " + r.hits + " times"); }
     await app.D(() => window.TRMWO_GIVE.hide());
     R.ok("no script errors", app.errors.length === 0, app.errors.join(" | "));

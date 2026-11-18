@@ -30,7 +30,10 @@ exports.run = async (R, { startApp, wait, hasFfmpeg, toneWav, freePort }) => {
     for (let i = 0; i < 40 && !moved; i++) { await wait(500); moved = await pathOf() === "Wi-Fi"; await look(); }
     const secs = (Date.now() - t0) / 1000;
     R.ok(`cable stops: moved to Wi-Fi (${secs.toFixed(1)} s)`, moved && secs <= 15, await pathOf());
-    for (let i = 0; i < 16; i++) { await wait(500); await look(); }
+    // wait for the stream over Wi-Fi to bring real data (a slower test computer takes longer to get going): up to 20 s
+    const wifiOk = () => parts.length > before && fs.existsSync(parts[parts.length - 2]) && fs.statSync(parts[parts.length - 2]).size > 50000;
+    for (let i = 0; i < 40 && !wifiOk(); i++) { await wait(500); await look(); }
+    for (let i = 0; i < 4; i++) { await wait(500); await look(); }
     R.ok("the stream reconnected over Wi-Fi", parts.length > before && fs.existsSync(parts[parts.length - 2]) && fs.statSync(parts[parts.length - 2]).size > 50000, parts.map(f => fs.existsSync(f) ? fs.statSync(f).size : 0).join(", "));
     R.ok("still live", await app.D(() => /LIVE/.test(document.querySelector("#livePill").textContent)));
     R.ok("a message says what happened", !!told, "no message seen"); if (told) R.note("message: " + told.slice(0, 160));

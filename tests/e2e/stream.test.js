@@ -50,9 +50,10 @@ exports.run = async (R, { startApp, wait, hasFfmpeg, rtmpSink, toneWav, freePort
       R.ok("sound is AAC, 48 kHz, stereo", a.codec_name === "aac" && +a.sample_rate === 48000 && +a.channels === 2, `${a.codec_name} ${a.sample_rate} Hz ${a.channels} ch`);
       R.ok("picture is H.264", v.codec_name === "h264", v.codec_name);
       const dur = +(info.format && info.format.duration) || 0; R.ok(`about 30 s of stream arrived (${dur.toFixed(0)} s)`, dur >= 25);
-      const x = pcm(out), sr = 48000, from = 5 * sr, to = x.length - 2 * sr; let gaps = 0;
-      for (let i = from; i + 480 <= to; i += 480) { let s = 0; for (let k = 0; k < 480; k++) s += x[i + k] * x[i + k]; if (Math.sqrt(s / 480) < 0.00316) gaps++; }
-      R.ok("no gaps in the sound", gaps === 0, gaps + " silent 10 ms pieces");
+      const x = pcm(out), sr = 48000, from = 5 * sr, to = x.length - 2 * sr; let gaps = 0; const at = [];
+      for (let i = from; i + 480 <= to; i += 480) { let s = 0; for (let k = 0; k < 480; k++) s += x[i + k] * x[i + k]; if (Math.sqrt(s / 480) < 0.00316) { gaps++; if (at.length < 8) at.push((i / sr).toFixed(2)); } }
+      // where the gaps are (seconds into the stream): recording starts about 10 s in and stops about 25 s in
+      R.ok("no gaps in the sound", gaps === 0, gaps + " silent 10 ms pieces, at " + at.join(", ") + " s");
       const secs = []; for (let i = from; i + sr <= to; i += sr) secs.push(thdn(x.subarray(i, i + sr))); secs.sort((p, q) => p - q);
       const med = secs[Math.floor(secs.length / 2)], blips = secs.filter(d => d > -30).length;
       R.note(`tone cleanness: middle ${med.toFixed(1)} dB, ${blips} of ${secs.length} seconds with a blip`);
