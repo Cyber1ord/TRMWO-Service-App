@@ -90,6 +90,12 @@ for (const sg of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(sg, () => { finishR
 
 const PORT = +(process.env.PORT || 8090);
 const HOST = process.env.HOST || "127.0.0.1";   // only this computer can connect
+// Who may talk to this helper. The Host name must be this computer's own name: a web page can't point its own name at this
+// helper (DNS rebinding) and get through. Writes from another website are refused; answers name only the app's own origin.
+const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
+const LOCAL_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i;
+const hostOk = req => LOCAL_HOST.test(String(req.headers.host || ""));
+const acao = req => { const o = req.headers.origin || ""; if (o === "null") return "null"; return LOCAL_ORIGIN.test(o) ? o : "http://localhost:" + PORT; };
 const ROOT = __dirname;
 // --background: started with the computer (or by a trmwo:// link): the helper runs without opening a window and stays running
 const BACKGROUND = process.argv.includes("--background");
@@ -449,6 +455,8 @@ if (ELECTRON) global.TRMWO_HELPER = { busy: () => !!(session && !session.ended) 
 /* ---------------- static files ---------------- */
 const TYPES = { ".html": "text/html; charset=utf-8", ".webmanifest": "application/manifest+json", ".js": "text/javascript", ".mjs": "text/javascript", ".woff2": "font/woff2", ".i8": "application/octet-stream", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".gz": "application/gzip", ".wasm": "application/wasm", ".txt": "text/plain; charset=utf-8" };
 const server = http.createServer((req, res) => {
+  if (!hostOk(req)) { res.writeHead(403, { "content-type": "text/plain" }); return res.end("Forbidden"); }
+  if (req.method !== "GET" && req.method !== "HEAD") { const o = req.headers.origin || ""; if (o && o !== "null" && !LOCAL_ORIGIN.test(o)) { res.writeHead(403, { "content-type": "text/plain" }); return res.end("Forbidden"); } }
   let p = decodeURIComponent(new URL(req.url, "http://x").pathname);
   if (p === "/") p = "/index.html";
   // machine approval: until this computer is approved, the app page is the activation page
@@ -520,27 +528,27 @@ const server = http.createServer((req, res) => {
     let ok = false; try { if (global.TRMWO_UPDATE) { if (p === "/update/check") { global.TRMWO_UPDATE.check(); ok = true; } else ok = !!global.TRMWO_UPDATE.install(); } } catch {}
     res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify({ ok }));
   }
-  if (p === "/net") { netTotals().then(t => { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" }); res.end(JSON.stringify({ ...t, at: Date.now() })); }); return; }
-  if (p === "/ndi/status") { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" }); return res.end(JSON.stringify(ndiStatus())); }
-  if (p === "/ndi/sources") { ndiFind().then(r => { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" }); res.end(JSON.stringify(r)); }); return; }
+  if (p === "/net") { netTotals().then(t => { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": acao(req) }); res.end(JSON.stringify({ ...t, at: Date.now() })); }); return; }
+  if (p === "/ndi/status") { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": acao(req) }); return res.end(JSON.stringify(ndiStatus())); }
+  if (p === "/ndi/sources") { ndiFind().then(r => { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": acao(req) }); res.end(JSON.stringify(r)); }); return; }
   if (p === "/diag") { let tail = ""; try { const st = fs.statSync(logFile), fd = fs.openSync(logFile, "r"), n = Math.min(st.size, 60000), b = Buffer.alloc(n); fs.readSync(fd, b, 0, n, st.size - n); fs.closeSync(fd); tail = b.toString("utf8"); } catch {}
-    res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ version: APP_VERSION, platform: process.platform + " " + os.release(), node: process.version, issues: issueReport(), log: tail.split(/\r?\n/).slice(-300) })); }
+    res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": acao(req) }); return res.end(JSON.stringify({ version: APP_VERSION, platform: process.platform + " " + os.release(), node: process.version, issues: issueReport(), log: tail.split(/\r?\n/).slice(-300) })); }
   // pre-flight for a stream: can this computer reach the destination, and does the chosen encoder keep up? (the stream key is never sent here)
   if (p === "/preflight") {
-    const send = (code, j) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" }); res.end(JSON.stringify(j)); };
+    const send = (code, j) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": acao(req) }); res.end(JSON.stringify(j)); };
     if (req.headers["x-trmwo"] !== "preflight") return send(403, { error: "forbidden" });
     const qs = new URL(req.url, "http://x").searchParams;
     if (qs.get("what") === "dest") preflightDest(String(qs.get("url") || "")).then(send.bind(null, 200)); else preflightEnc(Object.fromEntries(qs)).then(send.bind(null, 200));
     return;
   }
-  if (p === "/upspeed") { speedTest().then(r => { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" }); res.end(JSON.stringify(r)); }); return; }
-  if (p === "/health") { res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ ok: true, app: "trmwo", root: ROOT, version: APP_VERSION, activated: ACTIVE(), licensed: ACTIVATED, trial: ACTIVATED ? null : trState(), machine: MACHINE_ID, ips: lanIps().map(x => x.address || x).slice(0, 3), speech: fs.existsSync(path.join(ROOT, "speech", "model-en.tar.gz")), ffmpeg: FFMPEG, live: !!session, desktop: DESKTOP, aliveAgo: lastAlive ? Date.now() - lastAlive : null, hw: hwEncoder === undefined ? "checking" : hwEncoder ? HW_NAMES[hwEncoder] : "", issues: issueReport(), watch: !!(cdp && cdp.ok), background: BACKGROUND, autostart: startWithComputer(), approvedDaysLeft: ACT_BY === "approved" ? apDaysLeft() : null, lgpl: LGPL, licenceEnds: LIC_INFO.expires, whisper: !!WHISPER_BIN })); }
+  if (p === "/upspeed") { speedTest().then(r => { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": acao(req) }); res.end(JSON.stringify(r)); }); return; }
+  if (p === "/health") { res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": acao(req) }); return res.end(JSON.stringify({ ok: true, app: "trmwo", root: ROOT, version: APP_VERSION, activated: ACTIVE(), licensed: ACTIVATED, trial: ACTIVATED ? null : trState(), machine: MACHINE_ID, ips: lanIps().map(x => x.address || x).slice(0, 3), speech: fs.existsSync(path.join(ROOT, "speech", "model-en.tar.gz")), ffmpeg: FFMPEG, live: !!session, desktop: DESKTOP, aliveAgo: lastAlive ? Date.now() - lastAlive : null, hw: hwEncoder === undefined ? "checking" : hwEncoder ? HW_NAMES[hwEncoder] : "", issues: issueReport(), watch: !!(cdp && cdp.ok), background: BACKGROUND, autostart: startWithComputer(), approvedDaysLeft: ACT_BY === "approved" ? apDaysLeft() : null, lgpl: LGPL, licenceEnds: LIC_INFO.expires, whisper: !!WHISPER_BIN })); }
   // lyrics search for the Lyrics panel (LRCLIB, a free online lyrics library); done here so the browser isn't blocked
   // the operator's own lyrics search address: JSON answers become results; a web page is opened for copying instead
   // the screens this computer has: from the desktop app (exact), plus the monitors the system says are plugged in
   // (a screen set to Duplicate, or fed by a splitter, shows up there but not as a screen of its own)
   if (p === "/displays") {
-    const send = j => { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" }); res.end(JSON.stringify(j)); };
+    const send = j => { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": acao(req) }); res.end(JSON.stringify(j)); };
     const fresh = new URL(req.url, "http://x").searchParams.get("fresh") === "1";
     physicalMonitors(fresh).then(phys => {
       let displays = null, version = 0; try { if (ELECTRON && ELECTRON.displays) { displays = ELECTRON.displays(); version = ELECTRON.displaysVersion(); } } catch {}
@@ -559,7 +567,7 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (p.startsWith("/maint/")) {
-    const send = (code, j) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*", "access-control-allow-headers": "x-trmwo, content-type" }); res.end(JSON.stringify(j)); };
+    const send = (code, j) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": acao(req), "access-control-allow-headers": "x-trmwo, content-type" }); res.end(JSON.stringify(j)); };
     if (req.method === "OPTIONS") return send(204, {});
     if (p === "/maint/scan") { maintItems().then(items => { let disk = null; try { const st = fs.statfsSync(DATA_DIR); disk = { free: st.bavail * st.bsize, total: st.blocks * st.bsize }; } catch {} send(200, { items, disk, auto: maintCfg().auto, busy: maintBusy(), dir: DATA_DIR }); }).catch(e => send(200, { error: e.message })); return; }
     if (req.headers["x-trmwo"] !== "maint") return send(403, { error: "forbidden" });
@@ -572,7 +580,7 @@ const server = http.createServer((req, res) => {
   }
   // Whisper, the offline speech engine: model download, start / stop, and transcribing pieces of speech the app sends
   if (p.startsWith("/whisper/")) {
-    const send = (code, j) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*", "access-control-allow-headers": "x-trmwo, content-type" }); res.end(JSON.stringify(j)); };
+    const send = (code, j) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": acao(req), "access-control-allow-headers": "x-trmwo, content-type" }); res.end(JSON.stringify(j)); };
     if (req.method === "OPTIONS") return send(204, {});
     if (p === "/whisper/state") return send(200, whisperState());
     if (req.headers["x-trmwo"] !== "whisper") return send(403, { error: "forbidden" });
@@ -591,7 +599,7 @@ const server = http.createServer((req, res) => {
   // only works inside those browsers) and sends the words here; the app hears them through /speech/events
   if (p === "/speech-bridge") { res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }); return res.end(SPEECH_PAGE); }
   if (p === "/speech/events") {
-    res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive", "access-control-allow-origin": "*" });
+    res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive", "access-control-allow-origin": acao(req) });
     res.write("retry: 2000\n\n"); SPEECH.clients.add(res); clearTimeout(SPEECH.idle);
     if (SPEECH.state) res.write("data: " + JSON.stringify({ state: SPEECH.state }) + "\n\n");
     const ka = setInterval(() => { try { res.write(": k\n\n"); } catch {} }, 15000);
@@ -599,7 +607,7 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (p === "/speech/start" || p === "/speech/stop" || p === "/speech/push") {   // only these are commands: /speech/vosk.js and the model files below must be served as plain files
-    const send = (code, j) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*", "access-control-allow-headers": "x-trmwo, content-type" }); res.end(JSON.stringify(j)); };
+    const send = (code, j) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": acao(req), "access-control-allow-headers": "x-trmwo, content-type" }); res.end(JSON.stringify(j)); };
     if (req.method === "OPTIONS") return send(204, {});
     if (p === "/speech/push") {
       let b = ""; req.on("data", c => { b += c; if (b.length > 2e5) req.destroy(); });
@@ -613,7 +621,7 @@ const server = http.createServer((req, res) => {
   }
   // free Bible versions from the Free Use Bible API (bible.helloao.org), fetched for the app when the browser can't reach it directly
   if (p === "/bible-online") {
-    const send = (code, body, type) => { res.writeHead(code, { "content-type": type || "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" }); res.end(body); };
+    const send = (code, body, type) => { res.writeHead(code, { "content-type": type || "application/json", "cache-control": "no-store", "access-control-allow-origin": acao(req) }); res.end(body); };
     const path = String(new URL(req.url, "http://x").searchParams.get("p") || "");
     if (!/^[A-Za-z0-9_\-]+(?:\/[A-Za-z0-9_\-]+)*\.json$/.test(path)) return send(400, '{"error":"path"}');
     const g = https.get("https://bible.helloao.org/api/" + path, { headers: { "user-agent": "TRMWO Service App (church presentation software)" }, timeout: 20000 }, rs => {
@@ -624,7 +632,7 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (p === "/lyrics-custom") {
-    const send = (code, j) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*", "access-control-allow-headers": "x-trmwo" }); res.end(JSON.stringify(j)); };
+    const send = (code, j) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": acao(req), "access-control-allow-headers": "x-trmwo" }); res.end(JSON.stringify(j)); };
     if (req.method === "OPTIONS") return send(204, {});
     if (req.headers["x-trmwo"] !== "lyrics") return send(403, { error: "forbidden" });
     const qs = new URL(req.url, "http://x").searchParams, tpl = String(qs.get("u") || ""), q = String(qs.get("q") || "").slice(0, 200);
@@ -742,11 +750,11 @@ const server = http.createServer((req, res) => {
       send(404, { error: "Not found" }); });
     return;
   }
-  if (p === "/rec-info") { const ok = recAvailable(); res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ defaultDir: defaultRecDir(), presets: Object.entries(REC_PRESETS).map(([k, v]) => ({ id: k, label: v.label, ok: ok[k], audioOnly: !v.v })), hw: hwEncoder || "", free: (() => { try { const st = fs.statfsSync(defaultRecDir().replace(/TRMWO Recordings$/, "")); return st.bavail * st.bsize; } catch { return null; } })() })); }
+  if (p === "/rec-info") { const ok = recAvailable(); res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": acao(req) }); return res.end(JSON.stringify({ defaultDir: defaultRecDir(), presets: Object.entries(REC_PRESETS).map(([k, v]) => ({ id: k, label: v.label, ok: ok[k], audioOnly: !v.v })), hw: hwEncoder || "", free: (() => { try { const st = fs.statfsSync(defaultRecDir().replace(/TRMWO Recordings$/, "")); return st.bavail * st.bsize; } catch { return null; } })() })); }
   // system monitor: processor, memory, encoders, disk and (when the computer reports it) the graphics card
   if (p === "/sys") {
     const q = new URL(req.url, "http://x").searchParams;
-    sysSample(q.get("detail") === "1", q.get("folder") || "").then(j => { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" }); res.end(JSON.stringify(j)); });
+    sysSample(q.get("detail") === "1", q.get("folder") || "").then(j => { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": acao(req) }); res.end(JSON.stringify(j)); });
     return;
   }
   // sermon transcript: the app saves it (txt, srt, vtt, docx) into the recordings folder while it listens
@@ -2335,6 +2343,7 @@ function acceptWs(req, socket, ready) {
 }
 // Only the app itself may use the local control and stream links, not other websites open in the browser.
 function trustedOrigin(req) {
+  if (!hostOk(req)) return false;
   const o = req.headers.origin;
   if (!o || o === "null") return true;                       // the app opened from a file, or a local tool
   try { const u = new URL(o); return (u.hostname === "localhost" || u.hostname === "127.0.0.1") && String(u.port || 80) === String(PORT); } catch { return false; }
