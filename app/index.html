@@ -1687,7 +1687,7 @@ Finish what God started in you</textarea></div>
         <div class="rmqr">
           <canvas id="rmQr" width="232" height="232" aria-label="QR code for the phone remote"></canvas>
           <div class="rmdetails">
-            <div class="hint">Scan with the phone's camera, or type the address into its browser.</div>
+            <div class="hint">Scan with the phone's camera, or type the address into its browser. The link is encrypted, so the first time the phone shows a “not private” warning: tap Advanced → continue (this computer made its own certificate).</div>
             <div class="rmurl" id="rmUrl"></div>
             <div class="rmcode">Pairing code <b id="rmCode"></b></div>
             <div class="hint" id="rmCount">No phones connected.</div>
@@ -4428,8 +4428,9 @@ function addVideoList(files,loop){
 }
 /* Zoom / network input: the helper receives RTMP and passes it on as a live MP4 stream, played here with Media Source */
 async function addNetInput(port,key){
-  try{const r=await fetch(helperHttp()+"/ingest/start?port="+port+"&key="+encodeURIComponent(key),{method:"POST",headers:{"x-trmwo":"ingest"}});if(!r.ok)throw 0;}
+  let r;try{r=await fetch(helperHttp()+"/ingest/start?port="+port+"&key="+encodeURIComponent(key),{method:"POST",headers:{"x-trmwo":"ingest"}});}
   catch{toast("The network input needs the app's built-in helper (the installed or desktop app).",5000);return null;}
+  if(!r.ok){let m="";try{m=(await r.json()).error||"";}catch{}toast(m||"The network input couldn't start.",6000);return null;}
   const name=inputs.some(i=>i.net)?"Network input #"+(inputs.filter(i=>i.net).length+1):"Zoom / network";
   MIX["vid:"+name]=MIX["vid:"+name]||{v:100,p:0,m:false};mixSave();   // its sound is wanted (unlike video files, which start muted)
   const v=mkVideo();v.loop=false;

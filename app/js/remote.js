@@ -79,7 +79,7 @@ function rmConnect(){
   ws.onerror=()=>{};
 }
 function rmSend(o){if(RM.ws&&RM.ws.readyState===1&&RM.ws.bufferedAmount<1e6)RM.ws.send(JSON.stringify(o));}
-function rmLink(){const i=RM.info;if(!i||!i.on)return "";const ip=$("#rmIp").value||i.ips[0];return ip?`http://${ip}:${i.port}/#${i.code}`:"";}
+function rmLink(){const i=RM.info;if(!i||!i.on)return "";const ip=$("#rmIp").value||i.ips[0];return ip?`https://${ip}:${i.port}/#${i.code}`:"";}   // encrypted: the phone asks once to accept this computer's own certificate
 function drawQr(text,sel){
   const c=$(sel||"#rmQr"),x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);if(!text)return;
   let M;try{M=qrMatrix(text);}catch{return;}

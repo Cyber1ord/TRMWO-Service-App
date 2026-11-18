@@ -355,7 +355,7 @@ if (FFMPEG_LGPL) { try { const out = require("child_process").execFileSync(FFMPE
 
 
 /* ---------------- network input: RTMP in, fragmented MP4 out (the app plays it like a video) ---------------- */
-const ING = { on: false, port: 1935, key: "trmwo", ff: null, init: null, clients: new Set(), gen: 0, receiving: false, since: 0, restartT: null, buf: Buffer.alloc(0) };
+const ING = { on: false, port: 1935, key: "", ff: null, init: null, clients: new Set(), gen: 0, receiving: false, since: 0, restartT: null, buf: Buffer.alloc(0) };
 function ingestState() { return { on: ING.on, port: ING.port, key: ING.key, receiving: ING.receiving, since: ING.since, gen: ING.gen, ips: lanIps().map(x => x.address || x).slice(0, 3) }; }
 function ingestStop() { ING.on = false; clearTimeout(ING.restartT); if (ING.ff) { try { ING.ff.kill("SIGKILL"); } catch {} } ING.ff = null; ING.receiving = false; for (const c of ING.clients) { try { c.end(); } catch {} } ING.clients.clear(); log("Network input stopped"); }
 function ingestStart(port, key) {
@@ -365,19 +365,31 @@ function ingestStart(port, key) {
 function ingestRun() {
   if (!ING.on) return;
   ING.init = null; ING.buf = Buffer.alloc(0); ING.receiving = false;
-  const args = ["-hide_banner", "-loglevel", "warning", "-listen", "1", "-rtmp_live", "live", "-i", `rtmp://0.0.0.0:${ING.port}/live/${ING.key}`,
+  // "info" so ffmpeg reports the stream it accepted ("Input #0"); -nostats keeps the progress lines out
+  const args = ["-hide_banner", "-nostats", "-loglevel", "info", "-listen", "1", "-rtmp_live", "live", "-i", `rtmp://0.0.0.0:${ING.port}/live/${ING.key}`,
     "-map", "0:v:0?", "-map", "0:a:0?", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-ar", "48000",
     "-f", "mp4", "-movflags", "frag_keyframe+empty_moov+default_base_moof", "-frag_duration", "300000", "pipe:1"];
   let ff; try { ff = spawn(FFMPEG, args, { stdio: ["ignore", "pipe", "pipe"], ...NOWIN }); } catch (e) { log("Network input couldn't start: " + e.message); return; }
   ING.ff = ff;
-  ff.stderr.on("data", c => { const t = String(c).trim(); if (t) log("network input: " + t.slice(0, 200)); });
-  ff.stdout.on("data", chunk => {
+  /* The stream key is checked here, not by ffmpeg: ffmpeg only warns "Unexpected stream <wrong>, expecting <right>" and then takes
+     the stream anyway. That warning always comes before ffmpeg reports the stream it opened ("Input #0"), on the same channel, so
+     nothing is passed on until "Input #0" has been seen without the warning. A wrong key: the sender is cut off and the listener
+     waits a few seconds before listening again (so keys can't be guessed quickly). */
+  let gate = "wait", held = [], errTxt = "";
+  const pass = chunk => {
     if (!ING.receiving) { ING.receiving = true; ING.since = Date.now(); ING.gen++; log("Network input is receiving a stream"); for (const c of ING.clients) { try { c.end(); } catch {} } ING.clients.clear(); }
     // keep the start of the file (ftyp + moov) so a player joining later can begin
     if (!ING.init) { ING.buf = Buffer.concat([ING.buf, chunk]); const i = findBox(ING.buf, "moof"); if (i >= 0) { ING.init = ING.buf.subarray(0, i); chunk = ING.buf.subarray(i); ING.buf = Buffer.alloc(0); } else return; }
     for (const c of ING.clients) { try { c.write(chunk); } catch {} }
+  };
+  ff.stdout.on("data", chunk => { if (gate === "open") pass(chunk); else if (gate === "wait") held.push(chunk); });
+  ff.stderr.on("data", c => {
+    const t = String(c); errTxt = (errTxt + t).slice(-4000);
+    if (gate === "wait" && /Unexpected stream/i.test(errTxt)) { gate = "refused"; held = []; log("Network input: refused a stream sent with the wrong stream key"); try { ff.kill("SIGKILL"); } catch {} return; }
+    if (gate === "wait" && /Input #0/.test(errTxt)) { gate = "open"; const h = held; held = []; for (const x of h) pass(x); }
+    for (const line of t.split(/\r?\n/)) if (line && !/^\s/.test(line) && /error|invalid|fail|denied/i.test(line)) log("network input: " + line.trim().slice(0, 200));
   });
-  ff.on("exit", () => { if (ING.ff === ff) { ING.ff = null; if (ING.receiving) log("Network input: the stream ended"); ING.receiving = false; for (const c of ING.clients) { try { c.end(); } catch {} } ING.clients.clear(); if (ING.on) ING.restartT = setTimeout(ingestRun, 800); } });
+  ff.on("exit", () => { if (ING.ff === ff) { ING.ff = null; if (ING.receiving) log("Network input: the stream ended"); ING.receiving = false; for (const c of ING.clients) { try { c.end(); } catch {} } ING.clients.clear(); if (ING.on) ING.restartT = setTimeout(ingestRun, gate === "refused" ? 3000 : 800); } });
 }
 function findBox(buf, type) { let o = 0; while (o + 8 <= buf.length) { const size = buf.readUInt32BE(o), t = buf.toString("latin1", o + 4, o + 8); if (t === type) return o; if (size < 8) return -1; o += size; } return -1; }
 /* ---------------- system monitor ---------------- */
@@ -702,7 +714,10 @@ const server = http.createServer((req, res) => {
   }
   // network input (Zoom "custom live streaming", OBS, vMix, a phone app…): the helper waits for an RTMP stream and hands it to the app
   if (p === "/ingest/start" && req.method === "POST" && req.headers["x-trmwo"] === "ingest") {
-    const q = new URL(req.url, "http://x").searchParams; ingestStart(+q.get("port") || 1935, String(q.get("key") || "trmwo").replace(/[^\w-]/g, "").slice(0, 40) || "trmwo");
+    const q = new URL(req.url, "http://x").searchParams, key = String(q.get("key") || "").replace(/[^\w-]/g, "").slice(0, 40), port = +q.get("port") || 1935;
+    if (key.length < 8) { res.writeHead(400, { "content-type": "application/json" }); return res.end(JSON.stringify({ error: "The stream key must be at least 8 letters or numbers. Clear the key box to get a new, safe one." })); }
+    if (!(port >= 1024 && port <= 65535)) { res.writeHead(400, { "content-type": "application/json" }); return res.end(JSON.stringify({ error: "Choose a port between 1024 and 65535." })); }
+    ingestStart(port, key);
     res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify(ingestState()));
   }
   if (p === "/ingest/stop" && req.method === "POST" && req.headers["x-trmwo"] === "ingest") { ingestStop(); res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify(ingestState())); }
@@ -2181,6 +2196,10 @@ function gsDo(m) {
 }
 function lanHandler(req, res) {
   const u0 = new URL(req.url, "http://x"), p = u0.pathname, f = REMOTE_FILES[p];
+  if (!req.socket.encrypted && !(p === "/ext" || p.startsWith("/ext/"))) {   // the phone remote only over the encrypted connection
+    const h = String(req.headers.host || "").replace(/[^\w.\-:\[\]]/g, "");
+    res.writeHead(301, { location: "https://" + h + u0.pathname + u0.search, "cache-control": "no-store" }); return res.end();
+  }
   if (p === "/ext" || p.startsWith("/ext/")) { if (!ACTIVE()) { res.writeHead(403, { "content-type": "text/plain" }); return res.end("Not activated."); } return extHandler(req, res, u0); }
   if (!ACTIVE()) { res.writeHead(403, { "content-type": "text/plain; charset=utf-8" }); return res.end("Revival Studio isn't activated on this computer yet."); }
   if (!f) { res.writeHead(404, { "content-type": "text/plain" }); return res.end("Not found"); }
@@ -2193,8 +2212,18 @@ function lanHandler(req, res) {
 function startLan(cb) {
   if (lan) return cb(null);
   loadCode();
-  const srv = http.createServer(lanHandler);
-  srv.on("upgrade", (req, socket) => {
+  /* The phone remote is encrypted: HTTPS and WSS, with the same home-made certificate as the phone camera (the phone asks once to
+     accept it), so the pairing code and the commands can't be read by others on the Wi-Fi. One port takes both kinds of connection:
+     one that starts like TLS goes to the secure server. Plain HTTP is answered only for Bitfocus Companion's /ext links (Companion
+     can't check a home-made certificate); any other plain request is sent to https, and the control link is refused on it. */
+  let cert; try { cert = camCert(); } catch (e) { return cb(e); }
+  const plain = http.createServer(lanHandler), tls = https.createServer(cert, lanHandler);
+  plain.on("upgrade", (req, socket) => socket.destroy());
+  const srv = net.createServer(sock => {
+    sock.on("error", () => {}); sock.setTimeout(15000, () => sock.destroy());
+    sock.once("data", b => { sock.setTimeout(0); sock.pause(); sock.unshift(b); (b[0] === 0x16 ? tls : plain).emit("connection", sock); process.nextTick(() => sock.resume()); });
+  });
+  tls.on("upgrade", (req, socket) => {
     const u = new URL(req.url, "http://x"), ip = (socket.remoteAddress || "").replace(/^::ffff:/, "");
     if (u.pathname !== "/ctl" || !remoteOn) { socket.destroy(); return; }
     let f = fails.get(ip);

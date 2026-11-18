@@ -7,6 +7,11 @@ const path = require("path"), fs = require("fs"), http = require("http");
 const PERF = require("./perf.js");
 const APP_DIR = path.join(__dirname, "app");
 const URL0 = "http://localhost:" + (process.env.PORT || 8090) + "/";
+// The app's own pages: only these may load in the app's windows (anything else opens in the normal web browser, or not at all)
+const APP_PAGE = new RegExp("^https?://(localhost|127\\.0\\.0\\.1):" + (process.env.PORT || 8090) + "/");
+const isApp = u => APP_PAGE.test(u || "") || u === "about:blank" || u === "";
+// stated, not left to Electron's defaults: no Node.js in pages, pages isolated from Electron, the sandbox on, web security on
+const SAFE_WEB = { contextIsolation: true, nodeIntegration: false, nodeIntegrationInSubFrames: false, sandbox: true, webSecurity: true, allowRunningInsecureContent: false };
 const BACKGROUND = process.argv.includes("--background");
 
 // The app was renamed Revival Studio. Settings, songs and the licence are kept where they have always been (this folder), so nothing is lost.
@@ -38,7 +43,7 @@ function openWindow(url) {
   win = new BrowserWindow({
     x: wa.x + Math.round((wa.width - fw) / 2), y: wa.y + Math.round((wa.height - fh) / 2), width: fw, height: fh,
     minWidth: Math.min(960, wa.width), minHeight: Math.min(560, wa.height), show: false, backgroundColor: "#0b0f15", title: "Revival Studio", icon: icon(), autoHideMenuBar: true,
-    webPreferences: { backgroundThrottling: false, spellcheck: true }
+    webPreferences: { ...SAFE_WEB, backgroundThrottling: false, spellcheck: true }
   });
   win.removeMenu();
   // the installed app is not a web page: F5, Ctrl/Cmd+R and Ctrl/Cmd+Shift+R do nothing here (a reload would blank the program and inputs mid-service)
@@ -90,9 +95,12 @@ function trayUp() {
 // output windows (program, projector, stage, "All screens"): fullscreen on the screen they were opened for, no click needed
 function wireContents(wc) {
   wc.setWindowOpenHandler(({ frameName, url }) => {
-    if (/^https?:/i.test(url) && !url.startsWith(URL0) && url !== "about:blank") { shell.openExternal(url); return { action: "deny" }; }
-    return { action: "allow", overrideBrowserWindowOptions: { autoHideMenuBar: true, backgroundColor: "#000000", icon: icon(), webPreferences: { backgroundThrottling: false } } };
+    if (!isApp(url)) { if (/^(https?|mailto):/i.test(url)) shell.openExternal(url); return { action: "deny" }; }   // file:, data:, other programs' links: never
+    return { action: "allow", overrideBrowserWindowOptions: { autoHideMenuBar: true, backgroundColor: "#000000", icon: icon(), webPreferences: { ...SAFE_WEB, backgroundThrottling: false } } };
   });
+  // an app window never leaves the app: a web link opens in the normal browser instead
+  wc.on("will-navigate", (e, u) => { if (!isApp(u)) { e.preventDefault(); if (/^https?:/i.test(u)) shell.openExternal(u); } });
+  wc.on("will-attach-webview", e => e.preventDefault());
   wc.on("did-create-window", (child, { frameName, options }) => {
     child.removeMenu();
     if (!/^trmwo-/.test(frameName || "") || /^trmwo-(lyrics|poptest|pnotes)/.test(frameName)) return;
@@ -122,7 +130,7 @@ async function pickSource() {
   return new Promise(resolve => {
     const items = sources.map((s, i) => `<button data-i="${i}"><img src="${s.thumbnail.toDataURL()}"><span>${String(s.name).replace(/[<&]/g, "")}</span></button>`).join("");
     const html = `<!doctype html><meta charset="utf-8"><title>Choose what to show</title><style>body{margin:0;background:#0b0f15;color:#e7ebf1;font:14px system-ui;padding:14px}h1{font-size:16px;margin:0 0 10px}div{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}button{background:#151b24;border:1px solid #2b3442;border-radius:8px;color:inherit;padding:6px;cursor:pointer;text-align:left;font:inherit}button:hover{border-color:#f2b134}img{width:100%;border-radius:4px;display:block;margin-bottom:4px}span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}</style><h1>Choose a screen or window to add as an input</h1><div>${items}</div><script>document.querySelectorAll("button").forEach(b=>b.onclick=()=>location.href="pick://"+b.dataset.i);</script>`;
-    const p = new BrowserWindow({ width: 760, height: 560, parent: win || undefined, modal: !!win, autoHideMenuBar: true, backgroundColor: "#0b0f15", title: "Choose what to show" });
+    const p = new BrowserWindow({ width: 760, height: 560, parent: win || undefined, modal: !!win, autoHideMenuBar: true, backgroundColor: "#0b0f15", title: "Choose what to show", webPreferences: { ...SAFE_WEB } });
     let done = false;
     p.webContents.on("will-navigate", (e, u) => { if (u.startsWith("pick://")) { e.preventDefault(); done = true; resolve(sources[+u.slice(7)] || null); p.close(); } });
     p.on("closed", () => { if (!done) resolve(null); });
