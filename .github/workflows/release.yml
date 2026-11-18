@@ -19,13 +19,51 @@ on:
         description: "Desktop apps to build (comma-separated: windows, mac-intel, mac-silicon); empty = all three"
         required: false
         default: ""
+      skip_tests:
+        description: "Skip the automatic tests (only in an emergency: nothing is checked before building)"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
 
 jobs:
+  # the automatic tests run first; nothing is built when one fails (see tests/regress.js and tests/smoke.js)
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Tests skipped (emergency build)
+        if: ${{ inputs.skip_tests }}
+        run: echo "::warning::The automatic tests were skipped for this build"
+      - uses: actions/checkout@v4
+        if: ${{ !inputs.skip_tests }}
+      - uses: actions/setup-node@v4
+        if: ${{ !inputs.skip_tests }}
+        with:
+          node-version: 22
+      - name: Install ffmpeg and a test browser
+        if: ${{ !inputs.skip_tests }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          npm install --no-save playwright@1.49.1 typescript
+          npx playwright install --with-deps chromium
+      - name: The app and browser copies are identical
+        if: ${{ !inputs.skip_tests }}
+        run: cmp app/index.html browser/index.html && cmp app/stream-helper.js browser/stream-helper.js && diff -r app/js browser/js && diff -r app/vendor/proof browser/vendor/proof && echo identical
+      - name: Every name used is defined
+        if: ${{ !inputs.skip_tests }}
+        run: node tests/names.js
+      - name: Smoke checks
+        if: ${{ !inputs.skip_tests }}
+        run: node tests/smoke.js
+      - name: Regression tests (streaming sound, recording, camera guard, picture engines, spelling, plug and play, internet backup, Test this computer)
+        if: ${{ !inputs.skip_tests }}
+        run: node tests/regress.js
   # the release starts as a hidden draft; each build adds its file straight to it (no temporary storage needed)
   prepare:
+    needs: tests
     runs-on: ubuntu-latest
     steps:
       - name: Start a draft release

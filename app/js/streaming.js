@@ -164,7 +164,11 @@ function goLive0(only){
   live.timer=timer;live.mime=pickStreamMime();
   live.direct=routeDirect();ws.onopen=()=>ws.send(JSON.stringify({type:"start",encoder:$("#streamEnc").value,engine:$("#streamEng").value,inputH264:live.mime.h264&&canKeyframe(),autoStandby:$("#sbAuto").checked,autoQuality:!$("#streamAq")||$("#streamAq").checked,outputs:d.map(destOut),audioProtect:store.get("streamProtect",true)!==false,audioKbps:+$("#streamAk").value||160,direct:live.direct,aacEncoder:$("#streamAac").value,directMs:+$("#streamDms").value||0,directRate:audio.ctx?audio.ctx.sampleRate:48000,audioCh:+$("#streamAch").value||2,videoKbps:streamKbps(),fps:+$("#streamFps").value||30,width:pgm.width,height:pgm.height}));
 }
-const relayAddr=()=>$("#relayUrl").value.trim()||"ws://localhost:8090";
+/* the helper's address for the stream and recordings. With the usual setting and the app opened from the helper itself, the address
+   the page came from is used (the same rule as helperHttp), so a helper on another port still works */
+const relayAddr=()=>{const v=$("#relayUrl").value.trim()||"ws://localhost:8090";
+  if(/^(?:ws|http)s?:\/\/(?:localhost|127\.0\.0\.1):8090\/?$/i.test(v)&&/^https?:$/.test(location.protocol)&&/^(?:localhost|127\.0\.0\.1)$/.test(location.hostname))return location.origin.replace(/^http/i,"ws");
+  return v;};
 function liveSocket(){const ws=new WebSocket(relayAddr());live.ws=ws;ws.onmessage=e=>{if(typeof e.data!=="string")return;let m;try{m=JSON.parse(e.data);}catch{return;}if(live.ws===ws)liveMsg(m);};ws.onclose=()=>{if(live.ws===ws)liveClosed();};return ws;}
 const destName=id=>live.dests.find(x=>x.id===id)?.name||SHORT[id]||id;
 function liveMsg(m){
