@@ -3642,6 +3642,7 @@ if(typeof module!=="undefined")module.exports={BOOKS,normalize,detectRefs,Bible,
 <script src="js/ovcache.js"></script>
 <script src="js/glengine.js"></script>
 <script src="js/proof.js"></script>
+<script src="js/plugplay.js"></script>
 <script src="js/bench.js"></script>
 <script src="js/sermonpack.js"></script>
 <script src="js/giving.js"></script>
@@ -3671,6 +3672,8 @@ const store={get(k,d){try{const v=localStorage.getItem("smx:"+k);return v==null?
 const WARN_RE=/^⚠|\b(?:can['’]?t|cannot|couldn['’]?t|could not|failed|fails|isn['’]?t|aren['’]?t|wasn['’]?t|not (?:found|running|connected|saved|allowed|available|reach)|no (?:microphone|camera|internet|connection|signal|space)|blocked|denied|error|lost|dropped|unplugged|switched off|problem|hears nothing|is over \d|no screens|needs (?:chrome|the app)|could be opened|too (?:slow|big|large)|needs? the internet|weak|almost full|disconnected|reconnecting|expired|ending soon|missing|invalid|wrong|should start with|add the .* key|turn on .* first)\b/i;
 /* ---------- event log: recent errors, stream drops and helper restarts, for the "Save log report" button and the status board ---------- */
 const OVCACHE=window.TRMWO_ovcache({store});
+const M_plug=window.TRMWO_plugplay({store,$,toast:(...a)=>toast(...a),inputs:()=>inputs,camOpen:(...a)=>camOpen(...a),camAudioSet:(...a)=>camAudioSet(...a),
+  addAudioInput:(...a)=>addAudioInput(...a),logEv:(...a)=>logEv(...a),micDev:()=>audio.micDev,openAddCam:()=>$("#addCam").click()});   // plug and play (js/plugplay.js)
 const M_proof=window.TRMWO_proof({store,$,toast:(...a)=>toast(...a),helperHttp:(...a)=>helperHttp(...a)});   // spelling and grammar (js/proof.js)
 /* sharing the work between the processor and the graphics chip (js/balance.js) */
 const BAL=window.TRMWO_balance({get ECO(){return ECO;},onLevel:(to,was,why)=>{try{logEv("Balancing: "+BAL.levels[to]+" ("+why+")","info");}catch{}
@@ -4267,6 +4270,22 @@ function updateAudioRouting(){
 const dlgCam=$("#dlgCam");
 $$("dialog [data-close]").forEach(b=>b.onclick=()=>b.closest("dialog").close());
 let camDevices=[];
+/* opens one camera or capture card as an input (the Add camera dialog and plug and play both use it). Returns {inp, got}:
+   got = the lower height it had to use when the chosen size would not start */
+async function camOpen(dev,w,h,orient){const id=dev.deviceId;
+  const memo=Object.values(camCfgMem).length?camCfgMem[(dev?.label||"").replace(/\s*\(.*\)$/,"").slice(0,28)]:null;
+  const [mw,mh]=memo?.res?memo.res.split("x").map(Number):[w,h];
+  // if the camera can't start at the chosen size (often: not enough USB bandwidth when several cameras share a port), try the next size down
+  let s=null,lastErr=null,got=null;const steps=[[mw,mh]];if(mh>1080)steps.push([1920,1080]);if(mh>720)steps.push([1280,720]);if(mh>480)steps.push([640,480]);
+  for(const [sw,sh] of steps){try{s=await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:id},width:{ideal:sw},height:{ideal:sh},frameRate:{ideal:memo?.fps||30}},audio:false});if(sw!==mw)got=sh;break;}catch(e){lastErr=e;}}
+  if(!s)throw lastErr||new Error("camera");
+  const v=mkVideo();v.srcObject=s;v.play().catch(()=>{});
+  const label=(s.getVideoTracks()[0].label||dev?.label||"Camera").replace(/\s*\(.*\)$/,"").slice(0,28);
+  const inp=addInput({type:"camera",name:label,el:v,stream:s,deviceId:id,groupId:dev?.groupId||""});
+  if(orient&&orient!=="normal")setOrient(inp,orient);
+  if(inp.akey&&mixCfg(inp.akey).a)camAudioSet(inp,true);
+  s.getVideoTracks()[0].onended=()=>{inp.ended=true;renderInputs();};
+  return {inp,got};}
 $("#addCam").onclick=async()=>{
   $("#camMsg").textContent="";const box=$("#camList");box.innerHTML='<div class="hint">Looking for cameras…</div>';dlgCam.showModal();
   try{
@@ -4291,21 +4310,8 @@ $("#camAddOk").onclick=async()=>{
   const [w,h]=$("#camRes").value.split("x").map(Number);const failed=[],lowered=[];
   $("#camAddOk").disabled=true;$("#camMsg").textContent=`Starting ${ids.length} camera${ids.length>1?"s":""}…`;
   for(const id of ids){
-    const dev=camDevices.find(d=>d.deviceId===id);
-    try{
-      const memo=Object.values(camCfgMem).length?camCfgMem[(dev?.label||"").replace(/\s*\(.*\)$/,"").slice(0,28)]:null;
-      const [mw,mh]=memo?.res?memo.res.split("x").map(Number):[w,h];
-      // if the camera can't start at the chosen size (often: not enough USB bandwidth when several cameras share a port), try the next size down
-      let s=null,lastErr=null,got=null;const steps=[[mw,mh]];if(mh>1080)steps.push([1920,1080]);if(mh>720)steps.push([1280,720]);if(mh>480)steps.push([640,480]);
-      for(const [sw,sh] of steps){try{s=await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:id},width:{ideal:sw},height:{ideal:sh},frameRate:{ideal:memo?.fps||30}},audio:false});if(sw!==mw)got=sh;break;}catch(e){lastErr=e;}}
-      if(!s)throw lastErr||new Error("camera");
-      if(got)lowered.push((dev?.label||"A camera").replace(/\s*\(.*\)$/,"")+" at "+got+"p");
-      const v=mkVideo();v.srcObject=s;v.play().catch(()=>{});
-      const label=(s.getVideoTracks()[0].label||dev?.label||"Camera").replace(/\s*\(.*\)$/,"").slice(0,28);
-      const inp=addInput({type:"camera",name:label,el:v,stream:s,deviceId:id,groupId:dev?.groupId||""});
-      if($("#camOrient").value!=="normal")setOrient(inp,$("#camOrient").value);
-      if(inp.akey&&mixCfg(inp.akey).a)camAudioSet(inp,true);
-      s.getVideoTracks()[0].onended=()=>{inp.ended=true;renderInputs();};
+    const dev=camDevices.find(d=>d.deviceId===id)||{deviceId:id,label:""};
+    try{const r=await camOpen(dev,w,h,$("#camOrient").value);if(r.got)lowered.push((dev?.label||"A camera").replace(/\s*\(.*\)$/,"")+" at "+r.got+"p");
     }catch(e){failed.push((dev?.label||"A camera").replace(/\s*\(.*\)$/,""));}
   }
   $("#camAddOk").disabled=false;
@@ -4475,8 +4481,20 @@ async function addAudioInput(devId,label){
   ensureAudio();
   const s=await navigator.mediaDevices.getUserMedia({audio:{deviceId:devId?{exact:devId}:undefined,echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
   const inp=addInput({type:"audioin",name:(label||s.getAudioTracks()[0].label||"Audio input").replace(/\s*\(.*\)$/,"").slice(0,28)});inp.astream=s;inp.devId=devId||"";
-  addAudioStrip(inp,audio.ctx.createMediaStreamSource(s));return inp;
+  inp.devLabel=s.getAudioTracks()[0].label||label||"";inp.asrc=audio.ctx.createMediaStreamSource(s);
+  addAudioStrip(inp,inp.asrc);return inp;
 }
+/* A sound input (a USB sound card, a mixer's USB output) that drops out is opened again by itself when the computer sees it again,
+   into the same mixer strip with the same level and effects. */
+setInterval(async()=>{for(const inp of inputs){if(inp.type!=="audioin"||!inp.astream||inp._arc)continue;const tr=inp.astream.getAudioTracks()[0];
+  if(!tr||tr.readyState!=="ended")continue;
+  if(!inp._alost){inp._alost=1;toast(inp.name+" (sound) was unplugged or switched off. It comes back by itself when it is plugged in again.",7000);try{logEv("Sound input lost: "+inp.name,"error");}catch{}}
+  inp._arc=1;try{const devs=await navigator.mediaDevices.enumerateDevices(),d=devs.find(x=>x.kind==="audioinput"&&x.deviceId===inp.devId&&x.deviceId)||(inp.devLabel?devs.find(x=>x.kind==="audioinput"&&x.label===inp.devLabel):null);
+    if(d){const s=await navigator.mediaDevices.getUserMedia({audio:{deviceId:{exact:d.deviceId},echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+      const st=strips.get(inp.akey);if(!st||!inputs.includes(inp)){s.getTracks().forEach(t=>t.stop());}
+      else{try{inp.asrc&&inp.asrc.disconnect();}catch{}inp.asrc=audio.ctx.createMediaStreamSource(s);inp.asrc.connect(st.in);inp.astream=s;inp.devId=d.deviceId;inp._alost=0;
+        toast(inp.name+" (sound) is back.",3500);try{logEv("Sound input reconnected by itself: "+inp.name,"info");}catch{}}}}catch{}
+  inp._arc=0;}},3000);
 function addTitle(tt){const inp=addInput({type:"title",name:(tt.text||"Title").split("\n")[0].slice(0,28)});inp.tt=tt;inp._drawn=0;return inp;}
 
 const M_inputpick=window.TRMWO_inputpick({store,BUILTINS,$:(...a)=>$(...a),setPreview:(...a)=>setPreview(...a),toast:(...a)=>toast(...a),
@@ -8817,6 +8835,7 @@ function collect(){const out=[];
   try{const M=window.TRMWO_DEBUG&&window.TRMWO_DEBUG.M_designer;if(M)M.list().forEach(d=>out.push({t:d.name,d:"Your design",g:"On air",f:()=>M.toggle(d.id)}));}catch{}
   out.push({t:"Giving screen",d:"Lower third (Q) or full screen (Shift+Q) with the accounts and a QR code",g:"Overlays",f:()=>window.TRMWO_GIVE&&window.TRMWO_GIVE.openUi()});
   out.push({t:"Announcements loop",d:"Slides, pictures, giving and music on a loop before and after the service",g:"Inputs",f:()=>window.TRMWO_LOOP&&window.TRMWO_LOOP.open()});
+  out.push({t:"Plug and play",d:"New cameras, capture cards and sound devices: ask “Add it?” or add them by themselves",g:"Settings",f:()=>window.TRMWO_PLUG&&window.TRMWO_PLUG.open()});
   out.push({t:"Spelling and grammar",d:"British English checking for every on-screen text box, typo fixes as you type, and Polish with AI",g:"Settings",f:()=>window.TRMWO_PROOF&&window.TRMWO_PROOF.open()});
   out.push({t:"Test this computer",d:"About a minute: what this computer can do, and the stream setting to use",g:"Stream",f:()=>window.TRMWO_BENCH&&window.TRMWO_BENCH.open()});
   out.push({t:"Internet backup",d:"Move the stream to another connection (cable or backup Wi-Fi) when the internet stops",g:"Stream",f:()=>window.TRMWO_NET&&window.TRMWO_NET.open()});
