@@ -62,6 +62,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     set("streamRes", "2560x1440"); set("streamCap", true); set("dYtOn", true); set("dYtUrl", "rtmp://a.rtmp.youtube.com/live2"); set("dYtKey", "abcd-1234");
     document.getElementById("btnLive").click(); await new Promise(r => setTimeout(r, 400)); document.getElementById("preLive")?.click(); await new Promise(r => setTimeout(r, 800)); return document.getElementById("streamRes").value; });
   ok("going live above 1080p lowers the picture to 1080p", capOk === "1920x1080", capOk);
+  // that stream really starts now (the app finds its helper on any port): end it, so the later checks begin off air
+  await D(() => { try { window.TRMWO_DEBUG.endLive(); } catch {} }); await page.waitForTimeout(2500);
 
   console.log("Pre-service check");
   await D(() => { document.getElementById("preClose")?.click(); document.querySelector("#btnPre").click(); }); await page.waitForTimeout(3500);
@@ -120,7 +122,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
       d.cutTo(a.id); await w(100); send("Control, switch to camera two."); await w(200); const pn = d.inputs.find(i => i.id === d.programId); const cam2 = !!pn && pn.name === "Camera 2";
       d.cutTo(a.id); await w(100); send("Self control is important"); await w(100); const ignored = d.programId === a.id;
       send("Control, go live"); await w(200); const bar = document.getElementById("vcBar"); const asked = !!bar && !bar.hidden; send("no"); await w(200);
-      return { cam2, ignored, asked, cancelled: bar.hidden, prog: pn && pn.name, names: d.inputs.map(i => i.name).join("|"), vc: !!(document.getElementById("vcOn") && document.getElementById("vcOn").checked) }; });
+      return { cam2, ignored, asked, cancelled: !!bar && bar.hidden, prog: pn && pn.name, names: d.inputs.map(i => i.name).join("|"), vc: !!(document.getElementById("vcOn") && document.getElementById("vcOn").checked) }; });
     ok("voice command Control, switch to camera two switches the camera", r.cam2, JSON.stringify(r));
     ok("ordinary speech with the word control is left alone", r.ignored);
     ok("risky voice commands ask first and can be cancelled", r.asked && r.cancelled); }
