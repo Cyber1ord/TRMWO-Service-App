@@ -29,12 +29,11 @@ jobs:
         run: cmp app/index.html browser/index.html && cmp app/stream-helper.js browser/stream-helper.js && diff -r app/js browser/js && echo identical
       - name: Install a test browser
         run: |
-          npm install --no-save playwright@1.49.1
+          # one install for both: a second "npm install --no-save" removes what the first one added
+          npm install --no-save playwright@1.49.1 typescript@5.6.3
           npx playwright install --with-deps chromium
       - name: Every name used is defined (page and js/ files)
-        run: |
-          npm install --no-save typescript@5.6.3
-          node tests/names.js
+        run: node tests/names.js
       - name: Smoke checks
         run: node tests/smoke.js
       - name: Install ffmpeg (streaming and recording tests)
