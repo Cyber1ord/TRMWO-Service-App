@@ -47,7 +47,7 @@ jobs:
         if: ${{ !inputs.skip_tests }}
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
-          npm install --no-save playwright@1.49.1 typescript
+          npm install --no-save playwright@1.49.1 typescript@5.6.3
           npx playwright install --with-deps chromium
       - name: The app and browser copies are identical
         if: ${{ !inputs.skip_tests }}
