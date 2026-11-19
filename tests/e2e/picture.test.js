@@ -73,8 +73,17 @@ exports.run = async (R, { startApp, wait }) => {
         // a fair comparison: fonts loaded, and the overlay settled (two plain drawings the same), so only the cache can make a difference
         try { await document.fonts.ready; } catch {}
         let a = run(false), settled = false; for (let k = 0; k < 30; k++) { await new Promise(r => setTimeout(r, 150)); const a2 = run(false); if (diff(a, a2) === 0) { settled = true; break; } a = a2; }
-        const h0 = O.stats().hits, b = run(true);
-        return { n: diff(a, b), hits: O.stats().hits - h0, settled }; });
+        const h0 = O.stats().hits, b = run(true), n = diff(a, b), hits = O.stats().hits - h0;
+        if (!n) return { n, hits, settled };
+        // a difference: where it is, and the pictures (saved by the test as files, so the cause can be seen)
+        const W = c.width, H = c.height; let x0 = W, y0 = H, x1 = -1, y1 = -1; const m = new Uint8ClampedArray(a.length);
+        for (let i = 0, p = 0; i < a.length; i += 4, p++) { const d = Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])); m[i + 3] = 255;
+          if (d > 2) { const X = p % W, Y = (p / W) | 0; if (X < x0) x0 = X; if (X > x1) x1 = X; if (Y < y0) y0 = Y; if (Y > y1) y1 = Y; m[i] = 255; m[i + 1] = m[i + 2] = Math.min(255, d * 4); } }
+        const png = d => { const k = document.createElement("canvas"); k.width = W; k.height = H; k.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(d), W, H), 0, 0); return k.toDataURL("image/png"); };
+        return { n, hits, settled, box: [x0, y0, x1, y1], st: O.stats(), img: { plain: png(a), cached: png(b), diff: png(m) } }; });
+      if (r.img) { const fs = require("fs"), path = require("path"), dir = process.env.TRMWO_ART || require("os").tmpdir(); fs.mkdirSync(dir, { recursive: true });
+        for (const [k, u] of Object.entries(r.img)) fs.writeFileSync(path.join(dir, `overlay-${mode}-${k}.png`), Buffer.from(u.split(",")[1], "base64"));
+        R.note(`overlay ${mode}: differs inside x ${r.box[0]}–${r.box[2]}, y ${r.box[1]}–${r.box[3]}; cache ${JSON.stringify(r.st).slice(0, 200)}; pictures saved in ${dir}`); }
       R.ok(`overlay cache: giving screen (${mode}) looks exactly the same`, r.n === 0, r.n + " pixels differ" + (r.settled ? "" : " (the overlay never settled: it kept changing by itself)"));
       if (mode === "full") R.ok("overlay cache: the unchanged full-screen overlay is reused", r.hits >= 1, "reused " + r.hits + " times"); }
     await app.D(() => window.TRMWO_GIVE.hide());

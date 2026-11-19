@@ -40,3 +40,12 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - name: Regression tests
         run: node tests/regress.js
+        env:
+          TRMWO_ART: ${{ github.workspace }}/test-pictures
+      - name: Keep the pictures a failed test saved
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-pictures
+          path: test-pictures
+          if-no-files-found: ignore
