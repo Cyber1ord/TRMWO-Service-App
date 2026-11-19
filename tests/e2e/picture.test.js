@@ -2,7 +2,7 @@
 // same picture as the standard engine, transitions finishing with WebGL on, and the Automatic engine choice.
 exports.minutes = 6;
 exports.run = async (R, { startApp, wait }) => {
-  const app = await startApp(); const p = app.page;
+  const app = await startApp({ clearType: true }); const p = app.page;   // text drawn as on Windows, where overlay differences would show
   try {
     // ---- work sharing: small checks shrink the picture on the graphics chip; the balancer steps down and back up ----
     const tiny = await app.D(() => { const BL = window.TRMWO_BAL, B = BL.B, c = document.createElement("canvas"); c.width = 1920; c.height = 1080; const g = c.getContext("2d");

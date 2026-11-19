@@ -23,7 +23,9 @@ async function startApp(o = {}) {
   let hlog = ""; helper.stdout.on("data", d => { hlog += d; if (hlog.length > 2e5) hlog = hlog.slice(-1e5); }); helper.stderr.on("data", d => { hlog += d; });
   const url = "http://127.0.0.1:" + port + "/";
   for (let i = 0; i < 80; i++) { try { const r = await fetch(url + "alive"); if (r.status < 500) break; } catch {} await wait(250); }
-  const browser = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required", ...(o.args || [])] });
+  // o.clearType: text smoothed the way Windows does (coloured sub-pixel fringes), through the font settings the browser reads on Linux
+  const benv = o.clearType ? { env: { ...process.env, FONTCONFIG_FILE: path.join(__dirname, "fonts-lcd.conf") } } : {};
+  const browser = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required", ...(o.args || [])], ...benv });
   const context = await browser.newContext({ viewport: o.viewport || { width: 1400, height: 950 }, serviceWorkers: "block", permissions: o.permissions || [] });
   const page = await context.newPage();
   const errors = []; page.on("pageerror", e => errors.push(e.message));
