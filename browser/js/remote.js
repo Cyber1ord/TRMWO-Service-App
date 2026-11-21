@@ -130,6 +130,9 @@ const {GSX,gsEv,gsMsg,gsPush}=window.TRMWO_duet({$,store,RM,QT,KEY_ACTIONS:()=>X
   byId:(...a)=>byId(...a),clearLive:(...a)=>clearLive(...a),cutTo:(...a)=>cutTo(...a),presetHide:(...a)=>presetHide(...a),presetToggle:(...a)=>presetToggle(...a),addSlideInput:(...a)=>addSlideInput(...a),showQuote:(...a)=>X.showQuote()(...a),rmConnect:(...a)=>rmConnect(...a),rmSend:(...a)=>rmSend(...a),setPreview:(...a)=>setPreview(...a),setTxt:(...a)=>setTxt(...a),toast:(...a)=>toast(...a)});
 $("#dtOn").onchange=e=>{RM.ext=e.target.checked;store.set("dtOn",RM.ext);rmSend({type:"ext",on:RM.ext});if(!RM.ext&&RM.info)RM.info.ext=false;RM.extLast="";dtRender();if(RM.ext&&!(RM.ws&&RM.ws.readyState===1))rmConnect();};
 $("#dtCopy").onclick=async()=>{const l=dtLink("take/2");if(!l)return;try{await navigator.clipboard.writeText(l);toast("Example link copied.",1500);}catch{toast(l,6000);}};
+/* a new pairing code (if the old one may have been shared too widely): asks once more first, as phones are disconnected */
+{const b=$("#rmNewCode");let armed=0;if(b)b.onclick=()=>{if(!armed){armed=setTimeout(()=>{armed=0;b.textContent="New code";},4000);b.textContent="Sure? Phones disconnect";return;}
+  clearTimeout(armed);armed=0;b.textContent="New code";rmSend({type:"pair-new"});toast("New pairing code made. Phones and Companion need the new code.",5000);};}
 $("#rmOn").onchange=e=>{RM.want=e.target.checked;store.set("rmOn",RM.want);rmSend({type:"remote",on:RM.want});if(!RM.want){RM.info&&(RM.info.on=false);}rmRender();
   if(RM.want&&!(RM.ws&&RM.ws.readyState===1))rmConnect();};
 $("#rmIp").onchange=()=>{$("#rmUrl").textContent="";rmRender();};

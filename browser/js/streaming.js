@@ -33,7 +33,7 @@ function destOf(k,name){
   const id=k.toLowerCase(),q=($("#d"+k+"Q")?.value||"").split(":"),ak=+($("#d"+k+"A")?.value||0)||0;
   const qual={h:+q[0]||0,kbps:+q[1]||0,akbps:ak};
   if(id==="nw"){const u=nwUrl();return {id,name,url:u,key:"-",full:u,ok:!!u,...qual};}
-  const url=$("#d"+k+"Url").value.trim(),key=$("#d"+k+"Key").value.trim();
+  const url=$("#d"+k+"Url").value.trim(),kEl=$("#d"+k+"Key"),key=window.TRMWO_KV?window.TRMWO_KV.kvKey(kEl):kEl.value.trim();
   return {id,name,url,key,full:url&&key?url.replace(/\/+$/,"")+"/"+key:url,ok:/^rtmps?:\/\//i.test(url),...qual};}
 const destOut=x=>({id:x.id,name:x.name,url:x.full,maxH:x.id==="fb"?1080:0,h:x.h,kbps:x.kbps,akbps:x.akbps});
 // network output help text, with this computer's address for vMix

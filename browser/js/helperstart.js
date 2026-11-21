@@ -58,7 +58,7 @@ async function engineUi(){try{const h=await (await fetch(helperHttp()+"/health",
   if(!L.available&&$("#streamEng").value==="lgpl")$("#streamEng").value="std";}catch{}}
 let helperT;$("#relayUrl").addEventListener("input",()=>{clearTimeout(helperT);helperT=setTimeout(checkHelper,500);});
 $("#btnStreamSet").onclick=()=>streamOpen()?closeDrawer():openStreamDlg();
-$$("[data-reveal]").forEach(b=>b.onclick=()=>{const i=$("#"+b.dataset.reveal);i.type=i.type==="password"?"text":"password";b.textContent=i.type==="password"?"Show":"Hide";});
+$$("[data-reveal]").forEach(b=>b.onclick=()=>{const i=$("#"+b.dataset.reveal);if(i&&i._kv&&window.TRMWO_KV)return window.TRMWO_KV.kvReveal(i,b);i.type=i.type==="password"?"text":"password";b.textContent=i.type==="password"?"Show":"Hide";});
 setInterval(()=>{
   if(X.live().state==="live"){const aq=Object.values(X.live().aq||{}).sort((x,y)=>x.h-y.h)[0],lp=$("#livePill"),txt="LIVE "+fmtTime((now()-X.live().start)/1000)+(aq?" · REDUCED "+aq.h+"p":"");
     if(lp.textContent!==txt)lp.textContent=txt;const cls="pill "+(aq?"warn":"live");if(lp.className!==cls)lp.className=cls;   // amber while a destination is lowered by the automatic quality

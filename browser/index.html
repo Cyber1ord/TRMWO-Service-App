@@ -1689,7 +1689,7 @@ Finish what God started in you</textarea></div>
           <div class="rmdetails">
             <div class="hint">Scan with the phone's camera, or type the address into its browser. The link is encrypted, so the first time the phone shows a “not private” warning: tap Advanced → continue (this computer made its own certificate).</div>
             <div class="rmurl" id="rmUrl"></div>
-            <div class="rmcode">Pairing code <b id="rmCode"></b></div>
+            <div class="rmcode">Pairing code <b id="rmCode"></b> <button class="btn sm" id="rmNewCode" type="button" title="Makes a new code. Phones (remote and camera) and Companion using the old code are disconnected and need the new one.">New code</button></div>
             <div class="hint" id="rmCount">No phones connected.</div>
           </div>
         </div>
@@ -6028,7 +6028,7 @@ function initPersist(){
   if(!store.get("routeDirect1",false)){store.set("routeDirect1",true);try{store.set("f:streamRoute","direct");}catch{}}   // one time: move everyone to the Direct sound route; they can still pick Standard later
   PERSIST.forEach(id=>{const el=$("#"+id);if(!el)return;const v=store.get("f:"+id,undefined);if(v!==undefined&&v!==null)writeField(el,v);
     const save=()=>store.set("f:"+id,readField(el));el.addEventListener("input",save);el.addEventListener("change",save);});
-  SECRETS.forEach(id=>{const el=$("#"+id);const v=store.get("k:"+id,"");if(v)el.value=v;el.addEventListener("input",()=>store.set("k:"+id,el.value));});
+  // the stream keys (SECRETS) are loaded and kept by rtmp.js (kvBind): sealed by the helper when it can, never in templates
   // the stream's sound has no settings: always 192 kbps stereo, the same for every destination (volume, balance and mute are in the mixer)
 /* keep the screen and computer awake while this page is open (the desktop app does this by itself too) */
 {let wl=null;const wake=async()=>{try{if(navigator.wakeLock&&document.visibilityState==="visible"&&!wl){wl=await navigator.wakeLock.request("screen");wl.addEventListener("release",()=>{wl=null;});}}catch{}};document.addEventListener("visibilitychange",wake);wake();}

@@ -470,6 +470,7 @@ const server = http.createServer((req, res) => {
   if (!hostOk(req)) { res.writeHead(403, { "content-type": "text/plain" }); return res.end("Forbidden"); }
   if (req.method !== "GET" && req.method !== "HEAD") { const o = req.headers.origin || ""; if (o && o !== "null" && !LOCAL_ORIGIN.test(o)) { res.writeHead(403, { "content-type": "text/plain" }); return res.end("Forbidden"); } }
   let p = decodeURIComponent(new URL(req.url, "http://x").pathname);
+  if (p.startsWith("/keys/")) return keysRoute(req, res, p);   // the sealed stream keys (this computer only: host and origin checked above)
   if (p === "/") p = "/index.html";
   // machine approval: until this computer is approved, the app page is the activation page
   if (p === "/activate" && req.method === "POST" && req.headers["x-trmwo"] === "activate") {
@@ -1262,6 +1263,7 @@ function goStandby(s, manual) { if (!manual && !s.autoStandby) return; if (s.sou
 
 async function startSession(ws, o) {
   if (session) { ws.json({ type: "error", message: "A stream is already running from another window. End it there first." }); return; }
+  { const filled = []; for (const x of (o.outputs || []).map(normOutput)) { const f = await vaultFill(x); if (f && f.vaultMiss) { ws.json({ type: "dest", id: f.id, name: f.name, state: "error", message: `The saved stream key for ${f.name || f.id} can't be opened on this computer. Paste it again in Stream settings.` }); log(`Stream key for ${f.name || f.id} couldn't be opened`); continue; } filled.push(f); } o.outputs = filled; }
   const outputs = (o.outputs || []).map(normOutput).filter(validOutput);
   if (o.encoder !== "software" && o.encoder !== "browser") await detectHw();
   if (o.encoder === "hardware" && !hwEncoder) ws.json({ type: "log", level: "warn", message: "No graphics-card encoder was found, so the processor is encoding instead." });
@@ -1623,6 +1625,71 @@ function netTotals() {
       });
     } catch { done(0, 0); }
   });
+}
+
+/* ---------------- stream keys, kept sealed ----------------
+ * Stream keys are kept here, encrypted with this computer's own protection for the signed-in user: Electron's safeStorage in the
+ * desktop app (Windows Data Protection on Windows, the Keychain on a Mac), Windows Data Protection through PowerShell for the browser
+ * version on Windows, the Keychain for the browser version on a Mac. The app's page only ever holds a placeholder ({{vault:<id>}});
+ * the key is put into the address here, just before connecting, and is the same key the platform gave (nothing about it changes).
+ * Each key is checked straight after it is sealed (opened again and compared): one that can't be opened again is never relied on,
+ * it is kept in a private file instead (as before, no worse). A key sealed on one computer or Windows account can't be opened on
+ * another: paste it again there. */
+const VAULT = { mem: new Map(), file: null };
+const vaultPath = () => path.join(DATA_DIR, "stream-keys.json");
+function vaultLoad() { if (VAULT.file) return VAULT.file; try { VAULT.file = JSON.parse(fs.readFileSync(vaultPath(), "utf8")) || {}; } catch { VAULT.file = {}; } return VAULT.file; }
+function vaultWrite() { try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(vaultPath(), JSON.stringify(VAULT.file || {}, null, 1), { mode: 0o600 }); } catch (e) { log("Couldn't save the stream keys: " + e.message); } }
+function electronSafe() { try { if (!process.versions.electron) return null; const ss = require("electron").safeStorage; return ss && ss.isEncryptionAvailable() ? ss : null; } catch { return null; } }
+function psRun(script, input) { return new Promise(res => { let out = "", p; try { p = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script], { stdio: ["pipe", "pipe", "ignore"], ...NOWIN }); } catch { return res(null); }
+  const t = setTimeout(() => { try { p.kill(); } catch {} }, 20000); p.stdout.on("data", d => out += d); p.on("close", c => { clearTimeout(t); res(c === 0 && out.trim() ? out.trim() : null); }); p.on("error", () => { clearTimeout(t); res(null); }); try { p.stdin.end(input); } catch {} }); }
+const DPAPI = op => `Add-Type -AssemblyName System.Security; $i=[Console]::In.ReadToEnd().Trim(); $b=[Convert]::FromBase64String($i); $o=[Security.Cryptography.ProtectedData]::${op}($b,$null,'CurrentUser'); [Convert]::ToBase64String($o)`;
+const kcRun = args => new Promise(res => execFile("security", args, { timeout: 20000 }, (e, so) => res(e ? null : String(so).replace(/\n$/, ""))));
+const KC = "Revival Studio stream key";
+const VAULT_HOW = { os: "encrypted by this computer", dpapi: "encrypted by Windows", keychain: "in the Mac Keychain", file: "in a private file (this computer can't encrypt it)" };
+async function vaultSeal(id, key) {
+  const ss = electronSafe(); if (ss) { try { return { how: "os", data: ss.encryptString(key).toString("base64") }; } catch {} }
+  if (process.platform === "win32") { const r = await psRun(DPAPI("Protect"), Buffer.from(key).toString("base64")); if (r) return { how: "dpapi", data: r }; }
+  if (process.platform === "darwin") { const ok = await kcRun(["add-generic-password", "-U", "-a", id, "-s", KC, "-w", key]); if (ok !== null) return { how: "keychain", data: "" }; }
+  return { how: "file", data: Buffer.from(key).toString("base64") };
+}
+async function vaultOpen(id, e) {
+  try {
+    if (e.how === "os") { const ss = electronSafe(); return ss ? ss.decryptString(Buffer.from(e.data, "base64")) : null; }
+    if (e.how === "dpapi") { const r = await psRun(DPAPI("Unprotect"), e.data); return r ? Buffer.from(r, "base64").toString() : null; }
+    if (e.how === "keychain") return await kcRun(["find-generic-password", "-a", id, "-s", KC, "-w"]);
+    if (e.how === "file") return Buffer.from(e.data, "base64").toString();
+  } catch {}
+  return null;
+}
+async function vaultSet(id, key) {
+  const sealed = await vaultSeal(id, key), back = await vaultOpen(id, sealed);
+  const ent = back === key ? sealed : { how: "file", data: Buffer.from(key).toString("base64") };
+  vaultLoad()[id] = { ...ent, end: key.slice(-4), at: Date.now() }; vaultWrite(); VAULT.mem.set(id, key);
+  log(`Stream key saved (${id}): ${VAULT_HOW[ent.how]}`);
+  return { ok: true, end: key.slice(-4), how: ent.how, sealed: ent.how !== "file" };
+}
+async function vaultGet(id) { if (VAULT.mem.has(id)) return VAULT.mem.get(id); const e = vaultLoad()[id]; if (!e) return null; const k = await vaultOpen(id, e); if (k) VAULT.mem.set(id, k); return k || null; }
+function vaultClear(id) { const f = vaultLoad(), e = f[id]; if (e && e.how === "keychain") kcRun(["delete-generic-password", "-a", id, "-s", KC]); delete f[id]; vaultWrite(); VAULT.mem.delete(id); log(`Stream key forgotten (${id})`); }
+/* the saved keys put into a platform's address, just before connecting; { vaultMiss } when a saved key can't be opened here */
+async function vaultFill(o) {
+  if (!o || typeof o.url !== "string" || o.url.indexOf("{{vault:") < 0) return o;
+  let url = o.url;
+  for (const m of [...o.url.matchAll(/\{\{vault:([\w-]{1,40})\}\}/g)]) { const k = await vaultGet(m[1]); if (!k) return { ...o, vaultMiss: m[1] }; url = url.split(m[0]).join(k); }
+  return { ...o, url };
+}
+function keysRoute(req, res, p) {
+  const send = (c, o) => { res.writeHead(c, { "content-type": "application/json", "cache-control": "no-store" }); res.end(JSON.stringify(o)); };
+  if (req.headers["x-trmwo"] !== "keys") return send(403, { error: "forbidden" });
+  if (p === "/keys/state" && req.method === "GET") { const o = {}; for (const [id, e] of Object.entries(vaultLoad())) o[id] = { end: e.end, how: e.how, sealed: e.how !== "file" };
+    return send(200, { ok: true, keys: o, can: electronSafe() ? "os" : process.platform === "win32" ? "dpapi" : process.platform === "darwin" ? "keychain" : "file" }); }
+  if (req.method !== "POST") return send(405, { error: "method" });
+  let b = ""; req.on("data", c => { b += c; if (b.length > 1e4) req.destroy(); });
+  req.on("end", async () => { let j = {}; try { j = JSON.parse(b || "{}"); } catch {}
+    const id = String(j.id || ""); if (!/^[\w-]{1,40}$/.test(id)) return send(400, { error: "id" });
+    if (p === "/keys/set") { const key = String(j.key || "").trim(); if (!key || key.length > 500 || /\s/.test(key)) return send(400, { error: "That doesn't look like a stream key." }); return send(200, await vaultSet(id, key)); }
+    if (p === "/keys/clear") { vaultClear(id); return send(200, { ok: true }); }
+    if (p === "/keys/reveal") { const k = await vaultGet(id); return k ? send(200, { ok: true, key: k }) : send(404, { error: "The saved key can't be opened on this computer. Paste it again." }); }
+    send(404, { error: "unknown" }); });
 }
 const activeRecs = new Set();
 /* Virality (and other work done afterwards) uses the graphics card when there is one, except while live or recording: then the card is
@@ -2693,6 +2760,11 @@ server.on("upgrade", (req, socket) => {
             if (msg.type === "remote") { for (const r of remotes) { try { r.ws.json({ type: "bye", reason: "off" }); r.ws.s.end(); } catch {} } remotes.clear(); }
             stopLan(); ws.json(remoteInfo());
           }
+        } else if (msg.type === "pair-new") {   // a new pairing code: phones (remote and camera) and Companion using the old one are disconnected
+          saveCode(newCode()); log("A new pairing code was made: phones and Companion using the old one are disconnected");
+          for (const r of remotes) { try { r.ws.json({ type: "bye", reason: "code" }); r.ws.s.end(); } catch {} } remotes.clear();
+          for (const ph of [...CAM.phones.values()]) { try { ph.ws.json({ type: "bye", reason: "code" }); ph.ws.s.end(); } catch {} }
+          ws.json(remoteInfo({ newCode: true })); camHostMsg(camInfo());
         } else if (msg.type === "gs") { gsSet(msg); }
         else if (msg.type === "gs-raw") { GS.raw = !!msg.on; }
         else if (msg.type === "gs-do") { const ok = gsDo(msg); ws.json({ type: "gs-ack", ok, act: msg.act }); }
@@ -2734,7 +2806,7 @@ server.on("upgrade", (req, socket) => {
       else if (msg.type === "standby-set" && (mine || session)) { const ss = mine || session;
         if ("auto" in msg) ss.autoStandby = !!msg.auto;
         if ("on" in msg) { ss.manualStandby = !!msg.on; if (msg.on) { goStandby(ss, true); log("Standby picture switched on by the operator"); } else if (ss.source === "standby") { log("Standby picture switched off by the operator"); if (Date.now() - ss.lastData < 1500) { ss.source = "app"; stopSlate(ss); sjson(ss, { type: "standby", on: false }); } } } }
-      else if (msg.type === "dest" && mine && !mine.ended) { if (msg.action === "start") startDest(mine, msg); else if (msg.action === "stop") stopDest(mine, String(msg.id)); }
+      else if (msg.type === "dest" && mine && !mine.ended) { if (msg.action === "start") { const s0 = mine; vaultFill(normOutput(msg)).then(f => { if (!f || s0.ended) return; if (f.vaultMiss) ws.json({ type: "dest", id: f.id, state: "error", message: `The saved stream key for ${f.name || f.id} can't be opened on this computer. Paste it again in Stream settings.` }); else startDest(s0, f); }); } else if (msg.action === "stop") stopDest(mine, String(msg.id)); }
       else if (msg.type === "standby-image" && typeof msg.png === "string" && msg.png.length < 6e6) { try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(path.join(DATA_DIR, "standby.png"), Buffer.from(msg.png.replace(/^data:image\/png;base64,/, ""), "base64")); } catch {} }
       else if (msg.type === "rec-start") { recS = startRecording(ws, msg); }
       else if (msg.type === "rec-stop") { stopRecording(recS); }
