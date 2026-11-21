@@ -4,7 +4,10 @@
 exports.minutes = 4;
 const { spawnSync } = require("child_process"), fs = require("fs"), path = require("path"), os = require("os");
 function pcm(file) { const r = spawnSync("ffmpeg", ["-v", "error", "-i", file, "-vn", "-ac", "1", "-ar", "48000", "-f", "f32le", "-"], { maxBuffer: 512e6 }); const b = r.stdout; return new Float32Array(b.buffer, b.byteOffset, Math.floor(b.length / 4)); }
-function videoTimes(file) { const r = spawnSync("ffprobe", ["-v", "quiet", "-select_streams", "v", "-show_entries", "packet=pts_time", "-of", "csv=p=0", file], { encoding: "utf8", maxBuffer: 64e6 }); return r.stdout.trim().split("\n").map(Number).filter(n => !isNaN(n)); }
+/* the times of the distinct pictures received: an encoder that sends a fixed 30 a second repeats pictures to fill in, so repeats are
+   left out (mpdecimate) and only new pictures are counted */
+function videoTimes(file) { const r = spawnSync("ffmpeg", ["-hide_banner", "-v", "info", "-i", file, "-an", "-vf", "mpdecimate=hi=64*2:lo=64:frac=0.05,showinfo", "-f", "null", "-"], { encoding: "utf8", maxBuffer: 256e6 });
+  return (r.stderr || "").split("\n").map(l => (l.match(/pts_time:([\d.]+)/) || [])[1]).filter(Boolean).map(Number); }
 exports.run = async (R, { startApp, wait, hasFfmpeg, rtmpSink, toneWav, freePort }) => {
   if (!hasFfmpeg()) { R.ok("ffmpeg is installed (needed for this test)", false); return; }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trmwo-press-")), tone = toneWav(path.join(dir, "tone.wav")), port = await freePort(), out = path.join(dir, "o.flv");
@@ -16,7 +19,8 @@ exports.run = async (R, { startApp, wait, hasFfmpeg, rtmpSink, toneWav, freePort
     await app.D(() => { const s = document.getElementById("micSel"); if (!s) return; const v = [...s.options].find(o => o.value && o.value !== "__ask"); if (v) { s.value = v.value; s.dispatchEvent(new Event("change", { bubbles: true })); } });
     await wait(1500);
     await app.D(port => { const set = (id, v) => { const e = document.querySelector(id); if (!e) return; if (e.type === "checkbox") e.checked = v; else e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); };
-      set("#dYtOn", false); set("#dFbOn", false); set("#dCuUrl", "rtmp://127.0.0.1:" + port + "/live"); set("#dCuKey", "k"); set("#dCuOn", true); }, port);
+      set("#dYtOn", false); set("#dFbOn", false); set("#dCuUrl", "rtmp://127.0.0.1:" + port + "/live"); set("#dCuKey", "k"); set("#dCuOn", true);
+      set("#streamEnc", "software"); }, port);   // the stream re-encoded at a fixed 30 a second, as on most PCs (with a graphics card too)
     const t0 = Date.now(); await app.D(() => window.TRMWO_DEBUG.goLive());
     let liveOk = false; for (let i = 0; i < 30 && !liveOk; i++) { await wait(1000); liveOk = await app.D(() => /LIVE/.test((document.querySelector("#livePill") || {}).textContent || "")); }
     R.ok("goes live", liveOk);
@@ -35,7 +39,7 @@ exports.run = async (R, { startApp, wait, hasFfmpeg, rtmpSink, toneWav, freePort
     // what the platform received
     const vt = videoTimes(out), rate = (a, b) => { const n = vt.filter(t => t >= a && t < b).length; return n / (b - a); };
     const normal = rate(2, Math.max(3, slowFrom - 1)), slowed = rate(slowFrom + 9, slowTo), end = vt.length ? vt[vt.length - 1] : 0, after = rate(end - 6, end - 1);
-    R.note(`pictures a second received: before ${normal.toFixed(1)}, while slow ${slowed.toFixed(1)}, at the end ${after.toFixed(1)}`);
+    R.note(`distinct pictures a second received: before ${normal.toFixed(1)}, while slow ${slowed.toFixed(1)}, at the end ${after.toFixed(1)}`);
     R.ok("fewer pictures a second were sent while the computer was behind", slowed < normal * 0.85, `${slowed.toFixed(1)} against ${normal.toFixed(1)}`);
     R.ok("…and the full rate afterwards", after > normal * 0.9, `${after.toFixed(1)} against ${normal.toFixed(1)}`);
     const x = pcm(out), sr = 48000; let gaps = 0; const at = [];
