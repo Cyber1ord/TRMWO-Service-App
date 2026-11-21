@@ -188,12 +188,21 @@ setInterval(()=>{
   if(t-(SM.lastLiveT||0)>=15){SM.lastLiveT=t;try{smLive();}catch{}}
 },1000);
 /* the speaker finder: a very small face detector (runs here, offline). It notes where the speaker is, about once a second, and the clip cutter follows. */
+/* Its first detection prepares its graphics-card programs, which holds up the page for about a second (measured 1.1 s): the program
+   picture would freeze. So it is made ready with one practice detection on a blank picture while the app is idle and off air, and
+   never for the first time while live or recording (then the speaker is found after the service, from the recording). */
+const onAir=()=>{try{return !!(X.onAir&&X.onAir());}catch{return false;}};
 function smFaceInit(){
-  if(SM.cfg.follow!=="1"||SM.fa||SM.faLoad)return;SM.faLoad=true;
+  if(SM.cfg.follow!=="1"||SM.fa||SM.faLoad||SM.faFail)return;SM.faLoad=true;
   const s=document.createElement("script");s.src="vendor/faceapi/face-api.js";
-  s.onload=async()=>{try{await faceapi.nets.tinyFaceDetector.loadFromUri("vendor/faceapi");SM.fa=faceapi;SM.cv=document.createElement("canvas");SM.cv.width=384;SM.cv.height=216;SM.cx=SM.cv.getContext("2d",{willReadFrequently:true});}catch{SM.faFail=true;}SM.faLoad=false;};
+  s.onload=async()=>{try{await faceapi.nets.tinyFaceDetector.loadFromUri("vendor/faceapi");const cv=document.createElement("canvas");cv.width=384;cv.height=216;const cx=cv.getContext("2d",{willReadFrequently:true});
+      cx.fillStyle="#000";cx.fillRect(0,0,384,216);const t0=performance.now();await faceapi.detectAllFaces(cv,new faceapi.TinyFaceDetectorOptions({inputSize:256,scoreThreshold:.35}));SM.faWarmMs=Math.round(performance.now()-t0);
+      SM.cv=cv;SM.cx=cx;SM.fa=faceapi;}catch{SM.faFail=true;}SM.faLoad=false;};
   s.onerror=()=>{SM.faFail=true;SM.faLoad=false;};document.head.appendChild(s);
 }
+// made ready a little after start, when the app is idle and off air (if "Follow the speaker" is on)
+(function warm(n){setTimeout(()=>{if(SM.fa||SM.faFail||SM.cfg.follow!=="1")return;if(onAir()){if(n<40)warm(n+1);return;}
+  (window.requestIdleCallback||(f=>setTimeout(f,0)))(()=>{if(!onAir())smFaceInit();else warm(n+1);},{timeout:5000});},n?60000:20000);})(0);
 async function smFaceFrame(arr,t){
   const W=384,H=216;
   const det=await SM.fa.detectAllFaces(SM.cv,new SM.fa.TinyFaceDetectorOptions({inputSize:256,scoreThreshold:.35}));
@@ -216,7 +225,9 @@ async function smFaceFrame(arr,t){
 }
 async function smFaceTick(){
   const t=X.hlT()();if(t==null||SM.cfg.follow!=="1"||SM.faBusy||SM.fileBusy)return;
-  if(!SM.fa){smFaceInit();return;}
+  if(!SM.fa){if(!onAir())smFaceInit();return;}   // never prepared for the first time on air (see smFaceInit)
+  // no working graphics chip: the face finder would run on the processor and could starve the sound; the speaker is found after the service instead
+  if(onAir()&&window.TRMWO_BAL&&window.TRMWO_BAL.B&&window.TRMWO_BAL.B.tier==="none")return;
   if(t-SM.faT<Math.max(ECO.on?2:.9,(SM.faMs||0)*4/1000))return;SM.faT=t;SM.faBusy=true;const t0=performance.now();
   try{SM.cx.drawImage(pgm,0,0,384,216);await smFaceFrame(SM.pos,t);}catch(e){SM.faErr=String(e&&e.message||e);}finally{SM.faMs=performance.now()-t0;SM.faBusy=false;}
 }
@@ -236,7 +247,7 @@ async function smAna(body,kind){
     if(full.segs&&full.segs.length){const w=smWords(full.segs);SM.file.sents=w.sents;SM.file.ms=w.ms;}
     SM.useFile=true;SM.cands=[];smAnalyse();smUi();X.vrStage({stage:"Finding the strongest moments",state:"working",step:3});
     setTxt(prog,SM.cands.length+" moments found in "+full.name+". Finding the speaker…");
-    if(SM.cfg.follow==="1"&&SM.cands.length){smFaceInit();for(let i=0;i<60&&!SM.fa&&!SM.faFail;i++)await new Promise(z=>setTimeout(z,500));
+    if(SM.cfg.follow==="1"&&SM.cands.length){if(!onAir())smFaceInit();for(let i=0;i<60&&!SM.fa&&!SM.faFail;i++)await new Promise(z=>setTimeout(z,500));
       if(SM.fa){let k=0;for(const c of SM.cands){k++;setTxt(prog,"Finding the speaker in moment "+k+" of "+SM.cands.length+"…");X.vrStage({stage:"Finding the speaker",state:"working",step:4,pct:Math.round(100*(k-1)/SM.cands.length)});await smFileTrack(c);}}}
     setTxt(prog,"Done: "+SM.cands.length+" moments in "+full.name+".");X.vrStage({stage:"Ready",state:"ready"});smUi();X.vrOpen(3);
   }catch(e){setTxt(prog,"The helper isn't reachable. Run the app's helper to analyse files.");}

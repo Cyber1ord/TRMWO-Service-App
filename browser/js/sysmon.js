@@ -2,6 +2,14 @@
  * Loaded before the app (see index.html). The app calls TRMWO_sysmon() once and hands over what this part borrows from the rest of the app.
  * Plain values are passed as they are; things that change later are passed as small functions (X.name()). */
 window.TRMWO_sysmon=function(X){
+/* what a slow job means, in plain words: a platform's sender is held back by the internet; the encoder, the lower-quality copy and the
+   recorder by the computer */
+const slowWhy=l=>{l=String(l||"");
+  if(/^Sender: /.test(l))return "Slower than real time: the internet can't carry "+l.slice(8)+" at this quality right now. Automatic quality lowers it by itself.";
+  if(/^Lower-quality copy/.test(l))return "Slower than real time: the computer can't make this copy fast enough. Close other programs, or lower those platforms further.";
+  if(/^Stream encoder/.test(l))return "Slower than real time: the computer can't encode the stream fast enough. RS sends fewer pictures a second to keep the sound clean; lower the stream quality or close other programs.";
+  if(/^Recorder|^Sound backup/.test(l))return "Slower than real time: the computer or its disk can't keep up with the recording. Close other programs, or record to a faster disk.";
+  return "Slower than real time: close other programs, or lower the quality.";};
 const PERF=X.PERF,PF=X.PF,ECO=X.ECO;const sysmonOv={};
 const $=X.$,helperHttp=(...a)=>X.helperHttp(...a),streamKbps=(...a)=>X.streamKbps(...a),gpuInfo=(...a)=>X.gpuInfo(...a),setTxt=(...a)=>X.setTxt(...a),toast=(...a)=>X.toast(...a),ecoSet=(...a)=>X.ecoSet(...a),ecoApply=(...a)=>X.ecoApply(...a);
 /* ---------- system monitor: processor, memory, frames, encoders, disk, graphics card ---------- */
@@ -26,7 +34,7 @@ function sysRows(){
     rows.push({k:"TRMWO encoding and streaming",v:Math.round(tr)+"%",bar:tr,c:"",note:j.procs.length?"The helper and its "+j.procs.length+" encoder"+(j.procs.length>1?"s":"")+" (ffmpeg)":"Nothing encoding right now"});
     const used=1-j.mem.free/j.mem.total;rows.push({k:"Memory",v:`${gb(j.mem.total-j.mem.free)} of ${gb(j.mem.total)}`,bar:used*100,c:lvl(used*100,85,93),note:used>.93?"Almost full: close other programs.":`${gb(j.mem.free)} free`});
     if(j.gpu)rows.push({k:"Graphics card"+(j.gpu.name?" ("+j.gpu.name+")":""),v:(j.gpu.util!=null?Math.round(j.gpu.util)+"%":"")+(j.gpu.temp?` · ${j.gpu.temp} °C`:""),bar:j.gpu.util,c:lvl(Math.max(j.gpu.util||0,(j.gpu.temp||0)>=85?100:0),80,92),note:(j.gpu.temp||0)>=85?"Running hot: check the computer's fans.":""});
-    for(const p of j.procs)rows.push({k:p.label,v:(p.speed!=null?p.speed.toFixed(2)+"x":"…")+(p.cpu!=null?` · CPU ${Math.round(p.cpu)}%`:""),bar:p.speed!=null?Math.min(100,p.speed*100):null,c:p.speed==null?"":p.speed<.9?"bad":p.speed<.98?"warn":"ok",note:p.speed!=null&&p.speed<.98?"Can't keep up: the stream or recording will stutter. Lower the quality or use the graphics card for encoding.":"1.00x = keeping up"});
+    for(const p of j.procs)rows.push({k:p.label,v:(p.speed!=null?p.speed.toFixed(2)+"x":"…")+(p.cpu!=null?` · CPU ${Math.round(p.cpu)}%`:""),bar:p.speed!=null?Math.min(100,p.speed*100):null,c:p.speed==null?"":p.speed<.9?"bad":p.speed<.98?"warn":"ok",note:p.speed!=null&&p.speed<.98?slowWhy(p.label):"1.00x = keeping up"});
     if(j.disk){const kb=(streamKbps?streamKbps():6000)+(+$("#streamAk")?.value||160),left=j.disk.free*8/1000/kb;
       rows.push({k:"Recording space",v:gb(j.disk.free)+" free",bar:100*(1-j.disk.free/j.disk.total),c:left<1200?"bad":left<3600?"warn":"ok",note:`About ${hm(left)} of recording left at the current quality`});}
   }

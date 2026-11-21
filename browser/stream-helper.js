@@ -1050,13 +1050,19 @@ async function preflightEnc(q) {
       done({ ok: true, encoder: name, hw, h, fps, kbps: kb, took: +took.toFixed(2), speed: +(sec / took).toFixed(2) }); });
   });
 }
-function senderArgs(P, out) {
+/* the quality one platform is sent at, and whether it needs a picture of its own (lower than the stream: made by a shared copy) */
+function sendPlan(P, out) {
   let th = out.h && out.h < P.h ? out.h : P.h;
   if (out.maxH && out.maxH < th) th = out.maxH;
   const kb = out.kbps ? Math.min(out.kbps, P.vb) : (th < P.h ? Math.min(P.vb, th >= 1080 ? 6000 : th >= 720 ? 4000 : 1500) : P.vb);
-  const reV = th < P.h || (out.kbps && out.kbps < P.vb * 0.95);
+  const reV = !!(th < P.h || (out.kbps && out.kbps < P.vb * 0.95));
+  return { th, kb, reV, key: th + "p@" + kb };
+}
+function senderArgs(P, out) {
+  const { th, kb, reV } = sendPlan(P, out);
   const enc = P.encoder === P.sw || !hwEncoder ? P.sw : P.encoder;
-  const v = reV ? [...(th < P.h ? ["-vf", `scale=-2:${th}`] : []), ...encArgs(enc, kb, P.fps, th, P.o)] : ["-c:v", "copy"];
+  // fed by a shared copy (out.rend): the picture is already right, so it is only passed on
+  const v = reV && !out.rend ? [...(th < P.h ? ["-vf", `scale=-2:${th}`] : []), ...encArgs(enc, kb, P.fps, th, P.o)] : ["-c:v", "copy"];
   const a = out.akbps && out.akbps !== P.ak ? ["-c:a", "aac", "-b:a", out.akbps + "k", "-ar", "48000"] : ["-c:a", "copy"];
   const srt = /^srt:\/\//i.test(out.url);
   return ["-hide_banner", "-loglevel", "info", "-stats_period", "1",
@@ -1076,18 +1082,108 @@ const maskUrl = u => u.replace(/\/[^/]*$/, "/****");
  *    destinations stay connected; when the app comes back it takes over again;
  *  - if the encoder itself stops, it is started again. */
 const sjson = (s, o) => { if (s.ws && !s.ws.closed) s.ws.json(o); };
+const TS_DUMP = !SEAL && process.env.TRMWO_TS_DUMP || "";   // tests only: the stream as the encoder hands it out, before the platforms
 function fan(s, pk) {
+  if (TS_DUMP) try { fs.appendFileSync(TS_DUMP, pk); } catch {}
   // count picture and sound separately for the sound monitor (ffmpeg's MPEG-TS gives the 1st stream PID 0x100, the 2nd 0x101: the picture, then the sound)
   { const c = s.cnt || (s.cnt = { a: 0, v: 0, in: 0 }); for (let i = 0; i + 188 <= pk.length; i += 188) { const pid = ((pk[i + 1] & 0x1f) << 8) | pk[i + 2]; if (pid !== 0x101 && pid !== 0x100) continue;
     let o = 4; if (pk[i + 3] & 0x20) o += 1 + pk[i + 4]; if ((pk[i + 1] & 0x40) && o + 9 <= 188 && pk[i + o] === 0 && pk[i + o + 1] === 0 && pk[i + o + 2] === 1) o += 9 + pk[i + o + 8];   // only what the codec made: no packet or timing headers
     const n = Math.max(0, 188 - o); if (pid === 0x101) c.a += n; else c.v += n; } }
-  if (s.tees) for (const r of s.tees) if (!r.ended && !r.stopping && r.ff.stdin.writableLength < 16e6) r.ff.stdin.write(pk);   // recordings made from the stream
+  if (s.tees) for (const r of s.tees) if (!r.ended && !r.stopping) feed(r, r.ff.stdin, pk, 16e6);   // recordings made from the stream
+  const lim = Math.max(4e6, ((s.P && s.P.vb) || 4500) * 125 * 8 + 160 * 125 * 8);   // about 8 seconds of the stream waiting
+  if (s.rends) for (const R of s.rends.values()) if (R.proc && !R.closed && !R.stopping) feed(R, R.proc.stdin, pk, lim, on => { if (on) { R.speed = R.speed || 0; copyWarn(s, R); } });
   for (const d of s.dests.values()) {
-    if (!d.proc || d.closed || d.swapping) continue;
-    if (d.proc.stdin.writableLength > 12e6) { d.lagCount = (d.lagCount || 0) + 1; if (!d.lagged) { d.lagged = true; destHealth(s, d); } continue; }
-    if (d.lagged && d.proc.stdin.writableLength < 2e6) { d.lagged = false; destHealth(s, d); }
-    d.proc.stdin.write(pk);
+    if (!d.proc || d.closed || d.swapping || d.rend) continue;   // a platform at a lower quality is fed by its shared copy (see rendFan)
+    feed(d, d.proc.stdin, pk, lim, on => destLag(s, d, on));
   }
+}
+/* Where a full picture (keyframe) starts in a piece of the stream: ffmpeg marks the first MPEG-TS packet of each one ("random access").
+   -1 when there is none in this piece. */
+function keyAt(pk) {
+  for (let i = 0; i + 188 <= pk.length; i += 188) { const pid = ((pk[i + 1] & 0x1f) << 8) | pk[i + 2];
+    if (pid === 0x100 && (pk[i + 1] & 0x40) && (pk[i + 3] & 0x20) && pk[i + 4] > 0 && (pk[i + 5] & 0x40)) return i; }
+  return -1;
+}
+/* Hands a piece of the stream to one receiver (a platform's sender, a shared copy or a recording). When the receiver falls too far behind
+   (more than `lim` bytes waiting), it gets nothing until it has caught up, and then only from the next full picture: picking up in the
+   middle of a picture garbles the picture and the sound until the next one. */
+function feed(t, w, pk, lim, onLag) {
+  // falling behind: carry on up to just before the next full picture, then stop. ffmpeg writes each picture and each piece of sound in
+  // one go, so nothing is left half-sent there (a cut in the middle of a picture leaves one garbled picture).
+  if (t.cut) {
+    const k = keyAt(pk), late = Date.now() - t.cutAt > 6000;
+    if (k < 0 && !late) { w.write(pk); return; }
+    if (k > 0) w.write(pk.subarray(0, k));
+    t.cut = false; t.skip = true; t.okAt = 0; return;
+  }
+  if (t.skip) {   // "start": a receiver that has just started; true: one that fell behind
+    if (w.writableLength > lim / 4) { t.okAt = 0; return; }
+    const now = Date.now(); t.okAt = t.okAt || now;
+    let k = keyAt(pk);
+    if (k < 0 && now - t.okAt < 6000) return;   // no full picture within 6 s (an encoder that rarely makes them): carry on anyway
+    if (k < 0) k = 0;
+    const was = t.skip; t.skip = false; t.okAt = 0; if (onLag && was !== "start") onLag(false); w.write(k ? pk.subarray(k) : pk); return;
+  }
+  if (w.writableLength > lim) { t.cut = true; t.cutAt = Date.now(); t.lagCount = (t.lagCount || 0) + 1; if (onLag) onLag(true); feed(t, w, pk, lim); return; }
+  w.write(pk);
+}
+/* ---------------- shared lower-quality copies ----------------
+ * A platform sent at a lower quality than the stream (lowered by automatic quality, or set lower by the operator) needs its own picture:
+ * smaller and at a lower bitrate. Platforms at the same quality share one copy, made once, so lowering YouTube and Facebook together
+ * costs one encode instead of two. Where there is a graphics card, the picture is unpacked on it (-hwaccel auto, which falls back to
+ * the processor by itself), so lowering a platform takes very little from the processor. */
+function rendJoin(s, d, pl) {
+  const rs = s.rends || (s.rends = new Map()); let R = rs.get(pl.key);
+  if (!R) { R = { key: pl.key, th: pl.th, kb: pl.kb, subs: new Set(), proc: null, closed: true, slow: 0 }; rs.set(pl.key, R); }
+  clearTimeout(R.idle); R.subs.add(d);
+  if (!R.proc || R.closed) rendStart(s, R);
+  else log(`${d.name || d.id} shares the ${R.th}p copy (now for ${rendNames(s, R)})`);
+}
+function rendLeave(s, d) {
+  const R = d.rend && s.rends && s.rends.get(d.rend); if (!R || !R.subs.delete(d)) return;
+  if (!R.subs.size) { clearTimeout(R.idle); R.idle = setTimeout(() => { if (!R.subs.size) rendStop(s, R); }, 8000); }   // kept for a moment: a platform reconnecting comes back to it
+}
+function rendStop(s, R) {
+  R.stopping = true; clearTimeout(R.idle); if (s.rends && s.rends.get(R.key) === R) s.rends.delete(R.key);
+  if (R.proc && !R.closed) { try { R.proc.stdin.end(); } catch {} setTimeout(() => { if (!R.closed) try { R.proc.kill("SIGKILL"); } catch {} }, 3000); }
+}
+function rendArgs(P, R) {
+  const enc = P.encoder === P.sw || !hwEncoder ? P.sw : P.encoder;
+  return ["-hide_banner", "-loglevel", "info", "-stats_period", "1", ...(hwEncoder ? ["-hwaccel", "auto"] : []),
+    "-fflags", "+genpts+discardcorrupt+nobuffer", "-flags", "low_delay", "-analyzeduration", "2500000", "-probesize", "2000000", "-f", "mpegts", "-i", "pipe:0",
+    "-map", "0:v:0", "-map", "0:a:0?", ...(R.th < P.h ? ["-vf", `scale=-2:${R.th}`] : []), ...encArgs(enc, R.kb, P.fps, R.th, P.o), "-c:a", "copy",
+    "-f", "mpegts", "-mpegts_flags", "+resend_headers", "-muxdelay", "0", "-muxpreload", "0", "-flush_packets", "1", "pipe:1"];
+}
+const rendNames = (s, R) => [...R.subs].map(d => d.name || d.id).join(" + ");
+function rendStart(s, R) {
+  if (s.ended || R.stopping) return;
+  let p; try { p = spawn(s.P.bin || FFMPEG, rendArgs(s.P, R), { stdio: ["pipe", "pipe", "pipe"], ...NOWIN }); } catch (e) { log(`Couldn't start the ${R.th}p copy: ${e.message}`); return; }
+  R.proc = p; R.closed = false; R.skip = "start"; R.okAt = 0; R.carry = null; R.slow = 0;
+  trackProc(p, `Lower-quality copy (${R.th}p)`);
+  log(`Making one ${R.th}p copy at ${(R.kb / 1000).toFixed(1)} Mbps for ${rendNames(s, R)}${hwEncoder ? " (the picture is unpacked on the graphics card where possible)" : ""}`);
+  p.stdin.on("error", () => {}); p.on("error", () => {});
+  p.stdout.on("data", c => { const pk = tsAligned(R, "carry", c); if (pk) rendFan(s, R, pk); });
+  p.stderr.setEncoding("utf8"); const tail = [];
+  p.stderr.on("data", ch => { for (const line of ch.split(/\r|\n/)) { if (!line.trim()) continue;
+    const sp = line.match(/speed=\s*([\d.]+)x/); if (sp) { R.speed = +sp[1]; R.slow = R.speed < 0.9 ? R.slow + 1 : 0; if (R.slow === 5) copyWarn(s, R); continue; }
+    if (/^\s*(frame=|size=)/.test(line)) continue; tail.push(line); if (tail.length > 12) tail.shift(); } });
+  p.on("close", code => { R.closed = true; if (R.stopping || s.ended || !R.subs.size) return;
+    log(`The ${R.th}p copy stopped (${tail.filter(l => /error|fail|invalid/i.test(l)).slice(-1)[0] || "code " + code}); starting it again`); setTimeout(() => rendStart(s, R), 1000); });
+}
+function rendFan(s, R, pk) {
+  const lim = Math.max(2e6, (R.kb + 160) * 125 * 8);   // about 8 seconds of this copy waiting
+  for (const d of R.subs) { if (!d.proc || d.closed || d.swapping) continue; feed(d, d.proc.stdin, pk, lim, on => destLag(s, d, on)); }
+}
+/* the computer can't make a lower-quality copy in real time: say so plainly (once a minute at most) */
+function copyWarn(s, R) {
+  const now = Date.now(); if (now - (R.warnedAt || 0) < 60000) return; R.warnedAt = now;
+  const msg = `The computer can't make the ${R.th}p copy for ${rendNames(s, R)} fast enough${R.speed ? " (" + R.speed.toFixed(2) + "× real time)" : ""}. Close other programs, or lower ${R.subs.size > 1 ? "them" : "it"} further.`;
+  log(msg); sjson(s, { type: "log", level: "warn", message: msg, cause: "computer" });
+}
+function destLag(s, d, on) {
+  d.lagged = on; destHealth(s, d);
+  if (on) log(`${d.name || "Destination"}: the internet can't keep up with this quality; it skips ahead to the next full picture once it has caught up`);
+  else log(`${d.name || "Destination"}: caught up again, carrying on from a full picture`);
 }
 function tsAligned(s, key, chunk) {   // keep whole 188-byte MPEG-TS packets per source
   const b = s[key] && s[key].length ? Buffer.concat([s[key], chunk]) : chunk, n = b.length - (b.length % 188);
@@ -1124,7 +1220,7 @@ function startEncoder(s) {
       if (!line.trim()) continue;
       const m = line.match(/time=\s*(-?[\d:.]+).*?speed=\s*([\d.]+)/);
       if (m) { const t = Date.now(); if (t - lastStats > 900) { lastStats = t; const f = line.match(/frame=\s*(\d+).*?fps=\s*([\d.]+)/), b = line.match(/bitrate=\s*([\d.]+)/);
-          slow = +m[2] < 0.93 ? slow + 1 : 0; if (slow === 5) sjson(s, { type: "log", level: "warn", message: "This computer can't encode fast enough. Lower the stream quality or close other programs." });
+          slow = +m[2] < 0.93 ? slow + 1 : 0; if (s.enc === ff) pressTick(s, +m[2]);
           { const d = line.match(/drop=\s*(\d+)/); hs.fps = f ? +f[2] : hs.fps; hs.frame = f ? +f[1] : hs.frame; hs.kbps = b ? +b[1] : hs.kbps; hs.speed = m[2]; if (d) hs.drop = +d[1]; }
           { const z = line.match(/size=\s*(\d+)\s*[kK]i?B/); if (z) { const kB = +z[1]; if (hs.szAt && t > hs.szAt && kB >= hs.sz) hs.out = Math.round((kB - hs.sz) * 8.192 / ((t - hs.szAt) / 1000)); hs.sz = kB; hs.szAt = t; } }   // what actually goes out (picture + sound), over the last second
           sjson(s, { type: "stats", frame: f ? +f[1] : null, fps: f ? +f[2] : null, time: m[1], kbps: b ? +b[1] : 0, out: hs.out || 0, speed: m[2] }); } continue; }
@@ -1192,8 +1288,10 @@ function listenAudio(s) {
     srv.listen(0, "127.0.0.1", () => { s.aSrv = srv; s.aPort = srv.address().port; res(); });
   });
 }
+const PCM_DUMP = !SEAL && process.env.TRMWO_PCM_DUMP || "";   // tests only: the sound exactly as it came from the app (to tell where a gap starts)
 function sessionAudio(s, pcm) {
   (s.cnt || (s.cnt = { a: 0, v: 0, in: 0 })).in += pcm.length;
+  if (PCM_DUMP) try { if (!s.dumpT0) { s.dumpT0 = Date.now(); fs.writeFileSync(PCM_DUMP + ".t0", String(s.dumpT0)); } fs.appendFileSync(PCM_DUMP, pcm); } catch {}
   if (s.aSock && !s.aSock.destroyed) {
     // the encoder is not keeping up: sound that cannot be passed on is replaced later by the same length of silence, so the sound never slips against the picture
     if (s.aSock.writableLength < 4e6) { if (s.aDrop > 0 && s.aSock.writableLength < 1e6) { const n = Math.min(s.aDrop, 1 << 20); s.aSock.write(Buffer.alloc(n)); s.aDrop -= n; } s.aSock.write(pcm); }
@@ -1202,16 +1300,45 @@ function sessionAudio(s, pcm) {
   if (s.aWait && s.enc && s.aQ.length < 120) s.aQ.push(Buffer.from(pcm));   // the encoder is still connecting: keep up to a few seconds
 }
 // video from the app
+const VID_DUMP = !SEAL && process.env.TRMWO_VID_DUMP || "";   // tests only: the video exactly as it came from the app
 function sessionData(s, data) {
   s.lastData = Date.now();
+  if (VID_DUMP) try { fs.appendFileSync(VID_DUMP, data); } catch {}
   if (s.needHeader) { s.header = data; s.needHeader = false; }
   if (!s.enc) { if (!startEncoder(s)) return; if (data !== s.header && s.header) s.enc.stdin.write(s.header); }
   else if (s.restartHeader) { s.restartHeader = false; }
-  if (!s.enc.stdin.write(data)) sjson(s, { type: "log", level: "warn", message: "The computer is falling behind. Lower the stream quality." });
+  // how fast the picture comes in (bytes a second, smoothed): tells how many seconds of picture are waiting for the encoder (pressTick).
+  // (A queued write is normal at 1080p and is no sign of falling behind: the old warning here fired all the time.)
+  { const t = Date.now(), r = s.vr || (s.vr = { t, b: 0, rate: 0 }); r.b += data.length; if (t - r.t >= 1000) { const n = r.b * 1000 / (t - r.t); r.rate = r.rate ? r.rate * 0.7 + n * 0.3 : n; r.t = t; r.b = 0; } }
+  s.enc.stdin.write(data);
+}
+/* Picture before sound. When the computer can't keep up with the stream, something has to give: a missing picture now and then is
+ * barely seen, a gap in the sound is heard by everyone. Measured every second: the encoder's speed, and how many seconds of picture
+ * and of sound are waiting for it. While it stays behind (3 s), the app is asked to send fewer pictures a second (30 -> 24 -> 20 -> 15,
+ * never fewer); the sound is never touched, and each picture keeps its real time, so lips stay in sync. After 20 calm seconds it steps
+ * back up, one step at a time. */
+const PRESS = [1, 0.8, 0.66, 0.5];
+function pressTick(s, speed) {
+  { const T = aqTest(); if (T && T.encSpeed != null) speed = +T.encSpeed; }   // tests only (see AQ_TEST)
+  const p = s.press || (s.press = { level: 0, bad: 0, good: 0, at: 0 }), now = Date.now();
+  const vRate = (s.vr && s.vr.rate) || 0, vBack = s.enc && vRate > 0 ? s.enc.stdin.writableLength / vRate : 0;
+  const aBack = s.aSock && !s.aSock.destroyed ? s.aSock.writableLength / 384000 : 0;   // sound: 48 kHz, 2 channels, 4 bytes a sample
+  const behind = speed < 0.95 || vBack > 1 || aBack > 1, calm = speed >= 0.99 && vBack < 0.3 && aBack < 0.3;
+  p.bad = behind ? p.bad + 1 : 0; p.good = calm ? p.good + 1 : 0; p.speed = speed; p.vBack = vBack; p.aBack = aBack;
+  if (p.bad >= 3 && p.level < PRESS.length - 1 && now - p.at > 5000) pressSet(s, p.level + 1);
+  else if (p.good >= 20 && p.level > 0 && now - p.at > 20000) pressSet(s, p.level - 1);
+}
+function pressSet(s, level) {
+  const p = s.press, fps = (s.P && s.P.fps) || 30, n = Math.round(fps * PRESS[level]), down = level > p.level; p.level = level; p.at = Date.now(); p.bad = p.good = 0;
+  sjson(s, { type: "pressure", level, fps: n });
+  const why = `the encoder is at ${(+p.speed || 0).toFixed(2)}× real time${p.vBack > 0.5 ? ", " + p.vBack.toFixed(1) + " s of picture waiting" : ""}${p.aBack > 0.5 ? ", " + p.aBack.toFixed(1) + " s of sound waiting" : ""}`;
+  const msg = down ? `The computer is falling behind with the stream (${why}). To keep the sound clean, RS is sending ${n} pictures a second instead of ${fps}. Close other programs, or lower the stream quality.`
+    : level ? `The computer is catching up: ${n} pictures a second.` : `The computer has caught up: back to ${fps} pictures a second.`;
+  log(msg); sjson(s, { type: "log", level: down ? "warn" : "info", message: msg, cause: "computer" });
 }
 // the app window came back (reloaded, or a new window): it takes the session over with a fresh video stream
 function resumeSession(s, ws) {
-  s.ws = ws; s.needHeader = true; s.header = null;
+  s.ws = ws; s.needHeader = true; s.header = null; s.press = null; s.vr = null;
   const old = s.enc; if (old) { s.encGen++; s.enc = null; try { old.stdin.end(); } catch {} setTimeout(() => { try { old.kill(); } catch {} }, 3000); }
   if (s.source === "app") goStandby(s);
   ws.json({ type: "resumed", direct: !!s.o.direct, standby: s.source === "standby", manualStandby: s.manualStandby, started: s.started, dests: [...s.dests.values()].map(d => ({ id: d.id, name: d.name, state: d.state, health: d.health || "good", since: d.since || 0, aq: aqInfo(s, d) })) });
@@ -1222,8 +1349,8 @@ function destMsg(s, d, extra) { sjson(s, { type: "dest", id: d.id, state: d.stat
 function destHealth(s, d, extra) {
   let h = "good", note = "";
   if (d.state !== "live") { h = "bad"; note = d.state === "retrying" ? "Reconnecting" : "Connecting"; }
-  else if (d.lagged) { h = "weak"; note = "Internet too slow for this quality: video is being skipped"; }
-  else if (d.slowCount >= 4) { h = "weak"; note = "Sending slower than real time"; }
+  else if (d.lagged) { h = "weak"; note = "The internet is too slow for this quality: it skips ahead to stay live"; }
+  else if (d.slowCount >= 4) { h = "weak"; note = d.rend ? "Sending slower than real time: the internet, or the computer making its lower-quality copy" : "The internet can't carry this quality right now (sending slower than real time)"; }
   else if (d.expected && d.kbps && d.kbps < d.expected * 0.55 && Date.now() - (d.since || 0) > 20000) { h = "weak"; note = "Sending much less than the set bitrate"; }
   if (h !== d.health || note !== d.note) { d.health = h; d.note = note; destMsg(s, d, { note, ...(extra || {}) }); }
   else if (extra) destMsg(s, d, { note, ...extra });
@@ -1331,6 +1458,8 @@ function startDest(s, out) {
   if (aqKeep) d.aq = aqKeep;
   d.expected = (out.kbps || s.P.vb) + (out.akbps || s.P.ak);
   s.dests.set(d.id, d);
+  // a new sender starts at a full picture; one at a lower quality than the stream is fed by the shared copy at that quality
+  d.skip = "start"; { const pl = sendPlan(s.P, d); d.rend = pl.reV ? pl.key : null; if (d.rend) rendJoin(s, d, pl); }
   let p;
   try { p = spawn(s.P.bin || FFMPEG, senderArgs(s.P, d), { stdio: ["pipe", "ignore", "pipe"], ...NOWIN }); }
   catch (e) { d.state = "retrying"; destMsg(s, d, { message: "Could not start: " + e.message }); d.retry = setTimeout(() => startDest(s, d), 5000); return; }
@@ -1353,7 +1482,7 @@ function startDest(s, out) {
     }
   });
   p.on("close", code => {
-    d.closed = true;
+    d.closed = true; rendLeave(s, d);
     if (d.swapping && !d.stopping && !s.ended) { aqSwap(s, d); return; }
     if (d.stopping || s.ended) { d.state = "stopped"; d.health = ""; destMsg(s, d, {}); log(`Stopped ${d.name || "destination"}`); return; }
     const why = d.tail.filter(l => /error|refused|failed|denied|invalid|unable|forbidden|timed out|broken|reset/i.test(l)).slice(-2).join(" · ") || `connection ended (code ${code})`;
@@ -1375,6 +1504,7 @@ function finishSession(s) {
   clearInterval(s.watch); stopSlate(s);
   if (s.aSrv) { try { s.aSrv.close(); } catch {} if (s.aSock) { try { s.aSock.destroy(); } catch {} } }
   for (const d of s.dests.values()) stopDest(s, d.id, true);
+  if (s.rends) for (const R of [...s.rends.values()]) rendStop(s, R);
   sjson(s, { type: "ended", code: 0, message: "" }); log("Stream ended");
 }
 function stopSession(s) {
@@ -1495,6 +1625,10 @@ function netTotals() {
   });
 }
 const activeRecs = new Set();
+/* Virality (and other work done afterwards) uses the graphics card when there is one, except while live or recording: then the card is
+   left to the stream, so making a Short can never cause a stutter on air. */
+function onAirNow() { return !!(session && !session.ended) || activeRecs.size > 0; }
+const gpuDecode = () => hwEncoder && !onAirNow() ? ["-hwaccel", "auto"] : [];   // unpacking video on the card; falls back to the processor by itself
 function startRecording(ws, o) {
   const pr = REC_PRESETS[o.preset]; if (!pr) { ws.json({ type: "rec-error", message: "Unknown recording format." }); return null; }
   const dir = o.folder && String(o.folder).trim() ? String(o.folder).trim() : defaultRecDir();
@@ -1628,8 +1762,9 @@ function clipRun(job) {
     if (trackEx) job.note = (job.note ? job.note + " · " : "") + "following the speaker";
     if (job.vertical) vf.push(trackEx ? `crop=w='min(iw,ih*9/16)':h=ih:x='clip((${trackEx})*iw-ow/2,0,iw-ow)':y=0` : "crop='min(iw,ih*9/16)':ih", "scale=1080:1920:flags=bilinear,setsar=1"); else vf.push("scale=1920:1080:force_original_aspect_ratio=decrease:flags=bilinear,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1");
     if (ass) vf.push("subtitles=" + path.basename(ass));
-    const hwOk = job.enc === "hardware" && hwEncoder, v = hwOk ? encArgs(hwEncoder, 6000, 30, 1920, {}) : ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-threads", String(Math.max(1, Math.min(2, lim >> 2)))];
-    const args = ["-hide_banner", "-loglevel", "error", "-progress", "pipe:1", "-nostats", "-ss", String(Math.max(0, job.start)), "-t", String(job.dur), "-i", job.src, "-vf", vf.join(","), ...v, "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-movflags", "+faststart", "-y", out];
+    const gpu = job.enc === "hardware" || (job.enc === "auto" && !onAirNow()), hwOk = gpu && hwEncoder; if (hwOk) job.note = (job.note ? job.note + " · " : "") + "made on the graphics card";
+    const v = hwOk ? encArgs(hwEncoder, 6000, 30, 1920, {}) : ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-threads", String(Math.max(1, Math.min(2, lim >> 2)))];
+    const args = ["-hide_banner", "-loglevel", "error", "-progress", "pipe:1", "-nostats", ...(hwOk ? ["-hwaccel", "auto"] : []), "-ss", String(Math.max(0, job.start)), "-t", String(job.dur), "-i", job.src, "-vf", vf.join(","), ...v, "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-movflags", "+faststart", "-y", out];
     let ff; try { ff = spawn(FFMPEG, args, { stdio: ["ignore", "pipe", "pipe"], cwd: dir, ...NOWIN }); } catch (e) { note("failed", { err: e.message }); return res(); }
     try { os.setPriority(ff.pid, os.constants.priority.PRIORITY_LOW); } catch {}   // lowest priority: everything else goes first
     job.ff = ff; note("cutting", { pct: 0, out });
@@ -1860,7 +1995,7 @@ function clipAdd(o) {
   const name = String(o.name || "Clip").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 60) || "Clip";
   const caps = (Array.isArray(o.caps) ? o.caps : []).slice(0, 2000).map(c => ({ s: +c.s || 0, e: +c.e || 0, t: String(c.t || "").slice(0, 300) }));
   const track = (Array.isArray(o.track) ? o.track : []).slice(0, 4000).map(q => [+q[0], +q[1]]).filter(q => isFinite(q[0]) && isFinite(q[1]));
-  const job = { pack: !!o.pack, track, id: ++CLIPS.seq, src, start, dur, name, state: "queued", pct: 0, vertical: o.vertical !== false, captions: o.captions !== false, title: String(o.title || "").slice(0, 80), ref: String(o.ref || "").slice(0, 80), style: String(o.style || "clean"), enc: o.enc === "hardware" ? "hardware" : "software", caps, at: Date.now() };
+  const job = { pack: !!o.pack, track, id: ++CLIPS.seq, src, start, dur, name, state: "queued", pct: 0, vertical: o.vertical !== false, captions: o.captions !== false, title: String(o.title || "").slice(0, 80), ref: String(o.ref || "").slice(0, 80), style: String(o.style || "clean"), enc: o.enc === "hardware" || o.enc === "software" ? o.enc : "auto", caps, at: Date.now() };
   CLIPS.jobs.push(job); if (CLIPS.jobs.length > 60) CLIPS.jobs = CLIPS.jobs.filter(j => j.state === "queued" || j.state === "waiting" || j.state === "cutting" || j === job).slice(-60);
   clipPump(); return { id: job.id };
 }
@@ -1999,7 +2134,9 @@ async function anaWords(job, lang) {
       if (!whisperState().models[m].have) throw new Error("Couldn't get the Whisper model" + (WH.dl && WH.dl.error ? " (" + WH.dl.error + ")" : "") + ". It needs internet once; or copy a model into the Whisper folder.");
     }
     job.stage = "Starting Whisper…"; job.pct = 0;
-    const r = await whisperStart(m, lang || "en", false);
+    const gpuW = !!WHISPER_GPU_BIN && !onAirNow();
+    log("Virality: reading the words with Whisper on the " + (gpuW ? "graphics card (the processor if it can't start there)" : WHISPER_GPU_BIN ? "processor (you're live or recording: the graphics card is left to the stream)" : "processor"));
+    const r = await whisperStart(m, lang || "en", gpuW);
     if (!r.ok) throw new Error("Whisper didn't start: " + r.error);
     ownEngine = true;
   }
@@ -2027,7 +2164,7 @@ function hmsShort(t) { t = Math.max(0, Math.round(t)); const h = Math.floor(t / 
 function anaFrames(src, s, e) {   // stills for the face finder: one every 1.5 s of the chosen stretch, small
   return new Promise(res => {
     const id = "f" + (++ANA.seq) + "-" + Date.now().toString(36), dir = path.join(DATA_DIR, "frames", id); try { fs.mkdirSync(dir, { recursive: true }); } catch { return res(null); }
-    let ff; try { ff = spawn(FFMPEG, ["-hide_banner", "-loglevel", "error", "-ss", String(Math.max(0, s)), "-t", String(Math.max(2, e - s)), "-i", src, "-an", "-vf", "fps=1/1.5,scale=384:216:force_original_aspect_ratio=decrease,pad=384:216:(ow-iw)/2:(oh-ih)/2", "-q:v", "6", path.join(dir, "f%04d.jpg")], { stdio: "ignore", ...NOWIN }); } catch { return res(null); }
+    let ff; try { ff = spawn(FFMPEG, ["-hide_banner", "-loglevel", "error", ...gpuDecode(), "-ss", String(Math.max(0, s)), "-t", String(Math.max(2, e - s)), "-i", src, "-an", "-vf", "fps=1/1.5,scale=384:216:force_original_aspect_ratio=decrease,pad=384:216:(ow-iw)/2:(oh-ih)/2", "-q:v", "6", path.join(dir, "f%04d.jpg")], { stdio: "ignore", ...NOWIN }); } catch { return res(null); }
     try { os.setPriority(ff.pid, os.constants.priority.PRIORITY_LOW); } catch {}
     ff.on("error", () => res(null)); ff.on("close", () => { let n = 0; try { n = fs.readdirSync(dir).filter(f => /\.jpg$/.test(f)).length; } catch {} res({ id, n, dir }); });
   });

@@ -2364,7 +2364,7 @@ Finish what God started in you</textarea></div>
         <label>Show scores from</label><select class="inp" id="smMin"><option value="50">50</option><option value="60">60</option><option value="65" selected>65</option><option value="75">75</option><option value="85">85</option></select>
         <label>Moments to list</label><select class="inp" id="smN"><option value="5">5</option><option value="8" selected>8</option><option value="12">12</option></select>
         <label>Follow the speaker</label><select class="inp" id="smFollow" title="A small face finder (runs on this computer, offline) keeps vertical Shorts centred on the speaker."><option value="1" selected>Automatic (stay on the speaker)</option><option value="0">Off (centre crop)</option></select>
-        <label>Encoder</label><select class="inp" id="clEnc" title="Shorts are made afterwards, so the processor is fine and keeps the graphics card free for the stream."><option value="software" selected>Processor (keeps the graphics card free)</option><option value="hardware">Graphics card (faster)</option></select>
+        <label>Encoder</label><select class="inp" id="clEnc" title="Automatic: the graphics card when there is one, except while you are live or recording (then the processor, so the stream keeps the card)."><option value="auto" selected>Automatic (graphics card, except while live)</option><option value="software">Processor (keeps the graphics card free)</option><option value="hardware">Graphics card (always)</option></select>
       </div>
     </section>
   </div>
@@ -8013,7 +8013,8 @@ function hlPoll(...a){return M_highlights.hlPoll(...a);}
 function hlUi(...a){return M_highlights.hlUi(...a);}
 const M_smartclips=window.TRMWO_smartclips({store,SND,ECO,pgm,toast:(...a)=>toast(...a),$:(...a)=>$(...a),setTxt:(...a)=>setTxt(...a),
   hlPost:(...a)=>hlPost(...a),hlCaps:(...a)=>hlCaps(...a),hlPoll:(...a)=>hlPoll(...a),TR:()=>TR,HL:()=>HL,HL_CUES:()=>HL_CUES,hms:()=>hms,rec:()=>rec,
-  hlT:()=>hlT,hlHelper:()=>hlHelper,vrOpen:(...a)=>M_virality.vrOpen(...a),vrStage:(...a)=>M_virality&&M_virality.vrStage(...a)});
+  hlT:()=>hlT,hlHelper:()=>hlHelper,vrOpen:(...a)=>M_virality.vrOpen(...a),vrStage:(...a)=>M_virality&&M_virality.vrStage(...a),
+  onAir:()=>live.state==="live"||!!rec.mr});
 const {SM,smWhy,smRing}=M_smartclips;
 function smBuild(...a){return M_smartclips.smBuild(...a);}
 function smLive(...a){return M_smartclips.smLive(...a);}

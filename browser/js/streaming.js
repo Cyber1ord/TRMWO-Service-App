@@ -121,7 +121,9 @@ function renderStats(){
   const txt=(live.standby?"STANDBY PICTURE ON AIR · ":"")+`On air to ${on.map(d=>d.name+(dState(d.id)==="live"?"":" ("+dState(d.id)+")")).join(" + ")||"no destination"} · ${pgm.height}p · ${s.fps??PERF.fps} fps · upload ${s.out?aqRate(s.out):(live.kbps||"…")+" kbps"} · speed ${s.speed}x · ${String(s.time).split(".")[0]}`;
   const lk=live.direct&&live.lock&&live.lock.t0?`\nSound lock: ${Math.abs(live.lock.ms)<40?"holding":"correcting"} (${live.lock.ms>0?"+":""}${live.lock.ms} ms, correcting ${live.lock.ppm>0?"+":""}${live.lock.ppm} ppm${live.lock.fixes?", "+live.lock.fixes+" jump"+(live.lock.fixes>1?"s":"")+" repaired":""})`:"";
   const aql=Object.entries(live.aq||{}).map(([id,a])=>`\nAutomatic quality: ${destName(id)} lowered to ${a.h}p · ${aqRate(a.kbps)} (your setting ${a.fullH}p · ${aqRate(a.fullKbps)} returns by itself)`).join("");
-  $("#streamStats").textContent=txt+(live.info?"\nVideo: "+live.info:"")+aql+lk+(live.warn?"\n⚠ "+live.warn:"");$("#livePill").title=txt;
+  const pr=live.press?`\nPictures: ${live.press.fps} a second for now, so the sound stays clean (the computer is behind; full rate returns by itself)`:"";
+  if(live.warn&&live.warnAt&&now()-live.warnAt>120000&&!live.press)live.warn="";   // an old warning goes away after 2 calm minutes
+  $("#streamStats").textContent=txt+(live.info?"\nVideo: "+live.info:"")+aql+pr+lk+(live.warn?"\n⚠ "+live.warn:"");$("#livePill").title=txt;
 }
 /* ---------- automatic quality: the helper lowers a destination when the internet can't carry it, and puts it back by itself ---------- */
 const aqRate=k=>k>=1000?(k/1000).toFixed(1).replace(/\.0$/,"")+" Mbps":k+" kbps";
@@ -146,7 +148,7 @@ function aqMsg(m){
   renderDests();renderStats();
 }
 const aqAny=()=>{const a=live.aq||{},ids=Object.keys(a);return ids.length?a[ids.sort((x,y)=>a[x].h-a[y].h)[0]]:null;};
-function goLive(...a){live.encWarned=false;return goLive0(...a);}
+function goLive(...a){live.encWarned=false;live.press=null;live.warn="";SF.cap=0;return goLive0(...a);}
 function goLive0(only){
   if(live.state==="connecting")return;
   if(live.state!=="off"&&!Array.isArray(only)){$("#dlgEnd").showModal();return;}
@@ -195,7 +197,8 @@ function liveMsg(m){
     renderDests();renderStats();
   }
   else if(m.type==="quality"){aqMsg(m);}
-  else if(m.type==="log"){live.warn=m.message;renderStats();}
+  else if(m.type==="log"){if(m.level==="warn"){live.warn=m.message;live.warnAt=now();}else{if(m.cause&&live.warn)live.warn="";if(m.cause)toast(m.message,4000);}renderStats();}
+  else if(m.type==="pressure"){live.press=m.level?m:null;SF.cap=m.level?m.fps:0;renderStats();}   // the computer is behind: fewer pictures a second, the sound untouched
   else if(m.type==="info"){live.info=m.message;live.enc=m.enc||"";renderStats();encWarn(m);}
   else if(m.type==="error"){clearTimeout(live.timer);if(live.resuming){live.resuming=false;}failLive(m.message);}
   else if(m.type==="ended"){if(live.state==="ending"||!m.message)endedLive(live.resuming?"The stream had already ended.":"");else failLive("The stream stopped: "+m.message);}
@@ -245,7 +248,7 @@ $("#sbText").addEventListener("change",()=>{if(live.state==="live")sendStandbyIm
 $("#sbAuto").addEventListener("change",()=>{if(liveSend({type:"standby-set",auto:$("#sbAuto").checked}))toast($("#sbAuto").checked?"The standby picture will show by itself if the app's picture stops.":"The standby picture will only show when you press Standby.",4000);});
 $("#btnStandby").onclick=()=>{if(live.state!=="live")return;if(!liveSend({type:"standby-set",on:!live.standby}))toast("Reconnecting to the stream helper. Try again in a moment.");};
 /* what the stream shows: the program, or any one input on its own, without touching the screens in church */
-const SF={c:null,x:null,st:null,fps:0};
+const SF={c:null,x:null,st:null,fps:0,cap:0,lastT:0};
 function streamVideo(){
   if(!SF.c){SF.c=document.createElement("canvas");SF.x=SF.c.getContext("2d",{alpha:false});}
   if(SF.c.width!==pgm.width||SF.c.height!==pgm.height){SF.c.width=pgm.width;SF.c.height=pgm.height;SF.st=null;}
@@ -254,6 +257,9 @@ function streamVideo(){
 }
 function drawStreamFeed(t){
   if(!SF.c||live.state==="off")return;
+  // fewer pictures a second while the computer is behind (the helper says how many): the canvas is left unchanged in between, so no
+  // picture is made from it; each picture that is made keeps its real time, so sound and picture stay together
+  if(SF.cap){if(t-(SF.lastT||0)<1000/SF.cap-4)return;SF.lastT=t;}
   const v=$("#streamSrc").value,inp=v!=="program"&&byId(+v);
   if(inp)drawInput(SF.x,inp,SF.c.width,SF.c.height,t);else SF.x.drawImage(pgm,0,0);
 }
