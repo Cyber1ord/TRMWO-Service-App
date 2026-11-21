@@ -1001,7 +1001,7 @@ function buildArgs(o, audioPort) {
     // the browser's sound arrives with slightly uneven timing; YouTube plays tiny gaps and overlaps as crackle (Facebook quietly repairs them), so the timing is made even first
     ...["-af", [(P.o && P.o.audioSmooth === false) ? "" : (P.direct ? "aresample=48000:async=1:first_pts=0" : "aresample=48000:async=1000:first_pts=0"), (P.o && P.o.audioProtect === false) || !hasFilter(P.bin, "alimiter") ? "" : "alimiter=limit=0.89:attack=5:release=60:level=disabled"].filter(Boolean).join(",") || "anull"],
     ...aacArgs(P), "-ar", "48000", "-ac", String(P.ach),
-    "-f", "mpegts", "-mpegts_flags", "+resend_headers", "-muxdelay", "0", "-muxpreload", "0", "-pcr_period", "20", "-flush_packets", "1", "pipe:1"];
+    "-f", "mpegts", "-mpegts_flags", "+resend_headers", "-muxdelay", "0", "-muxpreload", "0", "-pes_payload_size", "0", "-pcr_period", "20", "-flush_packets", "1", "pipe:1"];   // pes_payload_size 0: each piece of sound in its own unit (see spliceStart)
   args.info = `${P.h}p: ${P.copy ? "passed through from the browser" : (HW_NAMES[P.encoder] || (P.encoder === "libopenh264" ? "processor (OpenH264)" : P.encoder === "h264_videotoolbox" ? "Apple encoder" : "processor (x264)"))}${P.engine === "lgpl" ? " · LGPL ffmpeg" : ""} · sound: ${P.direct ? "direct" : "standard"}, ${P.aac === "aac_mf" ? "Windows AAC encoder" : P.aac === "aac_at" ? "Apple AAC encoder" : "AAC"}`;
   return args;
 }
@@ -1094,6 +1094,7 @@ function fan(s, pk) {
   const lim = Math.max(4e6, ((s.P && s.P.vb) || 4500) * 125 * 8 + 160 * 125 * 8);   // about 8 seconds of the stream waiting
   if (s.rends) for (const R of s.rends.values()) if (R.proc && !R.closed && !R.stopping) feed(R, R.proc.stdin, pk, lim, on => { if (on) { R.speed = R.speed || 0; copyWarn(s, R); } });
   for (const d of s.dests.values()) {
+    if (d.sp) { spliceIn(s, d, "main", pk); continue; }   // a quality change on the same connection is waiting for its moment
     if (!d.proc || d.closed || d.swapping || d.rend) continue;   // a platform at a lower quality is fed by its shared copy (see rendFan)
     feed(d, d.proc.stdin, pk, lim, on => destLag(s, d, on));
   }
@@ -1112,11 +1113,13 @@ function feed(t, w, pk, lim, onLag) {
   // falling behind: carry on up to just before the next full picture, then stop. ffmpeg writes each picture and each piece of sound in
   // one go, so nothing is left half-sent there (a cut in the middle of a picture leaves one garbled picture).
   if (t.cut) {
+    if (t.seam) { const W = w; w = { get writableLength() { return W.writableLength; }, write: b => W.write(ccFix(t, b)) }; }
     const k = keyAt(pk), late = Date.now() - t.cutAt > 6000;
     if (k < 0 && !late) { w.write(pk); return; }
     if (k > 0) w.write(pk.subarray(0, k));
     t.cut = false; t.skip = true; t.okAt = 0; return;
   }
+  if (t.seam) { const W = w; w = { get writableLength() { return W.writableLength; }, write: b => W.write(ccFix(t, b)) }; }   // see ccFix
   if (t.skip) {   // "start": a receiver that has just started; true: one that fell behind
     if (w.writableLength > lim / 4) { t.okAt = 0; return; }
     const now = Date.now(); t.okAt = t.okAt || now;
@@ -1127,6 +1130,87 @@ function feed(t, w, pk, lim, onLag) {
   }
   if (w.writableLength > lim) { t.cut = true; t.cutAt = Date.now(); t.lagCount = (t.lagCount || 0) + 1; if (onLag) onLag(true); feed(t, w, pk, lim); return; }
   w.write(pk);
+}
+
+/* ---------------- changing a platform's quality without reconnecting (an option: "Change quality without reconnecting") ----------------
+ * A platform's sender only passes the picture on, so instead of starting it again (a short pause for viewers each time), it can be
+ * handed the other quality on the same connection. Both qualities carry the same sound and the same timestamps (the copy keeps them:
+ * -copyts). At a full picture of the new quality (time tk), RS sends the old quality up to just before tk and the new one from tk on, so
+ * pictures and sound carry on with no gap and no overlap (each piece of sound is its own small unit: -pes_payload_size 0). While waiting
+ * for that moment (a second or two) both are held back. The stream's packet counters are kept running across the change (ccFix). If it
+ * can't be done within 10 s, the platform reconnects at the new quality, as before. */
+// the time (90 kHz) a piece of the stream starts at (its DTS, else its PTS); null when this packet doesn't start one
+function pesTime(pk, i) {
+  if (!(pk[i + 1] & 0x40) || !(pk[i + 3] & 0x10)) return null;
+  let o = i + 4; if (pk[i + 3] & 0x20) o += 1 + pk[i + 4];
+  if (o + 14 > i + 188 || pk[o] !== 0 || pk[o + 1] !== 0 || pk[o + 2] !== 1) return null;
+  const f = pk[o + 7] >> 6, rd = p => ((pk[p] >> 1) & 7) * 1073741824 + pk[p + 1] * 4194304 + (pk[p + 2] >> 1) * 32768 + pk[p + 3] * 128 + (pk[p + 4] >> 1);
+  if (f === 3 && o + 19 <= i + 188) return rd(o + 14);
+  return f >= 2 ? rd(o + 9) : null;
+}
+// packet counters carried on for one receiver (a platform's sender sees one unbroken stream); also notes the last picture time sent
+function ccFix(t, pk) {
+  const b = Buffer.from(pk), cc = t.cc || (t.cc = {});
+  for (let i = 0; i + 188 <= b.length; i += 188) {
+    const pid = ((b[i + 1] & 0x1f) << 8) | b[i + 2];
+    if (pid === 0x100 && (b[i + 1] & 0x40)) { const v = pesTime(b, i); if (v != null) t.lastV = v; }
+    if (!(b[i + 3] & 0x10)) continue;
+    const n = cc[pid] == null ? (b[i + 3] & 15) : (cc[pid] + 1) & 15; cc[pid] = n; b[i + 3] = (b[i + 3] & 0xf0) | n;
+  }
+  return b;
+}
+function spliceStart(s, d, out) {
+  const pl = sendPlan(s.P, out), to = pl.reV ? pl.key : "main", from = d.rend || "main";
+  if (to === from) { spliceDone(s, d, out); return; }
+  d.sp = { to, out, pl, old: [], neu: [], tk: null, oldMax: -1, at: Date.now() };
+  if (to !== "main") rendJoin(s, d, pl);   // the new quality's copy feeds it as well, while the old one still does
+  d.sp.timer = setTimeout(() => spliceGiveUp(s, d, "the new quality didn't reach a full picture in time"), 10000);
+}
+function spliceIn(s, d, src, pk) {   // a piece of the stream while a quality change waits for its moment
+  const sp = d.sp; if (!sp || !d.proc || d.closed) return;
+  const from = d.rend || "main";
+  if (src === from) {
+    // until the new quality is up and running (its first full picture), the old one goes out as normal: the hold is kept short
+    if (!sp.warm) { try { d.proc.stdin.write(ccFix(d, pk)); } catch {} return; }
+    sp.old.push(pk);
+    for (let i = 0; i + 188 <= pk.length; i += 188) if ((((pk[i + 1] & 0x1f) << 8) | pk[i + 2]) === 0x100) { const v = pesTime(pk, i); if (v != null && v > sp.oldMax) sp.oldMax = v; }
+  } else if (src === sp.to) {
+    if (sp.tk == null) {   // waiting for a full picture of the new quality later than anything already sent
+      const k = keyAt(pk); if (k < 0) return;
+      if (!sp.warm) { sp.warm = true; sp.holdAt = Date.now(); }   // the new quality runs: from now on the old one is held back
+      const v = pesTime(pk, k); if (v == null || (d.lastV != null && v <= d.lastV)) return;
+      sp.tk = v; sp.neu.push(pk.subarray(k));
+    } else sp.neu.push(pk);
+  } else return;
+  if (sp.tk != null && sp.oldMax >= sp.tk) spliceFinish(s, d);   // the old quality has passed tk: everything it has before tk is here
+}
+// the packets of some pieces of the stream that start before tk (below) or at/after it; continuation packets go with their piece
+function splicePick(chunks, tk, below) {
+  const out = [], on = { 0x100: below, 0x101: below }; let started = below;
+  for (const c of chunks) for (let i = 0; i + 188 <= c.length; i += 188) {
+    const pid = ((c[i + 1] & 0x1f) << 8) | c[i + 2];
+    if (pid === 0x100 || pid === 0x101) { if (c[i + 1] & 0x40) { const v = pesTime(c, i); if (v != null) on[pid] = below ? v < tk : v >= tk; } if (on[pid]) { out.push(c.subarray(i, i + 188)); if (pid === 0x100) started = true; } }
+    else if (started) out.push(c.subarray(i, i + 188));   // tables and timing packets: the new quality's only once its first picture is in
+  }
+  return Buffer.concat(out);
+}
+function spliceFinish(s, d) {
+  const sp = d.sp; clearTimeout(sp.timer); d.sp = null;
+  const buf = Buffer.concat([splicePick(sp.old, sp.tk, true), splicePick(sp.neu, sp.tk, false)]);
+  const fromKey = d.rend; d.rend = sp.to === "main" ? null : sp.to; d.skip = false;
+  if (fromKey) { const R = s.rends && s.rends.get(fromKey); if (R && R.subs.delete(d) && !R.subs.size) { clearTimeout(R.idle); R.idle = setTimeout(() => { if (!R.subs.size) rendStop(s, R); }, 8000); } }
+  try { d.proc.stdin.write(ccFix(d, buf)); } catch {}
+  spliceDone(s, d, sp.out);
+  log(`${d.name || d.id}: changed to ${sp.pl.th}p at ${(sp.pl.kb / 1000).toFixed(1)} Mbps without reconnecting (${((Date.now() - sp.at) / 1000).toFixed(1)} s to line up, held back ${((Date.now() - (sp.holdAt || sp.at)) / 1000).toFixed(1)} s)`);
+}
+function spliceDone(s, d, out) { d.h = out.h; d.kbps = out.kbps; d.expected = (out.kbps || s.P.vb) + (out.akbps || s.P.ak); d.next = null; d.swapping = false; }
+function spliceGiveUp(s, d, why) {
+  const sp = d.sp; if (!sp) return; d.sp = null;
+  if (sp.to !== "main" && sp.to !== d.rend) { const R = s.rends && s.rends.get(sp.to); if (R) { R.subs.delete(d); if (!R.subs.size) rendStop(s, R); } }
+  if (d.proc && !d.closed) { try { d.proc.stdin.write(ccFix(d, Buffer.concat(sp.old))); } catch {} }   // what was held back still goes
+  log(`${d.name || d.id}: couldn't change quality on the same connection (${why}); reconnecting at the new quality instead`);
+  d.next = { ...sp.out }; d.swapping = true;
+  if (d.proc && !d.closed) { const old = d.proc; try { old.stdin.end(); } catch {} setTimeout(() => { if (!d.closed) try { old.kill("SIGKILL"); } catch {} }, 2500); } else aqSwap(s, d);
 }
 /* ---------------- shared lower-quality copies ----------------
  * A platform sent at a lower quality than the stream (lowered by automatic quality, or set lower by the operator) needs its own picture:
@@ -1150,10 +1234,10 @@ function rendStop(s, R) {
 }
 function rendArgs(P, R) {
   const enc = P.encoder === P.sw || !hwEncoder ? P.sw : P.encoder;
-  return ["-hide_banner", "-loglevel", "info", "-stats_period", "1", ...(hwEncoder ? ["-hwaccel", "auto"] : []),
+  return ["-hide_banner", "-loglevel", "info", "-stats_period", "1", "-copyts", ...(hwEncoder ? ["-hwaccel", "auto"] : []),   // -copyts: the same timestamps as the stream (see spliceStart)
     "-fflags", "+genpts+discardcorrupt+nobuffer", "-flags", "low_delay", "-analyzeduration", "2500000", "-probesize", "2000000", "-f", "mpegts", "-i", "pipe:0",
     "-map", "0:v:0", "-map", "0:a:0?", ...(R.th < P.h ? ["-vf", `scale=-2:${R.th}`] : []), ...encArgs(enc, R.kb, P.fps, R.th, P.o), "-c:a", "copy",
-    "-f", "mpegts", "-mpegts_flags", "+resend_headers", "-muxdelay", "0", "-muxpreload", "0", "-flush_packets", "1", "pipe:1"];
+    "-f", "mpegts", "-mpegts_flags", "+resend_headers", "-muxdelay", "0", "-muxpreload", "0", "-pes_payload_size", "0", "-flush_packets", "1", "pipe:1"];
 }
 const rendNames = (s, R) => [...R.subs].map(d => d.name || d.id).join(" + ");
 function rendStart(s, R) {
@@ -1173,7 +1257,7 @@ function rendStart(s, R) {
 }
 function rendFan(s, R, pk) {
   const lim = Math.max(2e6, (R.kb + 160) * 125 * 8);   // about 8 seconds of this copy waiting
-  for (const d of R.subs) { if (!d.proc || d.closed || d.swapping) continue; feed(d, d.proc.stdin, pk, lim, on => destLag(s, d, on)); }
+  for (const d of R.subs) { if (d.sp) { spliceIn(s, d, R.key, pk); continue; } if (!d.proc || d.closed || d.swapping || d.rend !== R.key) continue; feed(d, d.proc.stdin, pk, lim, on => destLag(s, d, on)); }
 }
 /* the computer can't make a lower-quality copy in real time: say so plainly (once a minute at most) */
 function copyWarn(s, R) {
@@ -1421,6 +1505,7 @@ function aqSet(s, d, level, dir) {
   d.swapping = true; d.lagged = false; d.next = { id: d.id, name: d.name, url: d.url, maxH: d.maxH, akbps: d.akbps, h: lv.h, kbps: lv.kbps }; clearTimeout(d.retry);
   sjson(s, { type: "quality", id: d.id, name: d.name, dir, level, levels: L.length - 1, h: lv.th, kbps: lv.kb, fullH: L[0].th, fullKbps: L[0].kb });
   log(`Automatic quality: ${d.name || d.id} ${dir === "down" ? "lowered" : "raised"} to ${lv.th}p at ${lv.kb} kbps (${level ? "step " + level + " of " + (L.length - 1) : "back at the operator's setting"})`);
+  if (s.o.seamlessAq && d.seam && d.proc && !d.closed && d.state === "live") { spliceStart(s, d, d.next); return; }   // same connection (option)
   if (d.proc && !d.closed) { const old = d.proc; try { old.stdin.end(); } catch {} setTimeout(() => { if (!d.closed) try { old.kill("SIGKILL"); } catch {} }, 2500); }
   else aqSwap(s, d);
 }
@@ -1461,7 +1546,7 @@ function startDest(s, out) {
   d.expected = (out.kbps || s.P.vb) + (out.akbps || s.P.ak);
   s.dests.set(d.id, d);
   // a new sender starts at a full picture; one at a lower quality than the stream is fed by the shared copy at that quality
-  d.skip = "start"; { const pl = sendPlan(s.P, d); d.rend = pl.reV ? pl.key : null; if (d.rend) rendJoin(s, d, pl); }
+  d.skip = "start"; d.seam = !!s.o.seamlessAq; d.sp = null; { const pl = sendPlan(s.P, d); d.rend = pl.reV ? pl.key : null; if (d.rend) rendJoin(s, d, pl); }
   let p;
   try { p = spawn(s.P.bin || FFMPEG, senderArgs(s.P, d), { stdio: ["pipe", "ignore", "pipe"], ...NOWIN }); }
   catch (e) { d.state = "retrying"; destMsg(s, d, { message: "Could not start: " + e.message }); d.retry = setTimeout(() => startDest(s, d), 5000); return; }
@@ -1484,7 +1569,7 @@ function startDest(s, out) {
     }
   });
   p.on("close", code => {
-    d.closed = true; rendLeave(s, d);
+    d.closed = true; rendLeave(s, d); if (d.sp) { clearTimeout(d.sp.timer); if (d.sp.to !== "main") { const R = s.rends && s.rends.get(d.sp.to); if (R) R.subs.delete(d); } d.sp = null; }
     if (d.swapping && !d.stopping && !s.ended) { aqSwap(s, d); return; }
     if (d.stopping || s.ended) { d.state = "stopped"; d.health = ""; destMsg(s, d, {}); log(`Stopped ${d.name || "destination"}`); return; }
     const why = d.tail.filter(l => /error|refused|failed|denied|invalid|unable|forbidden|timed out|broken|reset/i.test(l)).slice(-2).join(" · ") || `connection ended (code ${code})`;
