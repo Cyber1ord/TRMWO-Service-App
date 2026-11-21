@@ -555,6 +555,9 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (p === "/upspeed") { speedTest().then(r => { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": acao(req) }); res.end(JSON.stringify(r)); }); return; }
+  // is there a graphics-card video encoder? (the page asks before going live: without one, "Graphics card" passes the browser's picture
+  // straight on instead of encoding it a second time on the processor)
+  if (p === "/hw-encoder") { detectHw().then(h => { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": acao(req) }); res.end(JSON.stringify({ hw: h || "", name: h ? (HW_NAMES[h] || h) : "" })); }, () => { res.writeHead(500); res.end("{}"); }); return; }
   if (p === "/health") { res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": acao(req) }); return res.end(JSON.stringify({ ok: true, app: "trmwo", root: ROOT, version: APP_VERSION, activated: ACTIVE(), licensed: ACTIVATED, trial: ACTIVATED ? null : trState(), machine: MACHINE_ID, ips: lanIps().map(x => x.address || x).slice(0, 3), speech: fs.existsSync(path.join(ROOT, "speech", "model-en.tar.gz")), ffmpeg: FFMPEG, live: !!session, desktop: DESKTOP, aliveAgo: lastAlive ? Date.now() - lastAlive : null, hw: hwEncoder === undefined ? "checking" : hwEncoder ? HW_NAMES[hwEncoder] : "", issues: issueReport(), watch: !!(cdp && cdp.ok), background: BACKGROUND, autostart: startWithComputer(), approvedDaysLeft: ACT_BY === "approved" ? apDaysLeft() : null, lgpl: LGPL, licenceEnds: LIC_INFO.expires, whisper: !!WHISPER_BIN })); }
   // lyrics search for the Lyrics panel (LRCLIB, a free online lyrics library); done here so the browser isn't blocked
   // the operator's own lyrics search address: JSON answers become results; a web page is opened for copying instead
@@ -1351,6 +1354,7 @@ async function startSession(ws, o) {
   const outputs = (o.outputs || []).map(normOutput).filter(validOutput);
   if (o.encoder !== "software" && o.encoder !== "browser") await detectHw();
   if (o.encoder === "hardware" && !hwEncoder) ws.json({ type: "log", level: "warn", message: "No graphics-card encoder was found, so the processor is encoding instead." });
+  if (o.hwFallback) log("No graphics-card encoder was found, so the browser's picture is passed straight on (one encode, the lightest), not encoded a second time on the processor.");
   await detectAac(streamPlan(o).bin);
   const P = streamPlan(o); P.w = +o.width || Math.round(P.h * 16 / 9); P.w -= P.w % 2;
   const s = session = { ws, o, P, started: Date.now(), ended: false, dests: new Map(), source: "app", lastData: Date.now(), header: null, needHeader: true, autoStandby: !!o.autoStandby, manualStandby: false };

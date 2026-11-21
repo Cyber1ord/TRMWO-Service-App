@@ -148,7 +148,12 @@ function aqMsg(m){
   renderDests();renderStats();
 }
 const aqAny=()=>{const a=live.aq||{},ids=Object.keys(a);return ids.length?a[ids.sort((x,y)=>a[x].h-a[y].h)[0]]:null;};
-function goLive(...a){live.encWarned=false;live.press=null;live.warn="";SF.cap=0;return goLive0(...a);}
+/* "Graphics card" on a computer with no graphics-card video encoder: the helper would encode the picture a second time on the processor
+   (the heaviest way). Instead the browser's picture is passed straight on, as "Automatic" does. "Processor only" is always kept as chosen. */
+function hwCheck(){try{fetch(X.helperHttp()+"/hw-encoder",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{if(j&&typeof j.hw==="string")live.hw=j.hw;}).catch(()=>{});}catch{}}
+setTimeout(hwCheck,1500);
+function effEnc(){const v=$("#streamEnc").value;return v==="hardware"&&live.hw===""?"auto":v;}
+function goLive(...a){live.encWarned=false;hwCheck();live.press=null;live.warn="";SF.cap=0;return goLive0(...a);}
 function goLive0(only){
   if(live.state==="connecting")return;
   if(live.state!=="off"&&!Array.isArray(only)){$("#dlgEnd").showModal();return;}
@@ -164,7 +169,7 @@ function goLive0(only){
   let ws;try{ws=liveSocket();}catch{failLive("The stream helper address isn't valid. It is usually ws://localhost:8090.");return;}
   const timer=setTimeout(()=>{if(live.state==="connecting")failLive("Can't reach the stream helper. Start it on this computer (see the setup guide), then press Go live again.");},6000);
   live.timer=timer;live.mime=pickStreamMime();
-  live.direct=routeDirect();ws.onopen=()=>ws.send(JSON.stringify({type:"start",encoder:$("#streamEnc").value,engine:$("#streamEng").value,inputH264:live.mime.h264&&canKeyframe(),autoStandby:$("#sbAuto").checked,autoQuality:!$("#streamAq")||$("#streamAq").checked,seamlessAq:!!($("#streamAqSeamless")&&$("#streamAqSeamless").checked),outputs:d.map(destOut),audioProtect:store.get("streamProtect",true)!==false,audioKbps:+$("#streamAk").value||160,direct:live.direct,aacEncoder:$("#streamAac").value,directMs:+$("#streamDms").value||0,directRate:audio.ctx?audio.ctx.sampleRate:48000,audioCh:+$("#streamAch").value||2,videoKbps:streamKbps(),fps:+$("#streamFps").value||30,width:pgm.width,height:pgm.height}));
+  live.direct=routeDirect();ws.onopen=()=>ws.send(JSON.stringify({type:"start",encoder:effEnc(),hwFallback:effEnc()!==$("#streamEnc").value,engine:$("#streamEng").value,inputH264:live.mime.h264&&canKeyframe(),autoStandby:$("#sbAuto").checked,autoQuality:!$("#streamAq")||$("#streamAq").checked,seamlessAq:!!($("#streamAqSeamless")&&$("#streamAqSeamless").checked),outputs:d.map(destOut),audioProtect:store.get("streamProtect",true)!==false,audioKbps:+$("#streamAk").value||160,direct:live.direct,aacEncoder:$("#streamAac").value,directMs:+$("#streamDms").value||0,directRate:audio.ctx?audio.ctx.sampleRate:48000,audioCh:+$("#streamAch").value||2,videoKbps:streamKbps(),fps:+$("#streamFps").value||30,width:pgm.width,height:pgm.height}));
 }
 /* the helper's address for the stream and recordings. With the usual setting and the app opened from the helper itself, the address
    the page came from is used (the same rule as helperHttp), so a helper on another port still works */
@@ -248,19 +253,40 @@ $("#sbText").addEventListener("change",()=>{if(live.state==="live")sendStandbyIm
 $("#sbAuto").addEventListener("change",()=>{if(liveSend({type:"standby-set",auto:$("#sbAuto").checked}))toast($("#sbAuto").checked?"The standby picture will show by itself if the app's picture stops.":"The standby picture will only show when you press Standby.",4000);});
 $("#btnStandby").onclick=()=>{if(live.state!=="live")return;if(!liveSend({type:"standby-set",on:!live.standby}))toast("Reconnecting to the stream helper. Try again in a moment.");};
 /* what the stream shows: the program, or any one input on its own, without touching the screens in church */
-const SF={c:null,x:null,st:null,fps:0,cap:0,lastT:0};
-function streamVideo(){
+const SF={c:null,x:null,st:null,fps:0,cap:0,lastT:0,gen:null,w:null,busy:0};
+/* The stream takes each picture straight from the program (no copy of the whole picture every frame) through a track the page feeds
+   itself (Chrome, Edge and the desktop app). A separate picture is drawn only when the stream shows one input on its own. Browsers
+   without that track (Safari) copy the program into a picture of the stream's own, as before. */
+const MSTG=window["MediaStreamTrackGenerator"];   // Chrome only (no type for it in the standard list)
+const SF_GEN=typeof MSTG==="function"&&typeof VideoFrame==="function"&&store.get("sfGen",true)!==false;
+function sfCanvas(){
   if(!SF.c){SF.c=document.createElement("canvas");SF.x=SF.c.getContext("2d",{alpha:false});}
-  if(SF.c.width!==pgm.width||SF.c.height!==pgm.height){SF.c.width=pgm.width;SF.c.height=pgm.height;SF.st=null;}
-  const fps=+$("#streamFps").value||30;if(!SF.st||SF.fps!==fps||!SF.st.getVideoTracks()[0]||SF.st.getVideoTracks()[0].readyState==="ended"){SF.st=SF.c.captureStream(fps);SF.fps=fps;}
+  if(SF.c.width!==pgm.width||SF.c.height!==pgm.height){SF.c.width=pgm.width;SF.c.height=pgm.height;if(!SF_GEN)SF.st=null;}
+}
+function streamVideo(){
+  const fps=+$("#streamFps").value||30;
+  if(SF_GEN){
+    if(!SF.gen||SF.gen.readyState==="ended"){SF.gen=new MSTG({kind:"video"});SF.w=SF.gen.writable.getWriter();SF.st=new MediaStream([SF.gen]);SF.busy=0;}
+    SF.fps=fps;SF.lastT=0;drawStreamFeed(now());return SF.st;
+  }
+  sfCanvas();
+  if(!SF.st||SF.fps!==fps||!SF.st.getVideoTracks()[0]||SF.st.getVideoTracks()[0].readyState==="ended"){SF.st=SF.c.captureStream(fps);SF.fps=fps;}
   drawStreamFeed(now());return SF.st;
 }
 function drawStreamFeed(t){
-  if(!SF.c||live.state==="off")return;
-  // fewer pictures a second while the computer is behind (the helper says how many): the canvas is left unchanged in between, so no
-  // picture is made from it; each picture that is made keeps its real time, so sound and picture stay together
-  if(SF.cap){if(t-(SF.lastT||0)<1000/SF.cap-4)return;SF.lastT=t;}
+  if(!SF.st||live.state==="off")return;
+  // fewer pictures a second while the computer is behind (the helper says how many): no picture is made in between; each picture that
+  // is made keeps its real time, so sound and picture stay together. The fed track also keeps to the chosen pictures a second.
+  const lim=SF.cap||(SF_GEN?SF.fps:0);
+  if(lim){if(t-(SF.lastT||0)<1000/lim-4)return;SF.lastT=t;}
   const v=$("#streamSrc").value,inp=v!=="program"&&byId(+v);
+  if(SF_GEN){
+    let src=pgm;if(inp){sfCanvas();drawInput(SF.x,inp,SF.c.width,SF.c.height,t);src=SF.c;}
+    if(SF.busy>2)return;   // the encoder hasn't taken the last pictures yet: don't pile them up
+    let f;try{f=new VideoFrame(src,{timestamp:Math.round(performance.now()*1000),alpha:"discard"});}catch{return;}
+    SF.busy++;SF.w.write(f).then(()=>{SF.busy--;},()=>{SF.busy--;try{f.close();}catch{}});
+    return;
+  }
   if(inp)drawInput(SF.x,inp,SF.c.width,SF.c.height,t);else SF.x.drawImage(pgm,0,0);
 }
 function sfOptions(){
@@ -325,7 +351,7 @@ async function pcmStart(){
 }
 function pcmStop(){const p=live.pcm;live.pcm=null;if(!p)return;try{p.node.port.onmessage=null;audio.sTap.disconnect(p.node);p.node.disconnect();p.mute.disconnect();}catch{}}
 function pickStreamMime(){
-  const enc=$("#streamEnc").value;
+  const enc=effEnc();
   const types=(enc==="software"||enc==="hardware"?["video/webm;codecs=vp8,opus","video/webm;codecs=h264,opus","video/webm"]:["video/webm;codecs=h264,opus","video/webm;codecs=vp8,opus","video/webm"])
     .concat(["video/mp4;codecs=avc1.640028,mp4a.40.2","video/mp4;codecs=avc1,mp4a.40.2","video/mp4"]);   // Safari makes MP4
   const type=types.find(t=>MediaRecorder.isTypeSupported(t))||"";return {type,h264:/h264|avc1|mp4/.test(type)};
@@ -336,7 +362,7 @@ async function startEncoder(resumedAt){
   const direct=live.direct!==undefined?live.direct:routeDirect();live.direct=direct;
   if(direct){try{await pcmStart();}catch(e){try{live.ws.send(JSON.stringify({type:"stop"}));}catch{}failLive("The Direct sound route couldn't start: "+e.message+". Choose Sound route: Standard.");return;}}
   const tracks=[...streamVideo().getVideoTracks(),...(direct?[]:(audio.sDest||audio.dest).stream.getAudioTracks())];
-  const type=direct?live.mime.type.replace(/,\s*opus/,""):live.mime.type,pass=live.mime.h264&&canKeyframe()&&$("#streamEnc").value!=="software"&&$("#streamEnc").value!=="hardware";
+  const type=direct?live.mime.type.replace(/,\s*opus/,""):live.mime.type,pass=live.mime.h264&&canKeyframe()&&effEnc()!=="software"&&effEnc()!=="hardware";
   // when the helper passes the video straight on, the browser's bitrate is what viewers get; otherwise send extra so re-encoding stays clean
   const vbps=pass?streamKbps()*1000:Math.min(80e6,Math.max(5e6,streamKbps()*1500));
   let mr;try{mr=new MediaRecorder(new MediaStream(tracks),{mimeType:type,videoBitsPerSecond:vbps,...(direct?{}:{audioBitsPerSecond:192000}),videoKeyFrameIntervalDuration:2000});}
@@ -351,6 +377,7 @@ async function startEncoder(resumedAt){
 function encWarn(m){if(live.encWarned)return;
   const say=t=>{live.encWarned=true;toast("⚠ "+t,12000);X.log&&X.log("Encoder: "+t);};
   if(m.enc==="cpu")say("The stream is being made by the processor ("+(m.encName||"software")+"), because no graphics encoder was found. Expect high processor use; the Low-power profile helps. Updating the graphics driver can bring the graphics encoder back.");
+  else if(m.enc==="browser"&&$("#streamEnc").value==="hardware")say("No graphics-card encoder was found on this computer, so the stream is sent as the app makes it (the lightest way) instead of being encoded a second time on the processor. To encode on the processor anyway, choose Video encoding: Processor only.");
   else if(m.enc==="browser"&&X.browserEnc&&X.browserEnc()===false)say("The app's own video encoder is running on the processor on this computer. Expect high processor use; the Low-power profile helps. Updating the graphics driver usually fixes this.");}
 function endLive(){
   if(!live.ws||live.ws.readyState!==1){if(live.resuming){toast("Can't reach the stream helper right now, so the stream may still be running. Reconnecting; press End all again in a moment.",6000);return;}setLive("off");return;}

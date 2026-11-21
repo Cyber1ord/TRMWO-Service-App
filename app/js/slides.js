@@ -20,6 +20,8 @@ const SD_PAL={
   rose:{n:"Rose dusk",bg:"#1a0a14",bg2:"#d0526f",ink:"#fff4ee",ac:"#ffd2a8"},
   midnight:{n:"Midnight",bg:"#05070f",bg2:"#1a2a55",ink:"#ffffff",ac:"#7fd1ff"},
   sunset:{n:"Sunset",bg:"#1a0720",bg2:"#ff6a3d",ink:"#ffffff",ac:"#ffd166"},
+  dusk:{n:"Dusk blue and orange",bg:"#0d1030",bg2:"#3a4fc4",ink:"#ffffff",ac:"#ff9a2e"},
+  ember:{n:"Ember",bg:"#150a06",bg2:"#c4531a",ink:"#ffffff",ac:"#ffc457"},
   pearl:{n:"Pearl and gold",bg:"#f7f3ec",bg2:"#ffffff",ink:"#1b1710",ac:"#b8913a"}};
 const SD_FONTS=[["Anton","Anton (tall and bold)"],["Bebas Neue","Bebas Neue"],["Barlow Condensed","Barlow Condensed"],["Oswald","Oswald"],["Montserrat","Montserrat"],["Poppins","Poppins"],["Playfair Display","Playfair Display (serif)"],["Cormorant Garamond","Cormorant Garamond (fine serif)"],["Great Vibes","Great Vibes (script)"],["Dancing Script","Dancing Script"]];
 const sdWt=f=>({"Anton":400,"Bebas Neue":400,"Great Vibes":400,"Dancing Script":700,"Playfair Display":700,"Cormorant Garamond":600,"Barlow Condensed":700,"Oswald":600,"Poppins":700,"Montserrat":800})[f]||700;
@@ -40,9 +42,19 @@ const SD_LIST=[
   ["we-are-social","We are social","social","teal","Montserrat",{eyebrow:"",script:"We are",title:"SOCIAL",sub:"ig | @yourchurch\nfb | Your Church Name\nyt | Your Church Name",extra:"",sstyle:"rows"}],
   ["follow-us","Follow us","social","blueLight","Anton",{eyebrow:"STAY UP TO DATE ON ALL THINGS",script:"",title:"SOCIAL MEDIA",sub:"ig | @yourchurch\nyt | Your Church\nfb | Your Church",extra:"FOLLOW US ON",sstyle:"icons"}],
   ["scan-qr","Scan the QR code","qr","orange","Montserrat",{eyebrow:"CONNECT WITH OUR COMMUNITY",script:"",title:"YOU BELONG\nHERE!",sub:"Scan to begin your journey",extra:"LIVE · 7 PM"}],
-  ["good-bye","Good bye","block","redLight","Anton",{eyebrow:"",title:"GOOD BYE",sub:"HAVE A GREAT WEEK!",extra:""}]];
+  ["good-bye","Good bye","block","redLight","Anton",{eyebrow:"",title:"GOOD BYE",sub:"HAVE A GREAT WEEK!",extra:""}],
+  // photo slides: a picture on one side fading into the colour, a big headline, a lighter line under it and a small detail line
+  ["welcome-wash","Welcome (photo or colour)","split","dusk","Anton",{title:"WELCOME",sub:"We're glad you're here.",extra:"SERVICE BEGINS SHORTLY",side:"center"}],
+  ["first-time","First time with us?","split","dusk","Anton",{title:"FIRST TIME\nWITH US?",sub:"We'd love to meet you. Stop by the welcome desk.",extra:"WELCOME DESK · AFTER SERVICE",side:"right"}],
+  ["small-groups","Join a small group","split","dusk","Anton",{title:"JOIN OUR\nSMALL GROUPS",sub:"Find a group near you and grow together.",extra:"SIGN UP AT THE WELCOME DESK",side:"left"}],
+  ["bible-study","Bible study","split","dusk","Anton",{title:"BIBLE\nSTUDY",sub:"Digging deeper into God's word.",extra:"MONDAYS & FRIDAYS · 5 PM",side:"right"}],
+  ["baptism-photo","Baptism Sunday (photo)","split","ember","Anton",{title:"BAPTISM\nSUNDAY",sub:"Ready to take the next step? Sign up at the welcome desk.",extra:"BAPTISM SUNDAY",side:"left"}],
+  ["watch-online","Worshipping online","split","dusk","Anton",{eyebrow:"FOR ONLINE VIEWERS",title:"WORSHIPPING\nWITH US ONLINE",sub:"Thanks for tuning in. We'll be live shortly.",extra:"",side:"center"}],
+  ["catch-up","Catch up on what you missed","split","dusk","Anton",{title:"MISSED\nA SUNDAY?",sub:"Catch up on past sermons on our podcast and YouTube.",extra:"YOURCHURCH.ORG/WATCH",side:"right"}],
+  ["ways-to-give","Ways to give","split","ember","Anton",{title:"WAYS\nTO GIVE",sub:"Online · Text · In person",extra:"YOURCHURCH.ORG/GIVE",side:"left"}],
+  ["midweek-service","Midweek service","split","ember","Anton",{title:"MIDWEEK\nSERVICE",sub:"Bible study, prayer and community.",extra:"WEDNESDAYS · 7 PM",side:"right"}]];
 const SDT={};for(const t of SD_LIST)SDT[t[0]]={id:t[0],n:t[1],lay:t[2]};
-const SD_DEF={};for(const [id,n,lay,pal,tf,f] of SD_LIST)SD_DEF[id]=Object.assign({pal,tfont:tf,tsz:100,dur:0,eyebrow:"",script:"",title:"",sub:"",extra:"",sstyle:"rows",ptreat:"dark",fx:true},f);
+const SD_DEF={};for(const [id,n,lay,pal,tf,f] of SD_LIST)SD_DEF[id]=Object.assign({pal,tfont:tf,tsz:100,dur:0,eyebrow:"",script:"",title:"",sub:"",extra:"",sstyle:"rows",ptreat:"dark",fx:true,side:"right"},f);
 const PR_KINDS=[...SD_LIST.map(t=>[t[0],t[1]]),["frame","Camera frame (giving)"]];
 const SDPH={};
 const sdImg=k=>{const it=SDPH[k],im=it&&it.el;return im&&im.complete&&im.naturalWidth?im:null;};
@@ -252,7 +264,32 @@ function sdPhone(ctx,P,C,e,k,im){
   for(const [i,lab] of [[0,"Medical ID"],[1,"Emergency SOS"]]){const yy=-120+i*130;sdRR(ctx,-150,yy,300,100,50);ctx.fillStyle="rgba(255,255,255,.12)";ctx.fill();ctx.fillStyle=i?"#e8261f":"#fff";ctx.beginPath();ctx.arc(-100,yy+50,28,0,7);ctx.fill();ctx.fillStyle="#fff";ctx.font='600 24px "Montserrat",sans-serif';ctx.textBaseline="middle";ctx.fillText(lab,-58,yy+52);}
   ctx.restore();
 }
-const SD_LAY={stripe:sdStripe,glow:sdGlow,block:sdBlock,social:sdSocial,qr:sdQr,phone:sdPhone};
+/* photo slide: the picture on one side fades into the colour, words on the other side; "center" puts the words in the middle over a full picture or a colour wash */
+function sdSplit(ctx,P,C,e,k,im){
+  const side=P.side==="left"||P.side==="center"?P.side:"right",mid=side==="center";
+  sdGlowBg(ctx,C,e,mid?960:(side==="right"?1500:420),420);
+  const PW=1120;
+  if(im&&mid)sdPhoto(ctx,im,0,0,1920,1080,C,P,e,.5);
+  else if(im){   // the picture is drawn on a spare sheet and faded out towards the words (a see-through edge, so the colour behind shows through)
+    const x=side==="right"?1920-PW:0,c=sdSplit.c||(sdSplit.c=document.createElement("canvas"));
+    if(c.width!==PW||c.height!==1080){c.width=PW;c.height=1080;}
+    const g=c.getContext("2d");g.globalCompositeOperation="source-over";g.globalAlpha=1;g.clearRect(0,0,PW,1080);
+    sdPhoto(g,im,0,0,PW,1080,C,P,e,.12);
+    g.globalCompositeOperation="destination-in";const lg=side==="right"?g.createLinearGradient(0,0,560,0):g.createLinearGradient(PW,0,PW-560,0);
+    lg.addColorStop(0,"rgba(0,0,0,0)");lg.addColorStop(1,"rgba(0,0,0,1)");g.fillStyle=lg;g.fillRect(0,0,PW,1080);g.globalCompositeOperation="source-over";
+    ctx.drawImage(c,x,0);}
+  const al=mid?"center":"left",mw=mid?1500:760,tf=P.tfont||"Anton",tw=sdWt(tf),big=sdF(P,mid?230:210),it=[];
+  const X0=mid?960:side==="right"?130:1030;
+  if(P.eyebrow)it.push({h:44,gap:28,draw:y=>sdEyebrow(ctx,P.eyebrow,X0,y,al,C.ac,e,.3,30,mw)});
+  const th=sdText(ctx,P.title,X0,0,big,tf,tw,C.ink,al,e,.5,{maxW:mw,lh:1.0,dry:true});
+  if(th)it.push({h:th,gap:30,draw:y=>sdText(ctx,P.title,X0,y,big,tf,tw,C.ink,al,e,.5,sdTitleO(C,{maxW:mw,lh:1.0}))});
+  const sh=sdText(ctx,P.sub,X0,0,50,"Montserrat",500,C.ink,al,e,0,{maxW:mw,wrap:true,lh:1.25,dry:true});
+  if(sh)it.push({h:sh,gap:34,draw:y=>sdText(ctx,P.sub,X0,y,50,"Montserrat",500,C.ink,al,e,.9,{maxW:mw,wrap:true,lh:1.25})});
+  const xh=sdText(ctx,String(P.extra||"").toUpperCase(),X0,0,28,"Montserrat",700,C.ac,al,e,0,{maxW:mw,wrap:true,lh:1.3,ls:.12,dry:true});
+  if(xh)it.push({h:xh,gap:0,draw:y=>sdText(ctx,String(P.extra||"").toUpperCase(),X0,y,28,"Montserrat",700,C.ac,al,e,1.2,{maxW:mw,wrap:true,lh:1.3,ls:.12})});
+  sdStack(it,540);
+}
+const SD_LAY={stripe:sdStripe,glow:sdGlow,block:sdBlock,social:sdSocial,qr:sdQr,phone:sdPhone,split:sdSplit};
 function sdColors(P){const pal=SD_PAL[P.pal]||SD_PAL.blue;return {bg:P.cBg||pal.bg,bg2:P.cBg2||pal.bg2,ink:P.cInk||pal.ink,ac:P.cAc||pal.ac};}
 function sdRender(ctx,W,H,kind,P,e,ex){
   const T=SDT[kind];if(!T)return;const C=sdColors(P);
