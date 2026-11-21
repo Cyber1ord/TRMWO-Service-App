@@ -180,7 +180,9 @@ for(const id of ["smLive","smScan","smMin","smN","smFollow"]){const e=$("#"+id),
 SM.cfg.live=$("#smLive").value;SM.cfg.scan=$("#smScan").value;SM.cfg.min=+$("#smMin").value;SM.cfg.n=+$("#smN").value;SM.cfg.follow=$("#smFollow").value;
 /* what is sampled each second while recording: loudness, and where the speaker is */
 let smWasRec=false;
+const ftOn=()=>!window.TRMWO_FT||window.TRMWO_FT.on("virality");   // Virality switched off in Features: none of its background work runs
 setInterval(()=>{
+  if(!ftOn())return;
   const t=X.hlT()();
   if(X.rec().hpath&&X.rec().hpath!==SM.src){SM.src=X.rec().hpath;SM.lvl=[];SM.pos=[];SM.sug=[];SM.dis.clear();SM.cands=[];SM.maxT=0;smPopUi();}
   if(t==null){if(smWasRec){smWasRec=false;if(SM.cfg.scan==="1"&&SM.maxT>=35){smAnalyse();if(SM.cands.length){toast("Service analysed: "+SM.cands.length+" moments scored. Open Virality ▾ → Find viral moments.",6000);const b=$("#smBtn");if(b){b.hidden=false;$("#smCount").textContent=SM.cands.length;}}}}return;}
@@ -201,7 +203,7 @@ function smFaceInit(){
   s.onerror=()=>{SM.faFail=true;SM.faLoad=false;};document.head.appendChild(s);
 }
 // made ready a little after start, when the app is idle and off air (if "Follow the speaker" is on)
-(function warm(n){setTimeout(()=>{if(SM.fa||SM.faFail||SM.cfg.follow!=="1")return;if(onAir()){if(n<40)warm(n+1);return;}
+(function warm(n){setTimeout(()=>{if(SM.fa||SM.faFail||SM.cfg.follow!=="1"||!ftOn())return;if(onAir()){if(n<40)warm(n+1);return;}
   (window.requestIdleCallback||(f=>setTimeout(f,0)))(()=>{if(!onAir())smFaceInit();else warm(n+1);},{timeout:5000});},n?60000:20000);})(0);
 async function smFaceFrame(arr,t){
   const W=384,H=216;
@@ -224,6 +226,7 @@ async function smFaceFrame(arr,t){
   SM.cur=pick.cx;arr.push([Math.round(t*10)/10,Math.round(pick.cx*1000)/1000]);if(arr.length>30000)arr.splice(0,5000);
 }
 async function smFaceTick(){
+  if(!ftOn())return;
   const t=X.hlT()();if(t==null||SM.cfg.follow!=="1"||SM.faBusy||SM.fileBusy)return;
   if(!SM.fa){if(!onAir())smFaceInit();return;}   // never prepared for the first time on air (see smFaceInit)
   // no working graphics chip: the face finder would run on the processor and could starve the sound; the speaker is found after the service instead

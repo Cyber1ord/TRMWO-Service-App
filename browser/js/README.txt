@@ -24,6 +24,7 @@ layedit.js      moving and resizing overlays on the program monitor
 listenmeter.js  the listening level meter
 lyricsdraw.js   lyrics drawing and the projector
 lyricsonline.js lyrics from the internet (LRCLIB)
+features.js     Features: switch off what a church does not use (menus go, background work stops)
 packs.js        template packs: zip files with verse/lyrics looks and slide sets (import, edit, save)
 meters.js       audio meters
 multidialog.js  the multi-view window
