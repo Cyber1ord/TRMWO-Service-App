@@ -66,8 +66,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await D(() => { try { window.TRMWO_DEBUG.endLive(); } catch {} }); await page.waitForTimeout(2500);
 
   console.log("Pre-service check");
-  await D(() => { document.getElementById("preClose")?.click(); document.querySelector("#btnPre").click(); }); await page.waitForTimeout(3500);
-  const rows = await D(() => [...document.querySelectorAll("#preList .prer")].map(r => r.querySelector("b").textContent));
+  await D(() => { document.getElementById("preClose")?.click(); document.querySelector("#btnPre").click(); });
+  let rows = [];   // the check takes a few seconds (longer on a slow test computer): wait for all six rows, up to 20 s
+  for (let i = 0; i < 40 && rows.length < 6; i++) { await page.waitForTimeout(500); rows = await D(() => [...document.querySelectorAll("#preList .prer")].map(r => r.querySelector("b").textContent)); }
   for (const n of ["Camera", "Sound", "Upload speed", "Computer for streaming", "App storage", "Whisper"]) ok("pre-check row: " + n, rows.includes(n), rows.join(", "));
 
   console.log("Phone cameras");
