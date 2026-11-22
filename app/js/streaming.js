@@ -150,14 +150,19 @@ function aqMsg(m){
 const aqAny=()=>{const a=live.aq||{},ids=Object.keys(a);return ids.length?a[ids.sort((x,y)=>a[x].h-a[y].h)[0]]:null;};
 /* "Graphics card" on a computer with no graphics-card video encoder: the helper would encode the picture a second time on the processor
    (the heaviest way). Instead the browser's picture is passed straight on, as "Automatic" does. "Processor only" is always kept as chosen. */
-function hwCheck(){try{fetch(X.helperHttp()+"/hw-encoder",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{if(j&&typeof j.hw==="string")live.hw=j.hw;}).catch(()=>{});}catch{}}
+function hwCheck(){return new Promise(res=>{try{fetch(X.helperHttp()+"/hw-encoder",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{if(j&&typeof j.hw==="string")live.hw=j.hw;res();}).catch(()=>res());}catch{res();}});}
 setTimeout(hwCheck,1500);
 /* Both lighter routes are on (they can be switched off in storage: hwFallback / sfGen = false). They were held back for a day because
    a rare 10 ms sound gap came more often with them; the gap was the computer briefly not handing over the microphone's sound, and the
    sound route now covers such dropouts (see the worklet), so they are back. */
 const HW_FALLBACK=store.get("hwFallback",true)!==false;
 function effEnc(){const v=$("#streamEnc").value;return HW_FALLBACK&&v==="hardware"&&live.hw===""?"auto":v;}
-function goLive(...a){live.encWarned=false;hwCheck();live.press=null;live.warn="";SF.cap=0;return goLive0(...a);}
+function goLive(...a){live.encWarned=false;live.press=null;live.warn="";SF.cap=0;
+  // going live straight after start-up, before the helper has finished looking for a graphics-card encoder: wait for the answer (up to 8 s),
+  // so "Graphics card" on a computer without one still takes the light route
+  if(HW_FALLBACK&&$("#streamEnc").value==="hardware"&&live.hw===undefined){if(live.hwWait)return;live.hwWait=true;
+    Promise.race([hwCheck(),new Promise(r=>setTimeout(r,8000))]).then(()=>{live.hwWait=false;if(live.state==="off")goLive0(...a);});return;}
+  hwCheck();return goLive0(...a);}
 function goLive0(only){
   if(live.state==="connecting")return;
   if(live.state!=="off"&&!Array.isArray(only)){$("#dlgEnd").showModal();return;}
