@@ -22,6 +22,8 @@ const F=[
     save:"Stops the speaker finder and the moment scoring that run while recording, and its start-up preparation.",hide:["#btnVr","#smBtn"]},
   {id:"remote",n:"Phone remote and phone cameras",d:"Running the app from a phone, and phones used as cameras.",save:"Closes the phone connection.",hide:["#rail [data-open=remote]","#rmPill"],
     off:()=>{const e=$("#rmOn");if(e&&e.checked){e.checked=false;e.dispatchEvent(new Event("change",{bubbles:true}));}}},
+  {id:"autopilot",n:"Autopilot",d:"Watches the service and writes down what it would do (start listening, show lyrics, switch camera, record, mark).",
+    save:"Its sound check every 50 ms stops (very small).",hide:["#btnAp","#apPill"]},
   {id:"outputs",n:"Projector and extra screens",d:"Sending the verses, lyrics or program to a projector, a stage screen or another window.",save:"A simpler screen.",hide:["#rail [data-open=outputs]"]},
 ];
 const BY=Object.fromEntries(F.map(f=>[f.id,f]));

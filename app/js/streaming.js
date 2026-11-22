@@ -152,7 +152,11 @@ const aqAny=()=>{const a=live.aq||{},ids=Object.keys(a);return ids.length?a[ids.
    (the heaviest way). Instead the browser's picture is passed straight on, as "Automatic" does. "Processor only" is always kept as chosen. */
 function hwCheck(){try{fetch(X.helperHttp()+"/hw-encoder",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{if(j&&typeof j.hw==="string")live.hw=j.hw;}).catch(()=>{});}catch{}}
 setTimeout(hwCheck,1500);
-function effEnc(){const v=$("#streamEnc").value;return v==="hardware"&&live.hw===""?"auto":v;}
+/* Held back for now (off unless switched on in storage): on the test computer both lighter routes sometimes left a 10 ms gap in the sound
+   (passing the browser's picture straight on, and feeding the stream from the program). Sound comes first, so the old route stays the
+   default until the cause is found. */
+const HW_FALLBACK=store.get("hwFallback",false)===true;
+function effEnc(){const v=$("#streamEnc").value;return HW_FALLBACK&&v==="hardware"&&live.hw===""?"auto":v;}
 function goLive(...a){live.encWarned=false;hwCheck();live.press=null;live.warn="";SF.cap=0;return goLive0(...a);}
 function goLive0(only){
   if(live.state==="connecting")return;
@@ -258,7 +262,7 @@ const SF={c:null,x:null,st:null,fps:0,cap:0,lastT:0,gen:null,w:null,busy:0};
    itself (Chrome, Edge and the desktop app). A separate picture is drawn only when the stream shows one input on its own. Browsers
    without that track (Safari) copy the program into a picture of the stream's own, as before. */
 const MSTG=window["MediaStreamTrackGenerator"];   // Chrome only (no type for it in the standard list)
-const SF_GEN=typeof MSTG==="function"&&typeof VideoFrame==="function"&&store.get("sfGen",true)!==false;
+const SF_GEN=typeof MSTG==="function"&&typeof VideoFrame==="function"&&store.get("sfGen",false)===true;   // held back too (see above)
 function sfCanvas(){
   if(!SF.c){SF.c=document.createElement("canvas");SF.x=SF.c.getContext("2d",{alpha:false});}
   if(SF.c.width!==pgm.width||SF.c.height!==pgm.height){SF.c.width=pgm.width;SF.c.height=pgm.height;if(!SF_GEN)SF.st=null;}

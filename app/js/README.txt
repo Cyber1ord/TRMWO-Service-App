@@ -24,6 +24,8 @@ layedit.js      moving and resizing overlays on the program monitor
 listenmeter.js  the listening level meter
 lyricsdraw.js   lyrics drawing and the projector
 lyricsonline.js lyrics from the internet (LRCLIB)
+autopilot.js    Autopilot (Watch mode): hears singing / speech / quiet and logs what it would do, with a right/wrong score
+voices.js       voice prints for Autopilot: knows who is speaking (MFCC + small GMM, kept on this computer)
 features.js     Features: switch off what a church does not use (menus go, background work stops)
 packs.js        template packs: zip files with verse/lyrics looks and slide sets (import, edit, save)
 meters.js       audio meters

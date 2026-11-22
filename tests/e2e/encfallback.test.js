@@ -1,3 +1,4 @@
+// (Both routes are held back by default while a rare 10 ms sound gap is looked into; this test switches them on.)
 // "Graphics card" chosen on a computer with no graphics-card video encoder (as on this test computer): the browser's picture is passed
 // straight on (one encode) instead of being encoded a second time on the processor, and the operator is told. The stream picture comes
 // straight from the program (no copy of the whole picture every frame) and reaches the platform at the full rate.
@@ -7,13 +8,13 @@ exports.run = async (R, { startApp, wait, hasFfmpeg, rtmpSink, toneWav, freePort
   if (!hasFfmpeg()) { R.ok("ffmpeg is installed (needed for this test)", false); return; }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trmwo-encfb-")), tone = toneWav(path.join(dir, "tone.wav")), port = await freePort(), out = path.join(dir, "o.flv");
   const sink = rtmpSink(port, out);
-  const app = await startApp({ ...(process.env.SFGEN === "0" ? { init: () => { try { localStorage.setItem("smx:sfGen", "false"); } catch {} } } : {}), args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--use-file-for-fake-audio-capture=" + tone], permissions: ["microphone", "camera"] });
+  const app = await startApp({ init: () => { try { localStorage.setItem("smx:hwFallback", "true"); localStorage.setItem("smx:sfGen", "true"); } catch {} }, args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--use-file-for-fake-audio-capture=" + tone], permissions: ["microphone", "camera"] });
   try {
     const hw = await app.D(async () => (await (await fetch(location.origin + "/hw-encoder")).json()));
     R.note("graphics-card encoder on this computer: " + (hw.hw || "none"));
     if (hw.hw) { R.ok("this test needs a computer without a graphics-card encoder (skipped)", true); return; }
     R.ok("the helper says there is no graphics-card encoder", hw.hw === "");
-    const gen = await app.D(() => typeof MediaStreamTrackGenerator === "function" && typeof VideoFrame === "function" && localStorage.getItem("smx:sfGen") !== "false");
+    const gen = await app.D(() => typeof MediaStreamTrackGenerator === "function" && typeof VideoFrame === "function" && localStorage.getItem("smx:sfGen") === "true");
     await app.D(port => { const set = (id, v) => { const e = document.querySelector(id); if (!e) return; if (e.type === "checkbox") e.checked = v; else e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); };
       set("#dYtOn", false); set("#dFbOn", false); set("#dCuUrl", "rtmp://127.0.0.1:" + port + "/live"); set("#dCuKey", "k"); set("#dCuOn", true); set("#streamEnc", "hardware"); }, port);
     await app.D(() => { window.__toasts = []; new MutationObserver(() => { const t = document.querySelector(".toast"); if (t && t.textContent && window.__toasts[window.__toasts.length - 1] !== t.textContent) window.__toasts.push(t.textContent); }).observe(document.body, { childList: true, subtree: true, characterData: true }); });
