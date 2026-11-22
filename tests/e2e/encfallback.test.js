@@ -1,4 +1,3 @@
-// (Both routes are held back by default while a rare 10 ms sound gap is looked into; this test switches them on.)
 // "Graphics card" chosen on a computer with no graphics-card video encoder (as on this test computer): the browser's picture is passed
 // straight on (one encode) instead of being encoded a second time on the processor, and the operator is told. The stream picture comes
 // straight from the program (no copy of the whole picture every frame) and reaches the platform at the full rate.

@@ -119,7 +119,7 @@ function renderStats(){
   const s=live.stats;if(!s)return;
   const on=live.dests.filter(d=>dActive(d.id));
   const txt=(live.standby?"STANDBY PICTURE ON AIR · ":"")+`On air to ${on.map(d=>d.name+(dState(d.id)==="live"?"":" ("+dState(d.id)+")")).join(" + ")||"no destination"} · ${pgm.height}p · ${s.fps??PERF.fps} fps · upload ${s.out?aqRate(s.out):(live.kbps||"…")+" kbps"} · speed ${s.speed}x · ${String(s.time).split(".")[0]}`;
-  const lk=live.direct&&live.lock&&live.lock.t0?`\nSound lock: ${Math.abs(live.lock.ms)<40?"holding":"correcting"} (${live.lock.ms>0?"+":""}${live.lock.ms} ms, correcting ${live.lock.ppm>0?"+":""}${live.lock.ppm} ppm${live.lock.fixes?", "+live.lock.fixes+" jump"+(live.lock.fixes>1?"s":"")+" repaired":""})`:"";
+  const lk=live.direct&&live.lock&&live.lock.t0?`\nSound lock: ${Math.abs(live.lock.ms)<40?"holding":"correcting"} (${live.lock.ms>0?"+":""}${live.lock.ms} ms, correcting ${live.lock.ppm>0?"+":""}${live.lock.ppm} ppm${live.lock.fixes?", "+live.lock.fixes+" jump"+(live.lock.fixes>1?"s":"")+" repaired":""}${live.covers?", "+live.covers+" short dropout"+(live.covers>1?"s":"")+" covered":""})`:"";
   const aql=Object.entries(live.aq||{}).map(([id,a])=>`\nAutomatic quality: ${destName(id)} lowered to ${a.h}p · ${aqRate(a.kbps)} (your setting ${a.fullH}p · ${aqRate(a.fullKbps)} returns by itself)`).join("");
   const pr=live.press?`\nPictures: ${live.press.fps} a second for now, so the sound stays clean (the computer is behind; full rate returns by itself)`:"";
   if(live.warn&&live.warnAt&&now()-live.warnAt>120000&&!live.press)live.warn="";   // an old warning goes away after 2 calm minutes
@@ -152,10 +152,10 @@ const aqAny=()=>{const a=live.aq||{},ids=Object.keys(a);return ids.length?a[ids.
    (the heaviest way). Instead the browser's picture is passed straight on, as "Automatic" does. "Processor only" is always kept as chosen. */
 function hwCheck(){try{fetch(X.helperHttp()+"/hw-encoder",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{if(j&&typeof j.hw==="string")live.hw=j.hw;}).catch(()=>{});}catch{}}
 setTimeout(hwCheck,1500);
-/* Held back for now (off unless switched on in storage): on the test computer both lighter routes sometimes left a 10 ms gap in the sound
-   (passing the browser's picture straight on, and feeding the stream from the program). Sound comes first, so the old route stays the
-   default until the cause is found. */
-const HW_FALLBACK=store.get("hwFallback",false)===true;
+/* Both lighter routes are on (they can be switched off in storage: hwFallback / sfGen = false). They were held back for a day because
+   a rare 10 ms sound gap came more often with them; the gap was the computer briefly not handing over the microphone's sound, and the
+   sound route now covers such dropouts (see the worklet), so they are back. */
+const HW_FALLBACK=store.get("hwFallback",true)!==false;
 function effEnc(){const v=$("#streamEnc").value;return HW_FALLBACK&&v==="hardware"&&live.hw===""?"auto":v;}
 function goLive(...a){live.encWarned=false;hwCheck();live.press=null;live.warn="";SF.cap=0;return goLive0(...a);}
 function goLive0(only){
@@ -262,7 +262,7 @@ const SF={c:null,x:null,st:null,fps:0,cap:0,lastT:0,gen:null,w:null,busy:0};
    itself (Chrome, Edge and the desktop app). A separate picture is drawn only when the stream shows one input on its own. Browsers
    without that track (Safari) copy the program into a picture of the stream's own, as before. */
 const MSTG=window["MediaStreamTrackGenerator"];   // Chrome only (no type for it in the standard list)
-const SF_GEN=typeof MSTG==="function"&&typeof VideoFrame==="function"&&store.get("sfGen",false)===true;   // held back too (see above)
+const SF_GEN=typeof MSTG==="function"&&typeof VideoFrame==="function"&&store.get("sfGen",true)!==false;   // (see above)
 function sfCanvas(){
   if(!SF.c){SF.c=document.createElement("canvas");SF.x=SF.c.getContext("2d",{alpha:false});}
   if(SF.c.width!==pgm.width||SF.c.height!==pgm.height){SF.c.width=pgm.width;SF.c.height=pgm.height;if(!SF_GEN)SF.st=null;}
@@ -320,13 +320,40 @@ for(let p=0;p<=PH;p++){const f=p/PH;let sum=0;for(let t=0;t<TAPS;t++){const x=t-
 class P extends AudioWorkletProcessor{
 constructor(){super();this.n=2048;this.k=0;this.b=new Float32Array(this.n*2);this.r=1;this.pos=0;this.pad=0;this.skip=0;
   this.hl=new Float32Array(TAPS+128);this.hr=new Float32Array(TAPS+128);this.fill=TAPS;   // the last few samples are kept so the filter can look back
+  // dropout cover: the last 20 ms of real sound (hp/hq, a ring), and the one period being repeated over a dropout (cl/cr)
+  this.cn=960;this.cp=480;this.hp=new Float32Array(this.cn);this.hq=new Float32Array(this.cn);this.hi=0;this.cl=new Float32Array(this.cn);this.cr=new Float32Array(this.cn);
+  this.ci=0;this.cg=1;this.zr=0;this.xf=0;this.zmax=Math.round(sampleRate*.08);this.live=false;this.covers=0;
+  this.D=32;this.ql=new Float32Array(32);this.qr=new Float32Array(32);this.qd=new Uint8Array(32);this.qi=0;this.dz=0;this.cov=false;
   this.port.onmessage=e=>{const m=e.data||{};if(typeof m.r==="number")this.r=Math.max(.995,Math.min(1.005,m.r));if(m.pad>0)this.pad+=m.pad|0;if(m.skip>0)this.skip+=m.skip|0;};}
+cover(){   // when a dropout starts: find the sound's repeat length (its pitch period, 2-10 ms) and keep playing the last period
+  const n=this.cn,h=this.hp,q=this.hq,at=k=>{const m=((this.hi-1-k)%n+n)%n;return h[m]+q[m];};   // k samples back from the newest
+  let best=480,bs=-1e9;
+  for(let P=96;P<=480;P++){let c=0,e1=0,e2=0;for(let k=0;k<240;k++){const u=at(k),v=at(k+P);c+=u*v;e1+=u*u;e2+=v*v;}const sc=c/Math.sqrt(e1*e2+1e-12);if(sc>bs){bs=sc;best=P;}}
+  this.cp=best;for(let k=0;k<best;k++){const m=((this.hi-best+k)%n+n)%n;this.cl[k]=h[m];this.cr[k]=q[m];}
+  this.ci=0;this.cg=1;this.covers++;this.port.postMessage({cov:this.covers});}
 out(l,r){this.b[this.k*2]=l;this.b[this.k*2+1]=r;if(++this.k>=this.n){const o=this.b;this.b=new Float32Array(this.n*2);this.k=0;this.port.postMessage(o.buffer,[o.buffer]);}}
 process(i){const x=i[0]||[],a=x[0],c=x[1]||a,L=128;
   while(this.pad>0){this.out(0,0);this.pad--;}   // a large gap (the sound engine stopped for a moment): filled once with silence
   let s=0;if(this.skip>0){s=Math.min(L,this.skip);this.skip-=s;}
   const hl=this.hl,hr=this.hr,T=TAPS;let f=this.fill;
-  for(let j=s;j<L;j++){hl[f]=a?a[j]:0;hr[f]=c?c[j]:0;f++;}
+  for(let j=s;j<L;j++){let l=a?a[j]:0,r=c?c[j]:0;
+    // a dropout: the sound falls to digital nothing (below -94 dB) for a moment because the computer was too busy to hand over the
+    // microphone's sound. Samples wait 32 places (0.7 ms) so a dropout is known before it goes out; then, after real sound, it is
+    // covered by repeating the sound's last period (its pitch, so the join is seamless) for up to 80 ms, fading over the second half,
+    // and the sound coming back is blended in over 1 ms. Longer than 80 ms is real silence (a mute) and stays silent.
+    const dead=l<2e-5&&l>-2e-5&&r<2e-5&&r>-2e-5;this.dz=dead?this.dz+1:0;
+    if(this.dz>this.D&&this.live&&!this.cov){this.cov=true;this.zr=0;this.cover();}
+    const qi=this.qi,ol=this.ql[qi],or=this.qr[qi],od=this.qd[qi];this.ql[qi]=l;this.qr[qi]=r;this.qd[qi]=dead?1:0;this.qi=qi+1>=this.D?0:qi+1;
+    l=ol;r=or;
+    if(this.cov&&od){
+      if(++this.zr>this.zmax){this.cov=false;this.live=false;l=0;r=0;}
+      else{const h=this.zmax/2,g=this.zr<=h?1:(this.zmax-this.zr)/h;l=this.cl[this.ci]*g;r=this.cr[this.ci]*g;if(++this.ci>=this.cp)this.ci=0;this.cg=g;}
+    }else{
+      if(this.cov){this.cov=false;this.xf=48;}
+      if(this.xf>0){const w=1-this.xf/48,g=this.cg;l=l*w+this.cl[this.ci]*g*(1-w);r=r*w+this.cr[this.ci]*g*(1-w);if(++this.ci>=this.cp)this.ci=0;this.xf--;}
+      if(!od){this.live=true;this.hp[this.hi]=l;this.hq[this.hi]=r;if(++this.hi>=this.cn)this.hi=0;}
+    }
+    hl[f]=l;hr[f]=r;f++;}
   // write every outgoing sample whose 8 neighbours are in hand
   while(this.pos+T<=f){const ip=Math.floor(this.pos),fr=this.pos-ip,pf=fr*PH,p0=Math.floor(pf),w=pf-p0,o0=p0*T,o1=o0+T;let l=0,r=0;
     for(let t=0;t<T;t++){const k=TB[o0+t]*(1-w)+TB[o1+t]*w;l+=hl[ip+t]*k;r+=hr[ip+t]*k;}this.out(l,r);this.pos+=this.r;}
@@ -341,7 +368,7 @@ async function pcmStart(){
   /* the clock lock: count what has been sent, compare with the computer's clock, and steer the worklet gently */
   const K=live.lock={t0:0,sent:0,best:1e9,at:0,r:1,ms:0,ppm:0,fixes:0,skew:live.lockSkew||0},rate=ctx.sampleRate;
   const wall=()=>performance.now()*(1+K.skew/1e6);   // skew: only for testing the lock with a deliberately wrong clock
-  node.port.onmessage=e=>{const ws=live.ws;if(!ws||ws.readyState!==1)return;
+  node.port.onmessage=e=>{if(e.data&&e.data.cov){live.covers=e.data.cov;return;}const ws=live.ws;if(!ws||ws.readyState!==1)return;
     try{ws.send(new Blob([new Uint8Array([1]),e.data]));}catch{}
     const t=wall();if(!K.t0){K.t0=t;K.at=t;K.sent=0;return;}K.sent+=e.data.byteLength/8;
     const off=(t-K.t0)/1000-K.sent/rate;   // seconds the sound is behind the clock (+) or ahead of it (-)
