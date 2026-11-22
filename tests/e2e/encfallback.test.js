@@ -22,6 +22,11 @@ exports.run = async (R, { startApp, wait, hasFfmpeg, rtmpSink, toneWav, freePort
     R.ok("goes live with Graphics card chosen", ok);
     await wait(12000); const toasts = await app.D(() => (window.__toasts || []).join(" | "));
     const log = app.log();
+    const h264 = await app.D(() => ["video/webm;codecs=h264,opus", "video/mp4;codecs=avc1"].some(t => MediaRecorder.isTypeSupported(t)));
+    if (!h264) { R.note("this browser can't make H.264 (no licensed codecs on this test computer), so the processor has to encode: checked that it says so");
+      R.ok("without H.264 in the browser, the helper says the processor encodes", /this browser can't make H\.264 itself/.test(app.log()));
+      R.ok("the operator is told the processor encodes", /made by the processor/.test(await app.D(() => (window.__toasts || []).join(" | "))));
+      await app.D(() => window.TRMWO_DEBUG.endLive()); return; }
     R.ok("the helper passes the picture straight on (no second encode)", /passed straight on/.test(log) && !/processor is encoding instead/.test(log) && !/libx264/.test(log));
     R.ok("the operator is told why", /No graphics-card encoder was found on this computer, so the stream is sent as the app makes it/.test(toasts), toasts.slice(0, 200));
     R.ok("the choice stays as the operator set it", (await app.D(() => document.getElementById("streamEnc").value)) === "hardware");

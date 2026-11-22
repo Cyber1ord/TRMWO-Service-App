@@ -1354,7 +1354,8 @@ async function startSession(ws, o) {
   const outputs = (o.outputs || []).map(normOutput).filter(validOutput);
   if (o.encoder !== "software" && o.encoder !== "browser") await detectHw();
   if (o.encoder === "hardware" && !hwEncoder) ws.json({ type: "log", level: "warn", message: "No graphics-card encoder was found, so the processor is encoding instead." });
-  if (o.hwFallback) log("No graphics-card encoder was found, so the browser's picture is passed straight on (one encode, the lightest), not encoded a second time on the processor.");
+  if (o.hwFallback) log(streamPlan(o).copy ? "No graphics-card encoder was found, so the browser's picture is passed straight on (one encode, the lightest), not encoded a second time on the processor."
+    : "No graphics-card encoder was found, and this browser can't make H.264 itself, so the processor encodes the stream.");
   await detectAac(streamPlan(o).bin);
   const P = streamPlan(o); P.w = +o.width || Math.round(P.h * 16 / 9); P.w -= P.w % 2;
   const s = session = { ws, o, P, started: Date.now(), ended: false, dests: new Map(), source: "app", lastData: Date.now(), header: null, needHeader: true, autoStandby: !!o.autoStandby, manualStandby: false };
