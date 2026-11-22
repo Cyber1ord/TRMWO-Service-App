@@ -440,7 +440,7 @@ function soundNow() {
   const t = Date.now(), c = s.cnt, pv = s.cntPrev;
   if (!pv || t - pv.t >= 800) { if (pv) { const sec = (t - pv.t) / 1000; s.rates = { a: Math.round((c.a - pv.a) * 8 / sec / 1000), v: Math.round((c.v - pv.v) * 8 / sec / 1000), in: Math.round((c.in - pv.in) * 8 / sec / 1000) }; } s.cntPrev = { t, a: c.a, v: c.v, in: c.in }; }
   const R = s.rates || { a: 0, v: 0, in: 0 }, P = s.P || streamPlan(s.o);
-  return { direct: !!s.o.direct, inKbps: R.in, setKbps: P.ak, ch: P.ach, aKbps: R.a, vKbps: R.v, standby: s.source === "standby",
+  return { direct: !!s.o.direct, mixer: s.mixer && !s.mixer.dead ? { name: s.mixer.dev, ok: s.mixer.ok, ms: s.mixer.ms, ppm: s.mixer.ppm } : null, inKbps: R.in, setKbps: P.ak, ch: P.ach, aKbps: R.a, vKbps: R.v, standby: s.source === "standby",
     codec: P.aac === "aac_mf" ? "AAC (Windows)" : P.aac === "aac_at" ? "AAC (Apple)" : "AAC",
     dests: [...s.dests.values()].map(d => ({ name: d.name || d.id, state: d.swapping ? "changing quality" : d.lagged ? "falling behind" : d.live ? "live" : (d.state || "connecting"), akbps: d.akbps || 0, out: d.out || 0 })) };
 }
@@ -557,6 +557,7 @@ const server = http.createServer((req, res) => {
   if (p === "/upspeed") { speedTest().then(r => { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": acao(req) }); res.end(JSON.stringify(r)); }); return; }
   // is there a graphics-card video encoder? (the page asks before going live: without one, "Graphics card" passes the browser's picture
   // straight on instead of encoding it a second time on the processor)
+  if (p === "/mixer-inputs") { mixerInputs().then(list => { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": acao(req) }); res.end(JSON.stringify({ ok: true, inputs: list })); }); return; }
   if (p === "/hw-encoder") { detectHw().then(h => { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": acao(req) }); res.end(JSON.stringify({ hw: h || "", name: h ? (HW_NAMES[h] || h) : "" })); }, () => { res.writeHead(500); res.end("{}"); }); return; }
   if (p === "/health") { res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": acao(req) }); return res.end(JSON.stringify({ ok: true, app: "trmwo", root: ROOT, version: APP_VERSION, activated: ACTIVE(), licensed: ACTIVATED, trial: ACTIVATED ? null : trState(), machine: MACHINE_ID, ips: lanIps().map(x => x.address || x).slice(0, 3), speech: fs.existsSync(path.join(ROOT, "speech", "model-en.tar.gz")), ffmpeg: FFMPEG, live: !!session, desktop: DESKTOP, aliveAgo: lastAlive ? Date.now() - lastAlive : null, hw: hwEncoder === undefined ? "checking" : hwEncoder ? HW_NAMES[hwEncoder] : "", issues: issueReport(), watch: !!(cdp && cdp.ok), background: BACKGROUND, autostart: startWithComputer(), approvedDaysLeft: ACT_BY === "approved" ? apDaysLeft() : null, lgpl: LGPL, licenceEnds: LIC_INFO.expires, whisper: !!WHISPER_BIN })); }
   // lyrics search for the Lyrics panel (LRCLIB, a free online lyrics library); done here so the browser isn't blocked
@@ -1298,7 +1299,7 @@ function startEncoder(s) {
   cpuNow();
   const healthTimer = setInterval(() => {
     const gap = s.lastData ? (Date.now() - s.lastData) / 1000 : 0, cpu = cpuNow();
-    log(`Stream health: ${P.h}p${P.fps} ${P.copy ? "(passed through)" : "(" + (HW_NAMES[P.encoder] || P.encoder) + ")"} | sending ${(hs.kbps / 1000).toFixed(1)} Mbps (set ${(P.vb / 1000).toFixed(1)}) | encoder ${hs.fps} fps, speed ${hs.speed}x, dropped ${hs.drop} | picture from the app: ${gap < 2 ? "steady" : "STOPPED for " + gap.toFixed(0) + " s"} | computer CPU ${cpu == null ? "?" : cpu + "%"}`);
+    log(`Stream health: ${P.h}p${P.fps} ${P.copy ? "(passed through)" : "(" + (HW_NAMES[P.encoder] || P.encoder) + ")"} | sending ${(hs.kbps / 1000).toFixed(1)} Mbps (set ${(P.vb / 1000).toFixed(1)}) | encoder ${hs.fps} fps, speed ${hs.speed}x, dropped ${hs.drop} | picture from the app: ${gap < 2 ? "steady" : "STOPPED for " + gap.toFixed(0) + " s"} | computer CPU ${cpu == null ? "?" : cpu + "%"}${s.mixer && !s.mixer.dead ? ` | mixer sound: ${s.mixer.ok ? `lock ${s.mixer.ms > 0 ? "+" : ""}${s.mixer.ms} ms, ${s.mixer.ppm > 0 ? "+" : ""}${s.mixer.ppm} ppm` : "not started yet"}` : ""}`);
   }, 30000);
   const gapTimer = setInterval(() => { const gap = s.lastData ? (Date.now() - s.lastData) / 1000 : 0; if (gap > 2 && !gapNoted) { gapNoted = true; log(`Stream health: the app stopped sending its picture ${gap.toFixed(0)} s ago (CPU ${cpuNow() ?? "?"}%, encoder speed ${hs.speed}x). This is the freeze: the app's window or computer was too busy to draw and encode.`); } else if (gap < 1) gapNoted = false; }, 1000);
   ff.on("close", () => { clearInterval(healthTimer); clearInterval(gapTimer); });
@@ -1360,6 +1361,7 @@ async function startSession(ws, o) {
   const P = streamPlan(o); P.w = +o.width || Math.round(P.h * 16 / 9); P.w -= P.w % 2;
   const s = session = { ws, o, P, started: Date.now(), ended: false, dests: new Map(), source: "app", lastData: Date.now(), header: null, needHeader: true, autoStandby: !!o.autoStandby, manualStandby: false };
   if (o.direct) { try { await listenAudio(s); } catch (e) { session = null; ws.json({ type: "error", message: "The direct sound route couldn't start (" + e.message + "). Choose Sound route: Standard and try again." }); return; } }
+  if (o.direct && typeof o.mixer === "string" && o.mixer && o.mixer.length < 300) mixerStart(s, o.mixer, why => { if (!s.ended) sjson(s, { type: "mixer-failed", message: why }); });
   { const P0 = streamPlan(o); ws.json({ type: "info", message: buildArgs(o, s.aPort).info, enc: P0.copy ? "browser" : hwEncoder && P0.encoder === hwEncoder ? "gpu" : P0.encoder === "h264_videotoolbox" ? "gpu" : "cpu", encName: P0.copy ? "" : (HW_NAMES[P0.encoder] || P0.encoder) }); }   // who makes the stream: the app's own encoder, the graphics chip, or the processor
   if (!startEncoder(s)) { session = null; return; }
   s.watch = setInterval(() => { if (!s.ended && !s.stopping && s.source === "app" && Date.now() - s.lastData > 4000) goStandby(s); }, 1000);
@@ -1380,6 +1382,79 @@ function listenAudio(s) {
   });
 }
 const PCM_DUMP = !SEAL && process.env.TRMWO_PCM_DUMP || "";   // tests only: the sound exactly as it came from the app (to tell where a gap starts)
+/* ---------------- sound straight from the mixer ----------------
+ * The helper takes the sound itself from a sound input of this computer (the mixer's USB), in its own ffmpeg running at high priority,
+ * so the sound never depends on how busy the app's page is (a big picture can't starve it). It goes the Direct route from here on (raw
+ * sound, AAC once). Its clock is locked to this computer's clock (as the page's sound lock does): a mixer that runs a few parts per
+ * million fast or slow is gently resampled, so sound and picture stay together for hours. Sound captured before the first picture
+ * arrives is dropped (except the last 0.1 s), so both start together. If the input can't be opened, the page is told and sends its
+ * own sound instead (the Direct route), so the stream keeps its sound. */
+const TEST_MIXER = !SEAL && process.env.TRMWO_TEST_MIXER === "1";   // tests only: a made-up input (a tone) on computers without sound inputs
+function mixerInputs() {
+  return new Promise(res => {
+    const out = []; if (TEST_MIXER) out.push({ id: "lavfi:sine=frequency=600:sample_rate=48000", name: "Test tone (600 Hz)" });
+    const plat = process.platform;
+    if (plat !== "win32" && plat !== "darwin") return res(out);
+    const args = plat === "win32" ? ["-hide_banner", "-list_devices", "true", "-f", "dshow", "-i", "dummy"] : ["-hide_banner", "-f", "avfoundation", "-list_devices", "true", "-i", ""];
+    execFile(FFMPEG, args, { timeout: 15000, ...NOWIN }, (e, so, se) => {
+      const t = String(se || "") + String(so || ""), seen = new Set(out.map(x => x.id));
+      const add = n => { n = n.trim(); if (n && !seen.has(n)) { seen.add(n); out.push({ id: n, name: n }); } };
+      if (plat === "win32") {
+        for (const m of t.matchAll(/"([^"]+)"\s*\(audio\)/g)) add(m[1]);   // newer ffmpeg: "Name" (audio)
+        let audio = false;                                                  // older ffmpeg: a section of audio devices
+        for (const l of t.split(/\r?\n/)) { if (/DirectShow audio devices/.test(l)) audio = true; else if (/DirectShow video devices/.test(l)) audio = false; else if (audio && !/Alternative name/.test(l)) { const m = l.match(/\]\s+"([^"]+)"/); if (m) add(m[1]); } }
+      } else {
+        let audio = false;
+        for (const l of t.split(/\r?\n/)) { if (/AVFoundation audio devices/.test(l)) audio = true; else if (/AVFoundation video devices/.test(l)) audio = false; else if (audio) { const m = l.match(/\]\s+\[(\d+)\]\s+(.+)$/); if (m) add(m[2]); } }
+      }
+      res(out);
+    });
+  });
+}
+function mixerArgs(dev) {
+  if (TEST_MIXER && dev.startsWith("lavfi:")) return ["-re", "-f", "lavfi", "-i", dev.slice(6)];
+  if (process.platform === "win32") return ["-f", "dshow", "-audio_buffer_size", "20", "-i", "audio=" + dev];
+  if (process.platform === "darwin") return ["-f", "avfoundation", "-i", ":" + dev];
+  return ["-f", "pulse", "-i", dev];
+}
+function mixerStart(s, dev, failed) {
+  const M = s.mixer = { tick: 0, dev, buf: new Float32Array(48000 * 2 * 4), n: 0, pos: 0, step: 1, I: 0, out: 0, t0: 0, ok: false, dead: false, ppm: 0, ms: 0 };
+  let ff;
+  try { ff = spawn(FFMPEG, ["-hide_banner", "-loglevel", "error", "-thread_queue_size", "512", ...mixerArgs(dev), "-ac", "2", "-ar", "48000", "-f", "f32le", "pipe:1"], { stdio: ["ignore", "pipe", "pipe"], ...NOWIN }); }
+  catch (e) { M.dead = true; failed(e.message); return; }
+  M.ff = ff; try { os.setPriority(ff.pid, os.constants.priority.PRIORITY_HIGH); } catch {}
+  let err = ""; ff.stderr.on("data", d => { err = (err + d).slice(-400); });
+  let rest = Buffer.alloc(0);
+  ff.stdout.on("data", d => {
+    if (s.ended || M.dead) return;
+    if (!M.ok) { M.ok = true; log(`Sound straight from the mixer: ${dev}`); }
+    let b = rest.length ? Buffer.concat([rest, d]) : d; const usable = b.length - (b.length % 8); rest = Buffer.from(b.subarray(usable)); b = b.subarray(0, usable);
+    if (b.length) mixerFeed(s, M, new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)));
+  });
+  ff.on("close", () => { if (s.ended || M.stopped) return; M.dead = true;
+    const why = (err.trim().split(/\r?\n/).pop() || "it stopped").slice(0, 160);
+    log(`The mixer sound stopped (${why}); the app's own sound is used instead`); failed(why); });
+  ff.on("error", () => {});
+}
+// incoming frames -> the locked output (a fractional step through the input, straight line between samples)
+function mixerFeed(s, M, f) {
+  if (M.n + f.length > M.buf.length) { const nb = new Float32Array((M.n + f.length) * 2); nb.set(M.buf.subarray(0, M.n)); M.buf = nb; }
+  M.buf.set(f, M.n); M.n += f.length;
+  // before the first picture: keep only the last 0.1 s, so sound and picture start together
+  if (!s.vid0) { const frames = M.n / 2, keep = 4800; if (frames > keep) { M.buf.copyWithin(0, (frames - keep) * 2, M.n); M.n = keep * 2; M.pos = 0; } return; }
+  const now = Date.now(); if (!M.t0) { M.t0 = now; M.tc = now; }
+  if (now - M.tc >= 500) {   // the lock: how far ahead (+) or behind the sound sent is against this computer's clock
+    const dt = (now - M.tc) / 1000; M.tc = now; const e = M.out / 48000 - (now - M.t0) / 1000;
+    M.I = Math.max(-0.5, Math.min(0.5, M.I + e * dt)); M.step = 1 + Math.max(-0.001, Math.min(0.001, 0.002 * e + 0.0002 * M.I)); M.ppm = Math.round((M.step - 1) * 1e6); M.ms = Math.round(e * 1000);
+    if (++M.tick % 4 === 0) sjson(s, { type: "mixer", name: M.dev, ms: M.ms, ppm: M.ppm });   // for the app's stream status, every 2 s
+  }
+  const frames = M.n / 2, outMax = Math.max(0, Math.floor((frames - 1 - M.pos) / M.step)); if (!outMax) return;
+  const o = new Float32Array(outMax * 2), B = M.buf; let p = M.pos;
+  for (let i = 0; i < outMax; i++, p += M.step) { const k = Math.floor(p), fr = p - k, a = k * 2, c = a + 2; o[i * 2] = B[a] + (B[c] - B[a]) * fr; o[i * 2 + 1] = B[a + 1] + (B[c + 1] - B[a + 1]) * fr; }
+  M.out += outMax; const used = Math.floor(p); M.buf.copyWithin(0, used * 2, M.n); M.n -= used * 2; M.pos = p - used;
+  sessionAudio(s, Buffer.from(o.buffer));
+}
+function mixerStop(s) { const M = s.mixer; if (!M) return; M.stopped = true; try { M.ff && M.ff.kill(); } catch {} }
 function sessionAudio(s, pcm) {
   (s.cnt || (s.cnt = { a: 0, v: 0, in: 0 })).in += pcm.length;
   if (PCM_DUMP) try { if (!s.dumpT0) { s.dumpT0 = Date.now(); fs.writeFileSync(PCM_DUMP + ".t0", String(s.dumpT0)); } fs.appendFileSync(PCM_DUMP, pcm); } catch {}
@@ -1393,7 +1468,7 @@ function sessionAudio(s, pcm) {
 // video from the app
 const VID_DUMP = !SEAL && process.env.TRMWO_VID_DUMP || "";   // tests only: the video exactly as it came from the app
 function sessionData(s, data) {
-  s.lastData = Date.now();
+  s.lastData = Date.now(); if (!s.vid0) s.vid0 = s.lastData;
   if (VID_DUMP) try { fs.appendFileSync(VID_DUMP, data); } catch {}
   if (s.needHeader) { s.header = data; s.needHeader = false; }
   if (!s.enc) { if (!startEncoder(s)) return; if (data !== s.header && s.header) s.enc.stdin.write(s.header); }
@@ -1432,7 +1507,7 @@ function resumeSession(s, ws) {
   s.ws = ws; s.needHeader = true; s.header = null; s.press = null; s.vr = null;
   const old = s.enc; if (old) { s.encGen++; s.enc = null; try { old.stdin.end(); } catch {} setTimeout(() => { try { old.kill(); } catch {} }, 3000); }
   if (s.source === "app") goStandby(s);
-  ws.json({ type: "resumed", direct: !!s.o.direct, standby: s.source === "standby", manualStandby: s.manualStandby, started: s.started, dests: [...s.dests.values()].map(d => ({ id: d.id, name: d.name, state: d.state, health: d.health || "good", since: d.since || 0, aq: aqInfo(s, d) })) });
+  ws.json({ type: "resumed", direct: !!s.o.direct, mixer: !!(s.mixer && !s.mixer.dead), standby: s.source === "standby", manualStandby: s.manualStandby, started: s.started, dests: [...s.dests.values()].map(d => ({ id: d.id, name: d.name, state: d.state, health: d.health || "good", since: d.since || 0, aq: aqInfo(s, d) })) });
   log("The app reconnected to the running stream");
 }
 function destMsg(s, d, extra) { sjson(s, { type: "dest", id: d.id, state: d.state, health: d.health || "good", ...extra }); }
@@ -1594,6 +1669,7 @@ function stopDest(s, id, quiet) {
 function finishSession(s) {
   if (s.ended) return; s.ended = true; if (session === s) session = null; if (s.tees) for (const r of [...s.tees]) { stopRecording(r); if (!r.ws.closed) r.ws.json({ type: "rec-note", message: "The stream ended, so the recording made from it was finished and saved." }); }
   clearInterval(s.watch); stopSlate(s);
+  mixerStop(s);
   if (s.aSrv) { try { s.aSrv.close(); } catch {} if (s.aSock) { try { s.aSock.destroy(); } catch {} } }
   for (const d of s.dests.values()) stopDest(s, d.id, true);
   if (s.rends) for (const R of [...s.rends.values()]) rendStop(s, R);
@@ -2907,7 +2983,7 @@ server.on("upgrade", (req, socket) => {
     if (bakS) { if (!bakS.ended && !bakS.stopping) { try { bakS.ff.stdin.write(data); } catch {} } return; }
     if (recS) { recData(recS, data); return; }
     if (mine && !mine.ended && mine.ws === ws) {
-      if (mine.o.direct) { const pay = data.subarray(1); if (data[0] === 1) sessionAudio(mine, pay); else sessionData(mine, pay); }   // direct route: first byte 0 = picture, 1 = sound
+      if (mine.o.direct) { const pay = data.subarray(1); if (data[0] === 1) { if (!(mine.mixer && !mine.mixer.dead)) sessionAudio(mine, pay); } else sessionData(mine, pay); }   // direct route: first byte 0 = picture, 1 = sound
       else sessionData(mine, data);
     }
   }, () => {

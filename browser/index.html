@@ -1896,16 +1896,20 @@ Finish what God started in you</textarea></div>
         <option value="software">Processor only (most compatible, heaviest)</option>
       </select></div>
     <div class="field"><span>Sound route</span>
-      <select id="streamRoute" title="Standard: the browser packs the sound and picture together. Direct: the sound goes to the helper as raw sound and is turned into AAC only once, with no extra Opus step. Direct is the default because it avoids the crackle some YouTube streams had.">
-        <option value="direct" selected>Direct (raw sound, encoded once): cleanest sound, recommended</option>
+      <select id="streamRoute" title="Straight from the mixer: the helper takes the sound itself from the mixer's USB input, so a busy app or a big picture can't disturb it. Direct: the app sends raw sound to the helper (AAC once). Standard: the browser packs the sound and picture together.">
+        <option value="mixer" selected>Straight from the mixer (the helper takes the sound itself): steadiest, recommended</option>
+        <option value="direct">Direct (the app sends raw sound, encoded once)</option>
         <option value="standard">Standard (the browser packs sound and picture together)</option>
       </select></div>
+    <div class="field" id="streamMixerRow"><span>Mixer input (for “Straight from the mixer”)</span>
+      <div class="line" style="gap:6px"><select id="streamMixer" class="grow" title="The sound input your mixer is plugged into (its USB). The helper takes the stream's sound straight from it."><option value="">(pick the mixer)</option></select><button class="btn sm" type="button" id="streamMixerRe" title="Look for sound inputs again (after plugging the mixer in)">Refresh</button></div>
+      <div class="hint">The sound goes straight from the mixer to the stream; the app's sound mixer (levels, ducking) is not on the stream with this route. If the input can't be opened, the app's own sound is used at once.</div></div>
     <div class="field"><span>AAC encoder</span>
       <select id="streamAac" title="Automatic uses this computer's own AAC encoder (Windows or Apple) when it works, otherwise ffmpeg's. Standard always uses ffmpeg's.">
         <option value="auto" selected>Automatic (Windows' or Apple's own when available)</option>
         <option value="native">Standard (ffmpeg's)</option>
       </select></div>
-    <div class="field"><span>Direct sound delay (ms)</span><input id="streamDms" type="number" min="-500" max="500" step="10" value="0" title="Only for the Direct route. If the sound is a little early or late against the picture, nudge it here: positive delays the sound."></div>
+    <div class="field"><span>Sound delay (ms)</span><input id="streamDms" type="number" min="-500" max="500" step="10" value="0" title="Only for the Direct route. If the sound is a little early or late against the picture, nudge it here: positive delays the sound."></div>
     <div class="hint" id="qualityHint"></div>
     <label class="check"><input type="checkbox" id="streamCap" checked> Keep the stream at 1080p or lower (recommended): if the picture is larger, it is lowered to Full HD automatically when you go live</label>
     <div class="fxsec" style="margin-top:6px">Standby picture</div>
@@ -6040,7 +6044,8 @@ function initPersist(){
   if(!store.get("encGpu1",false)){store.set("encGpu1",true);   // one time: use the graphics card, unless this computer has none
     let none=false;try{none=lpDetect().suggest;}catch{}
     try{store.set("f:streamEnc",none?"auto":"hardware");}catch{}}
-  if(!store.get("routeDirect1",false)){store.set("routeDirect1",true);try{store.set("f:streamRoute","direct");}catch{}}   // one time: move everyone to the Direct sound route; they can still pick Standard later
+  if(!store.get("routeDirect1",false)){store.set("routeDirect1",true);try{store.set("f:streamRoute","direct");}catch{}}
+  if(!store.get("routeMixer1",false)){store.set("routeMixer1",true);try{if(store.get("f:streamRoute","direct")==="direct")store.set("f:streamRoute","mixer");}catch{}}   // one time: the mixer route becomes the default (Direct stays as backup)   // one time: move everyone to the Direct sound route; they can still pick Standard later
   PERSIST.forEach(id=>{const el=$("#"+id);if(!el)return;const v=store.get("f:"+id,undefined);if(v!==undefined&&v!==null)writeField(el,v);
     const save=()=>store.set("f:"+id,readField(el));el.addEventListener("input",save);el.addEventListener("change",save);});
   // the stream keys (SECRETS) are loaded and kept by rtmp.js (kvBind): sealed by the helper when it can, never in templates

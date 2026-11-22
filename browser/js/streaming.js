@@ -119,7 +119,8 @@ function renderStats(){
   const s=live.stats;if(!s)return;
   const on=live.dests.filter(d=>dActive(d.id));
   const txt=(live.standby?"STANDBY PICTURE ON AIR · ":"")+`On air to ${on.map(d=>d.name+(dState(d.id)==="live"?"":" ("+dState(d.id)+")")).join(" + ")||"no destination"} · ${pgm.height}p · ${s.fps??PERF.fps} fps · upload ${s.out?aqRate(s.out):(live.kbps||"…")+" kbps"} · speed ${s.speed}x · ${String(s.time).split(".")[0]}`;
-  const lk=live.direct&&live.lock&&live.lock.t0?`\nSound lock: ${Math.abs(live.lock.ms)<40?"holding":"correcting"} (${live.lock.ms>0?"+":""}${live.lock.ms} ms, correcting ${live.lock.ppm>0?"+":""}${live.lock.ppm} ppm${live.lock.fixes?", "+live.lock.fixes+" jump"+(live.lock.fixes>1?"s":"")+" repaired":""}${live.covers?", "+live.covers+" short dropout"+(live.covers>1?"s":"")+" covered":""})`:"";
+  const mx=live.mixer?`\nSound: straight from the mixer (${(live.mixStat&&live.mixStat.name)||mixerDev()})${live.mixStat?` · lock ${Math.abs(live.mixStat.ms)<40?"holding":"correcting"} (${live.mixStat.ms>0?"+":""}${live.mixStat.ms} ms, ${live.mixStat.ppm>0?"+":""}${live.mixStat.ppm} ppm)`:" · starting"}`:"";
+  const lk=live.mixer?mx:live.direct&&live.lock&&live.lock.t0?`\nSound lock: ${Math.abs(live.lock.ms)<40?"holding":"correcting"} (${live.lock.ms>0?"+":""}${live.lock.ms} ms, correcting ${live.lock.ppm>0?"+":""}${live.lock.ppm} ppm${live.lock.fixes?", "+live.lock.fixes+" jump"+(live.lock.fixes>1?"s":"")+" repaired":""}${live.covers?", "+live.covers+" short dropout"+(live.covers>1?"s":"")+" covered":""})`:"";
   const aql=Object.entries(live.aq||{}).map(([id,a])=>`\nAutomatic quality: ${destName(id)} lowered to ${a.h}p · ${aqRate(a.kbps)} (your setting ${a.fullH}p · ${aqRate(a.fullKbps)} returns by itself)`).join("");
   const pr=live.press?`\nPictures: ${live.press.fps} a second for now, so the sound stays clean (the computer is behind; full rate returns by itself)`:"";
   if(live.warn&&live.warnAt&&now()-live.warnAt>120000&&!live.press)live.warn="";   // an old warning goes away after 2 calm minutes
@@ -178,7 +179,9 @@ function goLive0(only){
   let ws;try{ws=liveSocket();}catch{failLive("The stream helper address isn't valid. It is usually ws://localhost:8090.");return;}
   const timer=setTimeout(()=>{if(live.state==="connecting")failLive("Can't reach the stream helper. Start it on this computer (see the setup guide), then press Go live again.");},6000);
   live.timer=timer;live.mime=pickStreamMime();
-  live.direct=routeDirect();ws.onopen=()=>ws.send(JSON.stringify({type:"start",encoder:effEnc(),hwFallback:effEnc()!==$("#streamEnc").value,engine:$("#streamEng").value,inputH264:live.mime.h264&&canKeyframe(),autoStandby:$("#sbAuto").checked,autoQuality:!$("#streamAq")||$("#streamAq").checked,seamlessAq:!!($("#streamAqSeamless")&&$("#streamAqSeamless").checked),outputs:d.map(destOut),audioProtect:store.get("streamProtect",true)!==false,audioKbps:+$("#streamAk").value||160,direct:live.direct,aacEncoder:$("#streamAac").value,directMs:+$("#streamDms").value||0,directRate:audio.ctx?audio.ctx.sampleRate:48000,audioCh:+$("#streamAch").value||2,videoKbps:streamKbps(),fps:+$("#streamFps").value||30,width:pgm.width,height:pgm.height}));
+  live.direct=routeDirect();live.mixer=!!mixerDev()&&live.direct;live.mixStat=null;
+  if($("#streamRoute").value==="mixer"&&!mixerDev())toast("Sound route is “Straight from the mixer”, but no mixer input is picked (Stream settings → Quality): the app's own sound is used.",6000);
+  ws.onopen=()=>ws.send(JSON.stringify({type:"start",mixer:live.mixer?mixerDev():"",encoder:effEnc(),hwFallback:effEnc()!==$("#streamEnc").value,engine:$("#streamEng").value,inputH264:live.mime.h264&&canKeyframe(),autoStandby:$("#sbAuto").checked,autoQuality:!$("#streamAq")||$("#streamAq").checked,seamlessAq:!!($("#streamAqSeamless")&&$("#streamAqSeamless").checked),outputs:d.map(destOut),audioProtect:store.get("streamProtect",true)!==false,audioKbps:+$("#streamAk").value||160,direct:live.direct,aacEncoder:$("#streamAac").value,directMs:+$("#streamDms").value||0,directRate:audio.ctx?audio.ctx.sampleRate:48000,audioCh:+$("#streamAch").value||2,videoKbps:streamKbps(),fps:+$("#streamFps").value||30,width:pgm.width,height:pgm.height}));
 }
 /* the helper's address for the stream and recordings. With the usual setting and the app opened from the helper itself, the address
    the page came from is used (the same rule as helperHttp), so a helper on another port still works */
@@ -194,7 +197,7 @@ function liveMsg(m){
     live.aq={};(m.dests||[]).forEach(d=>{if(d.aq)live.aq[d.id]=d.aq;});
     live.ds={};(m.dests||[]).forEach(d=>{live.ds[d.id]={state:d.state==="stopped"?"off":d.state,health:d.health,since:d.since?d.since-off:0};
       if(!live.dests.some(x=>x.id===d.id)){const k=d.id[0].toUpperCase()+d.id.slice(1),e=DESTS.find(x=>x[0]===k);live.dests.push(e?destOf(k,e[1]):{id:d.id,name:d.name||d.id});}});
-    live.standby=!!m.manualStandby||!!m.standby;live.mime=live.mime||pickStreamMime();live.direct=!!m.direct;
+    live.standby=!!m.manualStandby||!!m.standby;live.mime=live.mime||pickStreamMime();live.direct=!!m.direct;live.mixer=!!m.mixer;
     sendStandbyImage();startEncoder(m.started?m.started-off:0);
   }
   else if(m.type==="stats"){live.stats=m;renderStats();}
@@ -213,6 +216,9 @@ function liveMsg(m){
   else if(m.type==="quality"){aqMsg(m);}
   else if(m.type==="log"){if(m.level==="warn"){live.warn=m.message;live.warnAt=now();}else{if(m.cause&&live.warn)live.warn="";if(m.cause)toast(m.message,4000);}renderStats();}
   else if(m.type==="pressure"){live.press=m.level?m:null;SF.cap=m.level?m.fps:0;renderStats();}   // the computer is behind: fewer pictures a second, the sound untouched
+  else if(m.type==="mixer"){live.mixStat=m;}
+  else if(m.type==="mixer-failed"){live.mixer=false;live.mixStat=null;toast("The mixer input couldn't be used ("+m.message+"). The app's own sound is on the stream instead.",8000,"warn");X.logEv&&X.logEv("Mixer sound failed: "+m.message);
+    pcmStart().catch(e=>failLive("No sound route could start: "+e.message));}
   else if(m.type==="info"){live.info=m.message;live.enc=m.enc||"";renderStats();encWarn(m);}
   else if(m.type==="error"){clearTimeout(live.timer);if(live.resuming){live.resuming=false;}failLive(m.message);}
   else if(m.type==="ended"){if(live.state==="ending"||!m.message)endedLive(live.resuming?"The stream had already ended.":"");else failLive("The stream stopped: "+m.message);}
@@ -312,7 +318,21 @@ $("#sfSnd").onchange=()=>{ensureAudio();if(audio.sGain)audio.sGain.gain.setTarge
 setInterval(sfOptions,1000);setTimeout(sfOptions,300);
 /* Direct sound route: an AudioWorklet (its own thread, so the busy page can't make it stutter) hands raw 32-bit sound to the helper in small blocks.
  * Every message carries one tag byte first: 0 = picture (WebM), 1 = sound. */
-const routeDirect=()=>$("#streamRoute").value==="direct"&&!!(audio.ctx&&audio.ctx.audioWorklet)&&!!audio.sTap;
+/* Sound routes: "mixer" (the helper takes the sound straight from the mixer's USB input: the page's load can't touch it), "direct"
+   (the page sends raw sound), "standard" (the browser packs sound with the picture). The mixer route rides on the direct one: if the
+   helper can't open the input, the page starts sending its own sound at once (the direct route). */
+/* the list of sound inputs (asked from the helper); the choice is kept by name */
+async function mixerList(){const sel=$("#streamMixer");if(!sel)return;
+  try{const r=await fetch(X.helperHttp()+"/mixer-inputs",{cache:"no-store"});const j=r.ok?await r.json():null;const L=(j&&j.inputs)||[];const want=store.get("streamMixerDev","");
+    sel.innerHTML='<option value="">'+(L.length?"(pick the mixer)":"(no sound inputs found)")+'</option>'+L.map(x=>`<option></option>`).join("");
+    L.forEach((x,i)=>{const o=sel.options[i+1];o.value=x.id;o.textContent=x.name;});
+    if(want&&!L.some(x=>x.id===want)){const o=document.createElement("option");o.value=want;o.textContent=want+" (not found now)";sel.appendChild(o);}
+    sel.value=want||"";}catch{}}
+function mixerUi(){const r=$("#streamMixerRow");if(r)r.hidden=$("#streamRoute").value!=="mixer";}
+setTimeout(()=>{const sel=$("#streamMixer");if(!sel)return;sel.onchange=()=>store.set("streamMixerDev",sel.value);const re=$("#streamMixerRe");if(re)re.onclick=mixerList;
+  $("#streamRoute").addEventListener("change",()=>{mixerUi();if($("#streamRoute").value==="mixer")mixerList();});mixerUi();mixerList();},2000);
+const mixerDev=()=>{const e=$("#streamMixer");return $("#streamRoute").value==="mixer"&&e&&e.value?e.value:"";};
+const routeDirect=()=>(($("#streamRoute").value==="direct"||$("#streamRoute").value==="mixer")&&!!(audio.ctx&&audio.ctx.audioWorklet)&&!!audio.sTap)||!!mixerDev();
 /* The Direct route's sound, with a clock lock.
    The picture is timed by the computer's clock and the sound by the sound card's clock. The two are never exactly alike, so over a long
    service they drift apart (YouTube then drops and stutters the sound; Facebook repairs it quietly). The worklet below re-times the sound by
@@ -396,7 +416,7 @@ function pickStreamMime(){
 function canKeyframe(){const m=navigator.userAgent.match(/(?:Chrome|Edg)\/(\d+)/);return !!m&&+m[1]>=128;}   // Safari: the helper re-encodes
 async function startEncoder(resumedAt){
   const direct=live.direct!==undefined?live.direct:routeDirect();live.direct=direct;
-  if(direct){try{await pcmStart();}catch(e){try{live.ws.send(JSON.stringify({type:"stop"}));}catch{}failLive("The Direct sound route couldn't start: "+e.message+". Choose Sound route: Standard.");return;}}
+  if(direct&&!live.mixer){try{await pcmStart();}catch(e){try{live.ws.send(JSON.stringify({type:"stop"}));}catch{}failLive("The Direct sound route couldn't start: "+e.message+". Choose Sound route: Standard.");return;}}
   const tracks=[...streamVideo().getVideoTracks(),...(direct?[]:(audio.sDest||audio.dest).stream.getAudioTracks())];
   const type=direct?live.mime.type.replace(/,\s*opus/,""):live.mime.type,pass=live.mime.h264&&canKeyframe()&&effEnc()!=="software"&&effEnc()!=="hardware";
   // when the helper passes the video straight on, the browser's bitrate is what viewers get; otherwise send extra so re-encoding stays clean
