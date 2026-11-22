@@ -105,30 +105,39 @@ async function checkHelper(){
   catch{msg.innerHTML="<b>Stream helper not found.</b> Press <b>Start helper</b> at the top of the app (installed app), or double-click <b>Start TRMWO (Windows).bat</b> / run <code>node stream-helper.js</code>.";ban.style.borderColor="";}
 }
 
-/* ---------- stream keys, kept sealed by the helper ----------
- * When the helper can keep them, stream keys never stay in the page: a key typed or pasted is handed to the helper (sealed with this
- * computer's protection), the box is emptied, and it says the key is saved and what it ends in. Going live, the page sends a placeholder
- * and the helper puts the key in. Keys kept the old way are moved over by themselves. "Show" asks the helper for the key. With an
- * older helper, everything works as before. */
+/* ---------- stream keys ----------
+ * Kept in the key box and the app's own storage, as before 1.43 (the sealed keys of 1.43-1.45 failed when the app's page was ready before
+ * the helper: the page then sent no key). A key that was sealed by the helper is brought back into its box by itself and the helper's copy
+ * is cleared; until it is back, going live sends a placeholder that the helper fills in, so nothing breaks in between. */
 const KV={on:false,can:"",keys:{}};
-const kvReady=(async()=>{try{const r=await fetch(helperHttp()+"/keys/state",{headers:{"x-trmwo":"keys"},cache:"no-store"});if(!r.ok)return;const j=await r.json();if(j&&j.ok){KV.on=true;KV.can=j.can;KV.keys=j.keys||{};}}catch{}})();
 const kvPost=(p,b)=>fetch(helperHttp()+p,{method:"POST",headers:{"content-type":"application/json","x-trmwo":"keys"},body:JSON.stringify(b)}).then(async r=>{let j={};try{j=await r.json();}catch{}if(!r.ok||!j.ok)throw new Error(j.error||("helper answered "+r.status));return j;});
-function kvShow(el){const e=KV.on&&KV.keys[el.id];if(e&&!el.value){el.dataset.vault="1";el.placeholder=`Saved${e.sealed?", encrypted":""} · ends in …${e.end} · type a new key to replace it`;}else if(!e){delete el.dataset.vault;el.placeholder=el.dataset.ph0||"";}}
-async function kvSave(el,sk,quiet){const key=el.value.trim();if(!KV.on){store.set(sk,el.value);return;}if(!key){kvShow(el);return;}
-  try{const j=await kvPost("/keys/set",{id:el.id,key});KV.keys[el.id]={end:j.end,how:j.how,sealed:j.sealed};store.set(sk,"@vault");if(el.value.trim()===key){el.value="";el.type="password";const b=document.querySelector(`[data-reveal="${el.id}"]`);if(b)b.textContent="Show";}kvShow(el);
-    if(!quiet)toast(j.sealed?"Stream key saved, encrypted by this computer.":"Stream key saved (this computer can't encrypt it, so it is kept in a private file).",4000);}
-  catch(e){store.set(sk,el.value);toast("Couldn't hand the stream key to the helper ("+e.message+"). It is kept as before.",6000);}}
-/* one stream-key box: sk is where it was kept before ("k:<id>") */
+const KV_BACK=[];   // boxes waiting for their key to come back from the helper
+async function kvBringBack(){
+  for(let n=0;n<40&&KV_BACK.length;n++){   // the helper may still be starting: try for about 2 minutes
+    try{const r=await fetch(helperHttp()+"/keys/state",{headers:{"x-trmwo":"keys"},cache:"no-store"});
+      if(r.ok){const j=await r.json(),have=(j&&j.keys)||{};
+        for(const w of KV_BACK.splice(0)){
+          if(!have[w.el.id]){if(!w.el.value)delete w.el.dataset.vault;continue;}
+          try{const k=await kvPost("/keys/reveal",{id:w.el.id});if(!w.el.value.trim()){w.el.value=k.key;}store.set(w.sk,w.el.value);delete w.el.dataset.vault;w.el.placeholder=w.el.dataset.ph0||"";
+            kvPost("/keys/clear",{id:w.el.id}).catch(()=>{});}
+          catch{KV_BACK.push(w);}
+        }
+        if(!KV_BACK.length)return;}
+    }catch{}
+    await new Promise(r=>setTimeout(r,3000));
+  }
+}
+/* one stream-key box: sk is where it is kept ("k:<id>") */
 function kvBind(el,sk){if(!el||el._kv)return;el._kv=1;el.dataset.ph0=el.placeholder||"";
-  const old=store.get(sk,"");if(old&&old!=="@vault")el.value=old;
-  el.addEventListener("input",()=>{if(!KV.on)store.set(sk,el.value);});
-  el.addEventListener("change",()=>kvSave(el,sk));
-  kvReady.then(()=>{if(!KV.on)return;if(el.value.trim()&&!KV.keys[el.id])kvSave(el,sk,true);else if(el.value.trim()&&old&&old!=="@vault")kvSave(el,sk,true);else kvShow(el);});}
-/* what goes into a platform's address: the key typed now, or the saved one (put in by the helper) */
+  const old=store.get(sk,"");
+  if(old==="@vault"){el.dataset.vault="1";el.placeholder="Bringing the saved key back…";KV_BACK.push({el,sk});setTimeout(kvBringBack,0);}
+  else if(old)el.value=old;
+  const keep=()=>{store.set(sk,el.value);if(el.value.trim()){delete el.dataset.vault;el.placeholder=el.dataset.ph0||"";}};
+  el.addEventListener("input",keep);el.addEventListener("change",keep);}
+/* what goes into a platform's address: the key in the box (or, while a sealed key is still coming back, a placeholder the helper fills) */
 function kvKey(el){if(!el)return "";const v=el.value.trim();return v||(el.dataset.vault?"{{vault:"+el.id+"}}":"");}
-async function kvReveal(el,btn){if(el.value||!el.dataset.vault){el.type=el.type==="password"?"text":"password";btn.textContent=el.type==="password"?"Show":"Hide";return;}
-  try{const j=await kvPost("/keys/reveal",{id:el.id});el.value=j.key;el.type="text";btn.textContent="Hide";}catch(e){toast(e.message,6000);}}
-function kvForget(id){delete KV.keys[id];if(KV.on)kvPost("/keys/clear",{id}).catch(()=>{});}
+async function kvReveal(el,btn){el.type=el.type==="password"?"text":"password";btn.textContent=el.type==="password"?"Show":"Hide";}
+function kvForget(id){kvPost("/keys/clear",{id}).catch(()=>{});}
 window.TRMWO_KV={kvKey,kvReveal,kvBind};
 /* ---------- rtmp:// is not encrypted: the stream key travels readable. Say so under the address, with a one-click switch where the
    platform offers rtmps:// (the same key works). Quiet for servers on this computer or this network. ---------- */
