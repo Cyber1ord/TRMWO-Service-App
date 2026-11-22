@@ -155,7 +155,7 @@ setTimeout(hwCheck,1500);
 /* Both lighter routes are on (they can be switched off in storage: hwFallback / sfGen = false). They were held back for a day because
    a rare 10 ms sound gap came more often with them; the gap was the computer briefly not handing over the microphone's sound, and the
    sound route now covers such dropouts (see the worklet), so they are back. */
-const HW_FALLBACK=store.get("hwFallback",true)!==false;
+const HW_FALLBACK=store.get("hwFallback",false)===true;   // off by default again until tried on real Windows PCs (1.45.1)
 function effEnc(){const v=$("#streamEnc").value;return HW_FALLBACK&&v==="hardware"&&live.hw===""?"auto":v;}
 function goLive(...a){live.encWarned=false;live.press=null;live.warn="";SF.cap=0;
   // going live straight after start-up, before the helper has finished looking for a graphics-card encoder: wait for the answer (up to 8 s),
@@ -267,7 +267,7 @@ const SF={c:null,x:null,st:null,fps:0,cap:0,lastT:0,gen:null,w:null,busy:0};
    itself (Chrome, Edge and the desktop app). A separate picture is drawn only when the stream shows one input on its own. Browsers
    without that track (Safari) copy the program into a picture of the stream's own, as before. */
 const MSTG=window["MediaStreamTrackGenerator"];   // Chrome only (no type for it in the standard list)
-const SF_GEN=typeof MSTG==="function"&&typeof VideoFrame==="function"&&store.get("sfGen",true)!==false;   // (see above)
+const SF_GEN=typeof MSTG==="function"&&typeof VideoFrame==="function"&&store.get("sfGen",false)===true;   // off by default again (see above)
 function sfCanvas(){
   if(!SF.c){SF.c=document.createElement("canvas");SF.x=SF.c.getContext("2d",{alpha:false});}
   if(SF.c.width!==pgm.width||SF.c.height!==pgm.height){SF.c.width=pgm.width;SF.c.height=pgm.height;if(!SF_GEN)SF.st=null;}
