@@ -12,3 +12,4 @@ node_modules/
 electron/build/icon.*
 electron/app/
 electron/dist/
+native/engine/build/
