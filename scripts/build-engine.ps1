@@ -9,7 +9,8 @@ $ff = Join-Path $deps "ffmpeg"
 if (-not (Test-Path "$ff\include\libavcodec\avcodec.h")) {
   # BtbN keeps only the newest few versions: the list is read, 8.1 is taken when it is there, else the newest numbered one
   $base = "https://github.com/BtbN/FFmpeg-Builds/releases/latest/download"
-  $names = (Invoke-WebRequest "$base/checksums.sha256" -UseBasicParsing).Content -split "`n" | ForEach-Object { ($_ -split "\s+")[-1] } | Where-Object { $_ -match '^ffmpeg-n[0-9.]+-latest-win64-gpl-shared-[0-9.]+\.zip$' }
+  Invoke-WebRequest "$base/checksums.sha256" -OutFile "$deps\checksums.sha256" -UseBasicParsing
+  $names = Get-Content "$deps\checksums.sha256" | ForEach-Object { ($_ -split "\s+")[-1] } | Where-Object { $_ -match '^ffmpeg-n[0-9.]+-latest-win64-gpl-shared-[0-9.]+\.zip$' }
   $name = $names | Where-Object { $_ -like "ffmpeg-n8.1-*" } | Select-Object -First 1
   if (-not $name) { $name = $names | Sort-Object { [version](($_ -replace '^ffmpeg-n([0-9.]+)-.*','$1') + ".0") } | Select-Object -Last 1 }
   if (-not $name) { throw "No Windows FFmpeg build found in BtbN's list" }
