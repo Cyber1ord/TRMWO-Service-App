@@ -95,5 +95,5 @@ function recFeed(td,sr){if(!REC)return;const f=mfcc(td,sr);if(f)REC.F.push(f);}
 function recState(){return REC?{left:Math.max(0,(REC.until-performance.now())/1000),n:REC.F.length}:null;}
 function recTake(){const F=REC?REC.F:[];REC=null;return F;}
 return {feed,who,teach,fileFeatures,recStart,recFeed,recState,recTake,list:()=>VOICES,remove:id=>{VOICES=VOICES.filter(v=>v.id!==id);saveV();},
-  setCam:(id,cam)=>{const v=VOICES.find(x=>x.id===id);if(v){v.cam=cam;saveV();}},clearLive:()=>{LIVE.length=0;}};
+  setCam:(id,cam)=>{const v=VOICES.find(x=>x.id===id);if(v){v.cam=cam;saveV();}},setNm:(id,nm)=>{const v=VOICES.find(x=>x.id===id);if(v){v.nm=nm;saveV();}},clearLive:()=>{LIVE.length=0;}};
 };

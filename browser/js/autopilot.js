@@ -11,8 +11,8 @@
  * Who is speaking: people taught under "Voices" (voices.js) are recognised from the same sound, and their role says what Autopilot would do. */
 window.TRMWO_autopilot=function(X){
 const $=X.$,store=X.store,toast=(...a)=>X.toast(...a);
-const C=Object.assign({mode:"off",camSing:"",camTalk:""},store.get("ap",{}));
-const save=()=>store.set("ap",{mode:C.mode,camSing:C.camSing,camTalk:C.camTalk});
+const C=Object.assign({mode:"off",camSing:"",camTalk:"",nmReady:true,nmShow:false},store.get("ap",{}));
+const save=()=>store.set("ap",{mode:C.mode,camSing:C.camSing,camTalk:C.camTalk,nmReady:C.nmReady,nmShow:C.nmShow});
 const STATS=Object.assign({},store.get("apStats",{}));   // kind -> {right, wrong, missed}
 const saveStats=()=>store.set("apStats",STATS);
 const KINDS={voice:"Know who is speaking",nm:"Now ministering",slides:"Announcements / prayer",listen:"Start listening",lyrics:"Show lyrics",cam:"Switch camera",recStart:"Start recording",recStop:"Stop recording",mark:"Mark a moment",verse:"Show a verse"};
@@ -70,11 +70,21 @@ function speaker(j){
   if(SPK.cand===id)SPK.n++;else{SPK.cand=id;SPK.n=1;}
   if(SPK.cur!==id&&SPK.n>=(w.v?2:3)){SPK.cur=id;if(w.v)spoke(w.v);}
 }
+/* the minister for a voice: the one picked for it under Voices, or the one whose name matches */
+function ministerFor(v){const L=X.ministers?X.ministers():[];if(v.nm){const m=L.find(x=>x.id===v.nm);if(m)return m;}
+  const n=s=>String(s||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim(),vn=n(v.name);return L.find(x=>n(x.name)===vn)||L.find(x=>vn&&n(x.name).includes(vn))||L.find(x=>vn&&vn.includes(n(x.name))&&n(x.name).length>3)||null;}
+let nmLast="",selfNm=0;   // selfNm: when Autopilot itself showed a name (not counted as the operator's doing)
 function spoke(v){
   const ft=id=>!window.TRMWO_FT||window.TRMWO_FT.on(id),who=v.name;
   would("voice",who+" is speaking","voice recognised ("+ROLES[v.role]+")");
+  // Now ministering: these two switches act even in Watch mode (the operator turned them on)
+  const m=(C.nmReady||C.nmShow)&&ministerFor(v);
+  if(m&&m.id!==nmLast){nmLast=m.id;
+    selfNm=Date.now();
+    if(C.nmShow&&X.nmShowFor(m.id,10000)){const l=would("nmdo","Showed “Now ministering: "+m.name+"” for 10 s",who+"'s voice");if(l)grade(l,"done");}
+    else if(C.nmReady&&X.nmReady(m.id)){const l=would("nmdo","Got “"+m.name+"” ready in Now ministering",who+"'s voice — press L to show");if(l)grade(l,"done");}}
   if(v.cam&&camName(v.cam)&&String(X.programId())!==String(v.cam)){lastCamSug=Date.now();would("cam","Switch to "+camName(v.cam),who+"'s camera",()=>String(X.programId())===String(v.cam));}
-  if(v.role==="pastor"){if(!X.nmOn())would("nm","Show “Now ministering: "+who+"”",who+" started speaking",()=>X.nmOn());
+  if(v.role==="pastor"){if(!X.nmOn()&&!(C.nmShow&&m))would("nm","Show “Now ministering: "+who+"”",who+" started speaking",()=>X.nmOn());
     if(ft("listen")&&!X.listening())would("listen","Start listening (to show the verses)",who+" is preaching",()=>X.listening());}
   if(v.role==="worship"&&ft("lyrics")&&!X.lyricsOn()){const nx=X.nextSong();would("lyrics",nx?"Show the lyrics of “"+nx+"”":"Show the lyrics",who+" (worship leader) is speaking",()=>X.lyricsOn());}
   if(v.role==="mc")would("slides","Show the announcements",who+" (MC) is speaking");
@@ -93,7 +103,7 @@ function would(kind,what,why,expect){
   ui();return l;
 }
 function grade(l,res,auto){
-  if(!l||l.res)return;l.res=res;const s=STATS[l.kind]||(STATS[l.kind]={right:0,wrong:0,missed:0});
+  if(!l||l.res)return;l.res=res;if(res==="done"){ui();return;}const s=STATS[l.kind]||(STATS[l.kind]={right:0,wrong:0,missed:0});
   if(res==="right")s.right++;else if(res==="wrong")s.wrong++;saveStats();ui();
 }
 const camName=id=>{const i=X.inputs().find(x=>String(x.id)===String(id));return i?i.name:"";};
@@ -134,7 +144,7 @@ function watchOperator(){
   const now={prog:String(X.programId()),rec:X.recording(),ly:X.lyricsOn(),ls:X.listening(),nm:X.nmOn()},t=Date.now();
   if(SEEN.prog!==null)for(const k of Object.keys(now))if(now[k]!==SEEN[k]){
     const kind=k==="prog"?"cam":k==="rec"?(now.rec?"recStart":"recStop"):k==="ly"?(now.ly?"lyrics":null):k==="nm"?(now.nm?"nm":null):(now.ls?"listen":null);
-    if(!kind)continue;
+    if(!kind||(k==="nm"&&t-selfNm<15000))continue;
     const l=LOG.find(x=>x.kind===kind&&!x.res&&t-x.t<20000&&(!x.expect||x.expect()));
     if(l){l.agreed=true;grade(l,"right",true);}
     else if(kind!=="cam"||C.camSing||C.camTalk){const s=STATS[kind]||(STATS[kind]={right:0,wrong:0,missed:0});s.missed++;saveStats();
@@ -156,6 +166,9 @@ dlg.innerHTML=`<div class="ph">Autopilot <span class="spacer"></span><button cla
   <label class="field" style="flex:1;min-width:170px"><span>Camera while someone speaks</span><select class="inp" id="apCamTalk"></select></label>
  </div>
  <div class="apnow" id="apNow"></div>
+ <div class="apnm"><b>Now ministering by voice</b> <span class="aptag">(these act even in Watch mode)</span>
+  <label class="check"><input type="checkbox" id="apNmReady"> Get the right minister ready when their voice is heard (you press L to show)</label>
+  <label class="check"><input type="checkbox" id="apNmShow"> …and show it on screen for 10 s each time a different minister starts</label></div>
  <details class="apvox" id="apVox"><summary>Voices: who is speaking <span class="aptag" id="apVoxN"></span></summary>
   <div class="hint" style="margin:6px 0">Teach each person once: about 30 seconds of them talking, live or from a recording. RS keeps a small voice print (not the recording) on this computer only, and then knows who is speaking. Works best with clear speech; singing over the band is harder.</div>
   <div id="apVoxList" class="apvlist"></div>
@@ -177,8 +190,9 @@ const st=document.createElement("style");st.textContent=`.apnow{display:flex;gap
 .aprow{display:grid;grid-template-columns:52px 1fr auto;gap:8px;align-items:center;padding:6px 8px;border:1px solid var(--line-2);border-radius:8px;font-size:13px}
 .aprow .apt{color:var(--muted);font-variant-numeric:tabular-nums}.aprow small{color:var(--muted);display:block}.aprow.right{border-color:#2fbf7166}.aprow.wrong{border-color:#ff5a4f66}.aprow.missed{opacity:.75;border-style:dashed}
 .aprow .apb{display:flex;gap:4px}.aprow .apb button{padding:3px 8px}.aptag{font-size:12px;color:var(--muted)}
+.apnm{margin-top:10px;border:1px solid var(--line-2);border-radius:9px;padding:8px 11px;display:flex;flex-direction:column;gap:4px}
 .apvox{margin-top:10px;border:1px solid var(--line-2);border-radius:9px;padding:8px 11px}.apvox>summary{cursor:pointer;font-weight:600}
-.apvlist{display:flex;flex-direction:column;gap:4px}.apvrow{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:5px 8px;border:1px solid var(--line-2);border-radius:8px;font-size:13px}
+.apvlist{display:flex;flex-direction:column;gap:4px}.apvrow{display:grid;grid-template-columns:1fr auto auto auto;gap:8px;align-items:center;padding:5px 8px;border:1px solid var(--line-2);border-radius:8px;font-size:13px}
 #apPill{position:fixed;left:86px;bottom:10px;z-index:40;border:1px solid var(--line-2);border-radius:8px;padding:4px 9px;font:600 11.5px Inter,system-ui;color:var(--muted);background:var(--panel,#151a22);box-shadow:0 2px 10px #0006;cursor:pointer;white-space:nowrap}#apPill b{color:var(--gold)}`;
 document.head.appendChild(st);
 const pill=document.createElement("button");pill.type="button";pill.id="apPill";pill.title="Autopilot is watching (changes nothing). Click to see what it would do.";pill.hidden=true;pill.onclick=()=>open();
@@ -208,13 +222,15 @@ function ui(light){
     r.querySelector(".apw").textContent=l.what;r.querySelector(".apy").textContent=l.why+(l.agreed?" · you did the same":"");
     const b=r.querySelector(".apb");
     if(!l.res){for(const [lab,res] of [["Right","right"],["Wrong","wrong"]]){const x=document.createElement("button");x.type="button";x.className="btn sm";x.textContent=lab;x.onclick=()=>grade(l,res);b.appendChild(x);}}
-    else b.innerHTML=`<span class="aptag">${l.res==="right"?"✓ right":l.res==="wrong"?"✗ wrong":"missed"}</span>`;
+    else b.innerHTML=`<span class="aptag">${l.res==="right"?"✓ right":l.res==="wrong"?"✗ wrong":l.res==="done"?"✓ done":"missed"}</span>`;
     L.appendChild(r);}
 }
 function voxUi(){
   const L=$("#apVoxList"),vs=V.list();$("#apVoxN").textContent=vs.length?"("+vs.length+")":"(none yet)";L.innerHTML="";
-  for(const v of vs){const r=document.createElement("div");r.className="apvrow";r.innerHTML=`<span><b></b> <span class="aptag"></span></span><select class="inp"></select><button class="btn sm" type="button">Remove</button>`;
-    r.querySelector("b").textContent=v.name;r.querySelector(".aptag").textContent=ROLES[v.role]||"";const cs=r.querySelector("select");camOptions(cs,v.cam);cs.options[0].textContent="(no camera)";cs.onchange=()=>V.setCam(v.id,cs.value);
+  for(const v of vs){const r=document.createElement("div");r.className="apvrow";r.innerHTML=`<span><b></b> <span class="aptag"></span></span><select class="inp apvnm" title="The minister in the Now ministering list for this voice"></select><select class="inp apvcam"></select><button class="btn sm" type="button">Remove</button>`;
+    const ns=r.querySelector(".apvnm"),ML=X.ministers?X.ministers():[],auto=ministerFor({...v,nm:""});ns.innerHTML=`<option value="">${auto?"Minister: "+auto.name.replace(/[<&]/g,"")+" (by name)":"(no minister in the list)"}</option>`+ML.map(m=>`<option value="${m.id}"></option>`).join("");
+    ML.forEach((m,i)=>{ns.options[i+1].textContent="Minister: "+m.name;});ns.value=v.nm&&ML.some(m=>m.id===v.nm)?v.nm:"";ns.onchange=()=>V.setNm(v.id,ns.value);
+    r.querySelector("b").textContent=v.name;r.querySelector(".aptag").textContent=ROLES[v.role]||"";const cs=r.querySelector(".apvcam");camOptions(cs,v.cam);cs.options[0].textContent="(no camera)";cs.onchange=()=>V.setCam(v.id,cs.value);
     r.querySelector("button").onclick=()=>{if(confirm("Forget the voice of "+v.name+"?")){V.remove(v.id);voxUi();}};L.appendChild(r);}
   const rl=$("#apVRole");if(!rl.options.length)rl.innerHTML=Object.entries(ROLES).map(([k,n])=>`<option value="${k}">${n}</option>`).join("");
   camOptions($("#apVCam"),$("#apVCam").value);$("#apVCam").options[0].textContent="(camera for this person)";
@@ -233,7 +249,9 @@ $("#apVRec").onclick=()=>{
 $("#apVFile").onclick=()=>{if(!$("#apVName").value.trim()){$("#apVMsg").textContent="Type the person's name first.";return;}$("#apVFileIn").click();};
 $("#apVFileIn").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;$("#apVMsg").textContent="Reading the recording…";
   try{const a=X.audio(),sr=a&&a.ctx?a.ctx.sampleRate:48000;teachFrom(await V.fileFeatures(f,sr));}catch(err){$("#apVMsg").textContent="That recording couldn't be read.";}};
-function open(){voxUi();camOptions($("#apCamSing"),C.camSing);camOptions($("#apCamTalk"),C.camTalk);$("#apMode").value=C.mode;if(!dlg.open)dlg.showModal();ui();}
+$("#apNmReady").onchange=e=>{C.nmReady=e.target.checked;save();};
+$("#apNmShow").onchange=e=>{C.nmShow=e.target.checked;if(C.nmShow&&!C.nmReady){C.nmReady=true;$("#apNmReady").checked=true;}save();};
+function open(){$("#apNmReady").checked=!!C.nmReady;$("#apNmShow").checked=!!C.nmShow;voxUi();camOptions($("#apCamSing"),C.camSing);camOptions($("#apCamTalk"),C.camTalk);$("#apMode").value=C.mode;if(!dlg.open)dlg.showModal();ui();}
 $("#apClose").onclick=()=>dlg.close();
 $("#apMode").onchange=e=>{C.mode=e.target.value==="watch"?"watch":"off";save();H.secs=[];H.state="quiet";H.since=performance.now()/1000;
   toast(C.mode==="watch"?"Autopilot is watching. It changes nothing; it writes down what it would do.":"Autopilot is off.",3500);ui();};
@@ -246,5 +264,6 @@ $("#apSave").onclick=()=>{
 };
 ui();
 return {open,voices:V,state:()=>({mode:C.mode,hearing:H.state,conf:H.conf,last:H.last1||null,speaker:SPK.cur&&SPK.cur!=="unknown"?(V.list().find(v=>v.id===SPK.cur)||{}).name:SPK.cur,margin:SPK.w&&SPK.w.margin}),log:()=>LOG.map(l=>({kind:l.kind,what:l.what,res:l.res,agreed:!!l.agreed})),stats:()=>JSON.parse(JSON.stringify(STATS)),
+  setNm:(ready,show)=>{C.nmReady=!!ready;C.nmShow=!!show;save();},
   setMode:m=>{$("#apMode").value=m;$("#apMode").dispatchEvent(new Event("change"));},setCams:(s,t)=>{C.camSing=s;C.camTalk=t;save();},_judge:judge};
 };

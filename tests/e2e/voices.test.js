@@ -37,6 +37,7 @@ exports.run = async (R, { startApp, wait, fakeCameras }) => {
       for (let i = 0; i < 40; i++) { await wait(500); const m = await app.D(() => document.getElementById("apVMsg").textContent); if (/Learned|couldn't|Not enough/.test(m)) return m; }
       return "timed out";
     };
+    await app.D(() => window.TRMWO_DEBUG.setMinisters([{ id: "mA", name: "Pastor Ade Bello", role: "Now ministering", sub: "", style: 0 }, { id: "mB", name: "Elder Musa", role: "Now ministering", sub: "", style: 0 }, { id: "mJ", name: "Sister Joy", role: "Worship leader", sub: "", style: 0 }]));
     const m1 = await teach("Pastor Ade", "pastor", ids.Pulpit, ade), m2 = await teach("Sister Joy", "worship", ids.Wide, joy);
     R.ok("two voices are taught from recordings", /Learned the voice of Pastor Ade/.test(m1) && /Learned the voice of Sister Joy/.test(m2), m1 + " / " + m2);
     const kept = await app.D(() => localStorage.getItem("smx:apVoices") || "");
@@ -44,9 +45,19 @@ exports.run = async (R, { startApp, wait, fakeCameras }) => {
     await app.D(() => document.getElementById("apVoxList").children.length === 2);
     // now watch: mic in, Watch on
     await app.D(() => { const s = document.getElementById("micSel"); const v = [...s.options].find(o => o.value && o.value !== "__ask"); if (v) { s.value = v.value; s.dispatchEvent(new Event("change", { bubbles: true })); } });
+    // "Pastor Ade" matches "Pastor Ade Bello" in the list by name; Sister Joy matches exactly. Show on screen for 10 s is switched on.
+    const nmOpts = await app.D(() => [...document.querySelectorAll("#apVoxList .apvnm")].map(x => x.options[0].textContent));
+    R.ok("each voice finds its minister in the Now ministering list by name", /Pastor Ade Bello/.test(nmOpts[0] || "") && /Sister Joy/.test(nmOpts[1] || ""), nmOpts.join(" | "));
+    await app.D(() => window.TRMWO_DEBUG.autopilot.setNm(true, true));
     await app.D(() => window.TRMWO_DEBUG.autopilot.setMode("watch"));
-    const seen = [];
-    for (let s = 0; s < 80; s++) { await wait(1000); const st = await app.D(() => window.TRMWO_DEBUG.autopilot.state()); const k = st.speaker || "-"; if (!seen.length || seen[seen.length - 1].k !== k) seen.push({ k, at: s }); }
+    const shown = []; const seen = [];
+    for (let s = 0; s < 80; s++) { await wait(1000); const st = await app.D(() => window.TRMWO_DEBUG.autopilot.state()); const k = st.speaker || "-"; if (!seen.length || seen[seen.length - 1].k !== k) seen.push({ k, at: s });
+      const nm = await app.D(() => window.TRMWO_DEBUG.nmNow()); const tag = nm.on ? nm.id : "-"; if (!shown.length || shown[shown.length - 1].k !== tag) shown.push({ k: tag, at: s }); }
+    R.note("Now ministering on screen: " + shown.map(x => x.k + "@" + x.at).join(" → "));
+    const onIds = shown.map(x => x.k).filter(k => k !== "-");
+    R.ok("Now ministering showed Pastor Ade Bello, then Sister Joy, by their voices", onIds[0] === "mA" && onIds.includes("mJ") && onIds.indexOf("mJ") > 0, onIds.join(","));
+    const firstOn = shown.find(x => x.k === "mA"), offAfter = shown.find(x => firstOn && x.at > firstOn.at);
+    R.ok("…each for about 10 s, then hidden by itself", !!firstOn && !!offAfter && offAfter.at - firstOn.at >= 8 && offAfter.at - firstOn.at <= 14, firstOn && offAfter ? (offAfter.at - firstOn.at) + " s" : "");
     const seq = seen.map(x => x.k + "@" + x.at).join(" → "); R.note("speakers: " + seq);
     const names = seen.map(x => x.k).filter(k => k !== "-" && k !== "unknown");
     R.ok("it names the pastor, then the worship leader", names.join(",").replace(/(Pastor Ade,)+/g, "Pastor Ade,").startsWith("Pastor Ade") && names.includes("Sister Joy") && names.indexOf("Sister Joy") > names.indexOf("Pastor Ade"), names.join(","));
