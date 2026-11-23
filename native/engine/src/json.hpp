@@ -48,6 +48,11 @@ class Json {
   }
   Json& operator[](const std::string& k) { if (t_ != Obj) { *this = object(); } return o_[k]; }
   const Json& operator[](size_t i) const { static const Json nul; return t_ == Arr && i < a_.size() ? a_[i] : nul; }
+  const Json& operator[](int i) const { return (*this)[(size_t)(i < 0 ? 0 : i)]; }   // j[0]: an index, not a key (0 is also a null pointer)
+  const Json& operator[](int i) { return static_cast<const Json&>(*this)[(size_t)(i < 0 ? 0 : i)]; }
+  const Json& operator[](size_t i) { return static_cast<const Json&>(*this)[i]; }
+  const Json& operator[](const char* k) const { return (*this)[std::string(k)]; }
+  Json& operator[](const char* k) { return (*this)[std::string(k)]; }
   bool has(const std::string& k) const { return t_ == Obj && o_.count(k); }
   size_t size() const { return t_ == Arr ? a_.size() : t_ == Obj ? o_.size() : 0; }
   void push(Json v) { if (t_ != Arr) *this = array(); a_.push_back(std::move(v)); }

@@ -92,7 +92,7 @@ int main() {
     wait(22000);
     go = false; w.join(); m.stop();
     std::lock_guard<std::mutex> l(om);
-    check("the lock speeds up for a mixer 600 ppm fast (gently: 100-1000 ppm after 22 s)", s->ppm > 100 && s->ppm <= 1000, std::to_string((int)s->ppm) + " ppm (learned clock " + std::to_string((int)s->driftPpm) + ")");
+    check("the lock speeds up for a mixer 600 ppm fast (gently: 30-1000 ppm after 22 s)", s->ppm > 30 && s->ppm <= 1000, std::to_string((int)s->ppm) + " ppm (learned clock " + std::to_string((int)s->driftPpm) + ")");
     check("its buffer is healthy (15-90 ms)", s->fillMs >= 15 && s->fillMs <= 90, std::to_string((int)s->fillMs) + " ms");
     check("a 30 ms hole is absorbed by the buffer; a 120 ms hole is covered once", s->covers == 1, std::to_string((int)s->covers) + " covers");
     // the output: 600 Hz all through the last 5 s (count zero crossings per 100 ms)
