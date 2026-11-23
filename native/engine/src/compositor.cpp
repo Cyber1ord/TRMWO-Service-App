@@ -1,4 +1,5 @@
 #include "compositor.hpp"
+#include "look.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -31,10 +32,7 @@ Json Scene::toJson() const {
   return a;
 }
 
-void fillBlack(AVFrame* f) {
-  for (int y = 0; y < f->height; y++) memset(f->data[0] + y * f->linesize[0], 16, f->width);
-  for (int p = 1; p < 3; p++) for (int y = 0; y < f->height / 2; y++) memset(f->data[p] + y * f->linesize[p], 128, f->width / 2);
-}
+void fillBlack(AVFrame* f) { fillBlackFrame(f); }
 
 void blendFrames(AVFrame* dst, const AVFrame* top, double a) {
   const int A = (int)std::lround(clampd(a, 0, 1) * 256), B = 256 - A;
@@ -89,6 +87,29 @@ void Compositor::drawScene(const Scene& s, AVFrame* dst, const std::string& tag)
     }
     const std::string key = tag + "|" + std::to_string(i) + "|" + b.input;
     auto& sc = scalers_[key]; if (!sc) sc = std::make_unique<Scaler>();
+    const Look lk = in->look();
+    if (!lk.plain()) {   // the input's own look: colour, turning, framing (as the app does it)
+      auto& gr = graders_[tag + "|" + b.input]; if (!gr) gr = std::make_unique<Grader>();
+      FrameRef g = gr->apply(f, lk.g);
+      Framing fr = lk.f;
+      if (lk.orient != "normal") {
+        auto& oc = oriented_[tag + "|" + b.input];
+        if (oc.first != g.get() || oc.second.orient != lk.orient) { oc.first = g.get(); oc.second.orient = lk.orient; oc.second.f = orientFrame(g.get(), lk.orient); }
+        if (oc.second.f) g = oc.second.f;
+        // the crop is set on the camera's own picture: after turning, its sides are elsewhere
+        const Framing o = fr;
+        if (lk.orient == "mirror") { fr.cl = o.cr; fr.cr = o.cl; }
+        else if (lk.orient == "flip") { fr.ct = o.cb; fr.cb = o.ct; }
+        else if (lk.orient == "rot180") { fr.cl = o.cr; fr.cr = o.cl; fr.ct = o.cb; fr.cb = o.ct; }
+        else if (lk.orient == "rot90") { fr.ct = o.cl; fr.cr = o.ct; fr.cb = o.cr; fr.cl = o.cb; fr.zx = o.zy; fr.zy = o.zx; }
+        else if (lk.orient == "rot270") { fr.cb = o.cl; fr.cl = o.ct; fr.ct = o.cr; fr.cr = o.cb; fr.zx = o.zy; fr.zy = o.zx; }
+      }
+      const int X = (int)std::lround(b.x * dst->width), Y = (int)std::lround(b.y * dst->height), W = (int)std::lround(b.w * dst->width), H = (int)std::lround(b.h * dst->height);
+      // the crop of the box itself (rarely used with a look) is added to the look's crop
+      fr.cl += b.cx * 100; fr.ct += b.cy * 100; fr.cr += (1 - b.cx - b.cw) * 100; fr.cb += (1 - b.cy - b.ch) * 100;
+      drawFramed(dst, X, Y, W, H, g.get(), fr, lk.fill || !b.fit, *sc, b.opacity);
+      continue;
+    }
     if (b.opacity >= 0.999) {
       sc->runInto(f.get(), b.cx, b.cy, b.cw, b.ch, dst, (int)std::lround(bx), (int)std::lround(by), (int)std::lround(bw), (int)std::lround(bh));
     } else if (b.opacity > 0.001) {   // see-through box: drawn into a copy, then mixed in

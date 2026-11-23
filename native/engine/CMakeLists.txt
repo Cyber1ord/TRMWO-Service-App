@@ -26,7 +26,7 @@ else()
 endif()
 
 add_library(rscore STATIC
-  src/core.cpp src/net.cpp src/audio.cpp src/inputs.cpp src/ndi.cpp src/compositor.cpp src/encode.cpp src/outputs.cpp src/engine.cpp)
+  src/core.cpp src/net.cpp src/audio.cpp src/look.cpp src/fx.cpp src/inputs.cpp src/ndi.cpp src/compositor.cpp src/encode.cpp src/outputs.cpp src/engine.cpp)
 target_link_libraries(rscore PUBLIC ${FF_LINK})
 find_package(Threads REQUIRED)
 target_link_libraries(rscore PUBLIC Threads::Threads)

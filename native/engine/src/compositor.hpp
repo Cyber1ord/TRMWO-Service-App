@@ -15,6 +15,7 @@
 
 #include "core.hpp"
 #include "inputs.hpp"
+#include "look.hpp"
 
 namespace rs {
 
@@ -90,6 +91,9 @@ class Compositor {
   std::thread th_; std::atomic<bool> run_{false}; int64_t t0_ = 0;
   std::map<std::string, std::unique_ptr<Scaler>> scalers_;   // per box position and input, reused every frame
   std::map<std::string, std::unique_ptr<Scaler>> ovScalers_;
+  std::map<std::string, std::unique_ptr<Grader>> graders_;
+  struct Oriented { std::string orient; FrameRef f; };
+  std::map<std::string, std::pair<const AVFrame*, Oriented>> oriented_;
   void loop();
   void drawScene(const Scene& s, AVFrame* dst, const std::string& tag);
   void drawOverlays(AVFrame* dst, double scaleX, double scaleY);

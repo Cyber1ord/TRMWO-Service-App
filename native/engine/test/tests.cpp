@@ -141,6 +141,72 @@ int main() {
     check("no gaps once settled", s.covers == covers0, std::to_string(s.covers - covers0) + " gaps");
   }
 
+  printf("▶ looks: colour, turning, framing\n");
+  {
+    auto Ya = [](const FrameRef& f, int x, int y) { return (int)f->data[0][y * f->linesize[0] + x]; };
+    auto Ua = [](const FrameRef& f, int x, int y) { return (int)f->data[1][(y / 2) * f->linesize[1] + x / 2]; };
+    auto Va = [](const FrameRef& f, int x, int y) { return (int)f->data[2][(y / 2) * f->linesize[2] + x / 2]; };
+    // a 1280x720 test picture: left half white, right half a mid red; a mid grey band at the bottom
+    auto src = newVideoFrame(1280, 720);
+    for (int y = 0; y < 720; y++) for (int x = 0; x < 1280; x++) src->data[0][y * src->linesize[0] + x] = y >= 600 ? 126 : x < 640 ? 235 : 82;
+    for (int y = 0; y < 360; y++) for (int x = 0; x < 640; x++) { src->data[1][y * src->linesize[1] + x] = (y >= 300 || x < 320) ? 128 : 90; src->data[2][y * src->linesize[2] + x] = (y >= 300 || x < 320) ? 128 : 240; }
+    Grader gr; Grade g; g.on = true;
+    g.exp = 1; auto e = gr.apply(src, g);
+    check("exposure +1 makes mid grey brighter", Ya(e, 100, 650) > 160, std::to_string(Ya(src, 100, 650)) + " → " + std::to_string(Ya(e, 100, 650)));
+    Grader gr2; Grade g2; g2.on = true; g2.sat = -100; auto bw = gr2.apply(src, g2);
+    check("saturation -100 takes the colour out (red becomes grey)", std::abs(Ua(bw, 900, 100) - 128) <= 2 && std::abs(Va(bw, 900, 100) - 128) <= 2, "U " + std::to_string(Ua(bw, 900, 100)) + " V " + std::to_string(Va(bw, 900, 100)));
+    Grader gr3; Grade g3; g3.on = true; g3.temp = 100; auto w = gr3.apply(src, g3);
+    check("temperature +100 warms grey (more red, less blue)", Va(w, 100, 650) > 132 && Ua(w, 100, 650) < 124, "U " + std::to_string(Ua(w, 100, 650)) + " V " + std::to_string(Va(w, 100, 650)));
+    Grader gr4; Grade g4; g4.on = true; g4.con = 100; auto c = gr4.apply(src, g4);
+    check("contrast +100 pushes the red's brightness away from the middle", Ya(c, 900, 100) < Ya(src, 900, 100) - 10, std::to_string(Ya(src, 900, 100)) + " → " + std::to_string(Ya(c, 900, 100)));
+    { std::vector<uint8_t> L(17 * 17 * 17 * 4); for (int gi = 0; gi < 17; gi++) for (int b = 0; b < 17; b++) for (int r = 0; r < 17; r++) { const int l = (r + gi + b) * 255 / 48; uint8_t* p = &L[((gi * 17 * 17) + b * 17 + r) * 4]; p[0] = p[1] = p[2] = (uint8_t)l; p[3] = 255; }
+      lutPut("look:test-grey", 17, L); Grader gr5; Grade g5; g5.on = true; g5.lut = "look:test-grey"; auto lu = gr5.apply(src, g5);
+      check("a LUT is applied (a black-and-white LUT takes the colour out)", std::abs(Ua(lu, 900, 100) - 128) <= 3 && std::abs(Va(lu, 900, 100) - 128) <= 3); }
+    auto m = orientFrame(src.get(), "mirror");
+    check("mirror: the white half goes right", m->data[0][100 * m->linesize[0] + 1200] == 235 && m->data[0][100 * m->linesize[0] + 50] == 82);
+    auto q = orientFrame(src.get(), "rot90");
+    check("a quarter turn: 720x1280, the grey band now on the left", q->width == 720 && q->height == 1280 && q->data[0][100 * q->linesize[0] + 10] == 126);
+    auto dst = newVideoFrame(1280, 720); Scaler sc;
+    Framing f; f.zoom = 200; fillBlackFrame(dst.get()); drawFramed(dst.get(), 0, 0, 1280, 720, src.get(), f, false, sc, 1);
+    check("zoom 200: the middle of the picture fills it (white left, red right, no grey band)", Ya(dst, 300, 360) > 200 && Ya(dst, 1000, 360) < 100 && Ya(dst, 640, 700) != 126);
+    Framing f2; f2.px = 50; fillBlackFrame(dst.get()); drawFramed(dst.get(), 0, 0, 1280, 720, src.get(), f2, false, sc, 1);
+    check("move right by half: the left half of the box is black", Ya(dst, 300, 300) == 16 && Ya(dst, 900, 300) > 200);
+    Framing f3; f3.cl = 40; fillBlackFrame(dst.get()); drawFramed(dst.get(), 0, 0, 1280, 720, src.get(), f3, false, sc, 1);
+    check("crop the left 40 %: mostly red now, fitted with bars at the sides", Ya(dst, 640, 300) < 100 && Ya(dst, 20, 300) == 16);
+    Framing f4; f4.rot = 90; fillBlackFrame(dst.get()); drawFramed(dst.get(), 0, 0, 1280, 720, src.get(), f4, false, sc, 1);
+    check("rotate 90°: the corners are black, the middle has the picture", Ya(dst, 10, 10) == 16 && Ya(dst, 640, 360) != 16);
+    Framing f5; f5.vig = 100; fillBlackFrame(dst.get()); drawFramed(dst.get(), 0, 0, 1280, 720, src.get(), f5, false, sc, 1);
+    check("vignette: the corners darker than the middle", Ya(dst, 4, 4) < Ya(dst, 300, 360) - 60, std::to_string(Ya(dst, 4, 4)) + " vs " + std::to_string(Ya(dst, 300, 360)));
+    Framing f6; f6.blur = 20; fillBlackFrame(dst.get()); drawFramed(dst.get(), 0, 0, 1280, 720, src.get(), f6, false, sc, 1);
+    check("soften: the white/red edge becomes a slope", Ya(dst, 640, 300) > 100 && Ya(dst, 640, 300) < 220, std::to_string(Ya(dst, 640, 300)));
+    Framing f7; fillBlackFrame(dst.get()); drawFramed(dst.get(), 640, 360, 640, 360, src.get(), f7, false, sc, 1);
+    check("a box (picture-in-picture) stays inside its box", Ya(dst, 300, 300) == 16 && Ya(dst, 700, 400) > 200);
+  }
+
+  printf("▶ sound effects\n");
+  {
+    auto tone = [](double hz, double amp, int n) { std::vector<float> v((size_t)n * 2); for (int i = 0; i < n; i++) v[i * 2] = v[i * 2 + 1] = (float)(amp * std::sin(2 * M_PI * hz * i / 48000)); return v; };
+    auto level = [](const std::vector<float>& v, int from) { double s = 0; int n = 0; for (size_t i = (size_t)from * 2; i < v.size(); i += 2) { s += v[i] * v[i]; n++; } return 10 * std::log10(s / n + 1e-20); };
+    auto runFx = [](const char* j, std::vector<float> v, bool pure = false) { FxChain c; c.set(FxCfg::fromJson(Json::parse(j)), pure); for (size_t i = 0; i < v.size(); i += 960) c.run(&v[i], (int)std::min<size_t>(480, (v.size() - i) / 2)); return v; };
+    auto t50 = tone(50, .5, 48000), t1k = tone(1000, .5, 48000), loud = tone(440, .5, 48000), quiet = tone(440, .001, 48000);
+    check("low cut 200 Hz takes a 50 Hz hum down by 20 dB or more", level(runFx("{\"hp\":200}", t50), 24000) < level(t50, 24000) - 20);
+    const double m = level(runFx("{\"mid\":12,\"midF\":1000}", t1k), 24000) - level(t1k, 24000);
+    check("mid EQ +12 dB at 1 kHz gives +12 dB there", std::abs(m - 12) < 1, std::to_string(m) + " dB");
+    const double cpr = level(runFx("{\"comp\":true,\"cTh\":-30,\"cR\":4,\"cA\":5,\"cRel\":100}", loud), 24000) - level(loud, 24000);
+    check("the compressor holds a loud voice down", cpr < -3, std::to_string(cpr) + " dB");
+    const double gt = level(runFx("{\"gate\":true,\"gTh\":-40}", quiet), 24000) - level(quiet, 24000);
+    check("the gate closes on sound under its line (about -30 dB)", gt < -20, std::to_string(gt) + " dB");
+    auto lim = runFx("{\"lim\":true,\"limC\":-6}", tone(440, .9, 48000)); float pk = 0; for (size_t i = 24000; i < lim.size(); i++) pk = std::max(pk, std::fabs(lim[i]));
+    check("the channel limiter keeps it near its ceiling (-6 dB)", 20 * std::log10(pk) < -5, std::to_string(20 * std::log10(pk)) + " dBFS");
+    std::vector<float> imp(48000 * 2, 0.f); imp[0] = imp[1] = 1;
+    auto ec = runFx("{\"echo\":50,\"eT\":300,\"eF\":0}", imp); int at = -1; for (int i = 1000; i < 48000; i++) if (std::fabs(ec[i * 2]) > .2) { at = i; break; }
+    check("echo: the sound again after 300 ms", std::abs(at - 14400) < 50, std::to_string(at / 48.0) + " ms");
+    auto rv = runFx("{\"rev\":40,\"revS\":1.6}", imp); double tail = 0; for (int i = 24000; i < 26400; i++) tail += std::fabs(rv[i * 2]);
+    check("reverb: a tail half a second later", tail > 0.01, std::to_string(tail));
+    auto pu = runFx("{\"mid\":12,\"comp\":true}", t1k, true);
+    check("pure sound: every effect off, the input untouched", pu == t1k);
+  }
+
   setEnv("RS_ENGINE_ALLOW_FILE", "1");
   printf("▶ engine: inputs, program, recording\n");
   {

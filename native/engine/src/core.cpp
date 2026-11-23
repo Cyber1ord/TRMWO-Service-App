@@ -1,6 +1,7 @@
 #include "core.hpp"
 
 #include <cstdio>
+#include <cstring>
 
 namespace rs {
 
@@ -67,6 +68,10 @@ bool Scaler::runInto(const AVFrame* src, double cx, double cy, double cw, double
   return sws_scale(c_, sp, src->linesize, 0, sh, dp, dst->linesize) > 0;
 }
 
+void fillBlackFrame(AVFrame* f) {
+  for (int y = 0; y < f->height; y++) memset(f->data[0] + y * f->linesize[0], 16, f->width);
+  for (int p = 1; p < 3; p++) for (int y = 0; y < f->height / 2; y++) memset(f->data[p] + y * f->linesize[p], 128, f->width / 2);
+}
 std::string fourccName(uint32_t f) { std::string s(4, ' '); for (int i = 0; i < 4; i++) s[i] = (char)((f >> (8 * i)) & 255); return s; }
 
 }  // namespace rs

@@ -36,6 +36,13 @@ exports.run = async (R, { startApp, wait, hasFfmpeg, rtmpSink, freePort, fakeCam
     const tile = await app.D(id => { const i = window.TRMWO_DEBUG.inputs.find(x => x.id === id); return { owned: !!i.engineOwned, w: i.el.videoWidth, h: i.el.videoHeight }; }, ids.Wide);
     R.ok("the Wide tile now shows the engine's picture (480x270)", tile.owned && tile.w === 480 && tile.h === 270, JSON.stringify(tile));
     R.ok("the program on the engine is the camera on air", /"in\d+"/.test(st.scene) || /in\d+/.test((await app.D(() => window.TRMWO_DEBUG.engine.state())).scene));
+    // the Pulpit camera gets a look in the app: black and white (saturation -100) and zoom 150 — the engine must do the same
+    await app.D(id => { const D = window.TRMWO_DEBUG, i = D.inputs.find(x => x.id === id); D.gradeSet(i, { on: true, sat: -100 }); D.frameSet(i, { zoom: 150 }); }, ids.Pulpit);
+    // the mixer channel: a low cut at 1 kHz on the 600 Hz test tone (so its level drops on the stream)
+    await app.D(() => { const s = window.TRMWO_DEBUG; if (s.fxSet) s.fxSet("mic", { hp: 1000 }); });
+    await wait(1500);
+    const lk = await app.D(() => window.TRMWO_DEBUG.engine.state().map.filter(m => m.native).map(m => m.look || ""));
+    R.ok("the looks are sent to the engine (Pulpit: black and white, zoom 150)", lk.some(l => /"sat":-100/.test(l) && /"zoom":150/.test(l)), lk.join(" | ").slice(0, 300));
     // go live to a pretend platform
     const port = await freePort(), out = path.join(dir, "live.flv"), sink = rtmpSink(port, out);
     await app.D(port => { const set = (id, v) => { const e = document.querySelector(id); if (!e) return; if (e.type === "checkbox") e.checked = v; else e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); };
@@ -77,8 +84,10 @@ exports.run = async (R, { startApp, wait, hasFfmpeg, rtmpSink, freePort, fakeCam
     R.ok("the platform got H.264 + AAC", v && v.codec_name === "h264" && a && a.codec_name === "aac", JSON.stringify(s));
     const pg = await app.D(() => [window.TRMWO_DEBUG.pgm.width, window.TRMWO_DEBUG.pgm.height]);
     R.ok("at the program size", v && v.width === pg[0] && v.height === pg[1], v ? v.width + "x" + v.height : "");
-    const x = pcm(out, 2, 14), f = freq(x), g = gaps(x);
+    const x = pcm(out, 2, Math.max(4, (+(String(spawnSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", out]).stdout).trim()) || 16) - 4.5)), f = freq(x), g = gaps(x);   // the last seconds (ending) left out
     R.ok("the sound is the mixer's 600 Hz, from the engine", Math.abs(f - 600) < 15, f.toFixed(1) + " Hz");
+    { let q = 0; for (const v of x) q += v * v; const db = 10 * Math.log10(q / x.length + 1e-12) + 3;   // a 0 dBFS-ish sine reads about -3 dB RMS
+      R.ok("the mixer channel's low cut (from the app's mixer) is applied by the engine: the 600 Hz tone is much quieter", db < -12, db.toFixed(1) + " dB"); }
     R.ok("no gaps in the sound", g === 0, g + " silent 10 ms pieces at " + gaps.at.join(","));
     // pictures: what the platform shows every half second: Wide (colourful test pattern), Pulpit (flat blue), Pulpit with the verse on
     // top, then the phone (green). They must come in that order.
@@ -87,13 +96,14 @@ exports.run = async (R, { startApp, wait, hasFfmpeg, rtmpSink, freePort, fakeCam
     for (let t = 0.5; t < dur - 0.3; t += 0.5) {
       const f = frameAt(out, t); if (f.length < 64 * 36 * 3) continue;
       const m = mean(f, 0, 36), sp = spread(f, 0, 36);
-      const k = sp > 60 ? "wide" : m[2] > 120 && m[0] < 110 && m[1] < 130 ? (sp > 8 ? "pulpit+verse" : "pulpit") : m[1] > m[2] && m[1] > m[0] + 30 ? "phone" : "?";
+      const grey = Math.abs(m[0] - m[2]) < 12 && Math.abs(m[1] - m[2]) < 12 && m[1] > 40;
+      const k = sp > 60 ? "wide" : grey ? (sp > 8 ? "pulpit+verse" : "pulpit") : m[1] > m[2] && m[1] > m[0] + 30 ? "phone" : "?";
       if (!seq.length || seq[seq.length - 1].k !== k) seq.push({ k, t, m: m.map(v => v.toFixed(0)).join(","), sp: sp.toFixed(0) });
     }
     R.note("the platform showed: " + seq.map(x => x.k + "@" + x.t.toFixed(1) + "(" + x.m + " ~" + x.sp + ")").join(" → "));
     const order = seq.map(x => x.k).filter(k => k !== "?"), idx = k => order.indexOf(k);
     R.ok("first the Wide camera (colourful test pattern)", idx("wide") === 0);
-    R.ok("after the cut the Pulpit camera (blue)", idx("pulpit") > idx("wide"));
+    R.ok("after the cut the Pulpit camera, in black and white as its look says (the engine did the colour)", idx("pulpit") > idx("wide"));
     R.ok("then the verse overlay drawn by the page, on the engine's program", idx("pulpit+verse") > idx("pulpit"));
     R.ok("then the phone (a page-only source), through the page", idx("phone") > idx("pulpit+verse"));
     R.ok("no script errors", app.errors.length === 0, app.errors.join(" | "));

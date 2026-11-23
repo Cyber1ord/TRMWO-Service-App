@@ -13,6 +13,7 @@
 
 #include "audio.hpp"
 #include "core.hpp"
+#include "look.hpp"
 
 namespace rs {
 
@@ -38,6 +39,8 @@ class VideoInput {
   // the newest picture (shared, never changed after it is made); null before the first
   FrameRef latest(int64_t* atUs = nullptr) { std::lock_guard<std::mutex> l(m_); if (atUs) *atUs = at_; return frame_; }
   Json status();
+  Look look() { std::lock_guard<std::mutex> l(m_); return look_; }
+  void setLook(const Look& k) { std::lock_guard<std::mutex> l(m_); look_ = k; }
   std::atomic<int> w{0}, h{0};
   std::atomic<double> fps{0};
   std::atomic<bool> connected{false};
@@ -52,6 +55,7 @@ class VideoInput {
   FrameRef frame_;
   int64_t at_ = 0;
   std::string err_;
+  Look look_;
   void publish(FrameRef f);
   void setError(const std::string& e) { std::lock_guard<std::mutex> l(m_); err_ = e; }
   virtual void loop();

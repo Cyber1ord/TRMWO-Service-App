@@ -1354,7 +1354,7 @@ function goStandby(s, manual) { if (!manual && !s.autoStandby) return; if (s.sou
  * A stream through the engine keeps going if the app window closes or reloads: the engine has the cameras and the sound itself. */
 const ENGINE = require("./engine-link").createEngineLink({ root: ROOT, log: m => log(m) });
 process.on("exit", () => { try { ENGINE.kill(); } catch {} });
-const ENGINE_CMDS = new Set(["devices", "program.size", "input.add", "input.remove", "inputs", "sound.add", "sound.remove", "sound.set", "sound.master", "levels",
+const ENGINE_CMDS = new Set(["devices", "program.size", "input.add", "input.remove", "input.look", "lut.put", "inputs", "sound.add", "sound.remove", "sound.set", "sound.fx", "sound.master", "levels",
   "cut", "transition", "preview.set", "ftb", "overlay.show", "overlay.clear", "record.start", "record.stop", "keyframe", "ndi.out", "preview", "stats", "encoders"]);
 let native = null;   // the stream going out through the engine: { ws, o, started, dests: Map, unsub }
 const NATIVE_STATE = { connecting: "connecting", live: "live", reconnecting: "retrying", error: "error", ended: "stopped", starting: "connecting" };

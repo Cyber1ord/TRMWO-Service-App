@@ -105,6 +105,7 @@ class Scaler {
 };
 
 std::string fourccName(uint32_t f);
+void fillBlackFrame(AVFrame* f);   // 4:2:0 black (16,128,128)
 inline double clampd(double v, double a, double b) { return v < a ? a : v > b ? b : v; }
 
 }  // namespace rs

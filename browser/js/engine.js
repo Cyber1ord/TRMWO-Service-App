@@ -79,8 +79,36 @@ function nativeSpec(inp){
   if(inp.type==="ndi"&&(inp.ndiName||inp.orig))return {kind:"ndi",url:inp.ndiName||inp.orig};
   return null;
 }
-// the engine shows the input as it is: an input you turned, framed or coloured stays with the page for now
-function plain(inp){return inp&&(!inp.orient||inp.orient==="normal")&&!(X.hasLook&&X.hasLook(inp));}
+// what the engine can't do yet stays with the page: moving framing (motion, light effects), following a person, chroma key
+function plain(inp){if(!inp)return false;const F=X.frameOf(inp)||{},G=X.gradeOf(inp)||{};
+  return !(F.mo&&F.mo!=="none")&&!(F.fx&&F.fx!=="none")&&!(inp._trk&&inp._trk.on)&&!G.key&&!inp._fl;}
+/* each camera's look (turning, framing, colour) goes to the engine whenever it changes; LUTs go once */
+const LUTSENT=new Set();
+async function sendLooks(){
+  if(!E.ready)return;
+  for(const inp of X.inputs()){const m=E.map.get(inp.id);if(!m||!m.native||m.pending)continue;
+    const F=X.frameOf(inp)||{},G=X.gradeOf(inp)||{};
+    const look={orient:inp.orient||"normal",frame:{zoom:F.zoom,zx:F.zx??1,zy:F.zy??1,px:F.px,py:F.py,cl:F.cl,cr:F.cr,ct:F.ct,cb:F.cb,rot:F.rot,blur:F.blur,vig:F.vig,alpha:F.alpha??1},
+      grade:{on:!!G.on,exp:G.exp,bri:G.bri,con:G.con,sat:G.sat,gam:G.gam,temp:G.temp,tint:G.tint,hue:G.hue,lift:G.lift,gain:G.gain,sharp:G.sharp,lut:G.lut||"",lutMix:G.lutMix??100}};
+    const k=JSON.stringify(look);if(m.look===k)continue;
+    if(look.grade.on&&look.grade.lut&&!LUTSENT.has(look.grade.lut)&&X.lutGet){
+      try{const L=await X.lutGet(look.grade.lut);if(L&&L.n&&L.data){let b="";const d=L.data;for(let i=0;i<d.length;i+=0x8000)b+=String.fromCharCode.apply(null,d.subarray(i,i+0x8000));
+        const r=await cmd({cmd:"lut.put",id:look.grade.lut,n:L.n,data:btoa(b)});if(r.ok)LUTSENT.add(look.grade.lut);}}catch{}}
+    const r=await cmd({cmd:"input.look",id:m.eid,look});if(r.ok)m.look=k;}
+}
+/* the sound: the mixer's channel ("Microphone" in the app: the mixer input) and the master, with their volume, balance, mute and effects */
+let sndKey="";
+function sendSound(){
+  if(!E.ready||!X.mixCfg)return;
+  const ch=X.mixCfg("mic")||{},ms=X.mixCfg("master")||{},pure=X.pure();
+  const st={ch:{v:ch.v,p:ch.p,m:!!ch.m,fx:X.fxOf("mic")},ms:{v:ms.v,m:!!ms.m,fx:X.fxOf("master")},pure};
+  const k=JSON.stringify(st);if(k===sndKey)return;sndKey=k;
+  const dB=v=>v>0?20*Math.log10(v/100):-90;
+  cmd({cmd:"sound.set",id:"mixer",gainDb:dB(ch.v??100),pan:(ch.p||0)/100,mute:!!ch.m});
+  cmd({cmd:"sound.fx",id:"mixer",fx:st.ch.fx,pure});
+  cmd({cmd:"sound.master",gainDb:ms.m?-90:dB(ms.v??100)});
+  cmd({cmd:"sound.fx",id:"master",fx:st.ms.fx,pure});
+}
 async function syncInputs(){
   if(!E.ready)return;
   const list=X.inputs(),seen=new Set();
@@ -174,10 +202,11 @@ async function setup(){
   E.map.clear();E.prevIds="";E.scene="";
   await syncInputs();
   await cmd({cmd:"overlay.show",id:"main",on:true,z:10});
+  sndKey="";LUTSENT.clear();for(const m of E.map.values())m.look="";sendSound();
 }
 function start(){
   E.on=true;store.set("engineOn",true);connect();
-  timers.forEach(clearInterval);timers=[setInterval(tick,33),setInterval(overlays,66),setInterval(syncInputs,2000)];
+  timers.forEach(clearInterval);timers=[setInterval(tick,33),setInterval(overlays,66),setInterval(syncInputs,2000),setInterval(()=>{sendLooks();sendSound();},500)];
 }
 function stop(){
   E.on=false;store.set("engineOn",false);timers.forEach(clearInterval);timers=[];
@@ -199,6 +228,6 @@ function ui(){
 setTimeout(ui,1500);
 if(E.on)setTimeout(start,2500);
 const api={on:()=>E.on&&E.ready,inputStatus:id=>{const m=E.map.get(id);if(!m||!m.native||!E.stats)return null;return (E.stats.inputs||[]).find(x=>x.id===m.eid)||null;},state:()=>({on:E.on,ready:E.ready,status:E.status,map:[...E.map].map(([id,m])=>({id,...m})),scene:E.scene,pageOn:E.pageOn,stats:E.stats,levels:E.levels,hello:E.hello}),
-  cmd,start,stop,_overlays:overlays,_tick:tick,_testMap:m=>{E.testMap=m;}};
+  cmd,start,stop,_overlays:overlays,_tick:tick,_sendLooks:()=>sendLooks(),_testMap:m=>{E.testMap=m;}};
 window.TRMWO_ENG=api;return api;
 };

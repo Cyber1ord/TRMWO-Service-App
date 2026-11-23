@@ -241,5 +241,5 @@ $("#grFile").onchange=async e=>{
 };
 $("#grCopy").onclick=()=>{const g=gradeOf(grInp);let n=0;X.inputs().forEach(i=>{if(i!==grInp&&i.el&&i.type===grInp.type){gradeSet(i,g);n++;}});toast(n?`Copied to ${n} other ${grInp.type==="camera"?"camera":"input"}${n>1?"s":""}.`:"There are no other inputs of this kind.",3000);};
 
-return {gradeOf,gradeActive,gradeFrame,gradeSet,gradeCss,openGrade};
+return {gradeOf,gradeActive,gradeFrame,gradeSet,gradeCss,openGrade,lutGet};
 };

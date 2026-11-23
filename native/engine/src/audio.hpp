@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "core.hpp"
+#include "fx.hpp"
 struct SwrContext;
 
 namespace rs {
@@ -35,6 +36,7 @@ class AudioSource {
   void write(const float* s, int frames);
   // from the mixer: `frames` samples at the locked rate into out (stereo), added with this input's volume. Returns false when silent/absent.
   bool readMix(float* out, int frames, float masterLin);
+  void setFx(const FxCfg& c, bool pure);
 
   // settings (any thread)
   std::atomic<float> gainDb{0}, pan{0};
@@ -60,6 +62,8 @@ class AudioSource {
   float pL_ = 0, pR_ = 0, rL_ = 0, rR_ = 0;
   int meterN_ = 0;
   float fade_ = 1;
+  FxChain fx_;
+  std::vector<float> tmp_;
   int targetFrames() const { return SR * 50 / 1000 + SR * delayMs.load() / 1000; }   // 50 ms of room + the chosen delay
   float at(size_t i, int ch) const { return buf_[((rd_ + i) % (buf_.size() / 2)) * 2 + ch]; }
 };
@@ -81,6 +85,7 @@ class AudioMixer {
   std::atomic<float> mPeakL{0}, mPeakR{0}, gr{0};   // master meters, limiter reduction in dB
   int64_t samplesOut() const { return out_; }
   Json meters();
+  void setFx(const FxCfg& c, bool pure);
 
  private:
   std::mutex m_, sinkM_;
@@ -91,6 +96,7 @@ class AudioMixer {
   std::atomic<int64_t> out_{0};
   Sink sink_;
   float env_ = 1;                     // limiter gain
+  std::mutex fxM_; FxChain mfx_;
   void loop();
 };
 

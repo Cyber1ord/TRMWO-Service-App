@@ -2,6 +2,7 @@
 
 extern "C" {
 #include <libavdevice/avdevice.h>
+#include <libavutil/base64.h>
 }
 #include <cmath>
 #include <cstring>
@@ -211,9 +212,11 @@ void Engine::previewLoop() {
     const int pw = cfg["w"].i(640) & ~1, ph = cfg["h"].i(360) & ~1, tw = cfg["tw"].i(320) & ~1, th = cfg["th"].i(180) & ~1;
     if (cfg["program"].boolean(true)) jpeg("program", comp_.renderScene(comp_.program(), pw, ph, true));
     if (cfg["preview"].boolean(true)) jpeg("preview", comp_.renderScene(comp_.preview(), pw, ph, false));
-    for (auto& id : cfg["inputs"].items()) {
-      Scene s; Box b; b.input = id.str(); s.boxes.push_back(b);
-      jpeg("input:" + id.str(), comp_.renderScene(s, tw, th, false));
+    for (auto& id : cfg["inputs"].items()) {   // the inputs as they come (the app puts each tile's turning and colour on itself)
+      VideoInput* in = findInput(id.str()); FrameRef f = in ? in->latest() : nullptr; if (!f) continue;
+      const int w = tw, h = std::max(2, (int)std::lround((double)tw * f->height / f->width)) & ~1;
+      auto t = newVideoFrame(w, std::min(h, th * 2)); if (!t) continue;
+      if (sc["raw:" + id.str()].run(f.get(), t.get(), SWS_FAST_BILINEAR)) jpeg("input:" + id.str(), t);
     }
     sleepUntilUs(next);
   }
@@ -250,6 +253,15 @@ Json Engine::command(const Json& c) {
       if (old) old->stop();
       return ok();
     }
+    if (cmd == "input.look") {   // an input's colour, turning and framing (sent again whenever the operator changes it)
+      std::lock_guard<std::mutex> l(inM_); auto it = inputs_.find(c["id"].str()); if (it == inputs_.end()) return fail("no such input");
+      it->second->setLook(Look::fromJson(c["look"])); return ok();
+    }
+    if (cmd == "lut.put") {   // a LUT (built-in look or .cube) as base64 RGBA, n points a side
+      const std::string b64 = c["data"].str(); std::vector<uint8_t> d((b64.size() / 4) * 3 + 3);
+      const int n = av_base64_decode(d.data(), b64.c_str(), (int)d.size()); if (n <= 0) return fail("bad LUT data");
+      d.resize(n); lutPut(c["id"].str(), c["n"].i(), std::move(d)); return ok();
+    }
     if (cmd == "inputs") { Json r = ok(); Json a = Json::array(); std::lock_guard<std::mutex> l(inM_); for (auto& kv : inputs_) a.push(kv.second->status()); r["inputs"] = a; return r; }
     if (cmd == "sound.add") {   // a sound-only input: the mixer's USB, a microphone, a test tone
       const std::string id = c["id"].str(); if (id.empty()) return fail("a sound input needs an id");
@@ -285,6 +297,12 @@ Json Engine::command(const Json& c) {
       if (c.has("pan")) s->pan = (float)clampd(c["pan"].num(), -1, 1);
       if (c.has("program")) s->toProgram = c["program"].boolean();
       return ok();
+    }
+    if (cmd == "sound.fx") {   // a channel's (or the master's) effects, as set in the app's mixer; pure = every effect off
+      const FxCfg f = FxCfg::fromJson(c["fx"]); const bool pure = c["pure"].boolean(false);
+      if (c["id"].str() == "master") { mix_.setFx(f, pure); return ok(); }
+      auto s = mix_.get(c["id"].str()); if (!s) return fail("no such sound input");
+      s->setFx(f, pure); return ok();
     }
     if (cmd == "sound.master") {
       if (c.has("gainDb")) mix_.masterDb = (float)clampd(c["gainDb"].num(), -90, 24);

@@ -67,25 +67,30 @@ bool AudioSource::readMix(float* out, int frames, float masterLin) {
     if (coverRun_ >= 3) { started_ = false; coverRun_ = 0; fade_ = 0; return false; }   // a long gap: fill up to the target again, then fade in
     const float a0 = coverRun_ == 0 ? 1.f : coverRun_ == 1 ? 0.5f : 0.f, a1 = coverRun_ == 0 ? 0.5f : 0.f;
     coverRun_++;
-    for (int i = 0; i < frames && i < CHUNK; i++) {
-      const float a = a0 + (a1 - a0) * i / frames;
-      out[i * 2] += lastL_[i] * a * gl; out[i * 2 + 1] += lastR_[i] * a * gr;
-    }
+    tmp_.assign((size_t)frames * 2, 0.f);
+    for (int i = 0; i < frames && i < CHUNK; i++) { const float a = a0 + (a1 - a0) * i / frames; tmp_[i * 2] = lastL_[i] * a; tmp_[i * 2 + 1] = lastR_[i] * a; }
+    fx_.run(tmp_.data(), frames);   // the effects keep running (a reverb tail, an echo) through the gap
+    for (int i = 0; i < frames; i++) { out[i * 2] += tmp_[i * 2] * gl; out[i * 2 + 1] += tmp_[i * 2 + 1] * gr; }
     fade_ = 0; return true;
   }
   coverRun_ = 0;
   double p = pos_;
+  tmp_.resize((size_t)frames * 2);
   for (int i = 0; i < frames; i++, p += step_) {
     const size_t k = (size_t)p; const float fr = (float)(p - k);
     const float L = at(k, 0) + (at(k + 1, 0) - at(k, 0)) * fr, R = at(k, 1) + (at(k + 1, 1) - at(k, 1)) * fr;
     float f = 1.f; if (fade_ < 1.f) { fade_ += 1.f / 240.f; if (fade_ > 1.f) fade_ = 1.f; f = fade_; }
     if (i < CHUNK) { lastL_[i] = L; lastR_[i] = R; }
-    const float oL = L * gl * f, oR = R * gr * f;
+    tmp_[i * 2] = L * f; tmp_[i * 2 + 1] = R * f;
+  }
+  fx_.run(tmp_.data(), frames);   // the channel's effects (EQ, gate, compressor…), before its volume and balance as in the app
+  for (int i = 0; i < frames; i++) {
+    const float oL = tmp_[i * 2] * gl, oR = tmp_[i * 2 + 1] * gr;
     out[i * 2] += oL; out[i * 2 + 1] += oR;
     pkL = std::max(pkL, std::fabs(oL)); pkR = std::max(pkR, std::fabs(oR));
     rL_ += oL * oL; rR_ += oR * oR;
   }
-  const size_t used = (size_t)p; rd_ = (rd_ + used) % cap; n_ -= used; pos_ = p - used;
+  { const size_t used = (size_t)p; rd_ = (rd_ + used) % cap; n_ -= used; pos_ = p - used; }
   pL_ = std::max(pL_ * 0.9f, pkL); pR_ = std::max(pR_ * 0.9f, pkR); meterN_ += frames;
   if (meterN_ >= SR / 10) {   // meters 10 times a second
     peakL = pL_; peakR = pR_; rmsL = std::sqrt(rL_ / meterN_); rmsR = std::sqrt(rR_ / meterN_);
@@ -93,6 +98,8 @@ bool AudioSource::readMix(float* out, int frames, float masterLin) {
   }
   return true;
 }
+
+void AudioSource::setFx(const FxCfg& c, bool pure) { std::lock_guard<std::mutex> l(m_); fx_.set(c, pure); }
 
 // ---------------------------------------------------------------- AudioMixer
 std::shared_ptr<AudioSource> AudioMixer::add(const std::string& id, const std::string& name) {
@@ -128,6 +135,7 @@ void AudioMixer::loop() {
       std::fill(mix.begin(), mix.end(), 0.f);
       const float master = dbLin(masterDb);
       for (auto& s : list()) if (s->toProgram) s->readMix(mix.data(), CHUNK, master);
+      { std::lock_guard<std::mutex> l(fxM_); mfx_.run(mix.data(), CHUNK); }   // the master's effects, then the stream limiter
       const float ceil = dbLin(ceilingDb), lim = limiter ? ceil : 1e9f;
       float pkL = 0, pkR = 0, minEnv = 1;
       AudioChunk c; c.pts = out_; c.s.resize((size_t)CHUNK * 2);
@@ -154,6 +162,8 @@ void AudioMixer::loop() {
     std::this_thread::sleep_for(std::chrono::milliseconds(4));
   }
 }
+
+void AudioMixer::setFx(const FxCfg& c, bool pure) { std::lock_guard<std::mutex> l(fxM_); mfx_.set(c, pure); }
 
 Json AudioMixer::meters() {
   Json j = Json::object(); j["type"] = "levels";
