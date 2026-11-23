@@ -1,8 +1,11 @@
 // Revival Studio engine tests. No cameras, network or graphics card needed: test patterns, test tones and files.
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <thread>
+
+#include <filesystem>
 
 #include "../src/engine.hpp"
 
@@ -14,6 +17,14 @@ static void check(const char* what, bool ok, const std::string& note = "") {
 }
 static void wait(int ms) { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); }
 static Json J(const char* s) { return Json::parse(s); }
+static std::string tmpFile(const char* name) { return (std::filesystem::temp_directory_path() / name).generic_string(); }
+static void setEnv(const char* k, const char* v) {
+#ifdef _WIN32
+  _putenv_s(k, v);
+#else
+  setenv(k, v, 1);
+#endif
+}
 
 // ------------------------------------------------------------------ reading a file back
 struct FileInfo { int vFrames = 0, aFrames = 0; double vStart = -1, aStart = -1, dur = 0; int w = 0, h = 0; std::string vcodec, acodec; double toneHz = 0; double meanY = 0; };
@@ -81,8 +92,8 @@ int main() {
     wait(22000);
     go = false; w.join(); m.stop();
     std::lock_guard<std::mutex> l(om);
-    check("the lock measures the mixer's clock as 600 ppm fast", std::abs(s->driftPpm - 600) < 200, std::to_string((int)s->driftPpm) + " ppm (speed now " + std::to_string((int)s->ppm) + ")");
-    check("its buffer is healthy (20-80 ms)", s->fillMs >= 20 && s->fillMs <= 80, std::to_string((int)s->fillMs) + " ms");
+    check("the lock speeds up for a mixer 600 ppm fast (gently: 100-1000 ppm after 22 s)", s->ppm > 100 && s->ppm <= 1000, std::to_string((int)s->ppm) + " ppm (learned clock " + std::to_string((int)s->driftPpm) + ")");
+    check("its buffer is healthy (15-90 ms)", s->fillMs >= 15 && s->fillMs <= 90, std::to_string((int)s->fillMs) + " ms");
     check("a 30 ms hole is absorbed by the buffer; a 120 ms hole is covered once", s->covers == 1, std::to_string((int)s->covers) + " covers");
     // the output: 600 Hz all through the last 5 s (count zero crossings per 100 ms)
     const size_t n = out.size() / 2; int badWin = 0, wins = 0;
@@ -104,7 +115,33 @@ int main() {
     check("the limiter keeps a +5 dB signal under -1 dBFS", pk <= std::pow(10.f, -1.f / 20) + 1e-4f && pk > 0.8f, std::to_string(20 * std::log10(pk)) + " dBFS");
   }
 
-  setenv("RS_ENGINE_ALLOW_FILE", "1", 1);
+  printf("▶ sound: the lock over 5 minutes (made-up clock, so it runs in a moment)\n");
+  {
+    AudioSource s("usb", "USB mixer"); std::vector<float> out((size_t)CHUNK * 2), in(960 * 2, 0.f);
+    double ph = 0; int64_t t = 1000000, sent = 0; uint32_t rnd = 7;
+    std::vector<int> ppms; int minFill = 1e9, maxFill = 0, covers0 = 0;
+    for (int step = 0; step < 300 * 100; step++) {   // 10 ms steps
+      t += 10000; testClockUs = t;
+      // the device: 600 ppm fast, delivering in uneven pieces (5-15 ms) like a USB device does
+      const int64_t due = (int64_t)((t - 1000000) * 48.0288 / 1000);
+      while (sent < due) {
+        rnd = rnd * 1664525u + 1013904223u; int n = 240 + (int)(rnd >> 24) % 480; if (sent + n > due + 480) break;
+        for (int i = 0; i < n; i++) { const float v = 0.3f * std::sin(ph); ph += 2 * M_PI * 600 / 48000; in[(size_t)i * 2] = in[(size_t)i * 2 + 1] = v; }
+        s.write(in.data(), n); sent += n;
+      }
+      std::fill(out.begin(), out.end(), 0.f); s.readMix(out.data(), CHUNK, 1.f);
+      if (step == 6000) covers0 = s.covers;
+      if (step >= 240 * 100) { ppms.push_back(s.ppm); minFill = std::min<int>(minFill, s.fillMs); maxFill = std::max<int>(maxFill, s.fillMs); }
+    }
+    testClockUs = 0;
+    const int lo = *std::min_element(ppms.begin(), ppms.end()), hi = *std::max_element(ppms.begin(), ppms.end());
+    check("after 4 minutes the speed sits at the device's clock (+600 ppm ±60)", std::abs(s.driftPpm - 600) < 60, std::to_string((int)s.driftPpm) + " ppm");
+    check("in the last minute the speed hardly moves (under 100 ppm up and down)", hi - lo < 100, std::to_string(lo) + " … " + std::to_string(hi) + " ppm");
+    check("the buffer stays at 50 ms (±10)", minFill >= 40 && maxFill <= 60, std::to_string(minFill) + "-" + std::to_string(maxFill) + " ms");
+    check("no gaps once settled", s.covers == covers0, std::to_string(s.covers - covers0) + " gaps");
+  }
+
+  setEnv("RS_ENGINE_ALLOW_FILE", "1");
   printf("▶ engine: inputs, program, recording\n");
   {
     Engine e;
@@ -122,7 +159,7 @@ int main() {
     bool both = in["inputs"].size() == 2 && in["inputs"][0]["connected"].boolean() && in["inputs"][1]["connected"].boolean();
     check("both test inputs are running", both, in.dump().substr(0, 200));
     if (!h264.empty()) {
-      const std::string f1 = "/tmp/rs-engine-test-1.mp4";
+      const std::string f1 = tmpFile("rs-engine-test-1.mp4");
       remove(f1.c_str());
       Json rr = e.command(J(("{\"cmd\":\"record.start\",\"id\":\"rec\",\"url\":\"" + f1 + "\",\"kbps\":3000}").c_str()));
       check("recording starts", rr["ok"].boolean(), rr.dump());
@@ -173,11 +210,11 @@ int main() {
     e.command(J("{\"cmd\":\"sound.add\",\"id\":\"mix\",\"format\":\"lavfi\",\"url\":\"sine=frequency=440:sample_rate=48000\"}"));
     e.command(J("{\"cmd\":\"cut\",\"scene\":\"cam1\"}"));
     wait(800);
-    remove("/tmp/rs-dest-a.flv"); remove("/tmp/rs-dest-b.flv");
-    Json r = e.command(J("{\"cmd\":\"stream.start\",\"video\":{\"kbps\":2500},\"audio\":{\"kbps\":128},\"outputs\":["
-                         "{\"id\":\"yt\",\"name\":\"YouTube (file)\",\"url\":\"/tmp/rs-dest-a.flv\"},"
-                         "{\"id\":\"fb\",\"name\":\"Facebook at 480p (file)\",\"url\":\"/tmp/rs-dest-b.flv\",\"h\":480},"
-                         "{\"id\":\"dead\",\"name\":\"Nothing listening\",\"url\":\"rtmp://127.0.0.1:9/live/x\"}]}"));
+    const std::string fa = tmpFile("rs-dest-a.flv"), fb = tmpFile("rs-dest-b.flv"); remove(fa.c_str()); remove(fb.c_str());
+    Json r = e.command(Json::parse(std::string("{\"cmd\":\"stream.start\",\"video\":{\"kbps\":2500},\"audio\":{\"kbps\":128},\"outputs\":["
+                         "{\"id\":\"yt\",\"name\":\"YouTube (file)\",\"url\":\"" + fa + "\"},"
+                         "{\"id\":\"fb\",\"name\":\"Facebook at 480p (file)\",\"url\":\"" + fb + "\",\"h\":480},"
+                         "{\"id\":\"dead\",\"name\":\"Nothing listening\",\"url\":\"rtmp://127.0.0.1:9/live/x\"}]}")));
     check("three destinations accepted", r["outputs"].size() == 3 && r["outputs"][0]["ok"].boolean() && r["outputs"][1]["ok"].boolean(), r.dump().substr(0, 300));
     wait(4000);
     Json st = e.command(J("{\"cmd\":\"stats\"}"));
@@ -186,7 +223,7 @@ int main() {
     std::string deadState; for (auto& o : st["outputs"].items()) if (o["id"].str() == "dead") deadState = o["state"].str();
     check("a destination that can't connect keeps trying, alone", deadState == "reconnecting" || deadState == "connecting", deadState);
     e.command(J("{\"cmd\":\"stream.stop\"}"));
-    FileInfo a = readBack("/tmp/rs-dest-a.flv"), b = readBack("/tmp/rs-dest-b.flv");
+    FileInfo a = readBack(fa), b = readBack(fb);
     check("the full-size destination got ~4 s while the broken one failed", a.vFrames >= 100 && a.w == 1280, std::to_string(a.vFrames) + " frames " + std::to_string(a.w) + "x" + std::to_string(a.h));
     check("the 480p destination got its own size", b.h == 480 && b.vFrames >= 100, std::to_string(b.w) + "x" + std::to_string(b.h));
     check("each destination starts at 0 with a key picture", a.vStart >= 0 && a.vStart < 0.1 && b.vStart < 0.1, std::to_string(a.vStart) + " / " + std::to_string(b.vStart));

@@ -1349,6 +1349,122 @@ function startSlate(s) {
 function stopSlate(s) { const p = s.slate; s.slate = null; if (p) try { p.kill(); } catch {} }
 function goStandby(s, manual) { if (!manual && !s.autoStandby) return; if (s.source === "standby" || s.ended || s.stopping) return; s.source = "standby"; startSlate(s); sjson(s, { type: "standby", on: true }); log("The app's picture stopped; viewers see the standby picture"); }
 
+/* ---------------- the native engine (rs-engine): cameras, sound, program, encoding and sending in one native program ----------------
+ * Used when the app's "Native engine" switch is on. The app sends commands (inputs, cuts, sound, overlays); the engine does the work.
+ * A stream through the engine keeps going if the app window closes or reloads: the engine has the cameras and the sound itself. */
+const ENGINE = require("./engine-link").createEngineLink({ root: ROOT, log: m => log(m) });
+process.on("exit", () => { try { ENGINE.kill(); } catch {} });
+const ENGINE_CMDS = new Set(["devices", "program.size", "input.add", "input.remove", "inputs", "sound.add", "sound.remove", "sound.set", "sound.master", "levels",
+  "cut", "transition", "preview.set", "ftb", "overlay.show", "overlay.clear", "record.start", "record.stop", "keyframe", "ndi.out", "preview", "stats", "encoders"]);
+let native = null;   // the stream going out through the engine: { ws, o, started, dests: Map, unsub }
+const NATIVE_STATE = { connecting: "connecting", live: "live", reconnecting: "retrying", error: "error", ended: "stopped", starting: "connecting" };
+function nativeSend(m) { if (native && native.ws && !native.ws.closed) native.ws.json(m); }
+async function nativeDestStart(o) {
+  const f = await vaultFill(normOutput(o));
+  if (!f) return;
+  if (f.vaultMiss) { nativeSend({ type: "dest", id: f.id, state: "error", message: `The saved stream key for ${f.name || f.id} can't be opened on this computer. Paste it again in Stream settings.` }); return; }
+  if (!validOutput(f)) { nativeSend({ type: "dest", id: f.id, state: "error", message: "The server address should start with rtmp://, rtmps:// or srt://" }); return; }
+  native.dests.set(f.id, { state: "connecting", name: f.name });
+  nativeSend({ type: "dest", id: f.id, state: "connecting" });
+  const r = await ENGINE.cmd({ cmd: "dest.start", output: { id: f.id, name: f.name || f.id, url: f.url, h: f.h || f.maxH || 0, kbps: f.kbps || 0, akbps: f.akbps || 0 } });
+  if (!r.ok) { native.dests.set(f.id, { state: "error", name: f.name }); nativeSend({ type: "dest", id: f.id, state: "error", message: r.error || "the engine couldn't start it" }); }
+  else if (!native.info) { native.info = `${r.w}x${r.h} ${r.kbps} kbps · ${r.hw ? r.hw : r.encoder === "libx264" ? "processor (x264)" : r.encoder} · native engine`; nativeSend({ type: "info", message: native.info, enc: r.hw ? "hardware" : "software" }); }
+}
+async function startNative(ws, o) {
+  if (session && !session.ended) { ws.json({ type: "error", message: "A stream is already running from another window. End it there first." }); return; }
+  if (native) { ws.json({ type: "error", message: "A stream is already running through the native engine. End it first." }); return; }
+  const r0 = await ENGINE.cmd({ cmd: "stream.config", video: { kbps: Math.max(800, Math.min(60000, +o.videoKbps || 6000)), encoder: o.encoder === "software" ? "software" : "auto" }, audio: { kbps: [96, 128, 160, 192, 256, 320].includes(+o.audioKbps) ? +o.audioKbps : 160 } });
+  if (!r0.ok) { ws.json({ type: "error", message: "The native engine couldn't start: " + (r0.error || "unknown") }); return; }
+  native = { ws, o, started: Date.now(), dests: new Map(), info: "", fr: { at: 0, n: 0, fps: 0 }, lv: 0 };
+  native.unsub = ENGINE.subscribe(ev => {
+    if (!native) return;
+    if (ev.type === "dest") {
+      if (ev.record) return;
+      const st = NATIVE_STATE[ev.state] || ev.state, d = native.dests.get(ev.id) || {}; d.state = st; native.dests.set(ev.id, d);
+      nativeSend({ type: "dest", id: ev.id, state: st, health: ev.health, note: ev.note || "", kbps: ev.kbps, message: ev.error || ev.note || "" });
+    } else if (ev.type === "stats") {
+      const n = Date.now(), fr = ev.program ? ev.program.frames : 0;
+      if (native.fr.at) native.fr.fps = Math.round((fr - native.fr.n) * 1000 / Math.max(1, n - native.fr.at)); native.fr.at = n; native.fr.n = fr;
+      const out = (ev.outputs || []).filter(x => !x.record).reduce((a, x) => a + (x.kbps || 0), 0), secs = Math.floor((n - native.started) / 1000);
+      nativeSend({ type: "stats", fps: native.fr.fps, out, kbps: out, speed: 1, time: [secs / 3600, secs / 60 % 60, secs % 60].map(v => String(Math.floor(v)).padStart(2, "0")).join(":"), engine: { ms: ev.program && ev.program.ms, late: ev.program && ev.program.late, encoders: ev.encoders } });
+    } else if (ev.type === "levels") {   // the sound lock, for the stream status (every 2 s)
+      if (++native.lv % 20) return; const m = (ev.inputs || []).find(x => x.id === "mixer") || (ev.inputs || [])[0]; if (!m) return;
+      nativeSend({ type: "mixer", name: "engine", ms: (m.fillMs || 0) - 50, ppm: m.ppm || 0, covers: m.covers || 0, live: !!m.live });
+    } else if (ev.type === "log" && ev.level !== "info") nativeSend({ type: "log", level: "warn", message: ev.message });
+    else if (ev.type === "engine-stopped") nativeSend({ type: "log", level: "warn", message: "The native engine stopped; it is starting again and the stream reconnects." });
+    else if (ev.type === "engine-restarted") { for (const [id, d] of native.dests) if (d.state !== "stopped" && d.state !== "error" && d.out) nativeDestStart(d.out); nativeSend({ type: "engine-restarted" }); }
+  });
+  log(`Stream started through the native engine (${(o.outputs || []).length} destination(s))`);
+  ws.json({ type: "ready", started: native.started, native: true });
+  for (const x of (o.outputs || [])) { const d = { state: "connecting", out: x }; native.dests.set(normOutput(x).id, d); nativeDestStart(x).then(() => { const dd = native && native.dests.get(normOutput(x).id); if (dd) dd.out = x; }); }
+}
+async function stopNative() {
+  if (!native) return; const n = native; native = null;
+  await ENGINE.cmd({ cmd: "stream.stop" });
+  if (n.unsub) n.unsub();
+  log("Stream through the native engine ended");
+  if (n.ws && !n.ws.closed) n.ws.json({ type: "ended", code: 0, message: "" });
+}
+// the app's engine socket: commands with a reply, the engine's events and preview pictures to the app, overlays and page pictures to the engine
+function engineWsMessage(ws, msg) {
+  if (msg.type === "engine-sub") {
+    if (ws.engineUnsub) ws.engineUnsub();
+    ws.engineSub = true; engineMode = true;
+    ws.engineUnsub = ENGINE.subscribe(ev => {
+      if (ws.closed) return;
+      if (ev.type === "preview") {   // binary: 2, header length, header, JPEG (skipped when the app is slow to take them)
+        if (ws.s.writableLength > 2e6) return;
+        const hj = Buffer.from(JSON.stringify(ev.header)), l = Buffer.alloc(5); l[0] = 2; l.writeUInt32LE(hj.length, 1);
+        ws.send(Buffer.concat([l, hj, ev.jpeg]), 0x2); return;
+      }
+      ws.json({ type: "engine-ev", ev });
+    });
+    ENGINE.start().then(r => ws.json({ type: "engine-hello", ok: true, version: r.version, encoders: r.encoders, ndi: r.ndi, live: !!native }), e => ws.json({ type: "engine-hello", ok: false, error: e.message }));
+    return true;
+  }
+  if (msg.type === "engine") {
+    const c = msg.cmd || {}, rid = msg.rid;
+    if (!ENGINE_CMDS.has(c.cmd)) { ws.json({ type: "engine-reply", rid, ok: false, error: "not allowed: " + c.cmd }); return true; }
+    (async () => {
+      if (c.cmd === "record.start" && typeof c.url === "string") { const dir = path.dirname(c.url); try { fs.mkdirSync(dir, { recursive: true }); } catch {} }
+      const r = await ENGINE.cmd(c); ws.json({ ...r, type: "engine-reply", rid });
+    })();
+    return true;
+  }
+  if (msg.type === "engine-quit") { engineMode = false; if (!native) ENGINE.stop(); return true; }
+  return false;
+}
+
+/* recording through the engine (when the app uses the engine): the engine saves the program it makes, with the stream's encode when the
+   format and size match, otherwise with its own encoder for that format */
+let engineMode = false, nativeRecN = 0;
+const NATIVE_REC = { "mp4-h264": ["h264", "aac"], "mkv-h264": ["h264", "aac"], "ts-h264": ["h264", "aac"], "mov-h264": ["h264", "aac"], "mp4-hevc": ["hevc", "aac"], "mkv-hevc": ["hevc", "aac"], "mov-prores": ["prores", "pcm"], "mxf-dnxhr": ["dnxhr", "pcm"], "mp4-av1": ["av1", "aac"] };
+function startNativeRecording(ws, o) {
+  const pr = REC_PRESETS[o.preset] && NATIVE_REC[o.preset] ? o.preset : "mkv-h264", P = REC_PRESETS[pr], [vc, ac] = NATIVE_REC[pr];
+  const dir = o.folder && String(o.folder).trim() ? String(o.folder).trim() : defaultRecDir();
+  try { fs.mkdirSync(dir, { recursive: true }); fs.accessSync(dir, fs.constants.W_OK); } catch (e) { ws.json({ type: "rec-error", message: "Can't save in “" + dir + "”: " + e.message }); return null; }
+  const name = String(o.name || "TRMWO Service").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 80) || "TRMWO Service";
+  let out = path.join(dir, name + "." + P.ext);
+  for (let i = 2; fs.existsSync(out) && i < 1000; i++) out = path.join(dir, `${name} (${i}).${P.ext}`);
+  const r = { id: "rec" + (++nativeRecN), path: out, ws, bytes: 0, native: true, ended: false };
+  r.unsub = ENGINE.subscribe(ev => {
+    if (ev.type !== "dest" || ev.id !== r.id) return;
+    if (ev.bytes) { r.bytes = ev.bytes; if (!ws.closed) ws.json({ type: "rec-stats", bytes: ev.bytes }); }
+    if (ev.state === "error" && !ws.closed) ws.json({ type: "rec-error", message: ev.note || ev.error || "the engine couldn't write the file" });
+  });
+  r.statT = setInterval(() => ENGINE.cmd({ cmd: "stats" }).then(s => { const x = (s.outputs || []).find(y => y.id === r.id); if (x && x.bytes && !ws.closed) { r.bytes = x.bytes; ws.json({ type: "rec-stats", bytes: x.bytes }); } }), 2000);
+  ENGINE.cmd({ cmd: "record.start", id: r.id, name: "Recording", url: out, codec: vc, acodec: ac, kbps: o.fromStream && vc === "h264" ? 0 : Math.max(2000, Math.min(100000, +o.videoKbps || 12000)),   // "from the stream": the stream's own encode (one encode for both)
+ akbps: Math.round((+o.audioBps || 192000) / 1000) }).then(x => {
+    if (!x.ok) { clearInterval(r.statT); r.unsub(); r.ended = true; if (!ws.closed) ws.json({ type: "rec-error", message: x.error || "the engine couldn't start the recording" }); return; }
+    log(`Recording through the native engine to ${out} (${x.encoder})`); if (!ws.closed) ws.json({ type: "rec-ready", path: out });
+  });
+  return r;
+}
+function stopNativeRecording(r) {
+  if (!r || r.ended) return; r.ended = true; clearInterval(r.statT);
+  ENGINE.cmd({ cmd: "record.stop", id: r.id }).then(x => { r.unsub(); let size = 0; try { size = fs.statSync(r.path).size; } catch {} log(`Recording saved: ${r.path}`); if (!r.ws.closed) r.ws.json({ type: "rec-ended", ok: !!x.ok && size > 0, path: r.path, message: x.ok ? "" : x.error }); });
+}
+
 async function startSession(ws, o) {
   if (session) { ws.json({ type: "error", message: "A stream is already running from another window. End it there first." }); return; }
   { const filled = []; for (const x of (o.outputs || []).map(normOutput)) { const f = await vaultFill(x); if (f && f.vaultMiss) { ws.json({ type: "dest", id: f.id, name: f.name, state: "error", message: `The saved stream key for ${f.name || f.id} can't be opened on this computer. Paste it again in Stream settings.` }); log(`Stream key for ${f.name || f.id} couldn't be opened`); continue; } filled.push(f); } o.outputs = filled; }
@@ -2964,7 +3080,15 @@ server.on("upgrade", (req, socket) => {
   const ws = new WsConn(socket, (data, isText) => {
     if (isText) {
       let msg; try { msg = JSON.parse(data.toString("utf8")); } catch { return; }
-      if (msg.type === "hello") ws.json({ type: "hello", version: 2, busy: !!session, live: !!(session && !session.ended), started: session ? session.started : 0 });
+      if ((msg.type === "engine-sub" || msg.type === "engine" || msg.type === "engine-quit") && ACTIVE()) { engineWsMessage(ws, msg); return; }
+      if (msg.type === "start" && msg.native && ACTIVE()) { startNative(ws, msg); return; }
+      if (native && (msg.type === "stop" || msg.type === "resume" || msg.type === "dest")) {
+        if (msg.type === "stop") stopNative();
+        else if (msg.type === "resume") { native.ws = ws; ws.json({ type: "resumed", native: true, started: native.started, dests: [...native.dests].map(([id, d]) => ({ id, name: d.name, state: d.state })) }); }
+        else if (msg.action === "start") nativeDestStart(msg); else if (msg.action === "stop") { ENGINE.cmd({ cmd: "dest.stop", id: String(msg.id) }); const d = native.dests.get(String(msg.id)); if (d) d.state = "stopped"; nativeSend({ type: "dest", id: String(msg.id), state: "stopped" }); }
+        return;
+      }
+      if (msg.type === "hello") ws.json({ type: "hello", version: 2, busy: !!session || !!native, live: !!(session && !session.ended) || !!native, started: session ? session.started : native ? native.started : 0, native: !!native });
       else if ((msg.type === "start" || msg.type === "resume" || msg.type === "rec-start" || msg.type === "bak-start") && !ACTIVE()) ws.json({ type: "error", message: "This computer isn't approved yet. Open the app from its icon to activate it." });
       else if (msg.type === "start") { startSession(ws, msg).then(() => { mine = session && session.ws === ws ? session : null; }); }
       else if (msg.type === "resume") { if (session && !session.ended && !session.stopping) { mine = session; resumeSession(session, ws); } else ws.json({ type: "ended", code: 0, message: "" }); }
@@ -2974,22 +3098,25 @@ server.on("upgrade", (req, socket) => {
         if ("on" in msg) { ss.manualStandby = !!msg.on; if (msg.on) { goStandby(ss, true); log("Standby picture switched on by the operator"); } else if (ss.source === "standby") { log("Standby picture switched off by the operator"); if (Date.now() - ss.lastData < 1500) { ss.source = "app"; stopSlate(ss); sjson(ss, { type: "standby", on: false }); } } } }
       else if (msg.type === "dest" && mine && !mine.ended) { if (msg.action === "start") { const s0 = mine; vaultFill(normOutput(msg)).then(f => { if (!f || s0.ended) return; if (f.vaultMiss) ws.json({ type: "dest", id: f.id, state: "error", message: `The saved stream key for ${f.name || f.id} can't be opened on this computer. Paste it again in Stream settings.` }); else startDest(s0, f); }); } else if (msg.action === "stop") stopDest(mine, String(msg.id)); }
       else if (msg.type === "standby-image" && typeof msg.png === "string" && msg.png.length < 6e6) { try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(path.join(DATA_DIR, "standby.png"), Buffer.from(msg.png.replace(/^data:image\/png;base64,/, ""), "base64")); } catch {} }
-      else if (msg.type === "rec-start") { recS = startRecording(ws, msg); }
-      else if (msg.type === "rec-stop") { stopRecording(recS); }
+      else if (msg.type === "rec-start") { recS = engineMode && ENGINE.running() ? startNativeRecording(ws, msg) : startRecording(ws, msg); }
+      else if (msg.type === "rec-stop") { if (recS && recS.native) stopNativeRecording(recS); else stopRecording(recS); }
       else if (msg.type === "bak-start") { bakS = startBackup(ws, msg); }
       else if (msg.type === "bak-stop") { stopBackup(bakS); }
       return;
     }
+    if (ws.engineSub) { ENGINE.rawFromApp(data); return; }
     if (bakS) { if (!bakS.ended && !bakS.stopping) { try { bakS.ff.stdin.write(data); } catch {} } return; }
-    if (recS) { recData(recS, data); return; }
+    if (recS) { if (!recS.native) recData(recS, data); return; }
     if (mine && !mine.ended && mine.ws === ws) {
       if (mine.o.direct) { const pay = data.subarray(1); if (data[0] === 1) { if (!(mine.mixer && !mine.mixer.dead)) sessionAudio(mine, pay); } else sessionData(mine, pay); }   // direct route: first byte 0 = picture, 1 = sound
       else sessionData(mine, data);
     }
   }, () => {
+    if (ws.engineUnsub) ws.engineUnsub();
+    if (native && native.ws === ws) native.ws = null;   // a stream through the engine carries on as it is
     // the app window went away: the stream carries on with the standby picture until the app comes back or Stop is pressed
     if (mine && mine.ws === ws) { mine.ws = null; if (mine.enc) { const e = mine.enc; mine.encGen++; mine.enc = null; try { e.stdin.end(); } catch {} } goStandby(mine); }
-    if (recS) stopRecording(recS);
+    if (recS && !recS.native) stopRecording(recS);   // an engine recording carries on (the engine has the picture and sound itself)
     if (bakS) stopBackup(bakS);
   });
 });

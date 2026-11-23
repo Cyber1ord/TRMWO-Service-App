@@ -147,6 +147,17 @@ void Engine::overlayBinary(const std::vector<uint8_t>& b) {
   if (h.has("show")) comp_.overlayShow(id, h["show"].boolean(), h["fadeMs"].i(0), h["z"].i(0));
 }
 
+void Engine::frameBinary(const std::vector<uint8_t>& b) {
+  if (b.size() < 4) return;
+  const uint32_t hl = b[0] | b[1] << 8 | b[2] << 16 | (uint32_t)b[3] << 24;
+  if (4 + (size_t)hl > b.size()) return;
+  Json h; try { h = Json::parse(std::string((const char*)b.data() + 4, hl)); } catch (...) { return; }
+  std::lock_guard<std::mutex> l(inM_);
+  auto it = inputs_.find(h["input"].str());
+  if (it == inputs_.end()) return;
+  if (auto* p = dynamic_cast<PageInput*>(it->second.get())) p->putJpeg(b.data() + 4 + hl, b.size() - 4 - hl);
+}
+
 Json Engine::status() {
   Json j = Json::object(); j["type"] = "stats"; j["program"] = comp_.stats();
   Json ins = Json::array(); { std::lock_guard<std::mutex> l(inM_); for (auto& kv : inputs_) ins.push(kv.second->status()); } j["inputs"] = ins;
@@ -347,6 +358,7 @@ int Engine::run(int port, const std::string& token, bool exitWhenAlone) {
   ctl_.serve(
       [&](uint8_t kind, const std::vector<uint8_t>& body) {
         if (kind == MSG_OVERLAY) { if (token_.empty() || authed_) overlayBinary(body); return; }
+        if (kind == MSG_FRAME) { if (token_.empty() || authed_) frameBinary(body); return; }
         if (kind != MSG_JSON) return;
         Json c, r;
         try { c = Json::parse(std::string(body.begin(), body.end())); } catch (const std::exception& e) { r = fail(std::string("bad message: ") + e.what()); ctl_.sendText(r.dump()); return; }

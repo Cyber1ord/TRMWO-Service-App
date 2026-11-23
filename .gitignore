@@ -13,3 +13,7 @@ electron/build/icon.*
 electron/app/
 electron/dist/
 native/engine/build/
+native/deps/
+native/engine/build-*/
+app/engine/
+browser/engine/

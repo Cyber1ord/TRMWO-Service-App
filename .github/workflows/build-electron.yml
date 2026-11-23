@@ -17,6 +17,11 @@ on:
         description: "Build only these (comma-separated: windows, mac-intel, mac-silicon); empty = all"
         required: false
         default: "windows"
+      engine:
+        description: "Include the native engine (native/engine), built and tested here"
+        type: boolean
+        required: false
+        default: false
   workflow_call:
     inputs:
       version:
@@ -30,6 +35,10 @@ on:
         type: string
         required: false
         default: ""
+      engine:
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -99,6 +108,17 @@ jobs:
           bash build-mac.sh "${{ inputs.version }}" || { echo "::error title=Desktop app files failed::see the log above"; exit 1; }
           rm -rf electron/app && cp -R "build/app-${{ matrix.arch }}" electron/app
           mkdir -p electron/build && cp mac/icon.icns electron/build/icon.icns
+
+      - name: The native engine (Windows)
+        if: steps.want.outputs.go == '1' && runner.os == 'Windows' && inputs.engine
+        shell: pwsh
+        run: ./scripts/build-engine.ps1 -Out electron/app/engine
+
+      - name: The native engine (Mac, ${{ matrix.arch }})
+        if: steps.want.outputs.go == '1' && runner.os == 'macOS' && inputs.engine
+        run: |
+          brew install nasm pkg-config || true
+          bash scripts/build-engine.sh "$PWD/electron/app/engine" ${{ matrix.arch == 'x64' && 'x86_64' || 'arm64' }}
 
       - name: Seal the desktop program (fingerprint of the helper, scramble main.js)
         if: steps.want.outputs.go == '1'

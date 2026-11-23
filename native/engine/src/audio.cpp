@@ -41,23 +41,19 @@ bool AudioSource::readMix(float* out, int frames, float masterLin) {
     while ((int)n_ > target) { rd_ = (rd_ + 1) % cap; n_--; }
     started_ = true; pos_ = 0; step_ = 1 + drift_; lastAdj_ = t; fade_ = 0;
   }
-  // the lock. The input's real clock is measured: samples that arrived per second over 2 s windows, the middle value of the last 5 windows
-  // (so one hole or burst doesn't count). The mixer takes exactly that speed, plus a gentle push (at most ±500 ppm) back to the
-  // target fill. Far off (a burst, or the delay was changed) it is set straight once.
+  // the lock: a gentle, well-damped control on the buffer's fill (averaged over each half second, so the input's bursty arrival doesn't
+  // move it). It settles to the input's real clock in a minute or two and then hardly moves: the speed changes by a few ppm, never a
+  // wobble you could hear. Limits ±1000 ppm (0.1 %). Far off (a burst, or the delay was changed) it is set straight once.
   if (t - lastAdj_ >= 500000) {
-    lastAdj_ = t;
-    if (!rateT0_) { rateT0_ = t; rateW0_ = written_; }
-    else if (t - rateT0_ >= 2000000) {
-      const double r = (double)(written_ - rateW0_) / ((t - rateT0_) / 1e6) / SR - 1;
-      rates_.push_back(clampd(r, -0.003, 0.003)); if (rates_.size() > 5) rates_.erase(rates_.begin());
-      std::vector<double> v = rates_; std::sort(v.begin(), v.end()); const double med = v[v.size() / 2];
-      drift_ = rates_.size() < 3 ? med : drift_ + (med - drift_) * 0.3;   // smoothed: a window's timing noise doesn't move the speed
-      rateT0_ = t; rateW0_ = written_;
-    }
+    const double dt = (t - lastAdj_) / 1e6; lastAdj_ = t;
     const double avg = fillN_ ? fillSum_ / fillN_ : (double)n_; fillSum_ = 0; fillN_ = 0;
     const double e = (avg - target) / SR;   // seconds too full (+) or too empty (-)
-    if (e > 0.25) { const int drop = (int)n_ - target; rd_ = (rd_ + drop) % cap; n_ -= drop; }
-    step_ = 1 + clampd(drift_, -0.002, 0.002) + clampd(0.05 * e, -0.0005, 0.0005);
+    if (e > 0.25) { const int drop = (int)n_ - target; rd_ = (rd_ + drop) % cap; n_ -= drop; I_ = drift_; }
+    else {
+      I_ = clampd(I_ + 0.0006 * e * dt, -0.001, 0.001);   // the input's clock, learned slowly
+      drift_ = I_;
+      step_ = 1 + clampd(I_ + 0.05 * e, -0.001, 0.001);
+    }
     ppm = (int)std::lround((step_ - 1) * 1e6); driftPpm = (int)std::lround(drift_ * 1e6); fillMs = (int)(avg * 1000 / SR);
   }
   fillSum_ += (double)n_; fillN_++;

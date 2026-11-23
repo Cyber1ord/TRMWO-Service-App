@@ -13,6 +13,8 @@ let lastCut=0;
 const isCam=i=>!!i&&(["camera","ndi","relay"].includes(i.type)||!!(i.stream&&i.stream.getVideoTracks&&i.stream.getVideoTracks().length))&&i.el&&i.el.tagName==="VIDEO";
 /* what is wrong with this camera's picture right now ("" = nothing) */
 function check(i){const v=i.el,s=st.get(i.id)||{lastT:-1,lastMove:Date.now()};st.set(i.id,s);
+  // a camera the native engine has opened: the engine says whether it gives pictures; the small copy here is checked only once it has come
+  if(i.engineOwned&&window.TRMWO_ENG){const e=window.TRMWO_ENG.inputStatus(i.id);if(!e)return "";if(!e.connected)return "is not giving a picture (the engine can't open it)";if(e.frozen)return "has stopped (no new pictures)";if(!e.frames||Date.now()-(i.engineSince||0)<4000)return "";}
   const tr=i.stream&&i.stream.getVideoTracks?i.stream.getVideoTracks()[0]:null;
   if(tr&&(tr.readyState==="ended"))return "lost its signal";
   if(v.readyState<2||!v.videoWidth)return "has no picture";

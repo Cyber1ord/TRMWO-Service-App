@@ -191,7 +191,26 @@ class ImageInput : public VideoInput {
   }
 };
 
+PageInput::~PageInput() { if (dec_) avcodec_free_context(&dec_); }
+bool PageInput::putJpeg(const uint8_t* d, size_t n) {
+  if (!dec_) {
+    const AVCodec* c = avcodec_find_decoder(AV_CODEC_ID_MJPEG); if (!c) return false;
+    dec_ = avcodec_alloc_context3(c); if (avcodec_open2(dec_, c, nullptr) < 0) { avcodec_free_context(&dec_); return false; }
+  }
+  AVPacket* p = av_packet_alloc(); p->data = (uint8_t*)d; p->size = (int)n;
+  bool ok = false; AVFrame* f = av_frame_alloc();
+  if (avcodec_send_packet(dec_, p) >= 0 && avcodec_receive_frame(dec_, f) >= 0) {
+    FrameRef out;
+    if (f->format == AV_PIX_FMT_YUVJ420P || f->format == AV_PIX_FMT_YUV420P) { AVFrame* c = av_frame_alloc(); av_frame_ref(c, f); out = shareFrame(c); }
+    else { out = newVideoFrame(f->width & ~1, f->height & ~1); if (out && !sc_.run(f, out.get())) out = nullptr; }
+    if (out) { w = out->width; h = out->height; connected = true; publish(out); ok = true; }
+  }
+  av_frame_free(&f); p->data = nullptr; p->size = 0; av_packet_free(&p);
+  return ok;
+}
+
 std::unique_ptr<VideoInput> makeInput(const InputSpec& s, AudioMixer* mix) {
+  if (s.kind == "page") return std::make_unique<PageInput>(s, mix);
   if (s.kind == "image") return std::make_unique<ImageInput>(s, mix);
   if (s.kind == "ndi") return makeNdiInput(s, mix);
   return std::make_unique<VideoInput>(s, mix);

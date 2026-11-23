@@ -120,8 +120,8 @@ function renderStats(){
   const s=live.stats;if(!s)return;
   const on=live.dests.filter(d=>dActive(d.id));
   const txt=(live.standby?"STANDBY PICTURE ON AIR · ":"")+`On air to ${on.map(d=>d.name+(dState(d.id)==="live"?"":" ("+dState(d.id)+")")).join(" + ")||"no destination"} · ${pgm.height}p · ${s.fps??PERF.fps} fps · upload ${s.out?aqRate(s.out):(live.kbps||"…")+" kbps"} · speed ${s.speed}x · ${String(s.time).split(".")[0]}`;
-  const mx=live.mixer?`\nSound: straight from the mixer (${(live.mixStat&&live.mixStat.name)||mixerDev()})${live.mixStat?` · lock ${Math.abs(live.mixStat.ms)<40?"holding":"correcting"} (${live.mixStat.ms>0?"+":""}${live.mixStat.ms} ms, ${live.mixStat.ppm>0?"+":""}${live.mixStat.ppm} ppm)`:" · starting"}`:"";
-  const lk=live.mixer?mx:live.direct&&live.lock&&live.lock.t0?`\nSound lock: ${Math.abs(live.lock.ms)<40?"holding":"correcting"} (${live.lock.ms>0?"+":""}${live.lock.ms} ms, correcting ${live.lock.ppm>0?"+":""}${live.lock.ppm} ppm${live.lock.fixes?", "+live.lock.fixes+" jump"+(live.lock.fixes>1?"s":"")+" repaired":""}${live.covers?", "+live.covers+" short dropout"+(live.covers>1?"s":"")+" covered":""})`:"";
+  const mx=live.native?`\nSound: in the native engine${live.mixStat?` · lock ${Math.abs(live.mixStat.ms)<40?"holding":"correcting"} (${live.mixStat.ms>0?"+":""}${live.mixStat.ms} ms, ${live.mixStat.ppm>0?"+":""}${live.mixStat.ppm} ppm${live.mixStat.covers?", "+live.mixStat.covers+" short dropout"+(live.mixStat.covers>1?"s":"")+" covered":""})${live.mixStat.live?"":" · NO SOUND INPUT"}`:" · starting"}`:live.mixer?`\nSound: straight from the mixer (${(live.mixStat&&live.mixStat.name)||mixerDev()})${live.mixStat?` · lock ${Math.abs(live.mixStat.ms)<40?"holding":"correcting"} (${live.mixStat.ms>0?"+":""}${live.mixStat.ms} ms, ${live.mixStat.ppm>0?"+":""}${live.mixStat.ppm} ppm)`:" · starting"}`:"";
+  const lk=live.native||live.mixer?mx:live.direct&&live.lock&&live.lock.t0?`\nSound lock: ${Math.abs(live.lock.ms)<40?"holding":"correcting"} (${live.lock.ms>0?"+":""}${live.lock.ms} ms, correcting ${live.lock.ppm>0?"+":""}${live.lock.ppm} ppm${live.lock.fixes?", "+live.lock.fixes+" jump"+(live.lock.fixes>1?"s":"")+" repaired":""}${live.covers?", "+live.covers+" short dropout"+(live.covers>1?"s":"")+" covered":""})`:"";
   const aql=Object.entries(live.aq||{}).map(([id,a])=>`\nAutomatic quality: ${destName(id)} lowered to ${a.h}p · ${aqRate(a.kbps)} (your setting ${a.fullH}p · ${aqRate(a.fullKbps)} returns by itself)`).join("");
   const pr=live.press?`\nPictures: ${live.press.fps} a second for now, so the sound stays clean (the computer is behind; full rate returns by itself)`:"";
   if(live.warn&&live.warnAt&&now()-live.warnAt>120000&&!live.press)live.warn="";   // an old warning goes away after 2 calm minutes
@@ -182,7 +182,8 @@ function goLive0(only){
   live.timer=timer;live.mime=pickStreamMime();
   live.direct=routeDirect();live.mixer=!!mixerDev()&&live.direct;live.mixStat=null;
   if($("#streamRoute").value==="mixer"&&!mixerDev())toast("Sound route is “Straight from the mixer”, but no mixer input is picked (Stream settings → Quality): the app's own sound is used.",6000);
-  ws.onopen=()=>ws.send(JSON.stringify({type:"start",mixer:live.mixer?mixerDev():"",encoder:effEnc(),hwFallback:effEnc()!==$("#streamEnc").value,engine:$("#streamEng").value,inputH264:live.mime.h264&&canKeyframe(),autoStandby:$("#sbAuto").checked,autoQuality:!$("#streamAq")||$("#streamAq").checked,seamlessAq:!!($("#streamAqSeamless")&&$("#streamAqSeamless").checked),outputs:d.map(destOut),audioProtect:store.get("streamProtect",true)!==false,audioKbps:+$("#streamAk").value||160,direct:live.direct,aacEncoder:$("#streamAac").value,directMs:+$("#streamDms").value||0,directRate:audio.ctx?audio.ctx.sampleRate:48000,audioCh:+$("#streamAch").value||2,videoKbps:streamKbps(),fps:+$("#streamFps").value||30,width:pgm.width,height:pgm.height}));
+  live.native=!!(window.TRMWO_ENG&&window.TRMWO_ENG.on());   // the native engine has the cameras and the sound: it streams by itself
+  ws.onopen=()=>ws.send(JSON.stringify({type:"start",native:live.native,mixer:live.mixer?mixerDev():"",encoder:effEnc(),hwFallback:effEnc()!==$("#streamEnc").value,engine:$("#streamEng").value,inputH264:live.mime.h264&&canKeyframe(),autoStandby:$("#sbAuto").checked,autoQuality:!$("#streamAq")||$("#streamAq").checked,seamlessAq:!!($("#streamAqSeamless")&&$("#streamAqSeamless").checked),outputs:d.map(destOut),audioProtect:store.get("streamProtect",true)!==false,audioKbps:+$("#streamAk").value||160,direct:live.direct,aacEncoder:$("#streamAac").value,directMs:+$("#streamDms").value||0,directRate:audio.ctx?audio.ctx.sampleRate:48000,audioCh:+$("#streamAch").value||2,videoKbps:streamKbps(),fps:+$("#streamFps").value||30,width:pgm.width,height:pgm.height}));
 }
 /* the helper's address for the stream and recordings. With the usual setting and the app opened from the helper itself, the address
    the page came from is used (the same rule as helperHttp), so a helper on another port still works */
@@ -192,13 +193,14 @@ const relayAddr=()=>{const v=$("#relayUrl").value.trim()||"ws://localhost:8090";
 function liveSocket(){const ws=new WebSocket(relayAddr());live.ws=ws;ws.onmessage=e=>{if(typeof e.data!=="string")return;let m;try{m=JSON.parse(e.data);}catch{return;}if(live.ws===ws)liveMsg(m);};ws.onclose=()=>{if(live.ws===ws)liveClosed();};return ws;}
 const destName=id=>live.dests.find(x=>x.id===id)?.name||SHORT[id]||id;
 function liveMsg(m){
-  if(m.type==="ready"){clearTimeout(live.timer);sendStandbyImage();startEncoder();}
+  if(m.type==="ready"){clearTimeout(live.timer);if(m.native){live.native=true;live.start=now();setLive("live");$("#streamStats").textContent="On air through the native engine to "+live.dests.map(d=>d.name).join(" + ")+". Waiting for the first figures…";return;}sendStandbyImage();startEncoder();}
   else if(m.type==="resumed"){
     const off=Date.now()-now();live.resuming=false;clearTimeout(live.timer);
     live.aq={};(m.dests||[]).forEach(d=>{if(d.aq)live.aq[d.id]=d.aq;});
     live.ds={};(m.dests||[]).forEach(d=>{live.ds[d.id]={state:d.state==="stopped"?"off":d.state,health:d.health,since:d.since?d.since-off:0};
       if(!live.dests.some(x=>x.id===d.id)){const k=d.id[0].toUpperCase()+d.id.slice(1),e=DESTS.find(x=>x[0]===k);live.dests.push(e?destOf(k,e[1]):{id:d.id,name:d.name||d.id});}});
     live.standby=!!m.manualStandby||!!m.standby;live.mime=live.mime||pickStreamMime();live.direct=!!m.direct;live.mixer=!!m.mixer;
+    if(m.native){live.native=true;live.start=m.started?m.started-off:now();setLive("live");renderDests();return;}
     sendStandbyImage();startEncoder(m.started?m.started-off:0);
   }
   else if(m.type==="stats"){live.stats=m;renderStats();}

@@ -4,6 +4,8 @@
 
 namespace rs {
 
+std::atomic<int64_t> testClockUs{0};
+
 static std::mutex emitM;
 static EmitFn emitter;
 void setEmitter(EmitFn f) { std::lock_guard<std::mutex> l(emitM); emitter = std::move(f); }

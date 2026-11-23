@@ -1,0 +1,41 @@
+name: Build the native engine
+
+# rs-engine: cameras, sound, program, encoding and sending in one native program (native/engine). Started by hand only.
+# The desktop app picks it up when it is in app/engine (see build-electron.yml, input "engine").
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "Build only these (comma-separated: windows, mac-intel, mac-silicon, linux); empty = all"
+        required: false
+        default: ""
+
+jobs:
+  engine:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, name: windows, arch: x64 }
+          - { os: macos-latest, name: mac-intel, arch: x86_64 }
+          - { os: macos-latest, name: mac-silicon, arch: arm64 }
+          - { os: ubuntu-latest, name: linux, arch: x86_64 }
+    runs-on: ${{ matrix.os }}
+    name: engine (${{ matrix.name }})
+    steps:
+      - uses: actions/checkout@v4
+        if: inputs.only == '' || contains(inputs.only, matrix.name)
+      - name: Build and test (Windows)
+        if: (inputs.only == '' || contains(inputs.only, matrix.name)) && runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/build-engine.ps1 -Out out
+      - name: Build and test (Mac / Linux)
+        if: (inputs.only == '' || contains(inputs.only, matrix.name)) && runner.os != 'Windows'
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then sudo apt-get update -q && sudo apt-get install -y -q nasm; else brew install nasm pkg-config || true; fi
+          bash scripts/build-engine.sh "$PWD/out" ${{ matrix.arch }}
+      - uses: actions/upload-artifact@v4
+        if: inputs.only == '' || contains(inputs.only, matrix.name)
+        with:
+          name: rs-engine-${{ matrix.name }}
+          path: out

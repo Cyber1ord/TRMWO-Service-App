@@ -23,7 +23,9 @@ extern "C" {
 namespace rs {
 
 // ---------- time: one clock for picture and sound (microseconds since the engine started) ----------
+extern std::atomic<int64_t> testClockUs;   // tests only: a made-up clock (when not 0)
 inline int64_t nowUs() {
+  if (const int64_t tc = testClockUs.load(std::memory_order_relaxed)) return tc;
   static const auto t0 = std::chrono::steady_clock::now();
   return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - t0).count();
 }

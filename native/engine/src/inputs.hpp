@@ -59,6 +59,19 @@ class VideoInput {
   int64_t fpsT0_ = 0, fpsN_ = 0;
 };
 
+// an input whose pictures come from the app (JPEG over the control line): phone cameras, browser sources, anything the engine can't open
+class PageInput : public VideoInput {
+ public:
+  using VideoInput::VideoInput;
+  ~PageInput() override;
+  void start() override { connected = false; }
+  void stop() override {}
+  bool putJpeg(const uint8_t* d, size_t n);
+ private:
+  AVCodecContext* dec_ = nullptr;
+  Scaler sc_;
+};
+
 std::unique_ptr<VideoInput> makeInput(const InputSpec& s, AudioMixer* mix);
 InputSpec specFromJson(const Json& j);
 // the cameras, capture cards and sound devices this computer has (by the FFmpeg device libraries)

@@ -24,6 +24,11 @@ on:
         type: boolean
         required: false
         default: false
+      engine:
+        description: "Include the native engine (rs-engine) in the desktop apps"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -107,6 +112,7 @@ jobs:
       version: ${{ inputs.version }}
       upload_to: v${{ inputs.version }}
       only: ${{ inputs.only }}
+      engine: ${{ inputs.engine }}
 
   publish:
     needs: [windows, mac, browser, desktop]

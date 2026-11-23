@@ -3,6 +3,7 @@
 //   kind 0: JSON text (commands from the app, events from the engine)
 //   kind 1: an overlay picture from the app: u32 header length, JSON header {layer,x,y,w,h,W,H}, then RGBA (w*h*4, straight alpha)
 //   kind 2: a preview picture from the engine: u32 header length, JSON header {src,w,h}, then a JPEG
+//   kind 3: a picture for a "page" input from the app (sources only the app has): u32 header length, JSON header {input}, then a JPEG
 #pragma once
 #include <cstdint>
 #include <functional>
@@ -13,7 +14,7 @@
 
 namespace rs {
 
-enum MsgKind : uint8_t { MSG_JSON = 0, MSG_OVERLAY = 1, MSG_PREVIEW = 2 };
+enum MsgKind : uint8_t { MSG_JSON = 0, MSG_OVERLAY = 1, MSG_PREVIEW = 2, MSG_FRAME = 3 };
 
 class Control {
  public:

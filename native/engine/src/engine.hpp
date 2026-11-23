@@ -25,6 +25,7 @@ class Engine {
   // one command (also used by the tests without a connection); returns the reply
   Json command(const Json& c);
   void overlayBinary(const std::vector<uint8_t>& body);
+  void frameBinary(const std::vector<uint8_t>& body);
 
  private:
   int64_t t0_;
