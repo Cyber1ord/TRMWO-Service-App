@@ -8,7 +8,7 @@
 window.TRMWO_voices=function(X){
 const store=X.store;
 const N=1024,NM=26,NC=12,K=8;                       // frame, mel bands, coefficients kept (c1..c12), bell curves per voice
-let VOICES=(store.get("apVoices",[])||[]).filter(v=>v&&v.model&&v.name);
+let VOICES=(store.get("apVoices",[])||[]).filter(v=>v&&v.name&&(v.model||v.face));   // people: a voice print, a face print (faces.js), or both
 const saveV=()=>store.set("apVoices",VOICES);
 
 /* ---------- sound -> voice features (MFCC) ---------- */
@@ -75,15 +75,17 @@ function teach(name,role,cam,F){
   for(let i=0;i+40<=val.length;i+=20)wins.push(avgLL(val.slice(i,i+40),M));
   if(!wins.length)wins.push(avgLL(val,M));
   const mean=wins.reduce((a,b)=>a+b,0)/wins.length,sd=Math.sqrt(wins.reduce((a,b)=>a+(b-mean)**2,0)/wins.length);
-  const v={id:"v"+Date.now().toString(36),name:String(name).slice(0,40),role,cam:cam||"",model:M,thr:+(mean-Math.max(3*sd,2.5)).toFixed(3),n:F.length,at:Date.now()};
-  VOICES=VOICES.filter(x=>x.name.toLowerCase()!==v.name.toLowerCase());VOICES.push(v);saveV();return v;
+  const old=VOICES.find(x=>x.name.toLowerCase()===String(name).slice(0,40).toLowerCase());
+  const v=Object.assign(old||{id:"v"+Date.now().toString(36)},{name:String(name).slice(0,40),role,model:M,thr:+(mean-Math.max(3*sd,2.5)).toFixed(3),n:F.length,at:Date.now()});
+  if(cam||!old)v.cam=cam||"";if(!old)VOICES.push(v);saveV();return v;
 }
 /* ---------- live: who is speaking now ---------- */
 const LIVE=[];   // the last 3 s of voice features
 function feed(td,sr){const f=mfcc(td,sr);if(f){LIVE.push(f);}else LIVE.push(null);if(LIVE.length>60)LIVE.shift();}
 function who(){
-  const F=LIVE.filter(Boolean);if(F.length<25||!VOICES.length)return null;
-  const sc=VOICES.map(v=>({v,s:avgLL(F,v.model)})).sort((a,b)=>b.s-a.s),b=sc[0],second=sc[1];
+  const F=LIVE.filter(Boolean);if(F.length<25)return null;
+  const VV=VOICES.filter(v=>v.model);if(!VV.length)return null;
+  const sc=VV.map(v=>({v,s:avgLL(F,v.model)})).sort((a,b)=>b.s-a.s),b=sc[0],second=sc[1];
   const margin=second?b.s-second.s:9;
   if(b.s<b.v.thr||margin<.4)return {v:null,score:b.s,margin};
   return {v:b.v,score:b.s,margin,sure:Math.max(0,Math.min(1,(b.s-b.v.thr)/4+.5))};
@@ -95,5 +97,7 @@ function recFeed(td,sr){if(!REC)return;const f=mfcc(td,sr);if(f)REC.F.push(f);}
 function recState(){return REC?{left:Math.max(0,(REC.until-performance.now())/1000),n:REC.F.length}:null;}
 function recTake(){const F=REC?REC.F:[];REC=null;return F;}
 return {feed,who,teach,fileFeatures,recStart,recFeed,recState,recTake,list:()=>VOICES,remove:id=>{VOICES=VOICES.filter(v=>v.id!==id);saveV();},
-  setCam:(id,cam)=>{const v=VOICES.find(x=>x.id===id);if(v){v.cam=cam;saveV();}},setNm:(id,nm)=>{const v=VOICES.find(x=>x.id===id);if(v){v.nm=nm;saveV();}},clearLive:()=>{LIVE.length=0;}};
+  setCam:(id,cam)=>{const v=VOICES.find(x=>x.id===id);if(v){v.cam=cam;saveV();}},addPerson:(name,role,cam)=>{name=String(name).trim().slice(0,40);if(!name)throw new Error("Type the person's name first.");let v=VOICES.find(x=>x.name.toLowerCase()===name.toLowerCase());if(!v){v={id:"v"+Date.now().toString(36),name,role,cam:cam||""};VOICES.push(v);}saveV();return v;},
+  setFace:(id,face)=>{const v=VOICES.find(x=>x.id===id);if(v){v.face=face;saveV();}},
+  setNm:(id,nm)=>{const v=VOICES.find(x=>x.id===id);if(v){v.nm=nm;saveV();}},clearLive:()=>{LIVE.length=0;}};
 };

@@ -6,6 +6,7 @@ const store=X.store,pgm=X.pgm,PERF=X.PERF,audio=X.audio;
 const $=X.$,toast=(...a)=>X.toast(...a),$$=(...a)=>X.$$(...a),streamOpen=(...a)=>X.streamOpen(...a),openStreamDlg=(...a)=>X.openStreamDlg(...a),fmtTime=(...a)=>X.fmtTime(...a),now=(...a)=>X.now(...a),setCls=(...a)=>X.setCls(...a),ensureAudio=(...a)=>X.ensureAudio(...a),resHeight=(...a)=>X.resHeight(...a),fillRates=(...a)=>X.fillRates(...a),applyProgramRes=(...a)=>X.applyProgramRes(...a),streamKbps=(...a)=>X.streamKbps(...a),byId=(...a)=>X.byId(...a),drawInput=(...a)=>X.drawInput(...a);
 /* ---------- live streaming through the stream helper ---------- */
 const live={ws:null,mr:null,state:"off",start:0,stats:null,warn:"",dests:[],ds:{},standby:false,resuming:false,rcTimer:null};
+window.TRMWO_streamPress=()=>!!live.press;   // other parts (Autopilot's face looks) hold back while the stream is short of power
 const DESTS=[["Yt","YouTube"],["Fb","Facebook"],["Cu","your RTMP server"],["Nw","the network output"]];   // extra servers added by the operator are pushed here (X1, X2…)
 const SHORT={yt:"YouTube",fb:"Facebook",cu:"RTMP",nw:"Network"};
 // small plain icons for the stream lights (not the services' own logos)

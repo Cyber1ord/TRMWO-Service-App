@@ -26,6 +26,7 @@ lyricsdraw.js   lyrics drawing and the projector
 lyricsonline.js lyrics from the internet (LRCLIB)
 autopilot.js    Autopilot (Watch mode): hears singing / speech / quiet and logs what it would do, with a right/wrong score
 voices.js       voice prints for Autopilot: knows who is speaking (MFCC + small GMM, kept on this computer)
+faces.js        face prints for Autopilot: knows who is on a camera (face-api descriptors, kept on this computer)
 features.js     Features: switch off what a church does not use (menus go, background work stops)
 packs.js        template packs: zip files with verse/lyrics looks and slide sets (import, edit, save)
 meters.js       audio meters
