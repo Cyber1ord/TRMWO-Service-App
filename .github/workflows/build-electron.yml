@@ -120,6 +120,13 @@ jobs:
           brew install nasm pkg-config || true
           bash scripts/build-engine.sh "$PWD/electron/app/engine" ${{ matrix.arch == 'x64' && 'x86_64' || 'arm64' }}
 
+      - name: Keep the native engine on its own too (for the browser copy)
+        if: steps.want.outputs.go == '1' && inputs.engine
+        uses: actions/upload-artifact@v4
+        with:
+          name: rs-engine-${{ matrix.name }}
+          path: electron/app/engine
+
       - name: Seal the desktop program (fingerprint of the helper, scramble main.js)
         if: steps.want.outputs.go == '1'
         shell: bash
