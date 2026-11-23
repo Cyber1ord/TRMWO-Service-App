@@ -12,7 +12,8 @@
  * The page stays in charge: everything you press works as before; this part tells the engine. */
 window.TRMWO_engine=function(X){
 const $=X.$,store=X.store,toast=(...a)=>X.toast(...a);
-const E={on:store.get("engineOn",false)===true,ws:null,ready:false,hello:null,rid:0,wait:new Map(),map:new Map(),scene:"",txSent:false,
+// on by default wherever the engine is installed; a copy without it (or a computer where it can't start) quietly uses the page as before
+const E={on:store.get("engineOn",true)!==false,explicit:store.get("engineOn",null)!=null,ws:null,ready:false,hello:null,rid:0,wait:new Map(),map:new Map(),scene:"",txSent:false,
   stats:null,levels:null,status:"",pageOn:false,lastMsg:0};
 const isWin=/Win/.test(navigator.platform),isMac=/Mac/.test(navigator.platform);
 
@@ -27,14 +28,16 @@ function connect(){
     if(typeof e.data!=="string"){onBinary(new Uint8Array(e.data));return;}
     let m;try{m=JSON.parse(e.data);}catch{return;}
     if(m.type==="engine-hello"){
-      if(!m.ok){E.ready=false;setStatus("The engine can't start: "+m.error);toast("The native engine can't start: "+m.error+" The app works as before.",8000,"warn");return;}
+      if(!m.ok){E.ready=false;setStatus("The engine can't start here: "+m.error+" The app does the work as before.");
+        if(E.explicit)toast("The native engine can't start: "+m.error+" The app works as before.",8000,"warn");
+        timers.forEach(clearInterval);timers=[];E.failed=true;try{E.ws.close();}catch{}return;}
       E.hello=m;E.ready=true;setStatus("Engine "+m.version+" running"+(m.encoders&&m.encoders.hw?" · "+m.encoders.hw:" · processor encoder"));setup();
     }
     else if(m.type==="engine-reply"){const w=E.wait.get(m.rid);if(w){E.wait.delete(m.rid);w(m);}}
     else if(m.type==="engine-ev")onEvent(m.ev);
   };
   ws.onclose=()=>{E.ready=false;for(const w of E.wait.values())w({ok:false,error:"closed"});E.wait.clear();
-    if(E.on){setStatus("Reconnecting to the engine…");setTimeout(connect,2000);}};
+    if(E.on&&!E.failed){setStatus("Reconnecting to the engine…");setTimeout(connect,2000);}};
 }
 function cmd(c){return new Promise(res=>{if(!E.ws||E.ws.readyState!==1)return res({ok:false,error:"not connected"});const rid=++E.rid;E.wait.set(rid,res);
   try{E.ws.send(JSON.stringify({type:"engine",rid,cmd:c}));}catch(e){E.wait.delete(rid);res({ok:false,error:e.message});}
@@ -134,7 +137,11 @@ async function syncInputs(){
 }
 
 /* ---------- the sound ---------- */
+// the sound input picked in the app (the mixer, or else the microphone); followed when it changes (the list fills in after start-up)
+function soundPick(){const mix=$("#streamMixer"),s=$("#micSel"),o=s&&s.selectedOptions[0];return (mix&&mix.value||"")+"|"+(o&&o.value&&o.value!=="__ask"?o.textContent:"");}
+let soundKey=null,soundOk=false;
 async function setupSound(){
+  soundKey=soundPick();
   const mix=$("#streamMixer"),dev=mix&&mix.value?mix.value:"";
   let id="",url="",format="";
   if(dev.startsWith("lavfi:")){format="lavfi";url=dev.slice(6);}
@@ -143,8 +150,9 @@ async function setupSound(){
     const s=$("#micSel"),o=s&&s.selectedOptions[0];const name=o&&o.value&&o.value!=="__ask"?String(o.textContent||"").replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i,"").trim():"";
     if(name)url=isWin?"audio="+name:isMac?":"+name:name;
   }
-  if(!url){toast("The engine has no sound yet: pick the mixer input in Stream settings (or a microphone in the Mixer).",8000,"warn");return;}
+  if(!url){soundOk=false;setTimeout(()=>{if(E.ready&&!soundOk)toast("The engine has no sound yet: pick the mixer input in Stream settings (or a microphone in the Mixer).",8000,"warn");},8000);return;}
   id="mixer";const r=await cmd({cmd:"sound.add",id,name:dev||"Microphone",url,...(format?{format}:{})});
+  soundOk=!!r.ok;sndKey="";
   if(!r.ok)toast("The engine couldn't open the sound: "+r.error,7000,"warn");
 }
 
@@ -192,6 +200,17 @@ function overlays(){
   OV.vis=any;
 }
 
+/* ---------- Mark: the engine keeps the last seconds of the program ready, so a recording can start before the click ---------- */
+const markSecs=()=>{const v=+store.get("markPre",30);return [0,10,30].includes(v)?v:30;};
+let cfgKey="";
+async function sendConfig(){
+  if(!E.ready)return;
+  const c={kbps:X.streamKbps?X.streamKbps():6000,enc:($("#streamEnc")&&$("#streamEnc").value)==="software"?"software":"auto",ak:+($("#streamAk")&&$("#streamAk").value)||160,secs:markSecs(),w:X.pgm().width,h:X.pgm().height};
+  const k=JSON.stringify(c);if(k===cfgKey)return;cfgKey=k;
+  await cmd({cmd:"stream.config",video:{kbps:c.kbps,encoder:c.enc},audio:{kbps:c.ak}});
+  const r=await cmd({cmd:"preroll",on:c.secs>0,secs:c.secs});E.preroll=r.ok&&c.secs>0?c.secs:0;
+}
+
 /* ---------- start, stop ---------- */
 let timers=[];
 async function setup(){
@@ -203,13 +222,14 @@ async function setup(){
   await syncInputs();
   await cmd({cmd:"overlay.show",id:"main",on:true,z:10});
   sndKey="";LUTSENT.clear();for(const m of E.map.values())m.look="";sendSound();
+  cfgKey="";await sendConfig();
 }
 function start(){
-  E.on=true;store.set("engineOn",true);connect();
-  timers.forEach(clearInterval);timers=[setInterval(tick,33),setInterval(overlays,66),setInterval(syncInputs,2000),setInterval(()=>{sendLooks();sendSound();},500)];
+  E.on=true;E.failed=false;connect();
+  timers.forEach(clearInterval);timers=[setInterval(tick,33),setInterval(overlays,66),setInterval(syncInputs,2000),setInterval(()=>{sendLooks();if(E.ready&&soundKey!==null&&soundPick()!==soundKey)setupSound();sendSound();},500),setInterval(sendConfig,2000)];
 }
 function stop(){
-  E.on=false;store.set("engineOn",false);timers.forEach(clearInterval);timers=[];
+  E.on=false;timers.forEach(clearInterval);timers=[];
   try{E.ws&&E.ws.readyState===1&&E.ws.send(JSON.stringify({type:"engine-quit"}));}catch{}
   try{E.ws&&E.ws.close();}catch{}E.ws=null;E.ready=false;setStatus("Off");
   // the cameras come back to the page with a reload (the engine has let go of them)
@@ -220,14 +240,16 @@ function stop(){
 function ui(){
   const after=$("#streamMixerRow");if(!after||$("#engRow"))return;
   const d=document.createElement("div");d.className="field";d.id="engRow";
-  d.innerHTML=`<span>Native engine (test)</span><label class="check"><input type="checkbox" id="engOn"> Cameras, sound, mixing the program, encoding and sending in the native engine (lighter and steadier; the stream carries on even if this window reloads)</label><div class="hint" id="engStatus"></div>`;
+  d.innerHTML=`<span>Native engine (test)</span><label class="check"><input type="checkbox" id="engOn"> Cameras, sound, mixing the program, encoding and sending in the native engine (lighter and steadier; the stream carries on even if this window reloads)</label><div class="hint" id="engStatus"></div>
+    <label class="field" style="margin-top:6px"><span>Mark starts the recording</span><select class="inp" id="engMark"><option value="30">30 seconds before the click</option><option value="10">10 seconds before the click</option><option value="0">At the click</option></select></label>`;
   after.parentNode.insertBefore(d,after.nextSibling);
-  const cb=$("#engOn");cb.checked=E.on;cb.onchange=()=>{if(cb.checked){toast("Native engine on: the cameras move to the engine. Their pictures here come from it.",5000);start();}else stop();};
+  const cb=$("#engOn");cb.checked=E.on;cb.onchange=()=>{E.explicit=true;store.set("engineOn",cb.checked);if(cb.checked){toast("Native engine on: the cameras move to the engine. Their pictures here come from it.",5000);start();}else stop();};
+  const mk=$("#engMark");mk.value=String(markSecs());mk.onchange=()=>{store.set("markPre",+mk.value);sendConfig();};
   setStatus(E.on?E.status||"Starting…":"Off");
 }
 setTimeout(ui,1500);
 if(E.on)setTimeout(start,2500);
-const api={on:()=>E.on&&E.ready,inputStatus:id=>{const m=E.map.get(id);if(!m||!m.native||!E.stats)return null;return (E.stats.inputs||[]).find(x=>x.id===m.eid)||null;},state:()=>({on:E.on,ready:E.ready,status:E.status,map:[...E.map].map(([id,m])=>({id,...m})),scene:E.scene,pageOn:E.pageOn,stats:E.stats,levels:E.levels,hello:E.hello}),
+const api={on:()=>E.on&&E.ready,preroll:()=>E.on&&E.ready?E.preroll||0:0,markSecs,inputStatus:id=>{const m=E.map.get(id);if(!m||!m.native||!E.stats)return null;return (E.stats.inputs||[]).find(x=>x.id===m.eid)||null;},state:()=>({on:E.on,ready:E.ready,status:E.status,map:[...E.map].map(([id,m])=>({id,...m})),scene:E.scene,pageOn:E.pageOn,stats:E.stats,levels:E.levels,hello:E.hello}),
   cmd,start,stop,_overlays:overlays,_tick:tick,_sendLooks:()=>sendLooks(),_testMap:m=>{E.testMap=m;}};
 window.TRMWO_ENG=api;return api;
 };

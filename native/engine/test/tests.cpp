@@ -304,6 +304,32 @@ int main() {
     check("after stop the encoders are closed", st2["encoders"].size() == 0 && st2["outputs"].size() == 0, st2["encoders"].dump());
   }
 
+  printf("▶ Mark: a recording that starts before the click\n");
+  {
+    Engine e;
+    e.command(J("{\"cmd\":\"program.size\",\"w\":640,\"h\":360,\"fps\":30}"));
+    e.command(J("{\"cmd\":\"input.add\",\"id\":\"cam1\",\"kind\":\"lavfi\",\"url\":\"testsrc2=size=640x360:rate=30\"}"));
+    e.command(J("{\"cmd\":\"sound.add\",\"id\":\"mix\",\"format\":\"lavfi\",\"url\":\"sine=frequency=440:sample_rate=48000\"}"));
+    e.command(J("{\"cmd\":\"cut\",\"scene\":\"cam1\"}"));
+    e.command(J("{\"cmd\":\"stream.config\",\"video\":{\"kbps\":1500},\"audio\":{\"kbps\":128}}"));
+    Json pr = e.command(J("{\"cmd\":\"preroll\",\"on\":true,\"secs\":10}"));
+    check("the last 10 s are kept ready", pr["ok"].boolean() && pr["secs"].i() == 10, pr.dump());
+    wait(14000);
+    const std::string f = tmpFile("rs-mark.mkv"); remove(f.c_str());
+    Json r = e.command(Json::parse("{\"cmd\":\"record.start\",\"id\":\"mark\",\"url\":\"" + f + "\",\"preroll\":10}"));
+    check("Mark starts a recording with the last seconds", r["ok"].boolean() && r["preroll"].i() >= 9 && r["preroll"].i() <= 12, r.dump());
+    wait(3000);
+    e.command(J("{\"cmd\":\"record.stop\",\"id\":\"mark\"}"));
+    FileInfo fi = readBack(f);
+    const double vs = fi.vFrames / 30.0, as = fi.aFrames / 48000.0;
+    check("the file holds about 10 s before the click + 3 s after (12-15 s)", vs >= 12 && vs <= 15.5, std::to_string(vs) + " s");
+    check("its sound is as long as its picture", std::abs(as - vs) < 0.25, std::to_string(as) + " s sound");
+    check("it starts at 0 on a key picture, sound with it", fi.vStart >= 0 && fi.vStart < 0.05 && std::abs(fi.aStart - fi.vStart) < 0.05, std::to_string(fi.vStart) + " / " + std::to_string(fi.aStart));
+    Json st = e.command(J("{\"cmd\":\"stats\"}"));
+    check("one encoder for the kept part and the recording (no second encode)", st["encoders"].size() == 1, std::to_string(st["encoders"].size()));
+    check("the kept part keeps going after the recording", e.command(J("{\"cmd\":\"preroll\",\"on\":false}"))["ok"].boolean());
+  }
+
   printf("══ %d passed, %d failed ══\n", passed, failed);
   return failed ? 1 : 0;
 }

@@ -121,11 +121,31 @@ Json Engine::startOutput(const Json& o, bool record) {
   { std::lock_guard<std::mutex> l(pipeM_); outs_[s.id] = out; outPipes_[s.id] = {vk, ak}; }
   out->start();
   std::weak_ptr<Output> w = out;
-  vp->subscribe(s.id, [w](const Packet& p) { if (auto o = w.lock()) o->feed(p); });
-  ap->subscribe(s.id, [w](const Packet& p) { if (auto o = w.lock()) o->feed(p); });
-  vp->forceKey();   // a new destination starts at once instead of waiting up to 2 s for the next key picture
+  const int pre = record ? std::max(0, std::min(o["preroll"].i(0), prSecs_)) : 0;
+  int preGot = 0;
+  if (pre > 0 && vk == prV_ && ak == prA_) {
+    // Mark: the recording starts with the last seconds (from the key picture at or just before that moment)
+    out->beginHold();
+    vp->subscribe(s.id, [w](const Packet& p) { if (auto o = w.lock()) o->feed(p); });
+    ap->subscribe(s.id, [w](const Packet& p) { if (auto o = w.lock()) o->feed(p); });
+    std::vector<Packet> before;
+    {
+      std::lock_guard<std::mutex> l(prM_);
+      const int64_t target = nowUs() - (int64_t)pre * 1000000;
+      size_t k = pr_.size();
+      for (size_t i = 0; i < pr_.size(); i++) if (pr_[i].kind == 0 && pr_[i].key) { if (pr_[i].us <= target || k == pr_.size()) k = i; if (pr_[i].us > target) break; }
+      if (k < pr_.size()) { const int64_t ku = pr_[k].us; for (size_t i = k; i < pr_.size(); i++) if (pr_[i].kind == 0 || pr_[i].us >= ku) before.push_back(pr_[i]); preGot = (int)((nowUs() - ku) / 1000000); }
+    }
+    out->prefill(before);
+    out->endHold();
+  } else {
+    vp->subscribe(s.id, [w](const Packet& p) { if (auto o = w.lock()) o->feed(p); });
+    ap->subscribe(s.id, [w](const Packet& p) { if (auto o = w.lock()) o->feed(p); });
+    vp->forceKey();   // a new destination starts at once instead of waiting up to 2 s for the next key picture
+  }
   LOGI("%s %s: %s %dx%d %d kbps + %s %d kbps", record ? "Recording" : "Destination", s.name.c_str(), vc.encoder.c_str(), vc.w, vc.h, vc.kbps, ac.encoder.c_str(), ac.kbps);
   Json r = ok(); r["encoder"] = vc.encoder; r["hw"] = hwName_; r["w"] = vc.w; r["h"] = vc.h; r["kbps"] = vc.kbps; r["audio"] = ac.encoder;
+  if (pre > 0) r["preroll"] = preGot;
   return r;
 }
 
@@ -230,6 +250,35 @@ void Engine::previewLoop() {
     sleepUntilUs(next);
   }
   av_packet_free(&pk);
+}
+
+Json Engine::prerollSet(bool on, int secs) {
+  // off, or the size changed: let go of the earlier one
+  { std::lock_guard<std::mutex> l(pipeM_); if (vpipes_.count(prV_)) vpipes_[prV_]->unsubscribe("preroll"); if (apipes_.count(prA_)) apipes_[prA_]->unsubscribe("preroll"); }
+  { std::lock_guard<std::mutex> l(prM_); pr_.clear(); prSecs_ = 0; }
+  prV_.clear(); prA_.clear(); dropUnusedPipes();
+  if (!on || secs <= 0) return ok();
+  // the same encoders the stream uses (same size and rate), so while live it costs nothing extra
+  const Json& sv = streamCfg_["video"]; const Json& sa = streamCfg_["audio"];
+  VideoCfg vc; vc.w = comp_.width(); vc.h = comp_.height(); vc.fpsN = comp_.fpsN(); vc.fpsD = comp_.fpsD(); vc.kbps = sv["kbps"].i(6000); vc.preset = sv["preset"].str();
+  vc.encoder = bestVideoEncoder("h264", sv["encoder"].str("auto"), &hwName_);
+  if (vc.encoder.empty()) return fail("No H.264 encoder works on this computer");
+  AudioCfg ac; ac.kbps = sa["kbps"].i(160); ac.encoder = bestAudioEncoder("aac");
+  std::string vk, ak, err;
+  auto vp = videoPipe(vc, &vk, &err); if (!vp) return fail(err);
+  auto ap = audioPipe(ac, &ak, &err); if (!ap) { dropUnusedPipes(); return fail(err); }
+  const int keep = std::min(120, secs);
+  { std::lock_guard<std::mutex> l(prM_); prSecs_ = keep; }
+  prV_ = vk; prA_ = ak;
+  auto sink = [this](const Packet& p) {
+    std::lock_guard<std::mutex> l(prM_);
+    pr_.push_back(p);
+    const int64_t cut = p.us - (int64_t)(prSecs_ + 4) * 1000000;   // a little more than asked, so a key picture is always there
+    while (!pr_.empty() && pr_.front().us < cut) pr_.pop_front();
+  };
+  vp->subscribe("preroll", sink); ap->subscribe("preroll", sink);
+  LOGI("Mark: the last %d s are kept ready (%s)", keep, vc.encoder.c_str());
+  Json r = ok(); r["secs"] = keep; r["encoder"] = vc.encoder; return r;
 }
 
 Json Engine::command(const Json& c) {
@@ -341,6 +390,7 @@ Json Engine::command(const Json& c) {
       for (auto& id : ids) stopOutput(id);
       return ok();
     }
+    if (cmd == "preroll") return prerollSet(c["on"].boolean(true), c["secs"].i(30));
     if (cmd == "record.start") return startOutput(c, true);
     if (cmd == "record.stop") { stopOutput(c["id"].str()); return ok(); }
     if (cmd == "keyframe") { std::lock_guard<std::mutex> l(pipeM_); for (auto& kv : vpipes_) kv.second->forceKey(); return ok(); }

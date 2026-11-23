@@ -30,6 +30,10 @@ class Output {
   void start();
   void stop();                      // finishes what is queued (recordings: closes the file properly)
   void feed(const Packet& p);       // from the encoder threads; never waits
+  // starting with what happened before (Mark: the last 30 s): new packets are held while the earlier ones go in first
+  void beginHold();
+  void prefill(const std::vector<Packet>& before);
+  void endHold();
   Json status();
   const OutputSpec& spec() const { return spec_; }
   std::atomic<bool> ended{false};
@@ -45,7 +49,9 @@ class Output {
   std::atomic<int64_t> queuedUs_{0};
   double kbps_ = 0; int64_t kbT_ = 0, kbB_ = 0;
   std::atomic<int64_t> base_{-1};
-  std::atomic<int64_t> stopAtUs_{0}, lastVideoUs_{0};   // engine time (us) that is 0 in this output
+  std::atomic<int64_t> stopAtUs_{0}, lastVideoUs_{0};
+  std::mutex holdM_; bool holding_ = false; std::vector<Packet> hold_; int64_t lastPre_[2] = {-1, -1};
+  void feedNow(const Packet& p);   // engine time (us) that is 0 in this output
   void loop();
   void setState(const std::string& s, const std::string& note = "");
   bool openMux(AVFormatContext** oc, std::string* err);

@@ -1355,7 +1355,7 @@ function goStandby(s, manual) { if (!manual && !s.autoStandby) return; if (s.sou
 const ENGINE = require("./engine-link").createEngineLink({ root: ROOT, log: m => log(m), stateFile: path.join(DATA_DIR, "engine.json") });
 process.on("exit", () => { try { ENGINE.kill(); } catch {} });
 const ENGINE_CMDS = new Set(["devices", "program.size", "input.add", "input.remove", "input.look", "lut.put", "inputs", "sound.add", "sound.remove", "sound.set", "sound.fx", "sound.master", "levels",
-  "cut", "transition", "preview.set", "ftb", "overlay.show", "overlay.clear", "record.start", "record.stop", "keyframe", "ndi.out", "preview", "stats", "encoders"]);
+  "cut", "transition", "preview.set", "ftb", "overlay.show", "overlay.clear", "record.start", "record.stop", "keyframe", "ndi.out", "preview", "stats", "encoders", "stream.config", "preroll"]);
 let native = null;   // the stream going out through the engine: { ws, o, started, dests: Map, unsub }
 const NATIVE_STATE = { connecting: "connecting", live: "live", reconnecting: "retrying", error: "error", ended: "stopped", starting: "connecting" };
 function nativeSend(m) { if (native && native.ws && !native.ws.closed) native.ws.json(m); }
@@ -1458,7 +1458,8 @@ function engineWsMessage(ws, msg) {
 let engineMode = false, nativeRecN = 0;
 const NATIVE_REC = { "mp4-h264": ["h264", "aac"], "mkv-h264": ["h264", "aac"], "ts-h264": ["h264", "aac"], "mov-h264": ["h264", "aac"], "mp4-hevc": ["hevc", "aac"], "mkv-hevc": ["hevc", "aac"], "mov-prores": ["prores", "pcm"], "mxf-dnxhr": ["dnxhr", "pcm"], "mp4-av1": ["av1", "aac"] };
 function startNativeRecording(ws, o) {
-  const pr = REC_PRESETS[o.preset] && NATIVE_REC[o.preset] ? o.preset : "mkv-h264", P = REC_PRESETS[pr], [vc, ac] = NATIVE_REC[pr];
+  const pre = Math.max(0, Math.min(120, +o.preroll || 0));   // Mark: start with the last seconds (the engine keeps them ready, in H.264)
+  const pr = REC_PRESETS[o.preset] && NATIVE_REC[o.preset] && (!pre || NATIVE_REC[o.preset][0] === "h264") ? o.preset : "mkv-h264", P = REC_PRESETS[pr], [vc, ac] = NATIVE_REC[pr];
   const dir = o.folder && String(o.folder).trim() ? String(o.folder).trim() : defaultRecDir();
   try { fs.mkdirSync(dir, { recursive: true }); fs.accessSync(dir, fs.constants.W_OK); } catch (e) { ws.json({ type: "rec-error", message: "Can't save in “" + dir + "”: " + e.message }); return null; }
   const name = String(o.name || "TRMWO Service").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 80) || "TRMWO Service";
@@ -1471,10 +1472,10 @@ function startNativeRecording(ws, o) {
     if (ev.state === "error" && !ws.closed) ws.json({ type: "rec-error", message: ev.note || ev.error || "the engine couldn't write the file" });
   });
   r.statT = setInterval(() => ENGINE.cmd({ cmd: "stats" }).then(s => { const x = (s.outputs || []).find(y => y.id === r.id); if (x && x.bytes && !ws.closed) { r.bytes = x.bytes; ws.json({ type: "rec-stats", bytes: x.bytes }); } }), 2000);
-  ENGINE.cmd({ cmd: "record.start", id: r.id, name: "Recording", url: out, codec: vc, acodec: ac, kbps: o.fromStream && vc === "h264" ? 0 : Math.max(2000, Math.min(100000, +o.videoKbps || 12000)),   // "from the stream": the stream's own encode (one encode for both)
+  ENGINE.cmd({ cmd: "record.start", id: r.id, name: "Recording", url: out, codec: vc, acodec: ac, preroll: pre, kbps: (o.fromStream || pre) && vc === "h264" ? 0 : Math.max(2000, Math.min(100000, +o.videoKbps || 12000)),   // "from the stream": the stream's own encode (one encode for both)
  akbps: Math.round((+o.audioBps || 192000) / 1000) }).then(x => {
     if (!x.ok) { clearInterval(r.statT); r.unsub(); r.ended = true; if (!ws.closed) ws.json({ type: "rec-error", message: x.error || "the engine couldn't start the recording" }); return; }
-    log(`Recording through the native engine to ${out} (${x.encoder})`); if (!ws.closed) ws.json({ type: "rec-ready", path: out });
+    log(`Recording through the native engine to ${out} (${x.encoder}${x.preroll ? `, starting ${x.preroll} s before the click` : ""})`); if (!ws.closed) ws.json({ type: "rec-ready", path: out, preroll: x.preroll || 0 });
   });
   return r;
 }

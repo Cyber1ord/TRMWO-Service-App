@@ -1,5 +1,6 @@
 // Revival Studio engine: everything together, and the commands from the app.
 #pragma once
+#include <deque>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -49,6 +50,9 @@ class Engine {
   std::thread prevTh_; std::atomic<bool> prevRun_{false}; Json prevCfg_; std::mutex prevM_;
   std::thread statTh_; std::atomic<bool> statRun_{false};
   std::atomic<int64_t> lastSeen_{0};
+  // Mark: the program of the last seconds, already encoded, kept so a recording can start before the click
+  std::mutex prM_; std::deque<Packet> pr_; int prSecs_ = 0; std::string prV_, prA_;
+  Json prerollSet(bool on, int secs);
 
   VideoInput* findInput(const std::string& id);
   std::shared_ptr<VideoPipe> videoPipe(const VideoCfg& c, std::string* key, std::string* err);

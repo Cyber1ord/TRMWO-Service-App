@@ -38,7 +38,20 @@ void Output::stop() {
   th_.join(); run_ = false;
 }
 
+void Output::beginHold() { std::lock_guard<std::mutex> l(holdM_); holding_ = true; }
+void Output::prefill(const std::vector<Packet>& v) {
+  for (const Packet& p : v) { feedNow(p); lastPre_[p.kind ? 1 : 0] = std::max(lastPre_[p.kind ? 1 : 0], p.us); }
+}
+void Output::endHold() {
+  std::lock_guard<std::mutex> l(holdM_);
+  for (const Packet& p : hold_) if (p.us > lastPre_[p.kind ? 1 : 0]) feedNow(p);   // what came meanwhile, without what the earlier part already had
+  hold_.clear(); holding_ = false;
+}
 void Output::feed(const Packet& p) {
+  { std::lock_guard<std::mutex> l(holdM_); if (holding_) { hold_.push_back(p); return; } }
+  feedNow(p);
+}
+void Output::feedNow(const Packet& p) {
   if (!run_ || stopping_) return;
   if (p.kind == 0) lastVideoUs_ = std::max<int64_t>(lastVideoUs_, p.us);
   if (stopAtUs_ && p.us > stopAtUs_) return;

@@ -20,6 +20,7 @@ exports.run = async (R, { startApp, wait, hasFfmpeg, rtmpSink, freePort, fakeCam
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trmwo-eng-"));
   const app = await startApp({ env: { RS_ENGINE: BIN, TRMWO_TEST_MIXER: "1" }, args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"], permissions: ["microphone", "camera"] });
   try {
+    await app.D(() => { localStorage.setItem("smx:markPre", "10"); });   // Mark: 10 s before the click (quicker to test than 30)
     await app.D(() => localStorage.setItem("smx:camGuard", "false"));   // the test's Pulpit is one flat colour, which the camera guard rightly calls "no signal"
     const ids = await fakeCameras(app, [["Wide", 30], ["Pulpit", 210], ["Phone", 120]]);
     await app.D(() => window.TRMWO_DEBUG.engine._testMap({
@@ -28,7 +29,7 @@ exports.run = async (R, { startApp, wait, hasFfmpeg, rtmpSink, freePort, fakeCam
     await app.D(() => { const s = document.getElementById("streamMixer"), dev = "lavfi:sine=frequency=600:sample_rate=48000";
       if (![...s.options].some(o => o.value === dev)) { const o = document.createElement("option"); o.value = dev; o.textContent = dev; s.appendChild(o); } s.value = dev; document.getElementById("streamRoute").value = "mixer"; });
     await app.D(id => window.TRMWO_DEBUG.cutTo(id), ids.Wide);
-    await app.D(() => window.TRMWO_DEBUG.engine.start());
+    // the engine starts by itself (on by default): wait for it
     let st = null; for (let i = 0; i < 40; i++) { await wait(500); st = await app.D(() => window.TRMWO_DEBUG.engine.state()); if (st.ready && st.map.filter(m => m.native && !m.pending).length >= 2) break; }
     R.ok("the engine starts from the app", !!(st && st.ready), st && st.status);
     R.ok("it takes the two cameras; the phone stays with the page", st.map.filter(m => m.native).length === 2 && st.map.some(m => !m.native), JSON.stringify(st.map));
@@ -106,6 +107,24 @@ exports.run = async (R, { startApp, wait, hasFfmpeg, rtmpSink, freePort, fakeCam
     R.ok("after the cut the Pulpit camera, in black and white as its look says (the engine did the colour)", idx("pulpit") > idx("wide"));
     R.ok("then the verse overlay drawn by the page, on the engine's program", idx("pulpit+verse") > idx("pulpit"));
     R.ok("then the phone (a page-only source), through the page", idx("phone") > idx("pulpit+verse"));
+    // Mark, when nothing is recording: the recording starts 10 s before the click
+    const eng = await app.D(() => window.TRMWO_DEBUG.engine.state());
+    R.ok("the engine is on by default (the switch was never touched)", eng.on && eng.ready);
+    const pre = await app.D(() => window.TRMWO_DEBUG.engine.preroll());
+    R.ok("it keeps the last 10 s ready for Mark", pre === 10, String(pre));
+    await app.D(() => window.TRMWO_DEBUG.secToggle());
+    let recOn = false; for (let i = 0; i < 40 && !recOn; i++) { await wait(250); recOn = await app.D(() => !!(window.TRMWO_DEBUG.rec.mr && window.TRMWO_DEBUG.rec.hpath)); }
+    R.ok("Mark starts the recording", recOn);
+    const t0m = await app.D(() => (performance.now() - window.TRMWO_DEBUG.rec.start) / 1000);
+    R.ok("…counting from 10 s before the click", t0m >= 8 && t0m <= 13, t0m.toFixed(1) + " s in at once");
+    await wait(3000);
+    await app.D(() => { window.TRMWO_DEBUG.secToggle(); const d = document.getElementById("dlgSec"); if (d && d.open) d.close(); });
+    const recPath = await app.D(() => window.TRMWO_DEBUG.rec.hpath);
+    await app.D(() => document.getElementById("btnRec").click());
+    for (let i = 0; i < 40; i++) { await wait(250); if (!(await app.D(() => !!window.TRMWO_DEBUG.rec.mr))) break; }
+    await wait(1000);
+    const md = +(String(spawnSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", recPath]).stdout).trim()) || 0;
+    R.ok("the Mark recording has about 10 s from before the click + about 3.5 s after", md >= 11.5 && md <= 16, md.toFixed(1) + " s · " + recPath);
     R.ok("no script errors", app.errors.length === 0, app.errors.join(" | "));
   } finally { try { await app.D(() => window.TRMWO_DEBUG.engine.stop()); } catch {} await app.close(); }
 };
