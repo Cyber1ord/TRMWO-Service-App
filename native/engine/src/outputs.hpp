@@ -44,7 +44,8 @@ class Output {
   std::atomic<int64_t> bytes_{0}, sent_{0}, skips_{0}, reconnects_{0};
   std::atomic<int64_t> queuedUs_{0};
   double kbps_ = 0; int64_t kbT_ = 0, kbB_ = 0;
-  std::atomic<int64_t> base_{-1};   // engine time (us) that is 0 in this output
+  std::atomic<int64_t> base_{-1};
+  std::atomic<int64_t> stopAtUs_{0}, lastVideoUs_{0};   // engine time (us) that is 0 in this output
   void loop();
   void setState(const std::string& s, const std::string& note = "");
   bool openMux(AVFormatContext** oc, std::string* err);

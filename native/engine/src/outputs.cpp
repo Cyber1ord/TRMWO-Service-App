@@ -28,6 +28,10 @@ void Output::setState(const std::string& s, const std::string& note) {
 void Output::start() { run_ = true; th_ = std::thread([this] { loop(); }); }
 void Output::stop() {
   if (!th_.joinable()) return;
+  // both end at the same moment: the stop time is now; pictures still being encoded (up to ~0.4 s) are waited for, sound after the
+  // stop time is left out
+  const int64_t at = nowUs(); stopAtUs_ = at;
+  for (int i = 0; i < 40 && lastVideoUs_ < at - 40000; i++) std::this_thread::sleep_for(std::chrono::milliseconds(10));
   stopping_ = true; q_.close();
   // a stream stops at once; a recording writes what is queued first (normally almost nothing)
   if (!spec_.record) run_ = false;
@@ -36,6 +40,8 @@ void Output::stop() {
 
 void Output::feed(const Packet& p) {
   if (!run_ || stopping_) return;
+  if (p.kind == 0) lastVideoUs_ = std::max<int64_t>(lastVideoUs_, p.us);
+  if (stopAtUs_ && p.us > stopAtUs_) return;
   if (base_ < 0) {   // start at a key picture, sound from the same moment
     if (p.kind != 0 || !p.key) return;
     base_ = p.us;

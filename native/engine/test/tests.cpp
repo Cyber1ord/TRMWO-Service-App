@@ -8,6 +8,10 @@
 #include <filesystem>
 
 #include "../src/engine.hpp"
+#ifdef _WIN32
+#include <windows.h>
+#include <timeapi.h>
+#endif
 
 using namespace rs;
 static int passed = 0, failed = 0;
@@ -60,6 +64,9 @@ static FileInfo readBack(const std::string& path, int sampleFrame = -1, int sx =
 
 int main() {
   setvbuf(stdout, nullptr, _IONBF, 0);
+#ifdef _WIN32
+  timeBeginPeriod(1);
+#endif
   printf("▶ json\n");
   {
     Json j = Json::parse("{\"a\":[1,2.5,\"x\\n\\u00e9\"],\"b\":{\"c\":true,\"d\":null}}");

@@ -9,6 +9,10 @@
 #include <string>
 
 #include "engine.hpp"
+#ifdef _WIN32
+#include <windows.h>
+#include <timeapi.h>
+#endif
 
 int main(int argc, char** argv) {
   int port = 0; std::string token, state; bool stay = false;
@@ -20,7 +24,9 @@ int main(int argc, char** argv) {
     else if (!strcmp(argv[i], "--version")) { printf("%s\n", rs::ENGINE_VERSION); return 0; }
   }
   if (token.empty()) if (const char* t = getenv("RS_ENGINE_TOKEN")) token = t;
-#ifndef _WIN32
+#ifdef _WIN32
+  timeBeginPeriod(1);   // Windows wakes threads every ~15 ms otherwise; sound and pictures need 1 ms (every media program does this)
+#else
   signal(SIGPIPE, SIG_IGN);   // a closed connection is an error to handle, not the end of the program
 #endif
   rs::Engine e;

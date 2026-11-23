@@ -135,10 +135,13 @@ void Engine::stopOutput(const std::string& id) {
     std::lock_guard<std::mutex> l(pipeM_);
     auto it = outs_.find(id); if (it == outs_.end()) return;
     o = it->second; outs_.erase(it); pk = outPipes_[id]; outPipes_.erase(id);
+  }
+  o->stop();   // still fed while it ends (so the last pictures arrive), then let go
+  {
+    std::lock_guard<std::mutex> l(pipeM_);
     if (vpipes_.count(pk.first)) vpipes_[pk.first]->unsubscribe(id);
     if (apipes_.count(pk.second)) apipes_[pk.second]->unsubscribe(id);
   }
-  o->stop();
   dropUnusedPipes();
 }
 
