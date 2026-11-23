@@ -105,7 +105,10 @@ class Scaler {
 };
 
 std::string fourccName(uint32_t f);
-void fillBlackFrame(AVFrame* f);   // 4:2:0 black (16,128,128)
+void fillBlackFrame(AVFrame* f);
+// thread priority: sound first (it can't wait), then the program, then encoders and previews (they can be a moment late)
+enum class Prio { Sound, Program, Background };
+void setThreadPrio(Prio p);   // 4:2:0 black (16,128,128)
 inline double clampd(double v, double a, double b) { return v < a ? a : v > b ? b : v; }
 
 }  // namespace rs

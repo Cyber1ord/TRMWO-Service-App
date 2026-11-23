@@ -99,6 +99,7 @@ bool Output::openMux(AVFormatContext** ocp, std::string* err) {
 }
 
 void Output::loop() {
+  setThreadPrio(Prio::Program);
   int backoff = 2;
   while (run_) {
     setState(reconnects_ ? "reconnecting" : "connecting");

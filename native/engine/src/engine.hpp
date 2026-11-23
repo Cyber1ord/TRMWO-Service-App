@@ -21,7 +21,7 @@ class Engine {
  public:
   Engine();
   ~Engine();
-  int run(int port, const std::string& token, bool exitWhenAlone);
+  int run(int port, const std::string& token, bool exitWhenAlone, const std::string& stateFile = "");
   // one command (also used by the tests without a connection); returns the reply
   Json command(const Json& c);
   void overlayBinary(const std::vector<uint8_t>& body);

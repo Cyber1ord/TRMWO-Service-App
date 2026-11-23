@@ -120,6 +120,7 @@ void AudioMixer::start(int64_t t0Us) {
 void AudioMixer::stop() { run_ = false; if (th_.joinable()) th_.join(); }
 
 void AudioMixer::loop() {
+  setThreadPrio(Prio::Sound);
   // the limiter looks 5 ms ahead: the sound goes out 5 ms late so the volume is already down when a peak arrives
   constexpr int LA = 240;
   std::vector<float> delay((size_t)LA * 2, 0.f), req(LA, 1.f);
@@ -206,6 +207,7 @@ void AudioCapture::start() { stop_ = false; th_ = std::thread([this] { loop(); }
 void AudioCapture::stop() { stop_ = true; if (th_.joinable()) th_.join(); running = false; }
 
 void AudioCapture::loop() {
+  setThreadPrio(Prio::Sound);
   int tries = 0;
   while (!stop_) {
     AVFormatContext* fc = avformat_alloc_context();

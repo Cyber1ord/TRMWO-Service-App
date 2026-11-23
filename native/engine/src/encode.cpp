@@ -134,7 +134,9 @@ bool VideoPipe::open(std::string* err) {
   if (cfg_.encoder.find("qsv") != std::string::npos || cfg_.encoder.find("amf") != std::string::npos) inFmt_ = AV_PIX_FMT_NV12;
   c_->pix_fmt = inFmt_;
   setOpts(c_, cfg_.encoder, cfg_);
-  const int r = avcodec_open2(c_, codec, nullptr);
+  // opened from a lowered thread: the encoder's own helper threads (x264 starts them here) are lowered with it, so they never
+  // starve the sound
+  int r = 0; std::thread([&] { setThreadPrio(Prio::Background); r = avcodec_open2(c_, codec, nullptr); }).join();
   if (r < 0) { if (err) *err = cfg_.encoder + ": " + averr(r); avcodec_free_context(&c_); return false; }
   run_ = true; th_ = std::thread([this] { loop(); });
   LOGI("Video encoder %s: %dx%d at %d kbps", cfg_.encoder.c_str(), c_->width, c_->height, cfg_.kbps);
@@ -161,6 +163,7 @@ void VideoPipe::send(AVPacket* p) {
 }
 
 void VideoPipe::loop() {
+  setThreadPrio(Prio::Background);   // its helper threads (x264's) start from here and are lowered too
   AVPacket* p = av_packet_alloc();
   double avg = 0;
   while (run_) {
@@ -219,6 +222,7 @@ void AudioPipe::stop() {
 }
 
 void AudioPipe::loop() {
+  setThreadPrio(Prio::Program);
   const int fs = c_->frame_size > 0 ? c_->frame_size : 1024;
   std::vector<float> fifo; int64_t next = -1;
   AVPacket* p = av_packet_alloc(); AVFrame* f = av_frame_alloc();

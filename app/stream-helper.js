@@ -1352,7 +1352,7 @@ function goStandby(s, manual) { if (!manual && !s.autoStandby) return; if (s.sou
 /* ---------------- the native engine (rs-engine): cameras, sound, program, encoding and sending in one native program ----------------
  * Used when the app's "Native engine" switch is on. The app sends commands (inputs, cuts, sound, overlays); the engine does the work.
  * A stream through the engine keeps going if the app window closes or reloads: the engine has the cameras and the sound itself. */
-const ENGINE = require("./engine-link").createEngineLink({ root: ROOT, log: m => log(m) });
+const ENGINE = require("./engine-link").createEngineLink({ root: ROOT, log: m => log(m), stateFile: path.join(DATA_DIR, "engine.json") });
 process.on("exit", () => { try { ENGINE.kill(); } catch {} });
 const ENGINE_CMDS = new Set(["devices", "program.size", "input.add", "input.remove", "input.look", "lut.put", "inputs", "sound.add", "sound.remove", "sound.set", "sound.fx", "sound.master", "levels",
   "cut", "transition", "preview.set", "ftb", "overlay.show", "overlay.clear", "record.start", "record.stop", "keyframe", "ndi.out", "preview", "stats", "encoders"]);
@@ -1370,12 +1370,8 @@ async function nativeDestStart(o) {
   if (!r.ok) { native.dests.set(f.id, { state: "error", name: f.name }); nativeSend({ type: "dest", id: f.id, state: "error", message: r.error || "the engine couldn't start it" }); }
   else if (!native.info) { native.info = `${r.w}x${r.h} ${r.kbps} kbps · ${r.hw ? r.hw : r.encoder === "libx264" ? "processor (x264)" : r.encoder} · native engine`; nativeSend({ type: "info", message: native.info, enc: r.hw ? "hardware" : "software" }); }
 }
-async function startNative(ws, o) {
-  if (session && !session.ended) { ws.json({ type: "error", message: "A stream is already running from another window. End it there first." }); return; }
-  if (native) { ws.json({ type: "error", message: "A stream is already running through the native engine. End it first." }); return; }
-  const r0 = await ENGINE.cmd({ cmd: "stream.config", video: { kbps: Math.max(800, Math.min(60000, +o.videoKbps || 6000)), encoder: o.encoder === "software" ? "software" : "auto" }, audio: { kbps: [96, 128, 160, 192, 256, 320].includes(+o.audioKbps) ? +o.audioKbps : 160 } });
-  if (!r0.ok) { ws.json({ type: "error", message: "The native engine couldn't start: " + (r0.error || "unknown") }); return; }
-  native = { ws, o, started: Date.now(), dests: new Map(), info: "", fr: { at: 0, n: 0, fps: 0 }, lv: 0 };
+// the engine's news for the stream going out through it, to the app (same messages as the helper's own stream)
+function nativeListen() {
   native.unsub = ENGINE.subscribe(ev => {
     if (!native) return;
     if (ev.type === "dest") {
@@ -1394,6 +1390,28 @@ async function startNative(ws, o) {
     else if (ev.type === "engine-stopped") nativeSend({ type: "log", level: "warn", message: "The native engine stopped; it is starting again and the stream reconnects." });
     else if (ev.type === "engine-restarted") { for (const [id, d] of native.dests) if (d.state !== "stopped" && d.state !== "error" && d.out) nativeDestStart(d.out); nativeSend({ type: "engine-restarted" }); }
   });
+}
+// the helper started again while a stream was still going out through the engine (the app closed or stopped): take the stream over,
+// so the app can show it and end it as usual
+async function nativeAdopt() {
+  if (native) return;
+  let st; try { st = JSON.parse(fs.readFileSync(path.join(DATA_DIR, "engine.json"), "utf8")); } catch { return; }
+  try { process.kill(st.pid, 0); } catch { try { fs.unlinkSync(path.join(DATA_DIR, "engine.json")); } catch {} return; }   // that engine is gone
+  const r = await ENGINE.cmd({ cmd: "stats" });
+  const outs = (r && r.outputs || []).filter(x => !x.record && x.state !== "ended");
+  if (!outs.length) return;
+  native = { ws: null, o: {}, started: Date.now() - 1000, dests: new Map(outs.map(x => [x.id, { state: NATIVE_STATE[x.state] || x.state, name: x.name }])), info: "native engine", fr: { at: 0, n: 0, fps: 0 }, lv: 0, adopted: true };
+  nativeListen();
+  log(`A stream was still going out through the native engine (${outs.map(x => x.name).join(", ")}): taken over`);
+}
+setTimeout(() => nativeAdopt().catch(() => {}), 1500);
+async function startNative(ws, o) {
+  if (session && !session.ended) { ws.json({ type: "error", message: "A stream is already running from another window. End it there first." }); return; }
+  if (native) { ws.json({ type: "error", message: "A stream is already running through the native engine. End it first." }); return; }
+  const r0 = await ENGINE.cmd({ cmd: "stream.config", video: { kbps: Math.max(800, Math.min(60000, +o.videoKbps || 6000)), encoder: o.encoder === "software" ? "software" : "auto" }, audio: { kbps: [96, 128, 160, 192, 256, 320].includes(+o.audioKbps) ? +o.audioKbps : 160 } });
+  if (!r0.ok) { ws.json({ type: "error", message: "The native engine couldn't start: " + (r0.error || "unknown") }); return; }
+  native = { ws, o, started: Date.now(), dests: new Map(), info: "", fr: { at: 0, n: 0, fps: 0 }, lv: 0 };
+  nativeListen();
   log(`Stream started through the native engine (${(o.outputs || []).length} destination(s))`);
   ws.json({ type: "ready", started: native.started, native: true });
   for (const x of (o.outputs || [])) { const d = { state: "connecting", out: x }; native.dests.set(normOutput(x).id, d); nativeDestStart(x).then(() => { const dd = native && native.dests.get(normOutput(x).id); if (dd) dd.out = x; }); }

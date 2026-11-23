@@ -1,5 +1,18 @@
 #include "core.hpp"
 
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <pthread.h>
+#include <sys/resource.h>
+#include <unistd.h>
+#include <cerrno>
+#include <algorithm>
+#if defined(__linux__)
+#include <sys/syscall.h>
+#endif
+#endif
+
 #include <cstdio>
 #include <cstring>
 
@@ -68,6 +81,18 @@ bool Scaler::runInto(const AVFrame* src, double cx, double cy, double cw, double
   return sws_scale(c_, sp, src->linesize, 0, sh, dp, dst->linesize) > 0;
 }
 
+void setThreadPrio(Prio p) {
+#ifdef _WIN32
+  SetThreadPriority(GetCurrentThread(), p == Prio::Sound ? THREAD_PRIORITY_TIME_CRITICAL : p == Prio::Program ? THREAD_PRIORITY_ABOVE_NORMAL : THREAD_PRIORITY_BELOW_NORMAL);
+#elif defined(__APPLE__)
+  pthread_set_qos_class_self_np(p == Prio::Sound ? QOS_CLASS_USER_INTERACTIVE : p == Prio::Program ? QOS_CLASS_USER_INTERACTIVE : QOS_CLASS_USER_INITIATED, 0);
+#else
+  if (p == Prio::Sound) { sched_param sp{}; sp.sched_priority = 10; if (pthread_setschedparam(pthread_self(), SCHED_FIFO, &sp) == 0) return; }
+  // without rights to raise a thread, the others are lowered instead (always allowed), which gives sound the same lead
+  // the encoders a little below the engine's own sound and program, but still at least as high as ordinary programs
+  if (p == Prio::Background) { errno = 0; const int base = getpriority(PRIO_PROCESS, 0); if (errno == 0) setpriority(PRIO_PROCESS, (id_t)syscall(SYS_gettid), std::min(base + 5, 0)); }
+#endif
+}
 void fillBlackFrame(AVFrame* f) {
   for (int y = 0; y < f->height; y++) memset(f->data[0] + y * f->linesize[0], 16, f->width);
   for (int p = 1; p < 3; p++) for (int y = 0; y < f->height / 2; y++) memset(f->data[p] + y * f->linesize[p], 128, f->width / 2);

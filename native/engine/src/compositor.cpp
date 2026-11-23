@@ -221,6 +221,7 @@ FrameRef Compositor::renderScene(const Scene& s, int w, int h, bool withOverlays
 }
 
 void Compositor::loop() {
+  setThreadPrio(Prio::Program);
   int64_t n = 0;
   double avg = 0;
   while (run_) {

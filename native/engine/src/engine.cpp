@@ -6,6 +6,11 @@ extern "C" {
 }
 #include <cmath>
 #include <cstring>
+#ifdef _WIN32
+#include <process.h>
+#else
+#include <unistd.h>
+#endif
 
 namespace rs {
 
@@ -184,6 +189,7 @@ void Engine::statsLoop() {
 
 // small JPEG pictures for the app's screen: the program (with overlays), the preview look and each input
 void Engine::previewLoop() {
+  setThreadPrio(Prio::Background);
   const AVCodec* jc = avcodec_find_encoder(AV_CODEC_ID_MJPEG);
   std::map<std::string, Scaler> sc;
   AVPacket* pk = av_packet_alloc();
@@ -355,12 +361,22 @@ Json Engine::command(const Json& c) {
   }
 }
 
-int Engine::run(int port, const std::string& token, bool exitWhenAlone) {
+int Engine::run(int port, const std::string& token, bool exitWhenAlone, const std::string& stateFile) {
   token_ = token;
   const int p = ctl_.listen(port);
   if (p < 0) { fprintf(stderr, "can't listen on port %d\n", port); return 2; }
   setEmitter([this](const Json& j) { if (ctl_.connected()) ctl_.sendText(j.dump()); });
   printf("RS-ENGINE READY %d\n", p); fflush(stdout);
+  if (!stateFile.empty()) {   // where a helper started again finds this engine
+    if (FILE* f = fopen(stateFile.c_str(), "wb")) {
+#ifdef _WIN32
+      const long pid = (long)_getpid();
+#else
+      const long pid = (long)getpid();
+#endif
+      fprintf(f, "{\"port\":%d,\"token\":\"%s\",\"pid\":%ld}", p, token.c_str(), pid); fclose(f);
+    }
+  }
   lastSeen_ = nowUs();
   std::atomic<bool> quit{false};
   // alone (the helper gone) for a minute and nothing going out: the engine ends; while streaming or recording it keeps going
@@ -387,6 +403,7 @@ int Engine::run(int port, const std::string& token, bool exitWhenAlone) {
       [&] { authed_ = false; LOGI("The app is connected"); },
       [&] { authed_ = false; fprintf(stderr, "[info] the app disconnected\n"); });
   quit = true; watch.join();
+  if (!stateFile.empty()) remove(stateFile.c_str());
   return 0;
 }
 

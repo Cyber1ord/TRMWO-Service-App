@@ -17,7 +17,7 @@ function findEngine(root) {
   return null;
 }
 
-function createEngineLink({ root, log }) {
+function createEngineLink({ root, log, stateFile }) {
   const L = { proc: null, sock: null, ready: null, rid: 0, wait: new Map(), subs: new Set(), restarts: 0, stopping: false, bin: findEngine(root), version: "" };
   const say = m => { try { log && log(m); } catch {} };
 
@@ -26,14 +26,54 @@ function createEngineLink({ root, log }) {
 
   function onEvent(ev) { for (const fn of L.subs) { try { fn(ev); } catch {} } }
 
+  // the line to an engine: reads its messages; resolves with its hello
+  function attach(s, token) {
+    return new Promise((resolve, reject) => {
+      let buf = Buffer.alloc(0);
+      s.on("data", d2 => {
+        buf = buf.length ? Buffer.concat([buf, d2]) : d2;
+        while (buf.length >= 5) {
+          const len = buf.readUInt32LE(0); if (buf.length < 4 + len) break;
+          const kind = buf[4], body = buf.subarray(5, 4 + len); buf = buf.subarray(4 + len);
+          if (kind === 0) { let j; try { j = JSON.parse(body.toString("utf8")); } catch { continue; }
+            if (j.type === "reply" && j.rid != null && L.wait.has(j.rid)) { const w = L.wait.get(j.rid); L.wait.delete(j.rid); w(j); }
+            else onEvent(j); }
+          else if (kind === 2) { const hl = body.readUInt32LE(0); let h; try { h = JSON.parse(body.subarray(4, 4 + hl).toString("utf8")); } catch { continue; }
+            onEvent({ type: "preview", header: h, jpeg: Buffer.from(body.subarray(4 + hl)) }); }
+        }
+      });
+      s.on("error", () => {});
+      s.on("close", () => { const was = L.sock === s; if (was) L.sock = null; for (const w of L.wait.values()) w({ ok: false, error: "the engine connection closed" }); L.wait.clear();
+        if (was && L.adopted && !L.stopping) { L.adopted = false; L.ready = null; onEvent({ type: "engine-stopped", code: -1 }); setTimeout(() => start().then(() => onEvent({ type: "engine-restarted" }), e => onEvent({ type: "engine-failed", message: e.message })), 500); } });
+      s.setNoDelay(true); L.sock = s;
+      request({ cmd: "hello", token }).then(r => r.ok ? resolve(r) : reject(new Error(r.error || "engine refused")), reject);
+    });
+  }
+  // an engine still running from before (the app closed or stopped while live): take it over
+  function adopt() {
+    return new Promise(res => {
+      let st; try { st = JSON.parse(fs.readFileSync(stateFile, "utf8")); } catch { return res(null); }
+      if (!st || !st.port) return res(null);
+      const s = net.connect({ host: "127.0.0.1", port: st.port });
+      const t = setTimeout(() => { try { s.destroy(); } catch {} res(null); }, 3000);
+      s.on("error", () => { clearTimeout(t); res(null); });
+      s.on("connect", () => { clearTimeout(t); attach(s, st.token || "").then(r => { L.adopted = true; L.version = r.version; say(`Took over the native engine that was still running (${r.version})`); res(r); }, () => { try { s.destroy(); } catch {} res(null); }); });
+    });
+  }
+
   function start() {
     if (L.ready) return L.ready;
     if (!L.bin) return Promise.reject(new Error("The native engine is not installed with this copy of the app."));
     L.stopping = false;
     const token = crypto.randomBytes(16).toString("hex");
-    L.ready = new Promise((resolve, reject) => {
+    L.ready = (stateFile ? adopt() : Promise.resolve(null)).then(r => r || spawnNew(token));
+    return L.ready;
+  }
+  function spawnNew(token) {
+    return new Promise((resolve, reject) => {
       let p;
-      try { p = spawn(L.bin, ["--port", "0"], { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, RS_ENGINE_TOKEN: token }, windowsHide: true }); }
+      if (stateFile) try { fs.mkdirSync(path.dirname(stateFile), { recursive: true }); } catch {}
+      try { p = spawn(L.bin, ["--port", "0", ...(stateFile ? ["--state", stateFile] : [])], { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, RS_ENGINE_TOKEN: token }, windowsHide: true }); }
       catch (e) { L.ready = null; return reject(e); }
       L.proc = p;
       try { require("os").setPriority(p.pid, require("os").constants.priority.PRIORITY_HIGH); } catch {}
@@ -44,24 +84,9 @@ function createEngineLink({ root, log }) {
         out += d; const m = out.match(/RS-ENGINE READY (\d+)/); if (!m || done) return;
         const port = +m[1];
         const s = net.connect({ host: "127.0.0.1", port }, () => {
-          s.setNoDelay(true); L.sock = s;
-          request({ cmd: "hello", token }).then(r => { clearTimeout(t); if (!r.ok) return fail(new Error(r.error || "engine refused")); done = true; L.version = r.version; say(`Native engine ${r.version} started (${r.encoders && r.encoders.hw ? r.encoders.hw : r.encoders && r.encoders.h264 || "no H.264 encoder"})`); resolve(r); }, fail);
+          attach(s, token).then(r => { clearTimeout(t); done = true; L.version = r.version; say(`Native engine ${r.version} started (${r.encoders && r.encoders.hw ? r.encoders.hw : r.encoders && r.encoders.h264 || "no H.264 encoder"})`); resolve(r); }, fail);
         });
-        let buf = Buffer.alloc(0);
-        s.on("data", d2 => {
-          buf = buf.length ? Buffer.concat([buf, d2]) : d2;
-          while (buf.length >= 5) {
-            const len = buf.readUInt32LE(0); if (buf.length < 4 + len) break;
-            const kind = buf[4], body = buf.subarray(5, 4 + len); buf = buf.subarray(4 + len);
-            if (kind === 0) { let j; try { j = JSON.parse(body.toString("utf8")); } catch { continue; }
-              if (j.type === "reply" && j.rid != null && L.wait.has(j.rid)) { const w = L.wait.get(j.rid); L.wait.delete(j.rid); w(j); }
-              else onEvent(j); }
-            else if (kind === 2) { const hl = body.readUInt32LE(0); let h; try { h = JSON.parse(body.subarray(4, 4 + hl).toString("utf8")); } catch { continue; }
-              onEvent({ type: "preview", header: h, jpeg: Buffer.from(body.subarray(4 + hl)) }); }
-          }
-        });
-        s.on("error", () => {});
-        s.on("close", () => { L.sock = null; for (const w of L.wait.values()) w({ ok: false, error: "the engine connection closed" }); L.wait.clear(); });
+        s.on("error", e => fail(e));
       });
       let errTail = "";
       p.stderr.on("data", d => { errTail = (errTail + d).slice(-2000); for (const l of String(d).split(/\r?\n/)) if (/\[(warn|error)\]/.test(l)) say("Engine: " + l.replace(/^\[\w+\]\s*/, "")); });
@@ -76,7 +101,6 @@ function createEngineLink({ root, log }) {
         if (L.restarts <= 20) setTimeout(() => start().then(() => onEvent({ type: "engine-restarted" }), e => onEvent({ type: "engine-failed", message: e.message })), 500);
       });
     });
-    return L.ready;
   }
 
   function request(cmd) {
@@ -94,8 +118,12 @@ function createEngineLink({ root, log }) {
   function rawFromApp(buf) { if (!L.sock || buf.length < 5) return; const k = buf[0]; if (k !== 1 && k !== 3) return; if (k === 3 && L.sock.writableLength > 8e6) return; L.sock.write(frame(k, buf.subarray(1))); }
   function subscribe(fn) { L.subs.add(fn); return () => L.subs.delete(fn); }
   function stop() { L.stopping = true; if (L.sock) { try { L.sock.write(frame(0, Buffer.from(JSON.stringify({ cmd: "quit", rid: 0 })))); } catch {} } const p = L.proc; setTimeout(() => { try { p && p.kill(); } catch {} }, 3000); L.ready = null; }
-  function kill() { L.stopping = true; try { L.proc && L.proc.kill(); } catch {} }
-  return { start, cmd, kill, overlay, pageFrame, rawFromApp, subscribe, stop, available: () => !!L.bin, running: () => !!L.sock, info: () => ({ bin: L.bin, version: L.version, restarts: L.restarts, running: !!L.sock }) };
+  function kill() {   // the app is closing: the engine goes too (also one taken over from before)
+    L.stopping = true;
+    try { if (L.proc) L.proc.kill(); else if (L.adopted && stateFile) { const st = JSON.parse(fs.readFileSync(stateFile, "utf8")); if (st.pid) process.kill(st.pid); } } catch {}
+    if (stateFile) { try { fs.unlinkSync(stateFile); } catch {} }
+  }
+  return { start, cmd, kill, overlay, pageFrame, rawFromApp, subscribe, stop, available: () => !!L.bin, running: () => !!L.sock, info: () => ({ bin: L.bin, version: L.version, restarts: L.restarts, running: !!L.sock, adopted: !!L.adopted }) };
 }
 
 module.exports = { createEngineLink, findEngine };

@@ -92,9 +92,22 @@ bool Control::sendWithHeader(uint8_t kind, const std::string& header, const void
 
 void Control::stop() {
   stop_ = true;
-  if (server_ >= 0) { CLOSESOCK((int)server_); server_ = -1; }
+  // shutdown first: a thread waiting in accept() wakes up (closing alone doesn't wake it on Linux)
+  if (server_ >= 0) {
+#ifdef _WIN32
+    shutdown((SOCKET)server_, SD_BOTH);
+#else
+    shutdown((int)server_, SHUT_RDWR);
+#endif
+    CLOSESOCK((int)server_); server_ = -1; }
   std::lock_guard<std::mutex> g(sendM_);
-  if (client_ >= 0) { CLOSESOCK((int)client_); client_ = -1; }
+  if (client_ >= 0) {
+#ifdef _WIN32
+    shutdown((SOCKET)client_, SD_BOTH);
+#else
+    shutdown((int)client_, SHUT_RDWR);
+#endif
+    CLOSESOCK((int)client_); client_ = -1; }
 }
 
 }  // namespace rs
