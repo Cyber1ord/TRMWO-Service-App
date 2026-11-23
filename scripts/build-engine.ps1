@@ -7,11 +7,16 @@ $deps = Join-Path $root "native\deps"
 New-Item -ItemType Directory -Force $deps | Out-Null
 $ff = Join-Path $deps "ffmpeg"
 if (-not (Test-Path "$ff\include\libavcodec\avcodec.h")) {
-  $url = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n7.1-latest-win64-gpl-shared-7.1.zip"
-  Write-Host "Downloading FFmpeg libraries: $url"
-  Invoke-WebRequest $url -OutFile "$deps\ff.zip"
+  # BtbN keeps only the newest few versions: the list is read, 8.1 is taken when it is there, else the newest numbered one
+  $base = "https://github.com/BtbN/FFmpeg-Builds/releases/latest/download"
+  $names = (Invoke-WebRequest "$base/checksums.sha256" -UseBasicParsing).Content -split "`n" | ForEach-Object { ($_ -split "\s+")[-1] } | Where-Object { $_ -match '^ffmpeg-n[0-9.]+-latest-win64-gpl-shared-[0-9.]+\.zip$' }
+  $name = $names | Where-Object { $_ -like "ffmpeg-n8.1-*" } | Select-Object -First 1
+  if (-not $name) { $name = $names | Sort-Object { [version](($_ -replace '^ffmpeg-n([0-9.]+)-.*','$1') + ".0") } | Select-Object -Last 1 }
+  if (-not $name) { throw "No Windows FFmpeg build found in BtbN's list" }
+  Write-Host "Downloading FFmpeg libraries: $name"
+  Invoke-WebRequest "$base/$name" -OutFile "$deps\ff.zip" -UseBasicParsing
   Expand-Archive "$deps\ff.zip" -DestinationPath $deps -Force
-  $dir = Get-ChildItem $deps -Directory | Where-Object { $_.Name -like "ffmpeg-n7.1*" } | Select-Object -First 1
+  $dir = Get-ChildItem $deps -Directory | Where-Object { $_.Name -like "ffmpeg-n*" -and $_.Name -ne "ffmpeg" } | Select-Object -First 1
   if (Test-Path $ff) { Remove-Item $ff -Recurse -Force }
   Move-Item $dir.FullName $ff
 }
