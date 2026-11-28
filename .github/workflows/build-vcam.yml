@@ -4,6 +4,11 @@ name: Build virtual camera (Windows)
 # the test kit as the artifact "rs-vcam-windows".
 on:
   workflow_dispatch:
+    inputs:
+      release:
+        description: "Also put the test kit on the release page as a prerelease (virtual-camera-test)"
+        type: boolean
+        default: false
   push:
     branches: [feature/vcam]
     paths:
@@ -11,7 +16,7 @@ on:
       - ".github/workflows/build-vcam.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -98,6 +103,18 @@ jobs:
           name: rs-vcam-windows
           path: rs-vcam-windows/
           if-no-files-found: error
+
+      - name: Release page (prerelease with the test kit as one zip)
+        if: inputs.release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Compress-Archive -Path rs-vcam-windows\* -DestinationPath RS-Virtual-Camera-Windows-test.zip -Force
+          gh release delete virtual-camera-test --yes --cleanup-tag 2>$null
+          gh release create virtual-camera-test RS-Virtual-Camera-Windows-test.zip --prerelease --target ${{ github.sha }} `
+            --title "Revival Studio Camera (Windows 11 virtual camera), test 1" `
+            --notes "Test kit for the virtual camera (step 1: a moving test pattern). Unzip, run rsvcam-ctl.exe as administrator, then pick Revival Studio Camera in Zoom. Read README-TEST.txt. Untested on a real PC yet."
 
       - name: Upload test pictures and symbols (for developers)
         if: always()
