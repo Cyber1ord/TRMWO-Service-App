@@ -505,6 +505,7 @@ int main() {
     S.command(J("{\"cmd\":\"stream.stop\"}"));
     L.command(J("{\"cmd\":\"input.remove\",\"id\":\"phone\"}"));
     check("removing the input stops the listening at once", L.command(J("{\"cmd\":\"inputs\"}"))["inputs"].size() == 0);
+  }
 
   printf("▶ NDI out: program size, off means no thread, a slow NDI never holds the program or sound\n");
   {
