@@ -25,16 +25,16 @@ Engine::Engine() : t0_(nowUs()), comp_([this](const std::string& id) { return fi
     { std::lock_guard<std::mutex> l(pipeM_); for (auto& kv : vpipes_) ps.push_back(kv.second); }
     for (auto& p : ps) p->push(f, n);
     if (!ndiOn_.load(std::memory_order_relaxed)) return;   // NDI off: that was all
-    std::shared_ptr<NdiOut> o; { std::lock_guard<std::mutex> l(ndiM_); o = ndi_; }
-    if (o) o->pushVideo(f, comp_.fpsN(), comp_.fpsD());
+    std::lock_guard<std::mutex> l(ndiM_);   // held for the quick hand-over only, so NdiOut is always destroyed by the ndi.out command, never here
+    if (ndi_) ndi_->pushVideo(f, comp_.fpsN(), comp_.fpsD());
   });
   mix_.setSink([this](const AudioChunk& c) {
     std::vector<std::shared_ptr<AudioPipe>> ps;
     { std::lock_guard<std::mutex> l(pipeM_); for (auto& kv : apipes_) ps.push_back(kv.second); }
     for (auto& p : ps) p->push(c);
     if (!ndiOn_.load(std::memory_order_relaxed)) return;
-    std::shared_ptr<NdiOut> o; { std::lock_guard<std::mutex> l(ndiM_); o = ndi_; }
-    if (o) o->pushAudio(c.s.data(), CHUNK);
+    std::lock_guard<std::mutex> l(ndiM_);
+    if (ndi_) ndi_->pushAudio(c.s.data(), CHUNK);
   });
   comp_.start(t0_);
   mix_.start(t0_);

@@ -189,7 +189,7 @@ void NdiOut::pushVideo(const FrameRef& f, int fpsN, int fpsD) {
 }
 void NdiOut::pushAudio(const float* s, int frames) {
   std::lock_guard<std::mutex> l(am_);
-  if (aq_.size() >= 200) { aq_.pop_front(); aDropped++; }   // 2 s of sound waiting: NDI is stuck, keep the newest
+  if (aq_.size() >= 30) { aq_.pop_front(); aDropped++; }   // 0.3 s of sound waiting: NDI is stuck, keep the newest (so the sound stays in step with the picture)
   aq_.emplace_back(s, s + (size_t)frames * 2); acv_.notify_one();
 }
 void NdiOut::vLoop() {
