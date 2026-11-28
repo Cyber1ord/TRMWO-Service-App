@@ -53,6 +53,19 @@ function destinations(all){
 // state of each destination while a stream is on: off | connecting | live | retrying | error
 const dState=id=>live.ds[id]?.state||"off";
 const dActive=id=>["connecting","live","retrying"].includes(dState(id));
+// one light per destination, shared by the top bar, the Status board and the System monitor:
+// grey = off, amber = connecting, reconnecting or weak, red = failed or too slow ("the internet can't keep up")
+function destLight(id){
+  const st=dState(id),i=live.ds[id]||{},hl=i.health||"good";
+  if(st==="live")return hl==="good"?{color:"good",text:"running well",note:""}:hl==="weak"?{color:"weak",text:"weak",note:i.note||"the internet is slow"}:{color:"bad",text:"not keeping up",note:i.note||"the internet can't keep up"};
+  if(st==="connecting")return {color:"weak",text:"connecting",note:""};
+  if(st==="retrying")return {color:"weak",text:"reconnecting",note:i.message||""};
+  if(st==="error")return {color:"bad",text:"failed",note:i.message||""};
+  return {color:"off",text:"off",note:""};
+}
+function destList(){   // the streams that are on (or were just on), for the boards
+  return Object.keys(live.ds).filter(id=>dState(id)!=="off").map(id=>{const l=destLight(id);return {id,name:destName(id),light:l.color,text:l.text,note:l.note,kbps:live.ds[id].kbps||0};});
+}
 function destReady(d){if(!d.ok||!d.key){toast(d.id==="nw"?"Type the other computer's address and port, for example 192.168.1.20:9000.":!d.ok?`The ${d.name} server address should start with rtmp:// or rtmps://.`:`Add the ${d.name} stream key.`);streamOpen()||openStreamDlg();window._sdTab&&window._sdTab(d.id);return false;}return true;}
 function renderDests(){
   const top=$("#sdTop");if(!top)return;
@@ -64,7 +77,7 @@ function renderDests(){
       b.className="btn sdi";
       // the platform's logo (added by the operator in Stream settings) or a plain icon, with its light:
       // green = live, amber = connecting / reconnecting / weak, red = not connected, grey = off
-      const lc=st==="live"?(hl==="good"?"good":hl==="weak"?"weak":"bad"):st==="connecting"||st==="retrying"?"weak":st==="error"?"bad":"off";
+      const lc=destLight(id).color;
       const dot=document.createElement("i");dot.className="hdot "+lc;
       const ic=document.createElement("span");ic.className="sdic";const lg=destLogo(id);if(lg){const im=new Image();im.src=lg;im.alt="";ic.appendChild(im);ic.classList.add("logo");}else ic.innerHTML=SDICON[id]||SDICON.cu;
       b.append(ic,dot);b.setAttribute("aria-label",SHORT[id]||id);
@@ -197,13 +210,13 @@ function liveMsg(m){
   else if(m.type==="resumed"){
     const off=Date.now()-now();live.resuming=false;clearTimeout(live.timer);
     live.aq={};(m.dests||[]).forEach(d=>{if(d.aq)live.aq[d.id]=d.aq;});
-    live.ds={};(m.dests||[]).forEach(d=>{live.ds[d.id]={state:d.state==="stopped"?"off":d.state,health:d.health,since:d.since?d.since-off:0};
+    live.ds={};(m.dests||[]).forEach(d=>{live.ds[d.id]={state:d.state==="stopped"?"off":d.state,health:d.health,note:d.note||"",since:d.since?d.since-off:0};
       if(!live.dests.some(x=>x.id===d.id)){const k=d.id[0].toUpperCase()+d.id.slice(1),e=DESTS.find(x=>x[0]===k);live.dests.push(e?destOf(k,e[1]):{id:d.id,name:d.name||d.id});}});
     live.standby=!!m.manualStandby||!!m.standby;live.mime=live.mime||pickStreamMime();live.direct=!!m.direct;live.mixer=!!m.mixer;
     if(m.native){live.native=true;live.start=m.started?m.started-off:now();setLive("live");renderDests();return;}
     sendStandbyImage();startEncoder(m.started?m.started-off:0);
   }
-  else if(m.type==="stats"){live.stats=m;renderStats();}
+  else if(m.type==="stats"){live.stats=m;if(m.out>=0)live.kbps=m.out;renderStats();}
   else if(m.type==="standby"){live.standby=!!m.on;renderDests();renderStats();if(m.on)toast("Viewers now see the standby picture.",3500);else toast("The program is back on the stream.",2500);}
   else if(m.type==="dest"){
     const prev=live.ds[m.id]||{},st=m.state==="stopped"?"off":m.state;
@@ -450,5 +463,5 @@ $("#btnLive").onclick=()=>goLive();$("#btnLive2").onclick=()=>goLive();
 $("#btnLiveRest").onclick=()=>{const add=destinations().filter(x=>!dActive(x.id));if(!add.length){toast("Every ticked stream is already running.");return;}add.forEach(x=>toggleDest(x.id));};
 $("#dNwOn").checked=false;   // the network output is started on its own (Outputs), never by Go live
 DESTS.forEach(([k])=>$("#d"+k+"On").addEventListener("change",renderDests));renderDests();
-return {live,DESTS,SHORT,setDestLogo,logoUi,destOf,nwUi,destinations,dState,dActive,destReady,renderDests,railLive,toggleDest,setLive,renderStats,goLive,relayAddr,liveSend,drawStreamFeed,sfSet,endLive};
+return {live,DESTS,SHORT,setDestLogo,logoUi,destOf,nwUi,destinations,dState,dActive,destLight,destList,destReady,renderDests,railLive,toggleDest,setLive,renderStats,goLive,relayAddr,liveSend,drawStreamFeed,sfSet,endLive};
 };

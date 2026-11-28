@@ -55,13 +55,13 @@ body.run .vid{position:fixed;inset:0;z-index:5;margin:0;border-radius:0;aspect-r
 </main>
 <script>
 (()=>{
-const $=s=>document.querySelector(s);let cap=3.5e6,cur=3.5e6,calm=0,adT=0,ws=null,pc=null,stream=null,wake=null,myId="",stopped=true,retry=0,tm=0;
+const $=s=>document.querySelector(s);let cap=3.5e6,cur=3.5e6,calm=0,sent={w:0,h:0,fps:0,why:""},lossT=0,cleanT=0,scale=1,adT=0,ws=null,pc=null,stream=null,wake=null,myId="",stopped=true,retry=0,tm=0;
 const hash=decodeURIComponent((location.hash||"").slice(1));if(/^[A-Za-z0-9]{4}-?[A-Za-z0-9]{4}$/.test(hash))$("#cd").value=hash.toUpperCase();
 try{const s=JSON.parse(localStorage.getItem("trmwo-cam")||"{}");if(s.nm)$("#nm").value=s.nm;if(s.fc)$("#fc").value=s.fc;if(s.qq)$("#qq").value=s.qq;if(s.cd&&!$("#cd").value)$("#cd").value=s.cd;}catch{}
 const say=(t,bad)=>{$("#st").innerHTML=t;$("#st").style.color=bad?"var(--bad)":"";};
 function save(){try{localStorage.setItem("trmwo-cam",JSON.stringify({nm:$("#nm").value,fc:$("#fc").value,qq:$("#qq").value,cd:$("#cd").value}));}catch{}}
 async function media(){
-  const q=$("#qq").value,h=q==="max"?1080:q==="auto"?(window.matchMedia&&screen.width*devicePixelRatio>=1080?1080:720):+q,w=Math.round(h*16/9),fps=q==="max"?60:30;
+  const q=$("#qq").value,h=q==="max"||q==="auto"?1080:+q,w=Math.round(h*16/9),fps=q==="max"?60:30;
   if(stream)stream.getTracks().forEach(t=>t.stop());
   stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:$("#fc").value},width:{ideal:w},height:{ideal:h},frameRate:{ideal:fps,max:fps}},audio:$("#mic").checked?{echoCancellation:true,noiseSuppression:true}:false});
   $("#pv").srcObject=stream;try{caps();}catch{}
@@ -82,13 +82,22 @@ function connect(){
   ws.onerror=()=>{};
 }
 const sig=d=>{try{ws&&ws.readyState===1&&ws.send(JSON.stringify({type:"sig",data:d}));}catch{}};
+// the lowest the rate may fall to: 4 Mbit/s at 1080p, 2 at 720p (480p keeps its small cap)
+const floorBps=()=>{const q=$("#qq").value;return Math.min(cap,q==="480"?1.2e6:(q==="720"||scale>1)?2e6:4e6);};
+const whyText=r=>r==="bandwidth"?"held back by the Wi-Fi":r==="cpu"?"held back by the phone's processor":"";
 function adapt(){clearInterval(adT);adT=setInterval(async()=>{
   if(!pc||pc.connectionState!=="connected")return;
   try{const v=pc.getSenders().find(s=>s.track&&s.track.kind==="video");if(!v)return;const st=await pc.getStats(v.track);let loss=0,lim="";
-    st.forEach(r=>{if(r.type==="remote-inbound-rtp"&&r.kind==="video")loss=Math.max(loss,r.fractionLost||0);if(r.type==="outbound-rtp"&&r.kind==="video")lim=r.qualityLimitationReason||"";});
-    const p=v.getParameters();if(!p.encodings||!p.encodings.length)return;let n=cur;
-    if(loss>0.04||lim==="bandwidth"){n=Math.max(1.5e6,cur*0.75);calm=0;}else if(++calm>=3){n=Math.min(cap,cur*1.2);calm=0;}
-    if(Math.abs(n-cur)>1e4){cur=n;p.encodings[0].maxBitrate=n;await v.setParameters(p);if(pc.connectionState==="connected")say("<b>On the network.</b> Quality "+(cur<cap*0.9?"lowered a little for the Wi-Fi":"at its best")+" ("+(cur/1e6).toFixed(1)+" Mbit/s).");}
+    st.forEach(r=>{if(r.type==="remote-inbound-rtp"&&r.kind==="video")loss=Math.max(loss,r.fractionLost||0);if(r.type==="outbound-rtp"&&r.kind==="video"){lim=r.qualityLimitationReason||"";sent={w:r.frameWidth||0,h:r.frameHeight||0,fps:Math.round(r.framesPerSecond||0),why:lim==="none"?"":lim};}});
+    const p=v.getParameters();if(!p.encodings||!p.encodings.length)return;let n=cur,dirty=false;
+    // loss above 5 % (or the browser saying "bandwidth") lowers the rate a little; it climbs back slowly
+    if(loss>0.05||lim==="bandwidth"){n=Math.max(floorBps(),cur*0.85);calm=0;lossT+=3;cleanT=0;}else{lossT=0;if(loss<0.02)cleanT+=3;if(++calm>=3){n=Math.min(cap,cur*1.2);calm=0;}}
+    // Auto only drops to 720p after 20 s of steady loss, and goes back to 1080p after 60 s clean
+    if($("#qq").value==="auto"){
+      if(scale===1&&lossT>=20){scale=1.5;lossT=0;p.encodings[0].scaleResolutionDownBy=1.5;dirty=true;p.degradationPreference="balanced";}
+      else if(scale>1&&cleanT>=60){scale=1;cleanT=0;p.encodings[0].scaleResolutionDownBy=1;dirty=true;p.degradationPreference="maintain-resolution";}
+    }
+    if(Math.abs(n-cur)>1e4||dirty){cur=n;p.encodings[0].maxBitrate=n;await v.setParameters(p);if(pc.connectionState==="connected")say("<b>On the network.</b> Quality "+(cur<cap*0.9||scale>1?"lowered a little for the Wi-Fi":"at its best")+" ("+(cur/1e6).toFixed(1)+" Mbit/s).");}
   }catch{}},3000);}
 async function offer(){
   if(pc){try{pc.close();}catch{}}
@@ -96,7 +105,7 @@ async function offer(){
   pc.onicecandidate=e=>{if(e.candidate)sig({ice:e.candidate});};
   pc.onconnectionstatechange=()=>{const s=pc&&pc.connectionState;if(s==="connected"){ui(true);adapt();say("<b>On the network.</b> Revival Studio can now use this camera.");}else if(s==="failed"||s==="disconnected"){say("Video link "+s+". Check that the phone and computer are on the same Wi-Fi.",true);}};
   for(const t of stream.getTracks())pc.addTrack(t,stream);
-  try{const v=pc.getSenders().find(s=>s.track&&s.track.kind==="video");if(v){const p=v.getParameters();p.encodings=p.encodings&&p.encodings.length?p.encodings:[{}];cap=({480:1.2e6,720:3.5e6,1080:7e6,max:14e6,auto:7e6})[$("#qq").value]||3.5e6;cur=cap;p.encodings[0].maxBitrate=cap;p.degradationPreference="maintain-framerate";await v.setParameters(p);}}catch{}
+  try{const v=pc.getSenders().find(s=>s.track&&s.track.kind==="video");if(v){const p=v.getParameters();p.encodings=p.encodings&&p.encodings.length?p.encodings:[{}];cap=({480:1.2e6,720:5e6,1080:10e6,max:16e6,auto:10e6})[$("#qq").value]||5e6;cur=cap;scale=1;lossT=0;cleanT=0;p.encodings[0].maxBitrate=cap;p.degradationPreference=["480","720"].includes($("#qq").value)?"balanced":"maintain-resolution";await v.setParameters(p);}}catch{}
   const o=await pc.createOffer();await pc.setLocalDescription(o);sig({sdp:pc.localDescription});
 }
 function ui(live,wait){document.body.classList.toggle("run",!stopped);$("#ovBadge").textContent=live?(tallyOn?"ON AIR":"READY"):wait?"RECONNECTING":"STARTING";$("#vb").classList.toggle("live",!!live);$("#tg").textContent=live?"ON AIR LINK":wait?"Reconnecting":"Preview";$("#go").textContent=stopped?"Start camera":"Stop camera";$("#go").classList.toggle("stop",!stopped);}
@@ -150,6 +159,6 @@ $("#ovDim").onchange=()=>{try{const s=JSON.parse(localStorage.getItem("trmwo-cam
 if(!N)$("#ovDim").closest(".sw").style.display="none";
 setInterval(()=>{if(stopped)return;const t=vtrack(),s=t&&t.getSettings?t.getSettings():{};let bat="";
   try{if(N&&N.info){const i=JSON.parse(N.info());bat=(i.battery>=0?"🔋 "+i.battery+"%":"")+(i.temp>0?" · "+i.temp.toFixed(0)+"°C":"");}}catch{}
-  $("#ovStats").innerHTML=(s.height?s.height+"p · "+Math.round(s.frameRate||0)+" fps":"")+"<br>"+(cur?(cur/1e6).toFixed(1)+" Mbps":"")+(bat?"<br>"+bat:"");},1500);
+  $("#ovStats").innerHTML=(sent.h?"Sent "+sent.w+"×"+sent.h+" · "+sent.fps+" fps":s.height?s.height+"p · "+Math.round(s.frameRate||0)+" fps":"")+"<br>"+(cur?(cur/1e6).toFixed(1)+" Mbps":"")+(whyText(sent.why)?"<br>"+whyText(sent.why):"")+(bat?"<br>"+bat:"");},1500);
 })();
 </script></body></html>

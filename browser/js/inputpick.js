@@ -6,7 +6,7 @@ const store=X.store,BUILTINS=X.BUILTINS;
 const $=X.$,setPreview=(...a)=>X.setPreview(...a),toast=(...a)=>X.toast(...a),mkVideo=(...a)=>X.mkVideo(...a),addInput=(...a)=>X.addInput(...a),addVideoList=(...a)=>X.addVideoList(...a),addStreamUrl=(...a)=>X.addStreamUrl(...a),helperHttp=(...a)=>X.helperHttp(...a),addNetInput=(...a)=>X.addNetInput(...a),addPhotos=(...a)=>X.addPhotos(...a),addAudioFile=(...a)=>X.addAudioFile(...a),addAudioInput=(...a)=>X.addAudioInput(...a),fontReady=(...a)=>X.fontReady(...a),addTitle=(...a)=>X.addTitle(...a),openMulti=(...a)=>X.openMulti(...a),addBuiltin=(...a)=>X.addBuiltin(...a);
 /* ---------- the Input select window (like vMix) ---------- */
 const ACATS=[
-  ["video","▶","Video"],["list","☰","List"],["camera","🎥","Camera"],["screen","🖥","Desktop capture"],["stream","📡","Stream (link)"],["netin","📥","Zoom / network"],
+  ["video","▶","Video"],["list","☰","List"],["camera","🎥","Camera"],["screen","🖥","Desktop capture"],["stream","📡","Stream (link)"],["netin","📥","Zoom / network"],["phone","📱","Phone (Blackmagic Camera)"],
   ["image","🖼","Image"],["photos","🗂","Photos"],["colour","■","Colour"],["audio","♪","Audio"],["audioin","🎙","Audio input"],
   ["title","T","Title"],["multi","⧉","Picture-in-picture"],["builtin","★","Built-in"]];
 let aCat=store.get("aCat","video"),aPick=null;
@@ -51,6 +51,8 @@ function renderAddPane(){
         d.querySelector("#niState").textContent=!st?"The app's helper isn't running, so it can't receive a stream.":st.receiving?"✅ Receiving a stream now.":st.on?"Listening: waiting for Zoom (or OBS) to start sending…":"Not listening yet.";};
       port.onchange=()=>{store.set("niPort",+port.value);show();};key.onchange=()=>{key.value=key.value.replace(/[^\w-]/g,"")||newKey();store.set("niKey",key.value);show();};show();
       btn("Add the network input",async()=>{added(await addNetInput(+port.value||1935,key.value||newKey()));});break;}
+    case "phone":h("Phone (Blackmagic Camera)","An iPhone with the Blackmagic Camera app sends its picture to this computer over the network. The native engine takes it at full quality.");
+      window.TRMWO_bmphone.card(P,{store,toast,helperHttp,inputs:X.inputs,addPhoneInput:X.addPhoneInput,removeInput:X.removeInput});break;
     case "image":h("Image","A picture, flyer or slide (PNG, JPG). For logos over the program use Graphics instead.");
       btn("Choose image(s)…",async()=>{const fs=await pickFiles("image/*",true);let last;for(const f of fs){const url=URL.createObjectURL(f),im=new Image();im.src=url;last=addInput({type:"image",name:f.name.replace(/\.[^.]+$/,"").slice(0,28),el:im,url});}if(last)added(last);});break;
     case "photos":h("Photos","A slideshow of many pictures as one input, with a soft fade between them.");

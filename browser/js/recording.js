@@ -161,14 +161,18 @@ function recEngine(btn,pre){
   const fail=msg=>{toast(msg,7000);try{ws.close();}catch{}recFinish(btn);};
   const t=setTimeout(()=>{if(!rec.mr)fail("The recorder didn't answer.");},10000);
   const f=$("#rcFmt").value,preset=/^(mp4|mkv|ts|mov|mxf|avi)-/.test(f)?f:"mkv-h264";
-  ws.onopen=()=>ws.send(JSON.stringify({type:"rec-start",preset,folder:$("#rcHDir").value.trim(),name,fromStream:true,preroll:pre,videoKbps:+$("#rcVq").value||12000,audioBps:+$("#rcAq").value||192000}));
+  const same=$("#rcSame").value!=="own";   // "same as the stream" (the default): one encode, the stream's quality; otherwise the quality set above
+  ws.onopen=()=>ws.send(JSON.stringify({type:"rec-start",preset,folder:$("#rcHDir").value.trim(),name,fromStream:same,preroll:pre,videoKbps:+$("#rcVq").value||12000,audioBps:+$("#rcAq").value||192000}));
   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch{return;}
     if(m.type==="rec-ready"){clearTimeout(t);rec.hpath=m.path;
       rec.mr={state:"recording",fromStream:true,stop(){if(this.state==="inactive")return;this.state="inactive";rec.stopping=true;btn.textContent="Saving…";try{ws.send(JSON.stringify({type:"rec-stop"}));}catch{}
         setTimeout(()=>{if(rec.hws===ws){try{ws.close();}catch{}recFinish(btn);}},30000);}};
       rec.start=now()-(m.preroll||0)*1000;btn.textContent="■ Stop";btn.classList.remove("red");$("#recPill").classList.add("rec");$("#recPill").hidden=false;
-      try{window.TRMWO_onRecStart&&window.TRMWO_onRecStart();}catch{}
-      toast(m.preroll?`Recording to ${m.path}, starting ${m.preroll} s before the click`:`Recording to ${m.path}`,4000);}
+      try{window.TRMWO_onRecStart&&window.TRMWO_onRecStart(m);}catch{}
+      toast(m.preroll?`Recording to ${m.path}, starting ${m.preroll} s before the click`:`Recording to ${m.path}`,4000);
+      if(m.asked&&!m.preroll)toast("Mark couldn't include the seconds before the click"+(m.prerollWhy?": "+m.prerollWhy:"")+". The recording starts now.",9000,"warn");
+      if(m.formatChanged)toast("Mark needs H.264. This recording is MKV H.264, not "+String(m.formatChanged.from).split("-")[1].toUpperCase()+".",9000,"warn");
+      const nt=$("#rcSameNote");if(nt&&m.kbps)nt.textContent=`The last recording used the stream's quality: ${(m.kbps/1000).toFixed(1)} Mbps video, ${m.akbps} kbps sound.`+($("#rcSame").value==="own"&&m.asked&&m.preroll?" Mark used the stream's quality so the seconds before the click could be kept.":"");}
     else if(m.type==="rec-stats"){rec.hbytes=m.bytes;$("#recPill").title=`Recording (native engine) · ${fmtBytes(m.bytes)} so far · ${rec.hpath}`;}
     else if(m.type==="rec-error"||m.type==="error"){clearTimeout(t);fail("Recording couldn't start: "+m.message);}
     else if(m.type==="rec-ended"){const p=m.path||rec.hpath;try{ws.onclose=null;ws.close();}catch{}const ran=now()-rec.start;
