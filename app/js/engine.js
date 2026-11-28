@@ -263,10 +263,15 @@ async function pcSync(){   // every half second: follows the tick box, and is se
 
 /* ---------- the program: what is on air goes to the engine as a look ---------- */
 function sceneFor(id){const inp=X.byId(id),m=E.map.get(id);if(m&&m.native&&!m.pending&&plain(inp))return {boxes:[{input:m.eid}]};return {boxes:[{input:"page"}]};}
+// side by side: the page says where the camera box is (and how the picture is cropped to it); the engine puts its own sharp picture there
+function sbsScene(sc){
+  const b=window.TRMWO_SBS;if(!b||performance.now()-b.t>300||!sc.boxes||sc.boxes.length!==1)return sc;
+  return {boxes:[{input:sc.boxes[0].input,x:b.box.x,y:b.box.y,w:b.box.w,h:b.box.h,cx:b.crop.cx,cy:b.crop.cy,cw:b.crop.cw,ch:b.crop.ch,fit:false}]};
+}
 function tick(){
   if(!E.ready)return;
   const tx=X.tx(),target=tx.active?tx.to:X.programId();
-  const sc=sceneFor(target),key=JSON.stringify(sc);
+  const sc=tx.active?sceneFor(target):sbsScene(sceneFor(target)),key=JSON.stringify(sc);
   if(tx.active&&!E.txSent){E.txSent=true;E.scene=key;cmd({cmd:"transition",scene:sc,kind:tx.type==="cut"?"cut":"fade",ms:Math.max(100,tx.dur|0)});}
   else if(!tx.active){E.txSent=false;if(key!==E.scene){E.scene=key;cmd({cmd:"cut",scene:sc});}}
   E.pageOn=/"page"/.test(E.scene)||tx.active&&/"page"/.test(JSON.stringify(sceneFor(tx.from)));
@@ -290,7 +295,8 @@ function overlays(){
   if(OV.c.width!==W||OV.c.height!==H){OV.c.width=W;OV.c.height=H;OV.prev=null;}
   const sw=Math.ceil(W/8),sh=Math.ceil(H/8);if(OV.s.width!==sw||OV.s.height!==sh){OV.s.width=sw;OV.s.height=sh;OV.prev=null;}
   OV.x.clearRect(0,0,W,H);
-  try{X.drawOverlays(OV.x,W,H);}catch(e){return;}
+  window.TRMWO_ENGOVL=true;   // the overlays are drawn on a see-through picture for the engine (side by side leaves a window for the camera)
+  try{X.drawOverlays(OV.x,W,H);}catch(e){return;}finally{window.TRMWO_ENGOVL=false;}
   OV.sx.clearRect(0,0,sw,sh);OV.sx.drawImage(OV.c,0,0,sw,sh);
   const cur=new Uint32Array(OV.sx.getImageData(0,0,sw,sh).data.buffer);
   let x0=sw,y0=sh,x1=-1,y1=-1,any=false;const prev=OV.prev;
