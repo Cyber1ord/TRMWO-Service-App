@@ -55,6 +55,15 @@ function onEvent(ev){
   else if(ev.type==="log"&&ev.level!=="info"&&X.logEv)X.logEv("Engine: "+ev.message);
   if(ev.type==="log"&&/can't keep up encoding/.test(ev.message||""))toast("The computer can't encode this picture size fast enough. Use 1080p, or the sound may break up.",12000,"warn");
 }
+/* ---------- NDI out: with the engine on, the ENGINE sends its own program picture (program size) and the mixer's program sound ---------- */
+// ndiOut(true,name) → {ok,error}; the page's own canvas path is used only when the engine is off (see ndiOutStart in index.html)
+async function ndiOut(on,name){
+  if(!on){const had=E.ndiWant;E.ndiWant=null;if(had&&E.ready)await cmd({cmd:"ndi.out",on:false});return {ok:true};}
+  E.ndiWant={name};
+  const r=await cmd({cmd:"ndi.out",on:true,name});
+  if(!r.ok)E.ndiWant=null;   // the engine said why (for example NDI Tools is not installed); it keeps streaming without NDI
+  return r;
+}
 function setStatus(s){E.status=s;const e=$("#engStatus");if(e)e.textContent=s;}
 
 /* ---------- the engine's small pictures in place of the page's cameras ---------- */
@@ -340,6 +349,7 @@ async function setup(){
   E.map.clear();E.prevIds="";E.scene="";
   await syncInputs();
   await cmd({cmd:"overlay.show",id:"main",on:true,z:10});
+  if(E.ndiWant)cmd({cmd:"ndi.out",on:true,name:E.ndiWant.name});   // the engine started again: NDI goes on again
   sndKey="";LUTSENT.clear();for(const m of E.map.values())m.look="";sendSound();
   cfgKey="";preKey="";screenKey="";PC.added=false;await sendConfig();screenSync();
 }
@@ -348,7 +358,8 @@ function start(){
   timers.forEach(clearInterval);timers=[setInterval(tick,33),setInterval(overlays,66),setInterval(syncInputs,2000),setInterval(()=>{sendLooks();if(E.ready&&soundKey!==null&&soundPick()!==soundKey)setupSound();sendSound();},500),setInterval(sendConfig,2000),setInterval(screenSync,1000),setInterval(pcSync,500)];
 }
 function stop(){
-  E.on=false;pcStop();timers.forEach(clearInterval);timers=[];
+  E.on=false;if(E.ndiWant){E.ndiWant=null;const c=$("#ndiOutPgm");if(c&&c.checked){c.checked=false;toast("The engine is off, so its NDI output is off. Tick NDI Program again to send from the app.",6000,"warn");}}
+  pcStop();timers.forEach(clearInterval);timers=[];
   try{E.ws&&E.ws.readyState===1&&E.ws.send(JSON.stringify({type:"engine-quit"}));}catch{}
   try{E.ws&&E.ws.close();}catch{}E.ws=null;E.ready=false;setStatus("Off");
   // the cameras come back to the page with a reload (the engine has let go of them)
@@ -372,7 +383,7 @@ function ui(){
 }
 setTimeout(ui,1500);
 if(E.on)setTimeout(start,2500);
-const api={on:()=>E.on&&E.ready,preroll:()=>E.on&&E.ready?E.preroll||0:0,markSecs,inputStatus:id=>{const m=E.map.get(id);if(!m||!m.native||!E.stats)return null;return (E.stats.inputs||[]).find(x=>x.id===m.eid)||null;},state:()=>({on:E.on,ready:E.ready,status:E.status,map:[...E.map].map(([id,m])=>({id,...m})),scene:E.scene,pageOn:E.pageOn,stats:E.stats,levels:E.levels,hello:E.hello}),
+const api={on:()=>E.on&&E.ready,ndiOut,ndiOn:()=>!!E.ndiWant,preroll:()=>E.on&&E.ready?E.preroll||0:0,markSecs,inputStatus:id=>{const m=E.map.get(id);if(!m||!m.native||!E.stats)return null;return (E.stats.inputs||[]).find(x=>x.id===m.eid)||null;},state:()=>({on:E.on,ready:E.ready,status:E.status,map:[...E.map].map(([id,m])=>({id,...m})),scene:E.scene,pageOn:E.pageOn,stats:E.stats,levels:E.levels,hello:E.hello}),
   screenCanvas,screenTick,screenInfo:()=>[...SCRF].map(([k,f])=>({id:k,w:f.bm?f.bm.width:0,age:Math.round(performance.now()-f.t)})),cmd,start,stop,_overlays:overlays,_tick:tick,_sendLooks:()=>sendLooks(),_testMap:m=>{E.testMap=m;}};
 window.TRMWO_ENG=api;return api;
 };

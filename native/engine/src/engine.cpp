@@ -24,15 +24,17 @@ Engine::Engine() : t0_(nowUs()), comp_([this](const std::string& id) { return fi
     std::vector<std::shared_ptr<VideoPipe>> ps;
     { std::lock_guard<std::mutex> l(pipeM_); for (auto& kv : vpipes_) ps.push_back(kv.second); }
     for (auto& p : ps) p->push(f, n);
-    std::lock_guard<std::mutex> l(ndiM_);
-    if (ndi_) ndi_->video(f.get(), comp_.fpsN(), comp_.fpsD());
+    if (!ndiOn_.load(std::memory_order_relaxed)) return;   // NDI off: that was all
+    std::shared_ptr<NdiOut> o; { std::lock_guard<std::mutex> l(ndiM_); o = ndi_; }
+    if (o) o->pushVideo(f, comp_.fpsN(), comp_.fpsD());
   });
   mix_.setSink([this](const AudioChunk& c) {
     std::vector<std::shared_ptr<AudioPipe>> ps;
     { std::lock_guard<std::mutex> l(pipeM_); for (auto& kv : apipes_) ps.push_back(kv.second); }
     for (auto& p : ps) p->push(c);
-    std::lock_guard<std::mutex> l(ndiM_);
-    if (ndi_) ndi_->audio(c.s.data(), CHUNK);
+    if (!ndiOn_.load(std::memory_order_relaxed)) return;
+    std::shared_ptr<NdiOut> o; { std::lock_guard<std::mutex> l(ndiM_); o = ndi_; }
+    if (o) o->pushAudio(c.s.data(), CHUNK);
   });
   comp_.start(t0_);
   mix_.start(t0_);
@@ -235,8 +237,17 @@ Json Engine::status() {
     for (auto& kv : outs_) outs.push(kv.second->status());
   }
   { std::lock_guard<std::mutex> l(scM_); j["screens"] = scStats_; }
+  j["ndi"] = ndiStatus();
   j["encoders"] = enc; j["outputs"] = outs; j["audioMs"] = (int64_t)(mix_.samplesOut() * 1000 / SR);
   return j;
+}
+
+Json Engine::ndiStatus() {
+  Json n = Json::object(); std::shared_ptr<NdiOut> o; std::string err, name;
+  { std::lock_guard<std::mutex> l(ndiM_); o = ndi_; err = ndiError_; name = ndiName_; }
+  n["on"] = o != nullptr; if (!err.empty()) n["error"] = err;
+  if (o) { n["name"] = name; n["w"] = o->w.load(); n["h"] = o->h.load(); n["frames"] = (int64_t)o->vSent; n["dropped"] = (int64_t)o->vDropped; n["audioDropped"] = (int64_t)o->aDropped; }
+  return n;
 }
 
 // an encoder that needs almost all of each picture's time for 5 s in a row is about to fall behind: say so once, in plain words
@@ -537,10 +548,24 @@ Json Engine::command(const Json& c) {
     if (cmd == "record.stop") { stopOutput(c["id"].str()); return ok(); }
     if (cmd == "keyframe") { std::lock_guard<std::mutex> l(pipeM_); for (auto& kv : vpipes_) kv.second->forceKey(); return ok(); }
     if (cmd == "ndi.out") {
-      std::lock_guard<std::mutex> l(ndiM_);
-      if (!c["on"].boolean()) { ndi_.reset(); return ok(); }
-      std::string why; if (!ndiAvailable(&why)) return fail(why);
-      ndi_ = std::make_unique<NdiSender>(c["name"].str("Revival Studio")); return ndi_->ok() ? ok() : fail("NDI output can't start");
+      std::shared_ptr<NdiOut> old;
+      { std::lock_guard<std::mutex> l(ndiM_); ndiOn_ = false; old.swap(ndi_); ndiError_.clear(); }
+      old.reset();   // stops its threads (outside the lock: the program and sound threads never wait for this)
+      if (!c["on"].boolean()) { LOGI("NDI output off."); return ok(); }
+      const std::string name = c["name"].str("Revival Studio");
+      NdiBackend b; std::string why;
+      { std::lock_guard<std::mutex> l(ndiM_); if (ndiTest_) b = ndiTestB_; }
+      if (!b.video) b = makeNdiBackend(name, &why);
+      if (!b.video) {
+        why = "NDI output is not on: " + why + " The stream keeps going without NDI.";
+        { std::lock_guard<std::mutex> l(ndiM_); ndiError_ = why; }
+        LOGW("%s", why.c_str());
+        return fail(why);
+      }
+      auto o = std::make_shared<NdiOut>(std::move(b));
+      { std::lock_guard<std::mutex> l(ndiM_); ndi_ = o; ndiName_ = name; ndiOn_ = true; }
+      LOGI("NDI output on: \"%s\" at the program size, %dx%d.", name.c_str(), comp_.width(), comp_.height());
+      return ok();
     }
     if (cmd == "preview") {
       { std::lock_guard<std::mutex> l(prevM_); prevCfg_ = c; }

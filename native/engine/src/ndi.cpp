@@ -157,3 +157,67 @@ void NdiSender::audio(const float* s, int frames) {
 }
 
 }  // namespace rs
+
+namespace rs {
+
+NdiBackend makeNdiBackend(const std::string& name, std::string* err) {
+  NdiBackend b;
+  std::string why;
+  if (!ndiAvailable(&why)) { *err = why.empty() ? "The NDI runtime is not installed (free: NDI Tools from ndi.video)." : why; return b; }
+  auto s = std::make_shared<NdiSender>(name);
+  if (!s->ok()) { *err = "NDI output can't start (the NDI runtime refused to open a sender)."; return b; }
+  b.video = [s](const AVFrame* f, int n, int d) { s->video(f, n, d); };
+  b.audio = [s](const float* a, int frames) { s->audio(a, frames); };
+  return b;
+}
+
+NdiOut::NdiOut(NdiBackend b) : b_(std::move(b)) {
+  vTh_ = std::thread([this] { setThreadPrio(Prio::Background); vLoop(); });
+  aTh_ = std::thread([this] { setThreadPrio(Prio::Background); aLoop(); });
+}
+NdiOut::~NdiOut() {
+  stop_ = true;
+  { std::lock_guard<std::mutex> l(vm_); vcv_.notify_all(); }
+  { std::lock_guard<std::mutex> l(am_); acv_.notify_all(); }
+  if (vTh_.joinable()) vTh_.join();
+  if (aTh_.joinable()) aTh_.join();
+}
+void NdiOut::pushVideo(const FrameRef& f, int fpsN, int fpsD) {
+  std::lock_guard<std::mutex> l(vm_);
+  if (vPend_) vDropped++;   // the sender hasn't taken the last one yet: the newest replaces it
+  vPend_ = f; fN_ = fpsN; fD_ = fpsD; vcv_.notify_one();
+}
+void NdiOut::pushAudio(const float* s, int frames) {
+  std::lock_guard<std::mutex> l(am_);
+  if (aq_.size() >= 200) { aq_.pop_front(); aDropped++; }   // 2 s of sound waiting: NDI is stuck, keep the newest
+  aq_.emplace_back(s, s + (size_t)frames * 2); acv_.notify_one();
+}
+void NdiOut::vLoop() {
+  while (!stop_) {
+    FrameRef f; int n, d;
+    {
+      std::unique_lock<std::mutex> l(vm_);
+      vcv_.wait(l, [&] { return stop_ || vPend_; });
+      if (stop_) return;
+      f = std::move(vPend_); vPend_.reset(); n = fN_; d = fD_;
+    }
+    w = f->width; h = f->height;   // always the program's own size
+    if (b_.video) b_.video(f.get(), n, d);
+    vSent++;
+  }
+}
+void NdiOut::aLoop() {
+  while (!stop_) {
+    std::vector<float> a;
+    {
+      std::unique_lock<std::mutex> l(am_);
+      acv_.wait(l, [&] { return stop_ || !aq_.empty(); });
+      if (stop_) return;
+      a = std::move(aq_.front()); aq_.pop_front();
+    }
+    if (b_.audio) b_.audio(a.data(), (int)(a.size() / 2));
+    aSent++;
+  }
+}
+
+}  // namespace rs
