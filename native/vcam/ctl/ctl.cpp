@@ -425,6 +425,8 @@ static void ExplainStartError(HRESULT hr)
         Say(L"  This usually means the Windows camera service cannot read rsvcam.dll, or the files are");
         Say(L"  marked as 'downloaded from the internet'. Delete the folder you unzipped, right-click the");
         Say(L"  zip > Properties > tick 'Unblock' > OK, unzip again and run this again as administrator.");
+        Say(L"  Also check Settings > Privacy & security > Camera: 'Camera access' and");
+        Say(L"  'Let desktop apps access your camera' must both be On.");
     }
     else if (hr == REGDB_E_CLASSNOTREG)
     {

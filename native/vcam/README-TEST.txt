@@ -75,6 +75,13 @@ when Windows asks. (This removes the camera completely.)
 "Camera status.cmd" shows whether the camera is installed and switched on.
 
 
+IF IT SAYS "Access is denied" OR NO APP SHOWS THE CAMERA
+--------------------------------------------------------
+Start > Settings > Privacy & security > Camera. Make sure "Camera access",
+"Let apps access your camera" and "Let desktop apps access your camera" are
+all On. Then run rsvcam-ctl.exe as administrator again.
+
+
 IF IT DOES NOT WORK - PLEASE SEND US
 ------------------------------------
 1. A screenshot (photo with your phone is fine) of the black window.

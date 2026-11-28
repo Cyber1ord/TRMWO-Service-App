@@ -50,6 +50,13 @@ jobs:
         timeout-minutes: 4
         shell: pwsh
         run: |
+          Get-Service FrameServer, FrameServerMonitor -ErrorAction SilentlyContinue | Format-Table Name, Status, StartType
+          # camera privacy: allow camera access (off by default on servers)
+          foreach ($root in 'HKLM:', 'HKCU:') {
+            $k = "$root\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\webcam"
+            New-Item $k -Force | Out-Null; Set-ItemProperty $k -Name Value -Value Allow
+            New-Item "$k\NonPackaged" -Force | Out-Null; Set-ItemProperty "$k\NonPackaged" -Name Value -Value Allow
+          }
           # "q" is read after the self-test and turns the camera off again
           "q" | & build-vcam\Release\rsvcam-ctl.exe install
           Write-Host "install exit code: $LASTEXITCODE"
