@@ -47,7 +47,7 @@ jobs:
         # The build server is Windows Server, not Windows 11 desktop, so this may not
         # work there; a real PC is the real test. Never fails the build.
         continue-on-error: true
-        timeout-minutes: 5
+        timeout-minutes: 8
         shell: pwsh
         run: |
           Get-Service FrameServer, FrameServerMonitor -ErrorAction SilentlyContinue | Format-Table Name, Status, StartType
@@ -61,7 +61,15 @@ jobs:
           $empty = New-TemporaryFile
           $p = Start-Process build-vcam\Release\rsvcam-ctl.exe -ArgumentList install -NoNewWindow -PassThru `
                  -RedirectStandardInput $empty.FullName -RedirectStandardOutput ctl-install.txt
-          Start-Sleep -Seconds 50
+          Start-Sleep -Seconds 35
+          # a second and third app opening the camera after the install self-test closed it
+          Write-Host "----- rsvcam-ctl test (2nd client) -----"
+          "" | & build-vcam\Release\rsvcam-ctl.exe test
+          Write-Host "----- rsvcam-ctl test (3rd client) -----"
+          "" | & build-vcam\Release\rsvcam-ctl.exe test
+          Write-Host "----- DirectShow view (ffmpeg) -----"
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress | Out-Null }
+          if (Get-Command ffmpeg -ErrorAction SilentlyContinue) { cmd /c "ffmpeg -hide_banner -list_devices true -f dshow -i dummy 2>&1" }
           Write-Host "----- devices while the camera is on -----"
           Get-PnpDevice -PresentOnly | Where-Object { $_.FriendlyName -like '*Revival*' -or $_.Class -in 'Camera', 'Image' } |
             Format-Table Status, Class, FriendlyName, InstanceId -AutoSize | Out-String -Width 300 | Write-Host

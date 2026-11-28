@@ -5,6 +5,7 @@
 //                         (this is also what happens when you just double-click it)
 //   rsvcam-ctl uninstall  remove the registration and the installed files
 //   rsvcam-ctl status     show what is installed and which cameras Windows sees
+//   rsvcam-ctl test       open the running camera like an app would and read pictures
 //
 // The exe asks for administrator rights (manifest) because the camera's COM
 // registration has to live in HKEY_LOCAL_MACHINE for the Windows Frame Server.
@@ -710,6 +711,36 @@ static int CmdUninstall()
     return 0;
 }
 
+// Opens the (already running) camera as a separate app would and reads frames.
+static int CmdTest()
+{
+    Say(L"Revival Studio Camera - test (the camera must already be on in another window)");
+    if (FAILED(MFStartup(MF_VERSION)))
+    {
+        Say(L"ERROR: Media Foundation would not start.");
+        return 7;
+    }
+    SelfTest* test = new SelfTest();
+    HANDLE th = CreateThread(nullptr, 0, SelfTestThread, test, 0, nullptr);
+    DWORD wait = th ? WaitForSingleObject(th, 30000) : WAIT_FAILED;
+    int rc = 1;
+    if (wait != WAIT_OBJECT_0)
+        Say(L"TEST FAILED: no pictures within 30 seconds.");
+    else if (test->pass && test->listed)
+    {
+        Say(L"TEST PASSED: %s", test->detail.c_str());
+        rc = 0;
+    }
+    else
+        Say(L"TEST FAILED: %s", test->listed ? test->detail.c_str() : L"the camera is not on (Windows does not list it).");
+    if (wait == WAIT_OBJECT_0)
+        delete test;
+    if (th)
+        CloseHandle(th);
+    MFShutdown();
+    return rc;
+}
+
 static int CmdStatus()
 {
     Say(L"Revival Studio Camera - status");
@@ -762,7 +793,8 @@ int wmain(int argc, wchar_t** argv)
     {
         wprintf(L"rsvcam-ctl install    turn the Revival Studio Camera on (keep the window open)\n"
                 L"rsvcam-ctl uninstall  remove it\n"
-                L"rsvcam-ctl status     show what is installed\n");
+                L"rsvcam-ctl status     show what is installed\n"
+                L"rsvcam-ctl test       open the running camera like an app and read pictures\n");
         return 0;
     }
 
@@ -784,6 +816,8 @@ int wmain(int argc, wchar_t** argv)
         rc = CmdInstall();
     else if (cmd == L"uninstall" || cmd == L"remove")
         rc = CmdUninstall();
+    else if (cmd == L"test")
+        rc = CmdTest();
     else if (cmd == L"status")
         rc = CmdStatus();
     else
