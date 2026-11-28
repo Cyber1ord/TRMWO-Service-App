@@ -505,6 +505,62 @@ int main() {
     S.command(J("{\"cmd\":\"stream.stop\"}"));
     L.command(J("{\"cmd\":\"input.remove\",\"id\":\"phone\"}"));
     check("removing the input stops the listening at once", L.command(J("{\"cmd\":\"inputs\"}"))["inputs"].size() == 0);
+
+  printf("▶ NDI out: program size, off means no thread, a slow NDI never holds the program or sound\n");
+  {
+    Engine e;
+    e.command(J("{\"cmd\":\"program.size\",\"w\":1280,\"h\":720,\"fps\":30}"));
+    e.command(J("{\"cmd\":\"input.add\",\"id\":\"cam1\",\"kind\":\"lavfi\",\"url\":\"testsrc2=size=1280x720:rate=30\"}"));
+    wait(500);
+    std::mutex nm; int vw = 0, vh = 0, vn = 0; std::atomic<int> an{0}; std::atomic<int> slowMs{0};
+    NdiBackend b;
+    b.video = [&](const AVFrame* f, int, int) { { std::lock_guard<std::mutex> l(nm); vw = f->width; vh = f->height; vn++; } if (slowMs) wait(slowMs); };
+    b.audio = [&](const float*, int) { an++; if (slowMs) wait(slowMs); };
+    e.setNdiBackendForTest(b);
+    check("NDI off: no NDI thread runs", !e.ndiThreadsRunning());
+    Json s0 = e.command(J("{\"cmd\":\"stats\"}"));
+    check("NDI off: the status says off", !s0["ndi"]["on"].boolean());
+    wait(500);
+    { std::lock_guard<std::mutex> l(nm); check("NDI off: nothing is sent", vn == 0 && an == 0); }
+    Json r = e.command(J("{\"cmd\":\"ndi.out\",\"on\":true,\"name\":\"RS Test\"}"));
+    check("NDI on is accepted", r["ok"].boolean(), r.dump());
+    check("NDI on: the thread runs", e.ndiThreadsRunning());
+    wait(1500);
+    { std::lock_guard<std::mutex> l(nm); check("NDI on: pictures go out at the program size (1280x720), about 30 a second", vw == 1280 && vh == 720 && vn > 25, std::to_string(vw) + "x" + std::to_string(vh) + " n=" + std::to_string(vn)); }
+    check("NDI on: sound goes out (10 ms pieces)", an > 100, std::to_string(an.load()));
+    e.command(J("{\"cmd\":\"program.size\",\"w\":1920,\"h\":1080,\"fps\":30}"));
+    wait(800);
+    { std::lock_guard<std::mutex> l(nm); check("the NDI picture follows the program size when it changes (1920x1080)", vw == 1920 && vh == 1080, std::to_string(vw) + "x" + std::to_string(vh)); }
+    Json s1 = e.command(J("{\"cmd\":\"stats\"}"));
+    check("the status shows NDI on with its name and size", s1["ndi"]["on"].boolean() && s1["ndi"]["name"].str() == "RS Test" && s1["ndi"]["w"].i() == 1920, s1["ndi"].dump());
+    // a slow NDI (400 ms for every picture and every piece of sound): the program and sound keep their pace
+    const int64_t f0 = (int64_t)s1["program"]["frames"].num(), a0 = (int64_t)s1["audioMs"].num(), l0 = (int64_t)s1["program"]["late"].num();
+    slowMs = 400;
+    wait(4000);
+    Json s2 = e.command(J("{\"cmd\":\"stats\"}"));
+    const int64_t df = (int64_t)s2["program"]["frames"].num() - f0, da = (int64_t)s2["audioMs"].num() - a0, dl = (int64_t)s2["program"]["late"].num() - l0;
+    check("slow NDI: the program keeps making pictures (about 30 a second)", df >= 100 && df <= 140, std::to_string(df) + " in 4 s");
+    check("slow NDI: the sound keeps its pace (about 4 s in 4 s)", da >= 3800 && da <= 4400, std::to_string(da) + " ms");
+    check("slow NDI: no late program pictures", dl <= 3, std::to_string(dl));
+    check("slow NDI: it drops pictures itself, and says so", s2["ndi"]["dropped"].i() > 50, s2["ndi"].dump());
+    slowMs = 0;
+    e.command(J("{\"cmd\":\"ndi.out\",\"on\":false}"));
+    check("NDI off again: the thread is gone", !e.ndiThreadsRunning());
+  }
+  {
+    // no NDI runtime on this computer: a clear message, in the status, and the engine carries on
+    Engine e;
+    std::string why; const bool have = ndiAvailable(&why);
+    wait(300);
+    Json r = e.command(J("{\"cmd\":\"ndi.out\",\"on\":true,\"name\":\"X\"}"));
+    if (!have) {
+      const std::string m = r["error"].str();
+      check("no NDI runtime: refused with a plain message", !r["ok"].boolean() && m.find("NDI") != std::string::npos && m.find("keeps going") != std::string::npos, m);
+      Json s = e.command(J("{\"cmd\":\"stats\"}"));
+      check("no NDI runtime: the status carries the message and NDI is off", !s["ndi"]["on"].boolean() && !s["ndi"]["error"].str().empty(), s["ndi"].dump());
+      check("no NDI runtime: no thread", !e.ndiThreadsRunning());
+      check("no NDI runtime: the program still runs", e.command(J("{\"cmd\":\"stats\"}"))["program"]["frames"].num() > 0);
+    } else check("NDI runtime found: on is accepted", r["ok"].boolean(), r.dump());
   }
 
   printf("══ %d passed, %d failed ══\n", passed, failed);

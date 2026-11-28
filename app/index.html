@@ -1804,6 +1804,7 @@ Finish what God started in you</textarea></div>
       <div class="line"><button class="btn" id="ndiFind" type="button">Find NDI sources</button></div>
       <div id="ndiList" class="list"></div>
       <div class="hint">NDI needs the free NDI Tools on this computer (ndi.video/tools) and works in the desktop apps. This part is new: please test it on your own network before a service.</div>
+      <div class="hint" id="ndiZoomHelp"><b>Using it in Zoom.</b> Install NDI Tools first, then start its Virtual Input and choose this program there (it is listed as your computer's name with TRMWO Program). In Zoom, pick NDI Virtual Input as the camera, and NDI Virtual Input (or the program audio) as the microphone. In Zoom's lists the camera may be named “NDI Virtual Camera”, and the microphone is the NDI microphone that NDI Tools adds: the exact names depend on the NDI Tools version, so pick the ones that start with NDI. With the native engine on, the engine itself sends the sharp program picture and the mixer's sound, so the Size and Frames boxes above do not apply (it uses the program size).</div>
     </div>
     <div class="pb" data-ovp="omag" hidden>
       <div class="outrow"><div><b>Copy of this computer's screen</b><span class="hint">Shows a live copy of one of your screens on another screen or projector, so it can be made bigger. Nothing goes to the stream unless you add it.</span></div></div>
@@ -6911,9 +6912,16 @@ async function ndiCheck(){const b=$("#ndiBanner");if(!b)return;
   try{const j=await (await fetch(helperHttp()+"/ndi/status",{cache:"no-store"})).json();NDI.ok=!!j.ok&&(j.desktop||j.fake);if(j.ok&&!NDI.ok)j.why="NDI works in the desktop apps (Windows or Mac), not in the browser version.";
     b.className="banner"+(NDI.ok?"":" warn");b.textContent=NDI.ok?(j.fake?"NDI test mode (no real network). ":"NDI Tools found. ")+"Other NDI programs on this network can now see what you switch on below.":(j.why||"NDI is not available.");}
   catch{b.textContent="Could not reach the app's helper to check NDI.";}}
-function ndiOutStop(kind){const o=NDI.out[kind];if(!o)return;NDI.out[kind]=null;clearInterval(o.t);try{o.proc&&(o.proc.onaudioprocess=null,o.proc.disconnect());}catch{}try{o.ws.close();}catch{}}
+const engNdi=()=>{const E=window.TRMWO_ENG;return E&&E.on&&E.on()?E:null;};   // the native engine, when it is running
+function ndiOutStop(kind){if(kind==="pgm"&&window.TRMWO_ENG&&window.TRMWO_ENG.ndiOn&&window.TRMWO_ENG.ndiOn())window.TRMWO_ENG.ndiOut(false);const o=NDI.out[kind];if(!o)return;NDI.out[kind]=null;clearInterval(o.t);try{o.proc&&(o.proc.onaudioprocess=null,o.proc.disconnect());}catch{}try{o.ws.close();}catch{}}
 function ndiOutStart(kind){
   ndiOutStop(kind);const chk=$(kind==="pgm"?"#ndiOutPgm":"#ndiOutPvw"),name=($(kind==="pgm"?"#ndiNamePgm":"#ndiNamePvw").value||(kind==="pgm"?"TRMWO Program":"TRMWO Preview")).trim();
+  const eng=kind==="pgm"?engNdi():null;
+  if(eng){   // engine on: the engine sends its own program picture (at program size) and the mixer's program sound, not this page's canvas
+    eng.ndiOut(true,name).then(r=>{const b=$("#ndiBanner");
+      if(r.ok){toast("NDI: the engine is sending “"+name+"” (program picture and sound).",3000);return;}
+      chk.checked=false;toast("NDI: "+(r.error||"the engine could not start NDI")+" The stream is not affected.",9000,"warn");if(b){b.className="banner warn";b.textContent=r.error||"NDI is not available.";}});
+    return;}
   const h=+$("#ndiSize").value||720,w=Math.round(h*16/9),fps=+$("#ndiFps").value||30;
   const ws=new WebSocket(ndiWs("/ndi-out"));ws.binaryType="arraybuffer";const o={ws,t:0,proc:null};NDI.out[kind]=o;
   const cv=document.createElement("canvas");cv.width=w;cv.height=h;const cx=cv.getContext("2d",{willReadFrequently:true,alpha:false});const buf=new Uint8Array(1+w*h*4);buf[0]=1;
@@ -6936,7 +6944,7 @@ function ndiOutStart(kind){
 }
 $("#ndiOutPgm").onchange=e=>e.target.checked?ndiOutStart("pgm"):ndiOutStop("pgm");
 $("#ndiOutPvw").onchange=e=>e.target.checked?ndiOutStart("pvw"):ndiOutStop("pvw");
-["ndiSize","ndiFps","ndiNamePgm","ndiNamePvw"].forEach(id=>$("#"+id).addEventListener("change",()=>{for(const k of ["pgm","pvw"])if(NDI.out[k])ndiOutStart(k);}));
+["ndiSize","ndiFps","ndiNamePgm","ndiNamePvw"].forEach(id=>$("#"+id).addEventListener("change",()=>{for(const k of ["pgm","pvw"])if(NDI.out[k]||(k==="pgm"&&window.TRMWO_ENG&&window.TRMWO_ENG.ndiOn&&window.TRMWO_ENG.ndiOn()))ndiOutStart(k);}));
 async function ndiFind(){const L=$("#ndiList");L.textContent="Looking for NDI sources…";
   try{const j=await (await fetch(helperHttp()+"/ndi/sources",{cache:"no-store"})).json();
     if(!j.ok){L.textContent=j.why||"NDI is not available.";return;}

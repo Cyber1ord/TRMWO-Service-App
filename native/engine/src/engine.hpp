@@ -30,6 +30,9 @@ class Engine {
   void pcmBinary(const std::vector<uint8_t>& body);   // sound from the app: [u32 header length][{id,rate}][stereo float32]
   // where the screen pictures go (the control line when unset). Tests put their own here to count the pictures.
   using ScreenSend = std::function<bool(const std::string& header, const uint8_t* jpeg, size_t n)>;
+  // tests only: send NDI to this made-up backend instead of the NDI runtime
+  void setNdiBackendForTest(NdiBackend b) { std::lock_guard<std::mutex> l(ndiM_); ndiTest_ = true; ndiTestB_ = std::move(b); }
+  bool ndiThreadsRunning() { std::lock_guard<std::mutex> l(ndiM_); return ndi_ && ndi_->threadsRunning(); }
   void setScreenSend(ScreenSend s) { std::lock_guard<std::mutex> l(scM_); scSend_ = std::move(s); }
 
  private:
@@ -48,8 +51,13 @@ class Engine {
   std::map<std::string, std::pair<std::string, std::string>> outPipes_;   // output id -> (video pipe key, audio pipe key)
   Json streamCfg_ = Json::object();
   std::string hwName_;
-  std::unique_ptr<NdiSender> ndi_;
+  // NDI out: the program and sound threads only look at ndiOn_ (and hand over); the sending is on NdiOut's own threads
+  std::shared_ptr<NdiOut> ndi_;
   std::mutex ndiM_;
+  std::atomic<bool> ndiOn_{false};
+  std::string ndiName_, ndiError_;
+  bool ndiTest_ = false; NdiBackend ndiTestB_;
+  Json ndiStatus();
   // preview pictures for the app
   std::thread prevTh_; std::atomic<bool> prevRun_{false}; Json prevCfg_; std::mutex prevM_;
   std::thread statTh_; std::atomic<bool> statRun_{false};
