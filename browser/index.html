@@ -1955,10 +1955,6 @@ Finish what God started in you</textarea></div>
       <div class="pb" data-ovp="bver">
         <div class="field"><span>Version shown on screen</span>
           <select id="verSel2" aria-label="Bible version shown on screen"></select></div>
-        <div class="sub">Side by side: camera box and verse card</div>
-        <div class="field"><span>Box style</span><select id="sbsStyle" aria-label="Side by side box style"><option value="card">Rounded card with a theme border</option><option value="glass">Glass</option><option value="bar">Accent bar</option><option value="double">Double frame</option></select></div>
-        <div class="field"><span>Camera box size</span><select id="sbsSize" aria-label="Side by side camera box size"><option value="s">Small</option><option value="m" selected>Medium</option><option value="l">Large</option></select></div>
-        <div class="hint">Pick camera left or right above the verse list (Program: Side by side). The Bible background picture is used behind both boxes; colours follow the theme. Lyrics and quotes use the same boxes.</div>
         <b class="ph" style="padding:0;border:0;margin-top:4px">Full versions (work offline)</b>
         <div class="field"><span>Version used for listening and search</span>
           <select id="transSel"></select></div>
@@ -5939,86 +5935,29 @@ setTimeout(()=>{NMS.list.forEach(nmImg);nmPanel();},50);
 /* the verse over the whole picture, or beside the camera */
 let vfTmp=null;
 /* verse beside the camera: left-aligned text with small raised verse numbers, the reference at the bottom right (like a broadcast lower panel) */
-/* ---------- side by side: the camera in a box, the verse (or quote, or lyric) in a card, one picture behind both ---------- */
-const SBS_SIZE={s:.22,m:.27,l:.34};
-function sbsOpt(){const st=$("#sbsStyle")&&$("#sbsStyle").value,sz=$("#sbsSize")&&$("#sbsSize").value;return {style:["card","glass","bar","double"].includes(st)?st:"card",size:SBS_SIZE[sz]||SBS_SIZE.m};}
-function rr(ctx,x,y,w,h,r){r=Math.max(0,Math.min(r,w/2,h/2));ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
-// where everything goes, in picture pixels; q is how far the move-in has got (0 = the camera still fills the screen, 1 = settled)
-function sbsGeom(W,H,right,q,o){
-  const mx=W*.011,gap=W*.007,top=H*.16,bh=H*.69,cw=W*o.size,fin={x:right?W-mx-cw:mx,y:top,w:cw,h:bh};
-  const card={x:right?mx:mx+cw+gap,y:top,w:W-mx*2-cw-gap,h:bh},L=(a,b)=>a+(b-a)*q;
-  return {cam:{x:L(0,fin.x),y:L(0,fin.y),w:L(W,fin.w),h:L(H,fin.h)},card,camR:H*.014*q,cardR:o.style==="bar"||o.style==="double"?H*.012:H*.04};
-}
-// the part of a picture (srcW x srcH) that fills a box of another shape, as fractions of the picture
-function sbsCrop(srcW,srcH,boxW,boxH){const sa=srcW/srcH,ba=boxW/boxH;if(ba<sa){const cw=ba/sa;return {cx:(1-cw)/2,cy:0,cw,ch:1};}const ch=sa/ba;return {cx:0,cy:(1-ch)/2,cw:1,ch};}
-// colours follow the chosen theme; light themes get light glass
-function sbsPalette(th,style){
-  const n=parseInt(String(th.bg[0]).replace("#","").replace(/^(.)(.)(.)$/,"$1$1$2$2$3$3"),16)||0,dark=((n>>16&255)*.299+(n>>8&255)*.587+(n&255)*.114)<140;
-  if(style==="glass")return {fill:dark?"rgba(0,0,0,.38)":"rgba(255,255,255,.62)",line:dark?"rgba(255,255,255,.55)":"rgba(0,0,0,.3)",lw:2,fg:th.fg,ref:th.ref,glass:true};
-  if(style==="bar")return {fill:th.bar,line:null,lw:0,fg:th.fg,ref:th.ref,accent:th.ref,bar:true};
-  if(style==="double")return {fill:th.bar,line:th.ref,lw:3,fg:th.fg,ref:th.ref,dbl:true};
-  return {fill:th.bar,line:th.ref,lw:3,fg:th.fg,ref:th.ref};
-}
-function sbsEdge(ctx,x,y,w,h,r,pal,k,isCard,right){
-  ctx.save();
-  if(isCard){
-    if(pal.glass){ctx.shadowColor="rgba(0,0,0,.35)";ctx.shadowBlur=26*k;}
-    rr(ctx,x,y,w,h,r);ctx.fillStyle=pal.fill;ctx.fill();ctx.shadowBlur=0;ctx.shadowColor="transparent";
-    if(pal.bar){ctx.save();rr(ctx,x,y,w,h,r);ctx.clip();ctx.fillStyle=pal.accent;const bw=11*k;ctx.fillRect(right?x+w-bw:x,y,bw,h);ctx.restore();}   // the bar is on the edge that faces the camera
-  }
-  const line=pal.line||(pal.bar?pal.accent:null);
-  if(line){const lw=(pal.lw||3)*k;ctx.strokeStyle=line;ctx.lineWidth=lw;rr(ctx,x+lw/2,y+lw/2,w-lw,h-lw,Math.max(0,r-lw/2));ctx.stroke();
-    if(pal.dbl){ctx.lineWidth=1.5*k;if(isCard)rr(ctx,x+14*k,y+14*k,w-28*k,h-28*k,Math.max(0,r-8*k));else rr(ctx,x-10*k,y-10*k,w+20*k,h+20*k,r+10*k);ctx.stroke();}}
-  ctx.restore();
-}
-// one side-by-side picture. drawCard paints the words into the card (0,0 is the card's corner). kind picks the background picture (bible or lyrics).
-function sbsFrame(ctx,W,H,q,mode,kind,drawCard){
-  const o=sbsOpt(),right=mode==="sbsr",k=H/1080,th0=THEMES[S.theme]||THEMES.midnight,pal=sbsPalette(th0,o.style),eng=!!window.TRMWO_ENGOVL;
-  // with the engine the camera goes straight to its box (one command; moving it 30 times a second would swamp the engine), and the background and card fade in around it
-  const g=sbsGeom(W,H,right,eng?1:q,o);
-  let src=null;
-  // the page path: the camera picture as it is now. With the engine on the engine puts its own sharp picture in the box (see engine.js).
-  if(!eng){if(!vfTmp)vfTmp=document.createElement("canvas");if(vfTmp.width!==W||vfTmp.height!==H){vfTmp.width=W;vfTmp.height=H;}vfTmp.getContext("2d").drawImage(ctx.canvas,0,0);src=vfTmp;}
-  ctx.save();
-  ctx.globalAlpha=q;bg(ctx,W,H,bgTheme(th0,kind),kind);ctx.globalAlpha=1;
-  const c=g.cam,cp=sbsCrop(W,H,c.w,c.h);
-  if(eng){
-    ctx.save();ctx.globalCompositeOperation="destination-out";ctx.globalAlpha=1;ctx.fillStyle="#000";rr(ctx,c.x,c.y,c.w,c.h,g.camR);ctx.fill();ctx.restore();   // a see-through window: the engine's camera shows there
-    window.TRMWO_SBS={t:performance.now(),box:{x:c.x/W,y:c.y/H,w:c.w/W,h:c.h/H},crop:cp};
-  }else{ctx.save();rr(ctx,c.x,c.y,c.w,c.h,g.camR);ctx.clip();try{ctx.drawImage(src,cp.cx*W,cp.cy*H,cp.cw*W,cp.ch*H,c.x,c.y,c.w,c.h);}catch{}ctx.restore();}
-  ctx.globalAlpha=q;sbsEdge(ctx,c.x,c.y,c.w,c.h,g.camR,pal,k,false,right);
-  const d=g.card;ctx.translate((1-q)*W*.08*(right?-1:1),0);
-  sbsEdge(ctx,d.x,d.y,d.w,d.h,g.cardR,pal,k,true,right);
-  ctx.save();rr(ctx,d.x,d.y,d.w,d.h,g.cardR);ctx.clip();ctx.translate(d.x,d.y);drawCard(ctx,d.w,d.h,k,th0,pal);ctx.restore();
-  ctx.restore();
-}
-// the verse (or quote) in the middle of the card: bold, centred, sized to fit; the follow-along colouring stays
-function sbsVerseText(ctx,w,h,k,th,pal,t){
-  const sl=S.live&&S.slides[S.slide];if(!sl||!sl.text||sl.missing)return;
-  const vm=txtM("v"),padX=w*.06,maxW=w-padX*2,a=Math.min(1,(now()-S.changedAt)/450),rise=(1-ease(a))*24*k;
-  const vf=ftpl("verse",'700 {s}px "Barlow", "Liberation Sans", Arial, sans-serif'),fam=(vf.match(/px\s+(.*)$/)||[0,"Arial, sans-serif"])[1],parts=sl.parts&&sl.parts.length?sl.parts:[[S.live.vs||"",sl.text]];
-  const toks=[];parts.forEach(([v,tx],pi)=>{if(v!=="")toks.push({n:String(v)});for(const wd of String(tx).split(/\s+/).filter(Boolean))toks.push({w:wd});});
-  const lay=size=>{ctx.font=vf.replace("{s}",size|0);const sp=ctx.measureText(" ").width,sup=Math.max(10,size*.52);const lines=[[]];let x=0;
-    for(const tk of toks){let tw;if(tk.n!==undefined){ctx.font=vf.replace("{s}",sup|0);tw=ctx.measureText(tk.n).width+size*.1;ctx.font=vf.replace("{s}",size|0);}else tw=ctx.measureText(tk.w).width;
-      if(x>0&&x+tw>maxW){lines.push([]);x=0;}
-      lines[lines.length-1].push({tk,x,tw});x+=tw+(tk.n!==undefined?0:sp);}
-    return lines;};
-  let size=64*k*vm,lines=lay(size);const minS=28*k*Math.min(vm,1.6),maxH=h*(vm>1?.8:.72);
-  while(lines.length*size*1.32>maxH&&size>minS){size-=2;lines=lay(size);}
-  const lh=size*1.32,blockH=lines.length*lh,refS=Math.max(24*k,size*.56),top=(h-blockH-refS*2.4)/2;
-  ctx.globalAlpha=a;ctx.textBaseline="alphabetic";ctx.textAlign="left";
-  const folOn=typeof FOL!=="undefined"&&FOL&&FOL.on&&FOL.p>0&&FOL.toks.length;let gi=0;
-  lines.forEach((ln,i)=>{const y=top+lh*(i+.8)+rise,last=ln[ln.length-1],lw=last?last.x+last.tw:0,ox=padX+(maxW-lw)/2;for(const it of ln){const tk=it.tk;
-    if(tk.n!==undefined){ctx.font=vf.replace("{s}",Math.max(10,size*.52)|0);ctx.fillStyle=th.ref;ctx.globalAlpha=a;ctx.fillText(tk.n,ox+it.x,y-size*.42);}
-    else{ctx.font=vf.replace("{s}",size|0);let al=a,col=th.fg;if(folOn){const read=gi<FOL.p-2,cur=!read&&gi<FOL.p;al=a*(read?.42:1);col=cur?th.ref:th.fg;}gi++;ctx.globalAlpha=al;ctx.fillStyle=col;ctx.fillText(tk.w,ox+it.x,y);}}});
-  ctx.globalAlpha=a*.92;ctx.fillStyle=th.fg;ctx.font=`700 ${refS|0}px ${fam}`;ctx.textAlign="center";
-  ctx.fillText(sl.quote?sl.label:sl.label+" ("+String(translation).toUpperCase()+")",w/2,top+blockH+refS*1.6+rise);
-  ctx.textAlign="left";ctx.globalAlpha=1;
-}
-// one verse on its own panel (kept for the tests and the old callers): the background, then the words in the middle
 function drawVerseSbs(ctx,w,h,t){
   const sl=S.live&&S.slides[S.slide];if(!sl||!sl.text||sl.missing)return drawScripture(ctx,w,h,t,h/1080*.92);
-  const th=THEMES[S.theme]||THEMES.midnight;bg(ctx,w,h,bgTheme(th,"bible"),"bible");sbsVerseText(ctx,w,h,h/1080,th,sbsPalette(th,"card"),t);
+  const th=bgTheme(THEMES[S.theme]||THEMES.midnight,"bible");bg(ctx,w,h,th,"bible");
+  const k=h/1080,vm=txtM("v"),padX=w*.075,maxW=w-padX*2,a=Math.min(1,(now()-S.changedAt)/450),rise=(1-ease(a))*24*k;
+  const vf=ftpl("verse",th.font),parts=sl.parts&&sl.parts.length?sl.parts:[[S.live.vs||"",sl.text]];
+  const toks=[];parts.forEach(([v,tx],pi)=>{if(v!=="")toks.push({n:String(v)});for(const wd of String(tx).split(/\s+/).filter(Boolean))toks.push({w:wd});});
+  const lay=size=>{ctx.font=vf.replace("{s}",size|0);const sp=ctx.measureText(" ").width,sup=Math.max(10,size*.52);const lines=[[]];let x=0;
+    for(const tk of toks){let wd,tw;if(tk.n!==undefined){ctx.font=vf.replace("{s}",sup|0);tw=ctx.measureText(tk.n).width+size*.1;ctx.font=vf.replace("{s}",size|0);wd=tk;}else{tw=ctx.measureText(tk.w).width;wd=tk;}
+      const cur=lines[lines.length-1];if(x>0&&x+tw>maxW&&tk.n===undefined){lines.push([]);x=0;}else if(x>0&&x+tw>maxW){lines.push([]);x=0;}
+      lines[lines.length-1].push({tk:wd,x,tw});x+=tw+(tk.n!==undefined?0:sp);}
+    return lines;};
+  let size=74*k*vm,maxH=h*(vm>1?.8:.7),lines=lay(size);const minS=30*k*Math.min(vm,1.6);
+  while(lines.length*size*1.3>maxH&&size>minS){size-=2;lines=lay(size);}
+  const lh=size*1.3,blockH=lines.length*lh,refS=Math.max(20*k,size*.42),top=(h-blockH-refS*2.2)/2;
+  ctx.globalAlpha=a;ctx.textBaseline="alphabetic";ctx.textAlign="left";
+  const folOn=typeof FOL!=="undefined"&&FOL&&FOL.on&&FOL.p>0&&FOL.toks.length;let gi=0;
+  lines.forEach((ln,i)=>{const y=top+lh*(i+.8)+rise;for(const it of ln){const tk=it.tk;
+    if(tk.n!==undefined){ctx.font=vf.replace("{s}",Math.max(10,size*.52)|0);ctx.fillStyle=th.ref;ctx.globalAlpha=a;ctx.fillText(tk.n,padX+it.x,y-size*.42);}
+    else{ctx.font=vf.replace("{s}",size|0);let al=a,col=th.fg;if(folOn){const read=gi<FOL.p-2,cur=!read&&gi<FOL.p;al=a*(read?.42:1);col=cur?th.ref:th.fg;}gi++;ctx.globalAlpha=al;ctx.fillStyle=col;ctx.fillText(tk.w,padX+it.x,y);}}});
+  ctx.globalAlpha=a*.9;ctx.fillStyle=th.fg;
+  try{ctx.font=`italic 600 ${refS|0}px ${(ftpl("verse",th.font).match(/px\s+(.*)$/)||[0,"Georgia, serif"])[1]}`;}catch{}
+  ctx.textAlign="right";ctx.fillText(sl.quote?sl.label:sl.label+" ("+String(translation).toUpperCase()+")",w-padX,top+blockH+refS*1.5+rise);
+  ctx.textAlign="left";ctx.globalAlpha=1;
 }
 function drawVerseFrame(ctx,W,H,t,a){
   const L=OV.vf.last;if(!L)return;const keep={live:S.live,slides:S.slides,slide:S.slide,changedAt:S.changedAt};
@@ -6026,7 +5965,14 @@ function drawVerseFrame(ctx,W,H,t,a){
   const q=a<1?a*a*(3-2*a):1,mode=OV.vf.mode||"full";
   try{
     if(mode==="full"){ctx.save();ctx.globalAlpha=q;drawScripture(ctx,W,H,t);ctx.restore();}
-    else sbsFrame(ctx,W,H,q,mode,"bible",(c,w,h,k,th,pal)=>sbsVerseText(c,w,h,k,th,pal,t));
+    else{
+      if(!vfTmp)vfTmp=document.createElement("canvas");if(vfTmp.width!==W||vfTmp.height!==H){vfTmp.width=W;vfTmp.height=H;}
+      vfTmp.getContext("2d").drawImage(ctx.canvas,0,0);       // the camera picture as it is now
+      // the camera keeps one third of the screen (full height, the middle of its picture); the verse takes the other two thirds
+      const right=mode==="sbsr",camT=Math.round(W*.42),vw=W-camT,cw=W-(W-camT)*q,cx=right?(W-cw):0;
+      ctx.save();ctx.fillStyle="#000";ctx.fillRect(0,0,W,H);ctx.drawImage(vfTmp,(W-cw)/2,0,cw,H,cx,0,cw,H);
+      const vx=right?-vw*(1-q):camT+vw*(1-q);ctx.globalAlpha=q;ctx.beginPath();ctx.rect(vx,0,vw,H);ctx.clip();ctx.translate(vx,0);drawVerseSbs(ctx,vw,H,t);ctx.restore();
+    }
   }finally{if(!keep.live)Object.assign(S,keep);}
 }
 
@@ -6053,10 +5999,15 @@ function drawKeyLayers(ctx,W,H){
     ctx.save();ctx.globalAlpha=a;drawFramed(ctx,inp,gradeSrc(inp),W,H);ctx.restore();}
 }
 /* lyrics over the whole picture, or beside the camera (camera ⅓, lyrics ⅔) */
+let lfTmp=null;
 function drawLyricsFrame(ctx,W,H,a,mode){
   const q=a<1?a*a*(3-2*a):1;
   if(mode==="full"){ctx.save();ctx.globalAlpha=q;drawLyricsSlide(ctx,W,H);ctx.restore();return;}
-  sbsFrame(ctx,W,H,q,mode,"lyrics",(c,w,h)=>drawLyricsSlide(c,w,h));   // the same camera box and card as verses
+  if(!lfTmp)lfTmp=document.createElement("canvas");if(lfTmp.width!==W||lfTmp.height!==H){lfTmp.width=W;lfTmp.height=H;}
+  lfTmp.getContext("2d").drawImage(ctx.canvas,0,0);
+  const right=mode==="sbsr",camT=Math.round(W/3),vw=W-camT,cw=W-(W-camT)*q,cx=right?(W-cw):0;
+  ctx.save();ctx.fillStyle="#000";ctx.fillRect(0,0,W,H);ctx.drawImage(lfTmp,(W-cw)/2,0,cw,H,cx,0,cw,H);
+  const vx=right?-vw*(1-q):camT+vw*(1-q);ctx.globalAlpha=q;ctx.beginPath();ctx.rect(vx,0,vw,H);ctx.clip();ctx.translate(vx,0);drawLyricsSlide(ctx,vw,H);ctx.restore();
 }
 let projSig="",projUntil=0,projMirror=false,fontsVer=0;
 const M_superadmin=window.TRMWO_superadmin({store,$,toast});
@@ -6096,7 +6047,7 @@ const {opOut}=M_social;
 /* ---------- settings that persist and go into templates ---------- */
 const PERSIST=["ltName","ltTitle","tpLabel","tpText","tpProj","ptText","ptMode","ptProj","tkText",
   "stBg","stFg","stAccent","stAccFg","stOpacity","stFont","sbCustom","sbBg","sbFg","sbRef","sbOpacity",
-  "theme","projIdle","vzSize","lzSize","ndiSize","ndiFps","ndiNamePgm","ndiNamePvw","idleText","optProj","optBar","verseMode","lyMode","sbsStyle","sbsSize","optAuto","optVerAuto","optPvwVerse","optBarHide","barHideSec","bbBlur","bbDim","txType","txDur","lang","afv",
+  "theme","projIdle","vzSize","lzSize","ndiSize","ndiFps","ndiNamePgm","ndiNamePvw","idleText","optProj","optBar","verseMode","lyMode","optAuto","optVerAuto","optPvwVerse","optBarHide","barHideSec","bbBlur","bbDim","txType","txDur","lang","afv",
   "rcFeed","streamRes","streamCap","streamAq","streamAqSeamless","streamFps","streamQ","streamKbps","streamEnc","streamEng","rcBak","saSil","saSilS","saFrz","saBlkS","saBeep","saAutoLock","saEndAsk","streamRoute","streamAac","streamDms","relayUrl","dYtOn","dYtUrl","dFbOn","dFbUrl","dCuOn","dCuUrl","dYtQ","dYtA","dFbQ","dFbA","dCuQ","dCuA","dNwOn","dNwMode","dNwPort","dNwHost","dNwQ","dNwA","streamAk","streamAch","sbAuto","sbText","sgBrb","sgBk","lyLines","lyProj","rcEng","rcEnc","rcHFmt","rcHDir","rcFmt","rcVq","rcAq","rcSame","rcFps","rcName","tmWarn","tmAuto","tmRun","tmStageClock","tmStageMode","tmClockFmt","tmMsg","idleLogo"];
 const SECRETS=["dYtKey","dFbKey","dCuKey"];   // stream keys: this computer only, never in templates
 function readField(el){return el.type==="checkbox"?el.checked:el.value;}
