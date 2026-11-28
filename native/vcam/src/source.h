@@ -76,6 +76,7 @@ private:
     UINT32 _height = RSVCAM_HEIGHT;
     TestPattern _pattern;
     LONGLONG _startTime = 0;
+    LONGLONG _nextDue = 0;     // when the next frame may go out (30 fps pacing)
     unsigned long long _samples = 0;
     unsigned _errors = 0;
     bool _layoutLogged = false;

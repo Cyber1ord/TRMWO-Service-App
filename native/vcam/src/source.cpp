@@ -40,6 +40,22 @@ namespace
         return S_OK;
     }
 
+    // waits `hns` 100-ns units with ~1 ms accuracy (plain Sleep is ~15 ms)
+    void PreciseWait(LONGLONG hns)
+    {
+        HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
+        if (!timer)
+        {
+            Sleep((DWORD)(hns / 10000));
+            return;
+        }
+        LARGE_INTEGER due;
+        due.QuadPart = -hns; // relative
+        if (SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE))
+            WaitForSingleObject(timer, 1000);
+        CloseHandle(timer);
+    }
+
     template <class T> HRESULT ReturnIface(T* p, void** ppv)
     {
         *ppv = p;
@@ -184,6 +200,7 @@ HRESULT MediaStream::StartLocked(IMFMediaType* type)
     }
 
     _startTime = MFGetSystemTime();
+    _nextDue = 0;
     _samples = 0;
     _errors = 0;
     _layoutLogged = false;
@@ -341,6 +358,21 @@ STDMETHODIMP MediaStream::GetStreamDescriptor(IMFStreamDescriptor** desc)
 
 STDMETHODIMP MediaStream::RequestSample(IUnknown* token)
 {
+    // Pace delivery to 30 fps like a real camera. Without this, an app that asks for
+    // the next frame straight away gets hundreds of frames a second (and burns CPU).
+    LONGLONG wait = 0;
+    {
+        AutoLock lock(_lock);
+        if (!_queue) return MF_E_SHUTDOWN;
+        LONGLONG now = MFGetSystemTime();
+        if (_nextDue == 0 || _nextDue < now - 2 * kFrameDuration)
+            _nextDue = now; // first frame, or the app paused for a while
+        wait = _nextDue - now;
+        _nextDue += kFrameDuration;
+    }
+    if (wait > 0)
+        PreciseWait(wait);
+
     AutoLock lock(_lock);
     if (!_queue) return MF_E_SHUTDOWN;
     if (_state == MF_STREAM_STATE_STOPPED) return MF_E_MEDIA_SOURCE_WRONGSTATE;

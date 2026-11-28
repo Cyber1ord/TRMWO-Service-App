@@ -283,7 +283,9 @@ static std::vector<CameraInfo> ListCameras(const GUID* category = nullptr)
 
 static bool IsOurCamera(const CameraInfo& c)
 {
-    return _wcsicmp(c.name.c_str(), RSVCAM_FRIENDLY_NAME) == 0;
+    // Windows lists it as "Revival Studio Camera (Windows Virtual Camera)"
+    const size_t n = wcslen(RSVCAM_FRIENDLY_NAME);
+    return c.name.size() >= n && _wcsnicmp(c.name.c_str(), RSVCAM_FRIENDLY_NAME, n) == 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -600,7 +602,7 @@ static int CmdInstall()
     Say(L"      started");
 
     // 5. self-test
-    Say(L"[5/5] Self-test: opening the camera like Zoom would (up to 20 seconds)...");
+    Say(L"[5/5] Self-test: opening the camera like Zoom would (up to 30 seconds)...");
     // heap-allocated: if the test thread hangs we leave it running with valid memory
     SelfTest* test = new SelfTest();
     test->vcam = vcam.Get();
