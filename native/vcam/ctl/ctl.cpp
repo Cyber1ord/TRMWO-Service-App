@@ -11,6 +11,7 @@
 #include "../src/common.h"
 #include <mfreadwrite.h>
 #include <shlobj.h>
+#include <knownfolders.h>
 #include <aclapi.h>
 #include <sddl.h>
 #include <cstdarg>
