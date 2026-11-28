@@ -53,6 +53,7 @@ function onEvent(ev){
   else if(ev.type==="stats")E.stats=ev;
   else if(ev.type==="engine-restarted"){toast("The native engine started again after a problem. Setting it up again…",5000,"warn");E.map.clear();E.scene="";setup();}
   else if(ev.type==="log"&&ev.level!=="info"&&X.logEv)X.logEv("Engine: "+ev.message);
+  if(ev.type==="log"&&/can't keep up encoding/.test(ev.message||""))toast("The computer can't encode this picture size fast enough. Use 1080p, or the sound may break up.",12000,"warn");
 }
 function setStatus(s){E.status=s;const e=$("#engStatus");if(e)e.textContent=s;}
 
@@ -61,6 +62,7 @@ const PROXY=new Map();   // engine input id -> {c, x, stream}
 function onBinary(b){
   if(b[0]!==2||b.length<5)return;
   const hl=new DataView(b.buffer,b.byteOffset+1,4).getUint32(0,true);let h;try{h=JSON.parse(new TextDecoder().decode(b.subarray(5,5+hl)));}catch{return;}
+  if(String(h.src||"").startsWith("screen:")){screenIn(String(h.src).slice(7),b.subarray(5+hl));return;}   // a full-size picture for a screen window
   const p=PROXY.get(String(h.src||"").replace(/^input:/,""));if(!p||p.busy)return;
   p.busy=true;createImageBitmap(new Blob([b.subarray(5+hl)],{type:"image/jpeg"})).then(img=>{p.busy=false;if(p.c.width!==img.width||p.c.height!==img.height){p.c.width=img.width;p.c.height=img.height;}p.x.drawImage(img,0,0);img.close();},()=>{p.busy=false;});
 }
@@ -69,8 +71,56 @@ function proxyFor(eid){
   const c=document.createElement("canvas");c.width=480;c.height=270;const x=c.getContext("2d");x.fillStyle="#000";x.fillRect(0,0,480,270);
   p={c,x,stream:c.captureStream(15),busy:false};PROXY.set(eid,p);return p;
 }
+/* ---------- screen windows: full-size pictures from the engine, in place of the page's small ones ---------- */
+// The engine sends the program (or one clean input) at full size to this page. Each screen window keeps one stable canvas:
+// it shows the engine's picture while it is fresh, and the page's own picture if the engine's goes quiet (a screen never goes black).
+const SCRF=new Map();   // feed id -> {bm, t, busy}
+const SCR=new Map();    // picture key ("pgm", "in:3") -> {c, x, page, use, drawn}
+function screenIn(fid,jpeg){
+  let f=SCRF.get(fid);if(!f){f={bm:null,t:0,busy:false};SCRF.set(fid,f);}
+  if(f.busy)return;f.busy=true;   // one picture decoded at a time; a newer one follows
+  createImageBitmap(new Blob([jpeg],{type:"image/jpeg"})).then(bm=>{f.busy=false;const o=f.bm;f.bm=bm;f.t=performance.now();if(o)o.close();},()=>{f.busy=false;});
+}
+function screenFeedId(src){
+  if(src==="pgm")return "program";
+  const m=/^in:(\d+)$/.exec(src||"");if(!m)return null;
+  const mm=E.map.get(+m[1]);return mm&&mm.native&&!mm.pending?"input:"+mm.eid:null;
+}
+function screenDraw(s){
+  const t=performance.now();if(t-s.drawn<6)return;s.drawn=t;
+  const f=SCRF.get(s.fid);let src=s.page,w=0,h=0;
+  if(f&&f.bm&&t-f.t<500){src=f.bm;w=f.bm.width;h=f.bm.height;}else{w=s.page.width;h=s.page.height;}
+  if(!w||!h)return;
+  if(s.c.width!==w||s.c.height!==h){s.c.width=w;s.c.height=h;}
+  try{s.x.drawImage(src,0,0,w,h);}catch{}
+}
+function screenCanvas(key,page){
+  const fid=E.on&&E.ready?screenFeedId(key):null;
+  if(!fid)return page;   // the engine is off, or the page has the only copy: as before
+  let s=SCR.get(key);
+  if(!s){const c=document.createElement("canvas");c.width=page.width;c.height=page.height;const h=X.hold&&X.hold();if(h)h.appendChild(c);s={c,x:c.getContext("2d",{alpha:false}),page,fid,use:0,drawn:-1e9};SCR.set(key,s);}
+  s.page=page;s.fid=fid;s.use=performance.now();screenDraw(s);return s.c;
+}
+function screenTick(){   // every frame, from the page's draw loop: the screens that are in use stay current (also the ones fed by a video stream)
+  const t=performance.now();
+  for(const s of SCR.values())if(t-s.use<3000){screenDraw(s);}
+}
+let screenKey="";
+function screenSync(){   // tell the engine which pictures the open screens need, and how big (only when that changes)
+  if(!E.ready)return;
+  const want=new Map(),pw=X.pgm().width,ph=X.pgm().height;
+  for(const o of (X.openScreens?X.openScreens():[])){
+    const fid=screenFeedId(o.src);if(!fid)continue;
+    const [w,h]=o.size==="src"||!o.size?[pw,ph]:String(o.size).split("x").map(Number);
+    const a=want.get(fid)||{id:fid,w:0,h:0,fps:0,q:4};a.w=Math.max(a.w,w||pw);a.h=Math.max(a.h,h||ph);a.fps=Math.max(a.fps,o.fps||30);want.set(fid,a);
+  }
+  const feeds=[...want.values()],k=JSON.stringify(feeds);
+  if(k===screenKey)return;screenKey=k;
+  cmd({cmd:"screen.set",feeds}).then(r=>{if(!r.ok)screenKey="";});
+}
 // what the engine can open itself, and how
 function nativeSpec(inp){
+  if(inp.phoneName||String(inp.deviceId||"").startsWith("phone-"))return null;   // a phone camera comes over the network to this page: only the page has it
   if(E.testMap&&E.testMap[inp.name])return E.testMap[inp.name];   // tests: a made-up camera stands for a real one
   if(inp.type==="camera"&&inp.stream){
     const tr=inp.stream.getVideoTracks()[0];const label=String((tr&&tr.label)||inp.orig||"").replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i,"").trim();
@@ -156,6 +206,49 @@ async function setupSound(){
   if(!r.ok)toast("The engine couldn't open the sound: "+r.error,7000,"warn");
 }
 
+/* ---------- RS's own sound (videos, songs, sound effects) as an extra sound input. Off by default; the mixer's input is not touched ---------- */
+// The page's own media goes to a side bus (audio.pcBus), after each fader and "follows program" gate; it never reaches the page's master.
+// A small worklet turns it into 20 ms blocks, resampled to 48 kHz, sent to the engine as binary type 4. The engine locks its own clock to it.
+const pcOn=()=>store.get("engPc",false)===true;
+const PC_CODE=`class P extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(2*1024);this.n=0;}
+process(i){const x=i[0];if(!x||!x.length)return true;const l=x[0],r=x[1]||x[0];
+  for(let k=0;k<l.length;k++){this.b[2*this.n]=l[k];this.b[2*this.n+1]=r[k];if(++this.n>=this.b.length/2){this.port.postMessage(this.b.slice(0));this.n=0;}}return true;}}
+registerProcessor("trmwo-pcbus",P);`;
+const PC={node:null,mute:null,ctx:null,added:false,rate:48000,prev:[0,0],pos:0,sent:0,starting:false};
+function pcSend(o){if(o.length&&E.ready)sendBin(4,{id:"pc",rate:48000},o);}
+function pcFeed(buf){   // interleaved stereo at the page's rate -> 48 kHz (a straight-line fit between neighbours is plenty for effects and videos)
+  const R=PC.rate;if(R===48000){pcSend(buf);return;}
+  const n=buf.length/2,step=R/48000,o=new Float32Array(Math.ceil((n+1)/step)*2+4);let p=PC.pos,k=0;
+  while(p<n-1){const i=Math.floor(p),f=p-i,a0=i<0?PC.prev[0]:buf[2*i],a1=i<0?PC.prev[1]:buf[2*i+1],b0=buf[2*(i+1)],b1=buf[2*(i+1)+1];o[k++]=a0+(b0-a0)*f;o[k++]=a1+(b1-a1)*f;p+=step;}
+  PC.prev=[buf[2*n-2],buf[2*n-1]];PC.pos=p-n;pcSend(o.subarray(0,k));
+}
+async function pcStart(){
+  if(PC.node||PC.starting)return;
+  try{X.ensureAudio();}catch{}
+  const A=X.audio&&X.audio();if(!A||!A.ctx||!A.pcBus||!A.ctx.audioWorklet)return;
+  PC.starting=true;
+  try{
+    const ctx=A.ctx;PC.rate=Math.round(ctx.sampleRate)||48000;
+    if(PC.ctx!==ctx){const url=URL.createObjectURL(new Blob([PC_CODE],{type:"text/javascript"}));try{await ctx.audioWorklet.addModule(url);PC.ctx=ctx;}finally{URL.revokeObjectURL(url);}}
+    const node=new AudioWorkletNode(ctx,"trmwo-pcbus",{numberOfInputs:1,numberOfOutputs:1,channelCount:2,channelCountMode:"explicit",outputChannelCount:[1]});
+    const mute=ctx.createGain();mute.gain.value=0;
+    node.port.onmessage=e=>pcFeed(new Float32Array(e.data));
+    A.pcBus.connect(node);node.connect(mute);mute.connect(ctx.destination);
+    PC.node=node;PC.mute=mute;PC.pos=0;PC.prev=[0,0];
+  }catch(e){console.warn(e);}finally{PC.starting=false;}
+}
+function pcStop(){
+  const A=X.audio&&X.audio();
+  if(PC.node){try{PC.node.port.onmessage=null;A&&A.pcBus&&A.pcBus.disconnect(PC.node);PC.node.disconnect();PC.mute.disconnect();}catch{}PC.node=null;PC.mute=null;}
+  if(PC.added){PC.added=false;if(E.ready)cmd({cmd:"sound.remove",id:"pc"});}
+}
+async function pcSync(){   // every half second: follows the tick box, and is set up again when the engine starts again
+  if(!E.ready||!E.on)return;
+  if(!pcOn()){if(PC.node||PC.added)pcStop();return;}
+  if(!PC.added){const r=await cmd({cmd:"sound.add",id:"pc",kind:"page",name:"RS media"});if(!r.ok)return;PC.added=true;}
+  if(!PC.node)await pcStart();
+}
+
 /* ---------- the program: what is on air goes to the engine as a look ---------- */
 function sceneFor(id){const inp=X.byId(id),m=E.map.get(id);if(m&&m.native&&!m.pending&&plain(inp))return {boxes:[{input:m.eid}]};return {boxes:[{input:"page"}]};}
 function tick(){
@@ -202,34 +295,60 @@ function overlays(){
 
 /* ---------- Mark: the engine keeps the last seconds of the program ready, so a recording can start before the click ---------- */
 const markSecs=()=>{const v=+store.get("markPre",30);return [0,10,30].includes(v)?v:30;};
-let cfgKey="";
+// "live" (the default): the seconds are only kept while the stream is going out, where they cost nothing extra (the stream's own encode is shared).
+// "always": kept from the start, which keeps one more encode running all the time (heavy on a computer without a graphics chip).
+const markWhen=()=>store.get("markWhen","live")==="always"?"always":"live";
+const progFps=()=>+($("#streamFps")&&$("#streamFps").value)||30;
+let cfgKey="",sizeKey="",preKey="";
 async function sendConfig(){
   if(!E.ready)return;
-  const c={kbps:X.streamKbps?X.streamKbps():6000,enc:($("#streamEnc")&&$("#streamEnc").value)==="software"?"software":"auto",ak:+($("#streamAk")&&$("#streamAk").value)||160,secs:markSecs(),w:X.pgm().width,h:X.pgm().height};
-  const k=JSON.stringify(c);if(k===cfgKey)return;cfgKey=k;
-  await cmd({cmd:"stream.config",video:{kbps:c.kbps,encoder:c.enc},audio:{kbps:c.ak}});
-  const r=await cmd({cmd:"preroll",on:c.secs>0,secs:c.secs});E.preroll=r.ok&&c.secs>0?c.secs:0;
+  const live=!!(X.isLive&&X.isLive());
+  bigCheck(live);
+  const c={kbps:X.streamKbps?X.streamKbps():6000,enc:($("#streamEnc")&&$("#streamEnc").value)==="software"?"software":"auto",ak:+($("#streamAk")&&$("#streamAk").value)||160,w:X.pgm().width,h:X.pgm().height,fps:progFps()};
+  const sz=c.w+"x"+c.h+"@"+c.fps;
+  if(sz!==sizeKey&&!live){sizeKey=sz;await cmd({cmd:"program.size",w:c.w,h:c.h,fps:c.fps});}   // a size chosen after the engine started (not while live: the stream keeps its size)
+  const k=JSON.stringify(c);
+  if(k!==cfgKey){cfgKey=k;await cmd({cmd:"stream.config",video:{kbps:c.kbps,encoder:c.enc},audio:{kbps:c.ak}});}
+  // the kept seconds are asked for after the stream's settings, so they share the stream's encoder
+  const secs=markSecs(),want=secs>0&&(markWhen()==="always"||live)?secs:0,pk=want+"|"+k+"|"+sizeKey;
+  if(pk!==preKey){preKey=pk;const r=await cmd({cmd:"preroll",on:want>0,secs:want});E.preroll=r.ok&&want>0?want:0;E.preEnc=r.ok&&want>0?r.encoder:"";markNote();}
+}
+// a picture bigger than 1080p with no graphics encoder: the processor has to do it, and it may fall behind (and spoil the sound)
+function bigWarn(){
+  const hw=E.hello&&E.hello.encoders&&E.hello.encoders.hw,h=X.pgm().height;
+  return E.ready&&h>1080&&!hw?"This computer has no graphics encoder. A picture bigger than 1080p on the processor can fall behind and spoil the sound. Use 1080p.":"";
+}
+let bigToldAt=0;
+function bigCheck(live){
+  const w=bigWarn(),e=$("#engWarn");if(e)e.textContent=w;
+  if(w&&live&&Date.now()-bigToldAt>600000){bigToldAt=Date.now();toast(w,12000,"warn");}
+}
+// what the kept seconds cost, in plain words, next to the Mark setting
+function markNote(){
+  const e=$("#engMarkNote");if(!e)return;const secs=markSecs(),hw=E.hello&&E.hello.encoders&&E.hello.encoders.hw;
+  const cost=hw?"It uses the graphics chip ("+hw+"), so it is light.":"This computer has no graphics encoder, so it uses the processor.";
+  e.textContent=secs<=0?"Mark starts the recording at the click.":markWhen()==="always"?"The last "+secs+" s are always kept ready. "+cost:"The last "+secs+" s are kept while you are live. If you press Mark before going live, the recording starts at the click.";
 }
 
 /* ---------- start, stop ---------- */
 let timers=[];
 async function setup(){
   const pg=X.pgm();
-  await cmd({cmd:"program.size",w:pg.width,h:pg.height,fps:+($("#streamFps")&&$("#streamFps").value)||30});
+  sizeKey=pg.width+"x"+pg.height+"@"+progFps();await cmd({cmd:"program.size",w:pg.width,h:pg.height,fps:progFps()});
   await setupSound();
   await cmd({cmd:"input.add",id:"page",name:"This app's picture",kind:"page"});   // for sources only the page has
   E.map.clear();E.prevIds="";E.scene="";
   await syncInputs();
   await cmd({cmd:"overlay.show",id:"main",on:true,z:10});
   sndKey="";LUTSENT.clear();for(const m of E.map.values())m.look="";sendSound();
-  cfgKey="";await sendConfig();
+  cfgKey="";preKey="";screenKey="";PC.added=false;await sendConfig();screenSync();
 }
 function start(){
   E.on=true;E.failed=false;connect();
-  timers.forEach(clearInterval);timers=[setInterval(tick,33),setInterval(overlays,66),setInterval(syncInputs,2000),setInterval(()=>{sendLooks();if(E.ready&&soundKey!==null&&soundPick()!==soundKey)setupSound();sendSound();},500),setInterval(sendConfig,2000)];
+  timers.forEach(clearInterval);timers=[setInterval(tick,33),setInterval(overlays,66),setInterval(syncInputs,2000),setInterval(()=>{sendLooks();if(E.ready&&soundKey!==null&&soundPick()!==soundKey)setupSound();sendSound();},500),setInterval(sendConfig,2000),setInterval(screenSync,1000),setInterval(pcSync,500)];
 }
 function stop(){
-  E.on=false;timers.forEach(clearInterval);timers=[];
+  E.on=false;pcStop();timers.forEach(clearInterval);timers=[];
   try{E.ws&&E.ws.readyState===1&&E.ws.send(JSON.stringify({type:"engine-quit"}));}catch{}
   try{E.ws&&E.ws.close();}catch{}E.ws=null;E.ready=false;setStatus("Off");
   // the cameras come back to the page with a reload (the engine has let go of them)
@@ -240,16 +359,20 @@ function stop(){
 function ui(){
   const after=$("#streamMixerRow");if(!after||$("#engRow"))return;
   const d=document.createElement("div");d.className="field";d.id="engRow";
-  d.innerHTML=`<span>Native engine (test)</span><label class="check"><input type="checkbox" id="engOn"> Cameras, sound, mixing the program, encoding and sending in the native engine (lighter and steadier; the stream carries on even if this window reloads)</label><div class="hint" id="engStatus"></div>
-    <label class="field" style="margin-top:6px"><span>Mark starts the recording</span><select class="inp" id="engMark"><option value="30">30 seconds before the click</option><option value="10">10 seconds before the click</option><option value="0">At the click</option></select></label>`;
+  d.innerHTML=`<span>Native engine (test)</span><label class="check"><input type="checkbox" id="engOn"> Cameras, sound, mixing the program, encoding and sending in the native engine (lighter and steadier; the stream carries on even if this window reloads)</label><div class="hint" id="engStatus"></div><div class="hint" id="engWarn" style="color:var(--bad)"></div>
+    <label class="field" style="margin-top:6px"><span>Mark starts the recording</span><select class="inp" id="engMark"><option value="30">30 seconds before the click</option><option value="10">10 seconds before the click</option><option value="0">At the click</option></select></label>
+    <label class="field" style="margin-top:6px"><span>Keep the seconds before the click</span><select class="inp" id="engMarkWhen"><option value="live">Only while live (lightest)</option><option value="always">Always</option></select></label><div class="hint" id="engMarkNote"></div>
+    <label class="check" style="margin-top:6px"><input type="checkbox" id="engPc"> Also send RS's own videos, songs and sound effects to the stream</label><div class="hint">Off by default. If this computer's sound already goes into the mixer by a cable, it will be heard twice. Leave this off then.</div>`;
   after.parentNode.insertBefore(d,after.nextSibling);
   const cb=$("#engOn");cb.checked=E.on;cb.onchange=()=>{E.explicit=true;store.set("engineOn",cb.checked);if(cb.checked){toast("Native engine on: the cameras move to the engine. Their pictures here come from it.",5000);start();}else stop();};
-  const mk=$("#engMark");mk.value=String(markSecs());mk.onchange=()=>{store.set("markPre",+mk.value);sendConfig();};
+  const mk=$("#engMark");mk.value=String(markSecs());mk.onchange=()=>{store.set("markPre",+mk.value);sendConfig();markNote();};
+  const pcb=$("#engPc");pcb.checked=pcOn();pcb.onchange=()=>{store.set("engPc",pcb.checked);pcSync();};
+  const mw=$("#engMarkWhen");mw.value=markWhen();mw.onchange=()=>{store.set("markWhen",mw.value);sendConfig();markNote();};markNote();
   setStatus(E.on?E.status||"Starting…":"Off");
 }
 setTimeout(ui,1500);
 if(E.on)setTimeout(start,2500);
 const api={on:()=>E.on&&E.ready,preroll:()=>E.on&&E.ready?E.preroll||0:0,markSecs,inputStatus:id=>{const m=E.map.get(id);if(!m||!m.native||!E.stats)return null;return (E.stats.inputs||[]).find(x=>x.id===m.eid)||null;},state:()=>({on:E.on,ready:E.ready,status:E.status,map:[...E.map].map(([id,m])=>({id,...m})),scene:E.scene,pageOn:E.pageOn,stats:E.stats,levels:E.levels,hello:E.hello}),
-  cmd,start,stop,_overlays:overlays,_tick:tick,_sendLooks:()=>sendLooks(),_testMap:m=>{E.testMap=m;}};
+  screenCanvas,screenTick,screenInfo:()=>[...SCRF].map(([k,f])=>({id:k,w:f.bm?f.bm.width:0,age:Math.round(performance.now()-f.t)})),cmd,start,stop,_overlays:overlays,_tick:tick,_sendLooks:()=>sendLooks(),_testMap:m=>{E.testMap=m;}};
 window.TRMWO_ENG=api;return api;
 };

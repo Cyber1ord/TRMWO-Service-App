@@ -27,6 +27,10 @@ class Engine {
   Json command(const Json& c);
   void overlayBinary(const std::vector<uint8_t>& body);
   void frameBinary(const std::vector<uint8_t>& body);
+  void pcmBinary(const std::vector<uint8_t>& body);   // sound from the app: [u32 header length][{id,rate}][stereo float32]
+  // where the screen pictures go (the control line when unset). Tests put their own here to count the pictures.
+  using ScreenSend = std::function<bool(const std::string& header, const uint8_t* jpeg, size_t n)>;
+  void setScreenSend(ScreenSend s) { std::lock_guard<std::mutex> l(scM_); scSend_ = std::move(s); }
 
  private:
   int64_t t0_;
@@ -51,7 +55,7 @@ class Engine {
   std::thread statTh_; std::atomic<bool> statRun_{false};
   std::atomic<int64_t> lastSeen_{0};
   // Mark: the program of the last seconds, already encoded, kept so a recording can start before the click
-  std::mutex prM_; std::deque<Packet> pr_; int prSecs_ = 0; std::string prV_, prA_;
+  std::mutex prM_; std::deque<Packet> pr_; int prSecs_ = 0, prW_ = 0, prH_ = 0; std::string prV_, prA_;
   Json prerollSet(bool on, int secs);
 
   VideoInput* findInput(const std::string& id);
@@ -61,7 +65,16 @@ class Engine {
   void stopOutput(const std::string& id);
   void dropUnusedPipes();
   void previewLoop();
+  // full-size pictures for the app's screen windows ("screen.set"): the program as it goes out, or one input with its look
+  struct ScreenFeed { std::string id; int w = 0, h = 0, fps = 30, q = 4; };
+  std::mutex scM_; std::vector<ScreenFeed> scCfg_; ScreenSend scSend_; Json scStats_ = Json::array();
+  std::mutex scFrameM_; FrameRef scLatest_; int64_t scLatestN_ = 0;
+  std::thread scTh_; std::atomic<bool> scRun_{false};
+  Json screenSet(const Json& c);
+  void screenLoop();
   void statsLoop();
+  void encodeLoad();
+  std::map<std::string, int> slowSecs_;
   Json status();
 };
 

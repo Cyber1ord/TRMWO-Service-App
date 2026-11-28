@@ -9,7 +9,7 @@ const dbPos=d=>{d=Math.max(-60,Math.min(0,d));return d<-40?(d+60)/20*.2:d<-20?.2
 function statGather(){
   const g={},j=SYS.ok?SYS.j:null;
   g.live=X.live().state==="live";g.liveTxt=X.live().state==="live"?"LIVE "+fmtTime((now()-X.live().start)/1000):X.live().state==="off"?"OFF AIR":String(X.live().state).toUpperCase();
-  g.kbps=X.live().kbps||0;g.drops=Math.round((PERF.drops||[]).reduce((a,b)=>a+b,0));
+  g.kbps=X.live().kbps||0;g.dests=X.dests?X.dests():[];g.drops=Math.round((PERF.drops||[]).reduce((a,b)=>a+b,0));
   g.rec=!!X.rec().mr;g.recTxt=X.rec().mr?fmtTime((now()-X.rec().start)/1000):"not recording";g.recSize=X.rec().mr&&X.rec().bytes?fmtBytes(X.rec().bytes):"";
   if(j&&j.disk){const kb=(streamKbps?streamKbps():6000)+(+$("#streamAk")?.value||160),left=j.disk.free*8/1000/kb;g.disk=gb(j.disk.free)+" free";g.left=hm(left);g.diskC=left<1200?"bad":left<3600?"warn":"ok";}
   g.up=NET.up||0;g.dn=NET.dn||0;const c=navigator.connection||{};g.ping=c.rtt||0;g.online=navigator.onLine;
@@ -79,7 +79,16 @@ function drawStatus(ctx,W,H,t){
      for(const d of sn.dests){const n=d.name||"",col=/youtube/i.test(n)?"#e0262b":/facebook/i.test(n)?"#2f6fe0":/twitch/i.test(n)?"#8a4fe0":/network/i.test(n)?"#2f8f6b":"#5c6b80",
        ab=/youtube/i.test(n)?"YT":/facebook/i.test(n)?"FB":/twitch/i.test(n)?"TW":/network/i.test(n)?"NET":"RTMP";
        badge(ab,col);num(kbs(d.akbps||sn.aKbps),d.state==="live"?G:d.state==="falling behind"?A:D);}}
+   else if(g.live&&g.dests.length){badge("ENC","#5b4bb7");num(g.kbps?kbs(g.kbps):"…",G);tx("(native engine)",fx,fy,20,D,600);}   // the engine makes the sound: no figures from the helper's own encoder
    else{badge("ENC","#3b4a63");num(g.live?"…":"off air",D);}}
+  // streams: one light per destination (green running well, amber connecting or weak, red failed or can't keep up)
+  {const fy=dy+212;let fx=40;tx("STREAMS",fx,fy,18,D,700);fx+=120;
+   if(!g.dests.length)tx(g.live?"…":"none running",fx,fy,22,D,600);
+   for(const d of g.dests.slice(0,5)){const col=d.light==="good"?G:d.light==="weak"?A:d.light==="bad"?R:"#4a5566";
+     ctx.fillStyle=col;ctx.beginPath();ctx.arc((fx+9)*k,(fy-8)*k,9*k,0,7);ctx.fill();
+     const lab=d.name+" · "+d.text+(d.kbps?" · "+Math.round(d.kbps)+" kbps":"")+(d.note&&d.light!=="good"?" · "+d.note:"");
+     ctx.font=`600 ${22*k}px ${F}`;let l=lab;while(l.length>8&&ctx.measureText(l).width/k>330)l=l.slice(0,-2);
+     tx(l,fx+28,fy,22,d.light==="good"?"#e2e8f0":col,600);fx+=44+Math.min(330,ctx.measureText(l).width/k)+26;}}
   // internet: each connection with its delay, the one the stream uses marked, and the Wi-Fi network and signal
   {const fy=dy+162,nt=SYS.ok&&SYS.j?SYS.j.net:null;let fx=40;
    const badge=(txt,col)=>{ctx.font=`800 ${18*k}px ${F}`;const w=Math.max(46,ctx.measureText(txt).width/k+20);ctx.fillStyle=col;ctx.beginPath();ctx.roundRect(fx*k,(fy-25)*k,w*k,34*k,8*k);ctx.fill();tx(txt,fx+w/2,fy-2,18,"#fff",800,"center");fx+=w+10;};
@@ -94,7 +103,7 @@ function drawStatus(ctx,W,H,t){
   // sound meters, edge to edge across the bottom
   const rows=[{n:"MASTER L",db:SND.L,pk:SND.pkL,big:1},{n:"MASTER R",db:SND.R,pk:SND.pkR,big:1}];
   for(const s of SND.strips)if(s.key!=="master")rows.push({n:String(s.name||s.key).toUpperCase().slice(0,14),db:s.db,pk:s.pk});
-  const top=(dy+192)*k,bot=H-8*k,avail=bot-top,scaleH=26*k,lab=175*k,end=96*k;
+  const top=(dy+242)*k,bot=H-8*k,avail=bot-top,scaleH=26*k,lab=175*k,end=96*k;
   let units=0;rows.forEach(r=>units+=r.big?2:1);const un=Math.min(110*k,(avail-scaleH)/Math.max(1,units)),mx0=lab,mx1=W-end;
   let y=top;
   rows.forEach(r=>{const h=un*(r.big?2:1),bh=Math.max(4*k,h-6*k);
@@ -108,5 +117,5 @@ function drawStatus(ctx,W,H,t){
   ctx.textBaseline="alphabetic";
   for(const d of [-60,-50,-40,-30,-20,-12,-6,-3,0]){const px=mx0+(mx1-mx0)*dbPos(d);ctx.fillStyle="#2a3445";ctx.fillRect(px,top,1*k,y-top);ctx.font=`500 ${17*k}px ${M}`;ctx.fillStyle=D;ctx.textAlign="center";ctx.fillText(String(d),px,y+20*k);}
 }
-return {dbPos,drawStatus};
+return {dbPos,drawStatus,statGather};
 };

@@ -1,5 +1,6 @@
 // Revival Studio engine tests. No cameras, network or graphics card needed: test patterns, test tones and files.
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -316,9 +317,12 @@ int main() {
     check("the last 10 s are kept ready", pr["ok"].boolean() && pr["secs"].i() == 10, pr.dump());
     wait(14000);
     const std::string f = tmpFile("rs-mark.mkv"); remove(f.c_str());
-    Json r = e.command(Json::parse("{\"cmd\":\"record.start\",\"id\":\"mark\",\"url\":\"" + f + "\",\"preroll\":10}"));
-    check("Mark starts a recording with the last seconds", r["ok"].boolean() && r["preroll"].i() >= 9 && r["preroll"].i() <= 12, r.dump());
+    Json r = e.command(Json::parse("{\"cmd\":\"record.start\",\"id\":\"mark\",\"url\":\"" + f + "\",\"preroll\":10,\"akbps\":192,\"kbps\":8000}"));   // the app's own default sound quality (192) differs from the stream's (128)
+    check("Mark starts a recording with the last seconds, even when it asks for another quality", r["ok"].boolean() && r["preroll"].i() >= 9 && r["preroll"].i() <= 12, r.dump());
+    check("the reply says the quality really used (the kept part's), and no reason is given", r["akbps"].i() == 128 && r["kbps"].i() == 1500 && !r.has("prerollWhy"), r.dump());
     wait(3000);
+    { Json sw = e.command(J("{\"cmd\":\"stats\"}")); int64_t wm = -1; for (auto& o : sw["outputs"].items()) if (o["id"].str() == "mark") wm = o["writtenMs"].i();
+      check("a running recording says how far its picture and sound are written (a section cut waits for this)", wm >= 11000 && wm <= 15500, std::to_string(wm) + " ms"); }
     e.command(J("{\"cmd\":\"record.stop\",\"id\":\"mark\"}"));
     FileInfo fi = readBack(f);
     const double vs = fi.vFrames / 30.0, as = fi.aFrames / 48000.0;
@@ -328,6 +332,97 @@ int main() {
     Json st = e.command(J("{\"cmd\":\"stats\"}"));
     check("one encoder for the kept part and the recording (no second encode)", st["encoders"].size() == 1, std::to_string(st["encoders"].size()));
     check("the kept part keeps going after the recording", e.command(J("{\"cmd\":\"preroll\",\"on\":false}"))["ok"].boolean());
+    // Mark off: the recording starts at the click and says why it has no earlier seconds
+    const std::string f2 = tmpFile("rs-mark-off.mkv"); remove(f2.c_str());
+    Json r2 = e.command(Json::parse("{\"cmd\":\"record.start\",\"id\":\"nomark\",\"url\":\"" + f2 + "\",\"preroll\":10,\"akbps\":192}"));
+    check("Mark off: the recording starts now and gives a reason", r2["ok"].boolean() && r2["preroll"].i() == 0 && r2["prerollWhy"].str() == "Mark is off", r2.dump());
+    e.command(J("{\"cmd\":\"record.stop\",\"id\":\"nomark\"}"));
+    // the kept seconds on again, then a stream: they share one encoder, and turning Mark off leaves the stream's encoder running
+    e.command(J("{\"cmd\":\"preroll\",\"on\":true,\"secs\":10}"));
+    const std::string fs = tmpFile("rs-mark-stream.flv"); remove(fs.c_str());
+    e.command(Json::parse("{\"cmd\":\"stream.start\",\"video\":{\"kbps\":1500},\"audio\":{\"kbps\":128},\"outputs\":[{\"id\":\"s1\",\"url\":\"" + fs + "\"}]}"));
+    wait(1500);
+    Json s1 = e.command(J("{\"cmd\":\"stats\"}"));
+    check("live with Mark on: the stream and the kept part share one encoder", s1["encoders"].size() == 1, std::to_string(s1["encoders"].size()));
+    e.command(J("{\"cmd\":\"preroll\",\"on\":false}"));
+    Json s2 = e.command(J("{\"cmd\":\"stats\"}"));
+    check("turning Mark off while live leaves the stream's encoder alone", s2["encoders"].size() == 1 && s2["outputs"].size() == 1, s2["encoders"].dump());
+    e.command(J("{\"cmd\":\"stream.stop\"}"));
+    Json s3 = e.command(J("{\"cmd\":\"stats\"}"));
+    check("with Mark off and nothing live there are no encoders at all", s3["encoders"].size() == 0, s3["encoders"].dump());
+  }
+
+  printf("▶ Screens: full-size pictures for the app's screen windows\n");
+  {
+    Engine e;
+    e.command(J("{\"cmd\":\"program.size\",\"w\":1280,\"h\":720,\"fps\":30}"));
+    e.command(J("{\"cmd\":\"input.add\",\"id\":\"cam1\",\"kind\":\"lavfi\",\"url\":\"testsrc2=size=1280x720:rate=30\"}"));
+    e.command(J("{\"cmd\":\"cut\",\"scene\":\"cam1\"}"));
+    std::atomic<int> got{0}, gotIn{0}, wide{0}, bytes{0}; std::atomic<int> w{0}, h{0};
+    e.setScreenSend([&](const std::string& hd, const uint8_t*, size_t n) {
+      Json j = Json::parse(hd);
+      if (j["src"].str() == "screen:program") { got++; w = j["w"].i(); h = j["h"].i(); bytes += (int)n; } else gotIn++;
+      return true; });
+    wait(500);
+    e.command(J("{\"cmd\":\"screen.set\",\"feeds\":[{\"id\":\"program\",\"w\":1280,\"h\":720,\"fps\":30}]}"));
+    wait(2000);
+    check("a program screen gets more than 25 pictures a second at the asked size", got >= 50 && w == 1280 && h == 720, std::to_string(got) + " pictures " + std::to_string(w) + "x" + std::to_string(h));
+    Json st = e.command(J("{\"cmd\":\"stats\"}"));
+    check("the stats list the screen", st["screens"].size() == 1 && st["screens"][0]["id"].str() == "program", st["screens"].dump());
+    e.command(J("{\"cmd\":\"screen.set\",\"feeds\":[{\"id\":\"program\",\"w\":3840,\"h\":2160,\"fps\":60}]}"));
+    wait(1200);
+    check("asking for 4K gives the program size, and no more than the program's rate", w == 1280 && h == 720, std::to_string(w) + "x" + std::to_string(h));
+    e.command(J("{\"cmd\":\"screen.set\",\"feeds\":[{\"id\":\"input:cam1\",\"w\":960,\"h\":540,\"fps\":15}]}"));
+    wait(1500);
+    check("a clean input screen gets its own pictures", gotIn >= 10, std::to_string(gotIn));
+    e.command(J("{\"cmd\":\"screen.set\",\"feeds\":[]}"));
+    wait(300); const int a = got + gotIn; wait(800);
+    check("an empty list stops every picture", got + gotIn == a, std::to_string(got + gotIn - a));
+  }
+
+  printf("▶ Warning: a picture the computer can't encode in time\n");
+  {
+    std::atomic<int> warned{0};
+    setEmitter([&](const Json& j) { if (j["type"].str() == "log" && j["message"].str().find("can't keep up encoding") != std::string::npos) warned++; });
+    Engine e;
+    e.command(J("{\"cmd\":\"program.size\",\"w\":1920,\"h\":1080,\"fps\":30}"));
+    e.command(J("{\"cmd\":\"input.add\",\"id\":\"cam1\",\"kind\":\"lavfi\",\"url\":\"testsrc2=size=1920x1080:rate=30\"}"));
+    e.command(J("{\"cmd\":\"cut\",\"scene\":\"cam1\"}"));
+    const std::string f = tmpFile("rs-slow.flv"); remove(f.c_str());
+    e.command(Json::parse("{\"cmd\":\"stream.start\",\"video\":{\"kbps\":6000,\"encoder\":\"software\",\"preset\":\"veryslow\"},\"outputs\":[{\"id\":\"s\",\"url\":\"" + f + "\"}]}"));
+    wait(9000);
+    check("an encoder that can't keep up is reported once, in plain words", warned == 1, std::to_string(warned.load()));
+    e.command(J("{\"cmd\":\"stream.stop\"}"));
+    setEmitter(nullptr);
+  }
+
+  printf("▶ Sound from the app: its own videos and songs as an extra sound input\n");
+  {
+    Engine e;
+    e.command(J("{\"cmd\":\"sound.add\",\"id\":\"mixer\",\"format\":\"lavfi\",\"url\":\"sine=frequency=440:sample_rate=48000\"}"));
+    Json a = e.command(J("{\"cmd\":\"sound.add\",\"id\":\"pc\",\"kind\":\"page\",\"name\":\"RS media\"}"));
+    check("a page sound input is added without opening any device", a["ok"].boolean(), a.dump());
+    auto block = [&](double& ph, int rate) {   // 10 ms of a 1 kHz tone, in the engine's block format
+      const std::string hd = "{\"id\":\"pc\",\"rate\":" + std::to_string(rate) + "}";
+      std::vector<uint8_t> b(4 + hd.size() + 480 * 8); const uint32_t hl = (uint32_t)hd.size(); memcpy(b.data(), &hl, 4); memcpy(b.data() + 4, hd.data(), hd.size());
+      float* f = (float*)(b.data() + 4 + hd.size());
+      for (int i = 0; i < 480; i++) { const float v = (float)(0.3 * sin(ph)); ph += 2 * M_PI * 1000 / 48000; f[2 * i] = v; f[2 * i + 1] = v; }
+      return b; };
+    double ph = 0;
+    e.pcmBinary(block(ph, 44100));   // the wrong rate is ignored
+    wait(200);
+    Json l0 = e.command(J("{\"cmd\":\"levels\"}")); bool pcLive0 = false; for (auto& x : l0["inputs"].items()) if (x["id"].str() == "pc") pcLive0 = x["live"].boolean();
+    check("a block at another rate is ignored", !pcLive0);
+    const auto t0 = std::chrono::steady_clock::now(); auto due = t0; int n = 0;
+    while (std::chrono::steady_clock::now() - t0 < std::chrono::seconds(12)) { e.pcmBinary(block(ph, 48000)); n++; due += std::chrono::microseconds(n % 3 == 0 ? 11500 : 9250); std::this_thread::sleep_until(due); }   // 10 ms on average, a little uneven   // a little uneven, as a browser's blocks are
+    Json l = e.command(J("{\"cmd\":\"levels\"}")); bool pcLive = false, mixLive = false; int pcCovers = -1; double pcPeak = 0, mixPeak = 0;
+    for (auto& x : l["inputs"].items()) { if (x["id"].str() == "pc") { pcLive = x["live"].boolean(); pcCovers = x["covers"].i(); pcPeak = x["peak"][0].num(); } if (x["id"].str() == "mixer") { mixLive = x["live"].boolean(); mixPeak = x["peak"][0].num(); } }
+    check("both the mixer and the app's sound are in the mix", pcLive && mixLive && pcPeak > -40, l.dump().substr(0, 300));
+    check("the app's sound has no gaps once it runs", pcCovers <= 1, std::to_string(pcCovers));
+    check("the mixer's sound is untouched by the extra input", mixLive && mixPeak > -40, std::to_string(mixPeak));
+    wait(1500);
+    Json l2 = e.command(J("{\"cmd\":\"levels\"}")); bool pcLive2 = true; for (auto& x : l2["inputs"].items()) if (x["id"].str() == "pc") pcLive2 = x["live"].boolean();
+    check("when the app stops sending, the input goes quiet by itself and the mixer carries on", !pcLive2);
   }
 
   printf("══ %d passed, %d failed ══\n", passed, failed);

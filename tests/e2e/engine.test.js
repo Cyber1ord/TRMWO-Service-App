@@ -36,6 +36,21 @@ exports.run = async (R, { startApp, wait, hasFfmpeg, rtmpSink, freePort, fakeCam
     await wait(2500);
     const tile = await app.D(id => { const i = window.TRMWO_DEBUG.inputs.find(x => x.id === id); return { owned: !!i.engineOwned, w: i.el.videoWidth, h: i.el.videoHeight }; }, ids.Wide);
     R.ok("the Wide tile now shows the engine's picture (480x270)", tile.owned && tile.w === 480 && tile.h === 270, JSON.stringify(tile));
+    // screens: a full-size picture from the engine for a screen window (the page's own program is built from the small 480x270 tile pictures)
+    await app.D(() => window.TRMWO_DEBUG.engine.cmd({ cmd: "screen.set", feeds: [{ id: "program", w: 1920, h: 1080, fps: 30 }] }));
+    await wait(2500);
+    const scr = await app.D(async () => {
+      const D = window.TRMWO_DEBUG, E = D.engine, hf = c => { const x = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let s = 0, n = 0; for (let y = 0; y < c.height; y += 2) for (let i = 0; i < c.width - 1; i += 2) { const p = (y * c.width + i) * 4; s += Math.abs(x[p + 1] - x[p + 5]); n++; } return s / n; };
+      let c; for (let i = 0; i < 10; i++) { c = E.screenCanvas("pgm", D.pgm); await new Promise(r => setTimeout(r, 120)); }
+      return { screen: hf(c), page: hf(D.pgm), same: c === E.screenCanvas("pgm", D.pgm), w: c.width, h: c.height, pw: D.pgm.width, ph: D.pgm.height, feeds: (E.state().stats && E.state().stats.screens) || [], info: E.screenInfo() }; });
+    R.ok("a screen gets the engine's full-size program picture", scr.w === scr.pw && scr.h === scr.ph && scr.feeds.some(f => f.id === "program" && f.sent > 20), JSON.stringify(scr).slice(0, 260));
+    R.ok("…its pictures are full size and fresh (the tile pictures are 480x270)", scr.info.some(f => f.id === "program" && f.w === scr.pw && f.age < 500), JSON.stringify(scr.info) + " detail " + scr.screen.toFixed(1) + " vs the page's " + scr.page.toFixed(1));
+    R.ok("…always the same canvas (the video-stream path captures it once)", scr.same);
+    await app.D(() => window.TRMWO_DEBUG.engine.cmd({ cmd: "screen.set", feeds: [] }));
+    await wait(1200);
+    const fb = await app.D(() => { const D = window.TRMWO_DEBUG, c = D.engine.screenCanvas("pgm", D.pgm), x = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let s = 0; for (let i = 0; i < x.length; i += 4 * 97) s += x[i] + x[i + 1] + x[i + 2]; return s / (x.length / 4 / 97); });
+    R.ok("when the engine's pictures stop, the screen falls back to the page's picture (not black)", fb > 20, fb.toFixed(0));
+    await app.D(() => window.TRMWO_DEBUG.engine.cmd({ cmd: "screen.set", feeds: [] }));
     R.ok("the program on the engine is the camera on air", /"in\d+"/.test(st.scene) || /in\d+/.test((await app.D(() => window.TRMWO_DEBUG.engine.state())).scene));
     // the Pulpit camera gets a look in the app: black and white (saturation -100) and zoom 150 — the engine must do the same
     await app.D(id => { const D = window.TRMWO_DEBUG, i = D.inputs.find(x => x.id === id); D.gradeSet(i, { on: true, sat: -100 }); D.frameSet(i, { zoom: 150 }); }, ids.Pulpit);
@@ -64,6 +79,10 @@ exports.run = async (R, { startApp, wait, hasFfmpeg, rtmpSink, freePort, fakeCam
     R.note("status: " + stats.replace(/\n/g, " / ").slice(0, 220));
     R.ok("the status says the stream goes out through the native engine", /native engine/i.test(stats));
     R.ok("the status shows the engine's sound lock", /Sound: in the native engine · lock (holding|correcting)/.test(stats), (stats.match(/Sound: [^\n]*/) || [""])[0]);
+    // the stream's light on the Status board and in the System monitor
+    { const dl = await app.D(() => { const D = window.TRMWO_DEBUG, g = D.statGather(); return { list: D.destList(), g: g.dests, kbps: g.kbps }; });
+      R.ok("the stream has a green light on the Status board", dl.g.length === 1 && dl.g[0].light === "good", JSON.stringify(dl.g));
+      R.ok("the Status board shows the stream's real rate (not 0 kbps)", dl.kbps > 0, String(dl.kbps)); }
     // a recording through the engine (what Record does when the engine is on)
     const rec = await app.D(async dir => {
       const ws = new WebSocket(location.origin.replace(/^http/, "ws")); const msgs = [];
@@ -79,6 +98,10 @@ exports.run = async (R, { startApp, wait, hasFfmpeg, rtmpSink, freePort, fakeCam
     const ended = rec.find(m => m.type === "rec-ended");
     R.ok("Record saves through the engine (MKV)", ended && ended.ok && /\.mkv$/.test(ended.path), JSON.stringify(rec).slice(0, 300));
     if (ended && ended.path) { const rs = probe(ended.path); R.ok("…with picture and sound", rs.some(x => x.codec_type === "video") && rs.some(x => x.codec_type === "audio"), JSON.stringify(rs)); }
+    // Mark and the stream share one encoder while live (the default keeps the seconds only while live)
+    { const m = await app.D(() => ({ pre: window.TRMWO_DEBUG.engine.preroll(), enc: ((window.TRMWO_DEBUG.engine.state().stats || {}).encoders || []).length }));
+      R.ok("live: the last 10 s are kept for Mark", m.pre === 10, JSON.stringify(m));
+      R.ok("live with Mark on: the stream and Mark share one encoder", m.enc === 1, JSON.stringify(m)); }
     await app.D(() => window.TRMWO_DEBUG.endLive()); await wait(4000);
     for (let i = 0; i < 20 && sink.ff.exitCode == null; i++) await wait(500); sink.stop(); await wait(800);
     const s = probe(out), v = s.find(x => x.codec_type === "video"), a = s.find(x => x.codec_type === "audio");
@@ -110,8 +133,13 @@ exports.run = async (R, { startApp, wait, hasFfmpeg, rtmpSink, freePort, fakeCam
     // Mark, when nothing is recording: the recording starts 10 s before the click
     const eng = await app.D(() => window.TRMWO_DEBUG.engine.state());
     R.ok("the engine is on by default (the switch was never touched)", eng.on && eng.ready);
-    const pre = await app.D(() => window.TRMWO_DEBUG.engine.preroll());
-    R.ok("it keeps the last 10 s ready for Mark", pre === 10, String(pre));
+    await wait(2500);
+    { const m = await app.D(() => ({ pre: window.TRMWO_DEBUG.engine.preroll(), enc: ((window.TRMWO_DEBUG.engine.state().stats || {}).encoders || []).length }));
+      R.ok("off air, with the default setting, nothing is kept and no encoder runs", m.pre === 0 && m.enc === 0, JSON.stringify(m)); }
+    await app.D(() => { localStorage.setItem("smx:markWhen", "always"); const s = document.getElementById("engMarkWhen"); if (s) { s.value = "always"; s.dispatchEvent(new Event("change")); } });
+    let pre = 0; for (let i = 0; i < 40 && pre !== 10; i++) { await wait(500); pre = await app.D(() => window.TRMWO_DEBUG.engine.preroll()); }
+    await wait(12000);   // the 10 s fill up
+    R.ok("set to Always, it keeps the last 10 s ready for Mark", pre === 10, String(pre));
     await app.D(() => window.TRMWO_DEBUG.secToggle());
     let recOn = false; for (let i = 0; i < 40 && !recOn; i++) { await wait(250); recOn = await app.D(() => !!(window.TRMWO_DEBUG.rec.mr && window.TRMWO_DEBUG.rec.hpath)); }
     R.ok("Mark starts the recording", recOn);

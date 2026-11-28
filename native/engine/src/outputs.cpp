@@ -163,8 +163,10 @@ void Output::loop() {
       if (k->dts != AV_NOPTS_VALUE) { if (last >= 0 && k->dts <= last) k->dts = last + 1; if (k->pts != AV_NOPTS_VALUE && k->pts < k->dts) k->pts = k->dts; last = k->dts; }
       if (k->dts != AV_NOPTS_VALUE && k->dts < 0 && p.kind == 1) { av_packet_free(&k); continue; }
       const int sz = k->size;
+      const int64_t wms = av_rescale_q(k->dts != AV_NOPTS_VALUE ? k->dts : k->pts, st->time_base, AVRational{1, 1000});
       const int r = av_interleaved_write_frame(oc, k);
       av_packet_free(&k);
+      if (r >= 0) (p.kind == 0 ? wMsV_ : wMsA_) = wms;
       if (r < 0) {
         if (!run_) break;
         { std::lock_guard<std::mutex> l(stM_); err_ = averr(r); }
@@ -202,6 +204,7 @@ Json Output::status() {
   if (!note_.empty()) j["note"] = note_;
   if (!err_.empty()) j["error"] = err_;
   j["kbps"] = std::round(kbps_); j["bytes"] = (int64_t)bytes_; j["queuedMs"] = (int64_t)(queuedUs_ / 1000);
+  { const int64_t v = wMsV_, a = wMsA_; j["writtenMs"] = (v < 0 || a < 0) ? (int64_t)0 : std::min(v, a); }   // the picture and the sound are both in the file up to here
   j["skips"] = (int64_t)skips_; j["reconnects"] = (int64_t)reconnects_; j["record"] = spec_.record;
   return j;
 }

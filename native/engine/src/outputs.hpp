@@ -47,6 +47,7 @@ class Output {
   std::string state_ = "starting", health_ = "good", note_, err_;
   std::atomic<int64_t> bytes_{0}, sent_{0}, skips_{0}, reconnects_{0};
   std::atomic<int64_t> queuedUs_{0};
+  std::atomic<int64_t> wMsV_{-1}, wMsA_{-1};   // how far (ms from the start of this output) the picture and the sound have been handed to the file
   double kbps_ = 0; int64_t kbT_ = 0, kbB_ = 0;
   std::atomic<int64_t> base_{-1};
   std::atomic<int64_t> stopAtUs_{0}, lastVideoUs_{0};

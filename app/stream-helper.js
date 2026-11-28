@@ -1355,7 +1355,7 @@ function goStandby(s, manual) { if (!manual && !s.autoStandby) return; if (s.sou
 const ENGINE = require("./engine-link").createEngineLink({ root: ROOT, log: m => log(m), stateFile: path.join(DATA_DIR, "engine.json") });
 process.on("exit", () => { try { ENGINE.kill(); } catch {} });
 const ENGINE_CMDS = new Set(["devices", "program.size", "input.add", "input.remove", "input.look", "lut.put", "inputs", "sound.add", "sound.remove", "sound.set", "sound.fx", "sound.master", "levels",
-  "cut", "transition", "preview.set", "ftb", "overlay.show", "overlay.clear", "record.start", "record.stop", "keyframe", "ndi.out", "preview", "stats", "encoders", "stream.config", "preroll"]);
+  "cut", "transition", "preview.set", "ftb", "overlay.show", "overlay.clear", "record.start", "record.stop", "keyframe", "ndi.out", "preview", "stats", "encoders", "stream.config", "preroll", "screen.set"]);
 let native = null;   // the stream going out through the engine: { ws, o, started, dests: Map, unsub }
 const NATIVE_STATE = { connecting: "connecting", live: "live", reconnecting: "retrying", error: "error", ended: "stopped", starting: "connecting" };
 function nativeSend(m) { if (native && native.ws && !native.ws.closed) native.ws.json(m); }
@@ -1376,7 +1376,7 @@ function nativeListen() {
     if (!native) return;
     if (ev.type === "dest") {
       if (ev.record) return;
-      const st = NATIVE_STATE[ev.state] || ev.state, d = native.dests.get(ev.id) || {}; d.state = st; native.dests.set(ev.id, d);
+      const st = NATIVE_STATE[ev.state] || ev.state, d = native.dests.get(ev.id) || {}; d.state = st; d.health = ev.health || d.health; d.note = ev.note || ""; native.dests.set(ev.id, d);   // kept, so a reloaded page shows the same lights
       nativeSend({ type: "dest", id: ev.id, state: st, health: ev.health, note: ev.note || "", kbps: ev.kbps, message: ev.error || ev.note || "" });
     } else if (ev.type === "stats") {
       const n = Date.now(), fr = ev.program ? ev.program.frames : 0;
@@ -1431,7 +1431,7 @@ function engineWsMessage(ws, msg) {
     ws.engineUnsub = ENGINE.subscribe(ev => {
       if (ws.closed) return;
       if (ev.type === "preview") {   // binary: 2, header length, header, JPEG (skipped when the app is slow to take them)
-        if (ws.s.writableLength > 2e6) return;
+        if (ws.s.writableLength > (String(ev.header && ev.header.src).startsWith("screen:") ? 1.5e6 : 2e6)) return;   // screens and tiles have their own limit: one never starves the other
         const hj = Buffer.from(JSON.stringify(ev.header)), l = Buffer.alloc(5); l[0] = 2; l.writeUInt32LE(hj.length, 1);
         ws.send(Buffer.concat([l, hj, ev.jpeg]), 0x2); return;
       }
@@ -1456,31 +1456,36 @@ function engineWsMessage(ws, msg) {
 /* recording through the engine (when the app uses the engine): the engine saves the program it makes, with the stream's encode when the
    format and size match, otherwise with its own encoder for that format */
 let engineMode = false, nativeRecN = 0;
+const NATIVE_RECS = new Map();   // file path -> the running native recording (a section cut waits for it to be written)
 const NATIVE_REC = { "mp4-h264": ["h264", "aac"], "mkv-h264": ["h264", "aac"], "ts-h264": ["h264", "aac"], "mov-h264": ["h264", "aac"], "mp4-hevc": ["hevc", "aac"], "mkv-hevc": ["hevc", "aac"], "mov-prores": ["prores", "pcm"], "mxf-dnxhr": ["dnxhr", "pcm"], "mp4-av1": ["av1", "aac"] };
 function startNativeRecording(ws, o) {
   const pre = Math.max(0, Math.min(120, +o.preroll || 0));   // Mark: start with the last seconds (the engine keeps them ready, in H.264)
-  const pr = REC_PRESETS[o.preset] && NATIVE_REC[o.preset] && (!pre || NATIVE_REC[o.preset][0] === "h264") ? o.preset : "mkv-h264", P = REC_PRESETS[pr], [vc, ac] = NATIVE_REC[pr];
+  const wanted = REC_PRESETS[o.preset] && NATIVE_REC[o.preset] ? o.preset : "mkv-h264";
+  const pr = pre && NATIVE_REC[wanted][0] !== "h264" ? "mkv-h264" : wanted, P = REC_PRESETS[pr], [vc, ac] = NATIVE_REC[pr];
+  const formatChanged = pr !== wanted ? { from: wanted, to: pr } : null;   // Mark needs H.264: said out loud, not swapped quietly
   const dir = o.folder && String(o.folder).trim() ? String(o.folder).trim() : defaultRecDir();
   try { fs.mkdirSync(dir, { recursive: true }); fs.accessSync(dir, fs.constants.W_OK); } catch (e) { ws.json({ type: "rec-error", message: "Can't save in “" + dir + "”: " + e.message }); return null; }
   const name = String(o.name || "TRMWO Service").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 80) || "TRMWO Service";
   let out = path.join(dir, name + "." + P.ext);
   for (let i = 2; fs.existsSync(out) && i < 1000; i++) out = path.join(dir, `${name} (${i}).${P.ext}`);
   const r = { id: "rec" + (++nativeRecN), path: out, ws, bytes: 0, native: true, ended: false };
+  NATIVE_RECS.set(out, r);
   r.unsub = ENGINE.subscribe(ev => {
     if (ev.type !== "dest" || ev.id !== r.id) return;
     if (ev.bytes) { r.bytes = ev.bytes; if (!ws.closed) ws.json({ type: "rec-stats", bytes: ev.bytes }); }
     if (ev.state === "error" && !ws.closed) ws.json({ type: "rec-error", message: ev.note || ev.error || "the engine couldn't write the file" });
   });
   r.statT = setInterval(() => ENGINE.cmd({ cmd: "stats" }).then(s => { const x = (s.outputs || []).find(y => y.id === r.id); if (x && x.bytes && !ws.closed) { r.bytes = x.bytes; ws.json({ type: "rec-stats", bytes: x.bytes }); } }), 2000);
-  ENGINE.cmd({ cmd: "record.start", id: r.id, name: "Recording", url: out, codec: vc, acodec: ac, preroll: pre, kbps: (o.fromStream || pre) && vc === "h264" ? 0 : Math.max(2000, Math.min(100000, +o.videoKbps || 12000)),   // "from the stream": the stream's own encode (one encode for both)
- akbps: Math.round((+o.audioBps || 192000) / 1000) }).then(x => {
+  ENGINE.cmd({ cmd: "record.start", id: r.id, name: "Recording", url: out, codec: vc, acodec: ac, preroll: pre, kbps: o.fromStream && vc === "h264" ? 0 : Math.max(2000, Math.min(100000, +o.videoKbps || 12000)),   // "from the stream": the stream's own encode (one encode for both)
+ ...(o.fromStream ? {} : { akbps: Math.round((+o.audioBps || 192000) / 1000) }) }).then(x => {   // no sound quality asked = the stream's, so Mark's kept seconds can be used
     if (!x.ok) { clearInterval(r.statT); r.unsub(); r.ended = true; if (!ws.closed) ws.json({ type: "rec-error", message: x.error || "the engine couldn't start the recording" }); return; }
-    log(`Recording through the native engine to ${out} (${x.encoder}${x.preroll ? `, starting ${x.preroll} s before the click` : ""})`); if (!ws.closed) ws.json({ type: "rec-ready", path: out, preroll: x.preroll || 0 });
+    log(`Recording through the native engine to ${out} (${x.encoder} ${x.w}x${x.h} ${x.kbps} kbps + sound ${x.akbps} kbps${x.preroll ? `, starting ${x.preroll} s before the click` : ""}${pre && !x.preroll ? `; Mark could not use the earlier seconds: ${x.prerollWhy || "unknown"}` : ""}${formatChanged ? `; format changed from ${formatChanged.from} to ${formatChanged.to}` : ""})`);
+    if (!ws.closed) ws.json({ type: "rec-ready", path: out, preroll: x.preroll || 0, prerollWhy: x.prerollWhy || "", asked: pre, kbps: x.kbps, akbps: x.akbps, formatChanged });
   });
   return r;
 }
 function stopNativeRecording(r) {
-  if (!r || r.ended) return; r.ended = true; clearInterval(r.statT);
+  if (!r || r.ended) return; r.ended = true; clearInterval(r.statT); NATIVE_RECS.delete(r.path);
   ENGINE.cmd({ cmd: "record.stop", id: r.id }).then(x => { r.unsub(); let size = 0; try { size = fs.statSync(r.path).size; } catch {} log(`Recording saved: ${r.path}`); if (!r.ws.closed) r.ws.json({ type: "rec-ended", ok: !!x.ok && size > 0, path: r.path, message: x.ok ? "" : x.error }); });
 }
 
@@ -2368,7 +2373,42 @@ function clipAdd(o) {
   clipPump(); return { id: job.id };
 }
 /* ---------------- sections: cut a marked part out of the recording (the Mark button) ---------------- */
-function sectionCut(o) {
+/* A section cut from a recording that is still being written: wait until the engine has written past the section's end (plus 2 s),
+   then cut, then check the section has sound as long as its picture (cut it again exactly if not). Never touches the main recording. */
+const sleepMs = ms => new Promise(r => setTimeout(r, ms));
+function streamSecs(file, kind) {   // seconds in the first sound ("a") or picture ("v") stream, by its packets; 0 when there is none
+  return new Promise(res => { let err = ""; let ff; try { ff = spawn(FFMPEG, ["-hide_banner", "-i", file, "-map", "0:" + kind + ":0", "-c", "copy", "-f", "null", "-"], { stdio: ["ignore", "ignore", "pipe"], ...NOWIN }); } catch { return res(0); }
+    ff.stderr.on("data", c => { err += c; if (err.length > 20000) err = err.slice(-10000); }); ff.on("error", () => res(0));
+    ff.on("close", () => { const m = [...err.matchAll(/time=(\d+):(\d+):(\d+(?:\.\d+)?)/g)].pop(); res(m ? +m[1] * 3600 + +m[2] * 60 + +m[3] : 0); }); });
+}
+async function waitRecWritten(src, endSec) {
+  const r = NATIVE_RECS.get(src); if (!r || r.ended) return 0;
+  const t0 = Date.now();
+  while (Date.now() - t0 < 20000 && !r.ended) {
+    const s = await ENGINE.cmd({ cmd: "stats" }), x = ((s && s.outputs) || []).find(y => y.id === r.id);
+    if (x && x.writtenMs >= (endSec + 2) * 1000) break;
+    await sleepMs(400);
+  }
+  return Date.now() - t0;
+}
+async function sectionCut(o) {
+  const src = String(o.src || ""), end = Math.max(0, +o.start || 0) + Math.max(1, +o.dur || 0);
+  let waited = 0; try { waited = await waitRecWritten(src, end); } catch {}
+  let r = await sectionCut0(o);
+  if (r.ok) {
+    const check = async f => { const v = await streamSecs(f, "v"), a = await streamSecs(f, "a"); return { v, a, gap: v - a }; };
+    let c = await check(r.out);
+    log(`Section ${path.basename(r.out)}: picture ${c.v.toFixed(1)} s, sound ${c.a.toFixed(1)} s (waited ${(waited / 1000).toFixed(1)} s for the recording to be written)`);
+    if (c.a === 0 || c.gap > 0.3) {   // short of sound: cut it again, exactly
+      try { fs.unlinkSync(r.out); } catch {}
+      const r2 = await sectionCut0({ ...o, exact: true });
+      if (r2.ok) { r = r2; c = await check(r.out); log(`Section cut again exactly: picture ${c.v.toFixed(1)} s, sound ${c.a.toFixed(1)} s`); }
+      if (c.a === 0 || c.gap > 0.3) r.warn = c.a === 0 ? "The section was saved, but it has no sound." : `The section was saved, but its sound is ${c.gap.toFixed(1)} s short.`;
+    }
+  }
+  return r;
+}
+function sectionCut0(o) {
   return new Promise((resolve, reject) => {
     const src = String(o.src || ""); if (!src || !fs.existsSync(src)) return resolve({ error: "The recording file wasn't found. Sections are cut from the recording made with the built-in recorder." });
     const start = Math.max(0, +o.start || 0), dur = Math.max(1, Math.min(14400, +o.dur || 0));
@@ -2386,7 +2426,8 @@ function sectionCut(o) {
         try { fs.unlinkSync(out); } catch {}
         if (!last) return run(["-hide_banner", "-loglevel", "error", "-y", "-ss", String(start), "-i", src, "-t", String(dur), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", out], true);
         resolve({ error: "Couldn't cut the section. " + err.split("\n").filter(Boolean).slice(-1)[0] }); }); };
-    run(["-hide_banner", "-loglevel", "error", "-y", "-ss", String(start), "-i", src, "-t", String(dur), "-c", "copy", "-avoid_negative_ts", "make_zero", out], false);
+    if (o.exact) run(["-hide_banner", "-loglevel", "error", "-y", "-ss", String(start), "-i", src, "-t", String(dur), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", out], true);
+    else run(["-hide_banner", "-loglevel", "error", "-y", "-ss", String(start), "-i", src, "-t", String(dur), "-c", "copy", "-avoid_negative_ts", "make_zero", out], false);
   });
 }
 const clipView = () => CLIPS.jobs.map(j => ({ id: j.id, name: j.name, state: j.state, pct: j.pct, why: j.why || "", err: j.err || "", note: j.note || "", out: j.out || "", dur: j.dur, vertical: j.vertical, size: j.size || 0 }));
@@ -3103,7 +3144,7 @@ server.on("upgrade", (req, socket) => {
       if (msg.type === "start" && msg.native && ACTIVE()) { startNative(ws, msg); return; }
       if (native && (msg.type === "stop" || msg.type === "resume" || msg.type === "dest")) {
         if (msg.type === "stop") stopNative();
-        else if (msg.type === "resume") { native.ws = ws; ws.json({ type: "resumed", native: true, started: native.started, dests: [...native.dests].map(([id, d]) => ({ id, name: d.name, state: d.state })) }); }
+        else if (msg.type === "resume") { native.ws = ws; ws.json({ type: "resumed", native: true, started: native.started, dests: [...native.dests].map(([id, d]) => ({ id, name: d.name, state: d.state, health: d.health, note: d.note || "" })) }); }
         else if (msg.action === "start") nativeDestStart(msg); else if (msg.action === "stop") { ENGINE.cmd({ cmd: "dest.stop", id: String(msg.id) }); const d = native.dests.get(String(msg.id)); if (d) d.state = "stopped"; nativeSend({ type: "dest", id: String(msg.id), state: "stopped" }); }
         return;
       }

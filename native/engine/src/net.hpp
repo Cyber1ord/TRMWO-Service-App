@@ -4,6 +4,7 @@
 //   kind 1: an overlay picture from the app: u32 header length, JSON header {layer,x,y,w,h,W,H}, then RGBA (w*h*4, straight alpha)
 //   kind 2: a preview picture from the engine: u32 header length, JSON header {src,w,h}, then a JPEG
 //   kind 3: a picture for a "page" input from the app (sources only the app has): u32 header length, JSON header {input}, then a JPEG
+//   kind 4: sound from the app (its own videos, songs and sound effects): u32 header length, JSON header {id,rate}, then stereo float32 (little endian) at 48000 Hz
 #pragma once
 #include <cstdint>
 #include <functional>
@@ -14,7 +15,7 @@
 
 namespace rs {
 
-enum MsgKind : uint8_t { MSG_JSON = 0, MSG_OVERLAY = 1, MSG_PREVIEW = 2, MSG_FRAME = 3 };
+enum MsgKind : uint8_t { MSG_JSON = 0, MSG_OVERLAY = 1, MSG_PREVIEW = 2, MSG_FRAME = 3, MSG_PCM = 4 };
 
 class Control {
  public:

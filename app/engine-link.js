@@ -89,7 +89,7 @@ function createEngineLink({ root, log, stateFile }) {
         s.on("error", e => fail(e));
       });
       let errTail = "";
-      p.stderr.on("data", d => { errTail = (errTail + d).slice(-2000); for (const l of String(d).split(/\r?\n/)) if (/\[(warn|error)\]/.test(l)) say("Engine: " + l.replace(/^\[\w+\]\s*/, "")); });
+      p.stderr.on("data", d => { errTail = (errTail + d).slice(-2000); for (const l of String(d).split(/\r?\n/)) if (/\[(warn|error)\]|\[info\] (Recording|Destination|Mark:|Sound encoder)/.test(l)) say("Engine: " + l.replace(/^\[\w+\]\s*/, "")); });
       p.on("error", e => fail(e));
       p.on("exit", code => {
         clearTimeout(t); L.proc = null; L.sock = null; const was = L.ready; L.ready = null;
@@ -115,7 +115,7 @@ function createEngineLink({ root, log, stateFile }) {
   function overlay(header, rgba) { if (L.sock) L.sock.write(frame(1, withHeader(header, rgba))); }
   function pageFrame(header, jpeg) { if (L.sock && L.sock.writableLength < 8e6) L.sock.write(frame(3, withHeader(header, jpeg))); }   // a slow engine: pictures are skipped, never queued up
   // a raw message from the app (first byte: 1 overlay, 3 page picture; then the same body the engine takes)
-  function rawFromApp(buf) { if (!L.sock || buf.length < 5) return; const k = buf[0]; if (k !== 1 && k !== 3) return; if (k === 3 && L.sock.writableLength > 8e6) return; L.sock.write(frame(k, buf.subarray(1))); }
+  function rawFromApp(buf) { if (!L.sock || buf.length < 5) return; const k = buf[0]; if (k !== 1 && k !== 3 && k !== 4) return; if (k === 3 && L.sock.writableLength > 8e6) return; L.sock.write(frame(k, buf.subarray(1))); }
   function subscribe(fn) { L.subs.add(fn); return () => L.subs.delete(fn); }
   function stop() { L.stopping = true; if (L.sock) { try { L.sock.write(frame(0, Buffer.from(JSON.stringify({ cmd: "quit", rid: 0 })))); } catch {} } const p = L.proc; setTimeout(() => { try { p && p.kill(); } catch {} }, 3000); L.ready = null; }
   function kill() {   // the app is closing: the engine goes too (also one taken over from before)

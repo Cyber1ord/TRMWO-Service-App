@@ -41,6 +41,7 @@ Engine::Engine() : t0_(nowUs()), comp_([this](const std::string& id) { return fi
 
 Engine::~Engine() {
   prevRun_ = false; if (prevTh_.joinable()) prevTh_.join();
+  scRun_ = false; if (scTh_.joinable()) scTh_.join();
   statRun_ = false; if (statTh_.joinable()) statTh_.join();
   { std::map<std::string, std::shared_ptr<Output>> o; { std::lock_guard<std::mutex> l(pipeM_); o.swap(outs_); } for (auto& kv : o) kv.second->stop(); }
   comp_.stop(); mix_.stop();
@@ -106,24 +107,43 @@ Json Engine::startOutput(const Json& o, bool record) {
   if (vc.encoder.empty()) return fail("No " + vc.codec + " encoder works on this computer");
   AudioCfg ac; ac.codec = o["acodec"].str("aac"); ac.kbps = o["akbps"].i(sa["kbps"].i(160)); ac.encoder = bestAudioEncoder(ac.codec);
   if (ac.encoder.empty()) return fail("No " + ac.codec + " sound encoder");
-  std::string vk, ak, err;
-  auto vp = videoPipe(vc, &vk, &err);
-  if (!vp && vc.encoder != "libx264" && vc.codec == "h264") {   // the graphics card refused (busy, driver): the processor instead
-    LOGW("%s; using the processor encoder instead", err.c_str());
-    vc.encoder = bestVideoEncoder("h264", "software"); err.clear(); vp = videoPipe(vc, &vk, &err);
+  std::string vk, ak, err, preWhy;
+  std::shared_ptr<VideoPipe> vp; std::shared_ptr<AudioPipe> ap;
+  // Mark: a recording that starts with the kept seconds takes the kept part's own encoders, whatever quality it asked for
+  // (the kept seconds are already encoded, so they can't be made again at another quality)
+  const int preAsk = record ? std::max(0, o["preroll"].i(0)) : 0;
+  bool usePre = false;
+  if (preAsk > 0) {
+    if (prV_.empty() || prSecs_ <= 0) preWhy = "Mark is off";
+    else if (vc.codec != "h264") preWhy = "Mark only works with H.264";
+    else if (comp_.width() != prW_ || comp_.height() != prH_) preWhy = "the picture size changed";
+    else usePre = true;
   }
-  if (!vp) return fail(err);
-  auto ap = audioPipe(ac, &ak, &err);
-  if (!ap && ac.encoder != "aac" && ac.codec == "aac") { ac.encoder = "aac"; err.clear(); ap = audioPipe(ac, &ak, &err); }
-  if (!ap) { dropUnusedPipes(); return fail(err); }
+  if (usePre) {
+    std::lock_guard<std::mutex> l(pipeM_);
+    auto a = vpipes_.find(prV_); auto b = apipes_.find(prA_);
+    if (a != vpipes_.end() && b != apipes_.end()) { vp = a->second; ap = b->second; vk = prV_; ak = prA_; vc = vp->cfg(); ac = ap->cfg(); }
+    else { usePre = false; preWhy = "not ready yet"; }
+  }
+  if (!usePre) {
+    vp = videoPipe(vc, &vk, &err);
+    if (!vp && vc.encoder != "libx264" && vc.codec == "h264") {   // the graphics card refused (busy, driver): the processor instead
+      LOGW("%s; using the processor encoder instead", err.c_str());
+      vc.encoder = bestVideoEncoder("h264", "software"); err.clear(); vp = videoPipe(vc, &vk, &err);
+    }
+    if (!vp) return fail(err);
+    ap = audioPipe(ac, &ak, &err);
+    if (!ap && ac.encoder != "aac" && ac.codec == "aac") { ac.encoder = "aac"; err.clear(); ap = audioPipe(ac, &ak, &err); }
+    if (!ap) { dropUnusedPipes(); return fail(err); }
+  }
   s.maxQueueMs = o["maxQueueMs"].i(record ? 600000 : 3000);
   auto out = std::make_shared<Output>(s, vp->ctx(), ap->ctx());
   { std::lock_guard<std::mutex> l(pipeM_); outs_[s.id] = out; outPipes_[s.id] = {vk, ak}; }
   out->start();
   std::weak_ptr<Output> w = out;
-  const int pre = record ? std::max(0, std::min(o["preroll"].i(0), prSecs_)) : 0;
+  const int pre = usePre ? std::min(preAsk, prSecs_) : 0;
   int preGot = 0;
-  if (pre > 0 && vk == prV_ && ak == prA_) {
+  if (usePre) {
     // Mark: the recording starts with the last seconds (from the key picture at or just before that moment)
     out->beginHold();
     vp->subscribe(s.id, [w](const Packet& p) { if (auto o = w.lock()) o->feed(p); });
@@ -138,6 +158,8 @@ Json Engine::startOutput(const Json& o, bool record) {
     }
     out->prefill(before);
     out->endHold();
+    if (preGot <= 0) preWhy = "not ready yet (nothing was kept)";
+    else if (preGot < pre - 2) preWhy = "only " + std::to_string(preGot) + " s were kept so far";
   } else {
     vp->subscribe(s.id, [w](const Packet& p) { if (auto o = w.lock()) o->feed(p); });
     ap->subscribe(s.id, [w](const Packet& p) { if (auto o = w.lock()) o->feed(p); });
@@ -145,7 +167,9 @@ Json Engine::startOutput(const Json& o, bool record) {
   }
   LOGI("%s %s: %s %dx%d %d kbps + %s %d kbps", record ? "Recording" : "Destination", s.name.c_str(), vc.encoder.c_str(), vc.w, vc.h, vc.kbps, ac.encoder.c_str(), ac.kbps);
   Json r = ok(); r["encoder"] = vc.encoder; r["hw"] = hwName_; r["w"] = vc.w; r["h"] = vc.h; r["kbps"] = vc.kbps; r["audio"] = ac.encoder;
-  if (pre > 0) r["preroll"] = preGot;
+  r["akbps"] = ac.kbps;
+  if (preAsk > 0) { r["preroll"] = preGot; if (!preWhy.empty()) r["prerollWhy"] = preWhy; }
+  if (preAsk > 0) LOGI("Mark: asked for %d s before the click, got %d s%s%s", preAsk, preGot, preWhy.empty() ? "" : " - ", preWhy.c_str());
   return r;
 }
 
@@ -187,6 +211,20 @@ void Engine::frameBinary(const std::vector<uint8_t>& b) {
   if (auto* p = dynamic_cast<PageInput*>(it->second.get())) p->putJpeg(b.data() + 4 + hl, b.size() - 4 - hl);
 }
 
+// sound the app plays itself (its videos, songs and sound effects), as 48 kHz stereo float blocks into a "page" sound input
+void Engine::pcmBinary(const std::vector<uint8_t>& b) {
+  if (b.size() < 4) return;
+  const uint32_t hl = b[0] | b[1] << 8 | b[2] << 16 | (uint32_t)b[3] << 24;
+  if (4 + (size_t)hl > b.size()) return;
+  Json h; try { h = Json::parse(std::string((const char*)b.data() + 4, hl)); } catch (...) { return; }
+  if (h["rate"].i(48000) != SR) return;   // the app resamples first; a block at another rate would play at the wrong pitch
+  auto src = mix_.get(h["id"].str("pc")); if (!src) return;
+  const size_t n = b.size() - 4 - hl, frames = n / 8;
+  if (!frames) return;
+  std::vector<float> f(frames * 2); memcpy(f.data(), b.data() + 4 + hl, frames * 8);
+  src->write(f.data(), (int)frames);
+}
+
 Json Engine::status() {
   Json j = Json::object(); j["type"] = "stats"; j["program"] = comp_.stats();
   Json ins = Json::array(); { std::lock_guard<std::mutex> l(inM_); for (auto& kv : inputs_) ins.push(kv.second->status()); } j["inputs"] = ins;
@@ -196,17 +234,35 @@ Json Engine::status() {
     for (auto& kv : vpipes_) { Json e = Json::object(); e["key"] = kv.first; e["encoder"] = kv.second->encoderName(); e["frames"] = (int64_t)kv.second->encoded; e["dropped"] = (int64_t)kv.second->dropped; e["ms"] = std::round(kv.second->msPerFrame.load() * 10) / 10; enc.push(e); }
     for (auto& kv : outs_) outs.push(kv.second->status());
   }
+  { std::lock_guard<std::mutex> l(scM_); j["screens"] = scStats_; }
   j["encoders"] = enc; j["outputs"] = outs; j["audioMs"] = (int64_t)(mix_.samplesOut() * 1000 / SR);
   return j;
+}
+
+// an encoder that needs almost all of each picture's time for 5 s in a row is about to fall behind: say so once, in plain words
+void Engine::encodeLoad() {
+  const double frameMs = 1000.0 * comp_.fpsD() / comp_.fpsN();
+  std::vector<std::string> warn;
+  {
+    std::lock_guard<std::mutex> l(pipeM_);
+    for (auto& kv : vpipes_) {
+      int& n = slowSecs_[kv.first];
+      if (kv.second->msPerFrame.load() > 0.9 * frameMs) { if (++n == 5) warn.push_back(kv.second->encoderName() + " " + std::to_string(kv.second->cfg().w) + "x" + std::to_string(kv.second->cfg().h)); }
+      else n = 0;
+    }
+    for (auto it = slowSecs_.begin(); it != slowSecs_.end();) { if (!vpipes_.count(it->first)) it = slowSecs_.erase(it); else ++it; }
+  }
+  for (auto& w : warn) LOGW("The computer can't keep up encoding the picture (%s). Use a smaller picture size.", w.c_str());
 }
 
 void Engine::statsLoop() {
   int n = 0;
   while (statRun_) {
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    if (++n % 10 == 0) encodeLoad();         // a computer that can't keep up is reported even with no app connected
     if (!ctl_.connected()) continue;
     emit(mix_.meters());                     // meters 10 times a second
-    if (++n % 10 == 0) emit(status());       // the rest once a second
+    if (n % 10 == 0) emit(status());         // the rest once a second
   }
 }
 
@@ -252,6 +308,91 @@ void Engine::previewLoop() {
   av_packet_free(&pk);
 }
 
+// full-size pictures for the app's screen windows. The program feed shows the exact picture the stream gets (overlays, fades and all).
+// It is never made bigger than the program, and a slow control line makes it skip pictures (the replies and meters come first).
+Json Engine::screenSet(const Json& c) {
+  std::vector<ScreenFeed> cfg;
+  const int pw = comp_.width(), ph = comp_.height(); const double pfps = (double)comp_.fpsN() / comp_.fpsD();
+  for (auto& f : c["feeds"].items()) {
+    ScreenFeed s; s.id = f["id"].str(); if (s.id != "program" && s.id.rfind("input:", 0) != 0) continue;
+    s.w = std::min(f["w"].i(pw), pw) & ~1; s.h = std::min(f["h"].i(ph), ph) & ~1;
+    if (s.w < 16 || s.h < 16) { s.w = pw; s.h = ph; }
+    s.fps = std::max(1, std::min((int)std::floor(pfps + 0.01), f["fps"].i(30))); s.q = std::max(1, std::min(20, f["q"].i(4)));
+    cfg.push_back(s);
+  }
+  bool wantProgram = false; for (auto& s : cfg) if (s.id == "program") wantProgram = true;
+  if (wantProgram) comp_.addSink("screen", [this](FrameRef f, int64_t n) { std::lock_guard<std::mutex> l(scFrameM_); scLatest_ = f; scLatestN_ = n; });
+  else { comp_.removeSink("screen"); std::lock_guard<std::mutex> l(scFrameM_); scLatest_.reset(); }
+  { std::lock_guard<std::mutex> l(scM_); scCfg_ = cfg; if (cfg.empty()) scStats_ = Json::array(); }
+  if (!cfg.empty() && !scRun_) { scRun_ = true; scTh_ = std::thread([this] { screenLoop(); }); }
+  if (cfg.empty() && scRun_) { scRun_ = false; if (scTh_.joinable()) scTh_.join(); }
+  Json r = ok(); r["feeds"] = (int)cfg.size(); return r;
+}
+
+void Engine::screenLoop() {
+  setThreadPrio(Prio::Background);
+  const AVCodec* jc = avcodec_find_encoder(AV_CODEC_ID_MJPEG);
+  struct St {
+    Scaler sc; AVCodecContext* ctx = nullptr; int w = 0, h = 0, q = 0, fps = 0; int64_t next = 0, lastN = -1, pts = 0, sent = 0, dropped = 0, bytes = 0, bytes0 = 0, t0 = 0; double ms = 0, lastSendMs = 0, kbps = 0;
+    ~St() { if (ctx) avcodec_free_context(&ctx); }
+  };
+  std::map<std::string, std::unique_ptr<St>> st;
+  AVPacket* pk = av_packet_alloc();
+  int64_t lastStat = nowUs();
+  while (scRun_) {
+    std::vector<ScreenFeed> cfg; ScreenSend snd;
+    { std::lock_guard<std::mutex> l(scM_); cfg = scCfg_; snd = scSend_; }
+    for (auto it = st.begin(); it != st.end();) { bool keep = false; for (auto& f : cfg) if (f.id == it->first) keep = true; if (keep) ++it; else it = st.erase(it); }
+    int64_t soonest = nowUs() + 20000;
+    for (auto& f : cfg) {
+      auto& p = st[f.id]; if (!p) { p = std::make_unique<St>(); p->t0 = nowUs(); }
+      const int64_t t = nowUs();
+      if (t < p->next) { soonest = std::min(soonest, p->next); continue; }
+      p->next = std::max(p->next + 1000000 / f.fps, t - 1000000 / f.fps);
+      if (!snd && !ctl_.connected()) continue;
+      if (p->lastSendMs > 40) { p->dropped++; p->lastSendMs = 0; continue; }   // the last send was slow: leave one out
+      const int64_t c0 = nowUs();
+      FrameRef src; int64_t n = -1;
+      if (f.id == "program") { std::lock_guard<std::mutex> l(scFrameM_); src = scLatest_; n = scLatestN_; if (n == p->lastN) src.reset(); }
+      else { Json sc = Json::object(); Json bx = Json::array(); Json b = Json::object(); b["input"] = f.id.substr(6); bx.push(b); sc["boxes"] = bx; src = comp_.renderScene(Scene::fromJson(sc), f.w, f.h, false); }
+      if (!src || !jc) continue;
+      p->lastN = n;
+      if (!p->ctx || p->w != f.w || p->h != f.h || p->q != f.q) {   // one encoder stays open while the size is the same
+        if (p->ctx) avcodec_free_context(&p->ctx);
+        AVCodecContext* c = avcodec_alloc_context3(jc);
+        c->width = f.w; c->height = f.h; c->time_base = {1, 60}; c->pix_fmt = AV_PIX_FMT_YUVJ420P; c->color_range = AVCOL_RANGE_JPEG;
+        c->flags |= AV_CODEC_FLAG_QSCALE; c->global_quality = FF_QP2LAMBDA * f.q;
+        if (avcodec_open2(c, jc, nullptr) < 0) { avcodec_free_context(&c); continue; }
+        p->ctx = c; p->w = f.w; p->h = f.h; p->q = f.q;
+      }
+      auto j = newVideoFrame(f.w, f.h, AV_PIX_FMT_YUVJ420P);
+      if (!j || !p->sc.run(src.get(), j.get(), (src->width == f.w && src->height == f.h) ? SWS_POINT : SWS_BILINEAR)) continue;
+      j->pts = p->pts++; j->quality = p->ctx->global_quality;
+      if (avcodec_send_frame(p->ctx, j.get()) < 0 || avcodec_receive_packet(p->ctx, pk) < 0) continue;
+      Json h = Json::object(); h["src"] = "screen:" + f.id; h["w"] = f.w; h["h"] = f.h; h["n"] = p->sent;
+      const int64_t s0 = nowUs();
+      bool sent = snd ? snd(h.dump(), pk->data, (size_t)pk->size) : ctl_.sendWithHeader(MSG_PREVIEW, h.dump(), pk->data, (size_t)pk->size);
+      p->lastSendMs = (nowUs() - s0) / 1000.0;
+      if (sent) { p->sent++; p->bytes += pk->size; } else p->dropped++;
+      av_packet_unref(pk);
+      const double ms = (nowUs() - c0) / 1000.0; p->ms = p->ms ? p->ms * 0.9 + ms * 0.1 : ms;
+      soonest = std::min(soonest, p->next);
+    }
+    if (nowUs() - lastStat > 1000000) {   // the numbers for the app, once a second
+      Json a = Json::array(); const int64_t now = nowUs();
+      for (auto& f : cfg) {
+        auto& p = st[f.id]; if (!p) continue;
+        p->kbps = (double)(p->bytes - p->bytes0) * 8 * 1000000 / std::max<int64_t>(1, now - lastStat) / 1000; p->bytes0 = p->bytes;
+        Json e = Json::object(); e["id"] = f.id; e["w"] = f.w; e["h"] = f.h; e["fps"] = f.fps; e["sent"] = p->sent; e["dropped"] = p->dropped;
+        e["ms"] = std::round(p->ms * 10) / 10; e["kbps"] = (int64_t)p->kbps; a.push(e);
+      }
+      lastStat = now; std::lock_guard<std::mutex> l(scM_); scStats_ = a;
+    }
+    sleepUntilUs(soonest);
+  }
+  av_packet_free(&pk);
+}
+
 Json Engine::prerollSet(bool on, int secs) {
   // off, or the size changed: let go of the earlier one
   { std::lock_guard<std::mutex> l(pipeM_); if (vpipes_.count(prV_)) vpipes_[prV_]->unsubscribe("preroll"); if (apipes_.count(prA_)) apipes_[prA_]->unsubscribe("preroll"); }
@@ -269,7 +410,7 @@ Json Engine::prerollSet(bool on, int secs) {
   auto ap = audioPipe(ac, &ak, &err); if (!ap) { dropUnusedPipes(); return fail(err); }
   const int keep = std::min(120, secs);
   { std::lock_guard<std::mutex> l(prM_); prSecs_ = keep; }
-  prV_ = vk; prA_ = ak;
+  prV_ = vk; prA_ = ak; prW_ = vc.w; prH_ = vc.h;
   auto sink = [this](const Packet& p) {
     std::lock_guard<std::mutex> l(prM_);
     pr_.push_back(p);
@@ -338,6 +479,7 @@ Json Engine::command(const Json& c) {
       { std::lock_guard<std::mutex> l(inM_); auto it = sounds_.find(id); if (it != sounds_.end()) { old = std::move(it->second); sounds_.erase(it); } }
       if (old) old->stop();
       auto src = mix_.add(id, c["name"].str(id));
+      if (c["kind"].str() == "page") return ok();   // the app sends this sound itself (kind 4 messages): nothing to open
       auto cap = std::make_unique<AudioCapture>(src, fmt, c["url"].str(), opts); cap->start();
       std::lock_guard<std::mutex> l(inM_); sounds_[id] = std::move(cap); return ok();
     }
@@ -406,6 +548,7 @@ Json Engine::command(const Json& c) {
       if (!c["on"].boolean(true) && prevRun_) { prevRun_ = false; if (prevTh_.joinable()) prevTh_.join(); }
       return ok();
     }
+    if (cmd == "screen.set") return screenSet(c);
     if (cmd == "stats") { Json r = status(); r["ok"] = true; return r; }
     if (cmd == "encoders") { Json r = ok(); r["encoders"] = encoderReport(); return r; }
     return fail("unknown command: " + cmd);
@@ -445,6 +588,7 @@ int Engine::run(int port, const std::string& token, bool exitWhenAlone, const st
   ctl_.serve(
       [&](uint8_t kind, const std::vector<uint8_t>& body) {
         if (kind == MSG_OVERLAY) { if (token_.empty() || authed_) overlayBinary(body); return; }
+        if (kind == MSG_PCM) { if (token_.empty() || authed_) pcmBinary(body); return; }   // same login as pictures: no other program may put sound into the stream
         if (kind == MSG_FRAME) { if (token_.empty() || authed_) frameBinary(body); return; }
         if (kind != MSG_JSON) return;
         Json c, r;
