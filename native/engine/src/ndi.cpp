@@ -204,6 +204,13 @@ void NdiOut::vLoop() {
     w = f->width; h = f->height;   // always the program's own size
     if (b_.video) b_.video(f.get(), n, d);
     vSent++;
+    // for the log: what is NDI getting? (a black picture is the program being black, not NDI). Said once after 3 s, then only when it turns black or comes back.
+    if (vSent % 30 == 5 && f->data[0] && (f->format == AV_PIX_FMT_YUV420P || f->format == AV_PIX_FMT_NV12 || f->format == AV_PIX_FMT_YUVJ420P)) {
+      int64_t sum = 0, cnt = 0; for (int y = 0; y < f->height; y += 16) for (int x = 0; x < f->width; x += 16) { sum += f->data[0][(size_t)y * f->linesize[0] + x]; cnt++; }
+      const int br = cnt ? (int)(sum / cnt) : 0; const bool blk = br < 20;   // limited range black is 16
+      if (!said_) { said_ = true; blk_ = blk; LOGW("NDI is sending %dx%d at %d fps. Picture brightness %d of 255%s", f->width, f->height, d ? n / d : n, br, blk ? ": the picture is BLACK (the program itself is black: check the cameras and the program)." : "."); }
+      else if (blk != blk_) { blk_ = blk; LOGW(blk ? "NDI picture turned black (the program is black, brightness %d)." : "NDI picture is back (brightness %d).", br); }
+    }
   }
 }
 void NdiOut::aLoop() {

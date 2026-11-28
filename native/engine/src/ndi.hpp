@@ -59,6 +59,7 @@ class NdiOut {
   std::mutex vm_; std::condition_variable vcv_; FrameRef vPend_; int fN_ = 30, fD_ = 1;
   std::mutex am_; std::condition_variable acv_; std::deque<std::vector<float>> aq_;
   std::thread vTh_, aTh_;
+  bool said_ = false, blk_ = false;   // video thread only
   void vLoop();
   void aLoop();
 };

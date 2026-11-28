@@ -129,6 +129,8 @@ void AudioMixer::loop() {
   int64_t idx = 0;
   const float rel = 1.f - std::exp(-1.f / (0.25f * SR)), att = 1.f - std::exp(-1.f / (0.0008f * SR));
   std::vector<float> mix((size_t)CHUNK * 2);
+  // notes for the log (distorted or silent sound is hard to trace afterwards): every 30 s if the limiter cut peaks, and once when the program sound goes silent while sources are on it
+  int chunks = 0, cutChunks = 0, silentRun = 0; float worstGr = 0; bool silentSaid = false;
   while (run_) {
     const int64_t want = (nowUs() - t0_) * SR / 1000000;
     if (want - out_ > SR) out_ = want - CHUNK;   // more than a second behind (the computer stalled): skip ahead rather than rush
@@ -157,6 +159,16 @@ void AudioMixer::loop() {
         pkL = std::max(pkL, std::fabs(oL)); pkR = std::max(pkR, std::fabs(oR)); minEnv = std::min(minEnv, env_);
       }
       mPeakL = std::max(mPeakL * 0.9f, pkL); mPeakR = std::max(mPeakR * 0.9f, pkR); gr = -linDb(minEnv);
+      chunks++; if (-linDb(minEnv) > 3.f) { cutChunks++; worstGr = std::max(worstGr, -linDb(minEnv)); }
+      if (std::max(pkL, pkR) < 1e-4f) silentRun++; else { silentRun = 0; if (silentSaid) { silentSaid = false; LOGW("Program sound is back."); } }
+      if (silentRun == 2000 && !silentSaid) {
+        int on = 0; for (auto& s : list()) if (s->toProgram && s->live) on++;
+        if (on > 0) { silentSaid = true; LOGW("Program sound has been silent for 20 s while %d sound source(s) are on the program (check each source's level, mute and the master).", on); }
+      }
+      if (chunks >= 3000) {
+        if (cutChunks > 30) LOGW("Program sound: the limiter pulled the volume down by up to %.0f dB for %d%% of the last 30 s. The sound is too loud before the limiter: lower the master or the inputs (this is the distortion).", worstGr, cutChunks * 100 / chunks);
+        chunks = cutChunks = 0; worstGr = 0;
+      }
       { std::lock_guard<std::mutex> l(sinkM_); if (sink_) sink_(c); }
       out_ += CHUNK;
     }
