@@ -47,7 +47,7 @@ jobs:
         # The build server is Windows Server, not Windows 11 desktop, so this may not
         # work there; a real PC is the real test. Never fails the build.
         continue-on-error: true
-        timeout-minutes: 4
+        timeout-minutes: 5
         shell: pwsh
         run: |
           Get-Service FrameServer, FrameServerMonitor -ErrorAction SilentlyContinue | Format-Table Name, Status, StartType
@@ -57,9 +57,19 @@ jobs:
             New-Item $k -Force | Out-Null; Set-ItemProperty $k -Name Value -Value Allow
             New-Item "$k\NonPackaged" -Force | Out-Null; Set-ItemProperty "$k\NonPackaged" -Name Value -Value Allow
           }
-          # "q" is read after the self-test and turns the camera off again
-          "q" | & build-vcam\Release\rsvcam-ctl.exe install
-          Write-Host "install exit code: $LASTEXITCODE"
+          # Camera on in the background (empty stdin = it stays on until stopped)
+          $empty = New-TemporaryFile
+          $p = Start-Process build-vcam\Release\rsvcam-ctl.exe -ArgumentList install -NoNewWindow -PassThru `
+                 -RedirectStandardInput $empty.FullName -RedirectStandardOutput ctl-install.txt
+          Start-Sleep -Seconds 50
+          Write-Host "----- devices while the camera is on -----"
+          Get-PnpDevice -PresentOnly | Where-Object { $_.FriendlyName -like '*Revival*' -or $_.Class -in 'Camera', 'Image' } |
+            Format-Table Status, Class, FriendlyName, InstanceId -AutoSize | Out-String -Width 300 | Write-Host
+          "" | & build-vcam\Release\rsvcam-ctl.exe status
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 2
+          Write-Host "----- rsvcam-ctl install output -----"
+          Get-Content ctl-install.txt
           "" | & build-vcam\Release\rsvcam-ctl.exe uninstall
           Write-Host "----- vcam.log -----"
           Get-Content "$env:ProgramData\RevivalStudioCamera\vcam.log" -Tail 120 -ErrorAction SilentlyContinue

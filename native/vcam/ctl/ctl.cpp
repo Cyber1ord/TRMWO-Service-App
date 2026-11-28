@@ -240,13 +240,20 @@ struct CameraInfo
     ComPtr<IMFActivate> activate;
 };
 
-static std::vector<CameraInfo> ListCameras()
+// device interface categories (ksmedia.h names, defined here to avoid header differences)
+DEFINE_GUID(RSV_KSCATEGORY_VIDEO_CAMERA, 0xe5323777, 0xf976, 0x4f5b, 0x9b, 0x55, 0xb9, 0x46, 0x99, 0xc4, 0x6e, 0x44);
+DEFINE_GUID(RSV_KSCATEGORY_SENSOR_CAMERA, 0x24e552d7, 0x6523, 0x47f7, 0xa6, 0x47, 0xd3, 0x46, 0x5b, 0xf1, 0xf5, 0xca);
+
+// category == nullptr: Media Foundation's default list (what most apps use)
+static std::vector<CameraInfo> ListCameras(const GUID* category = nullptr)
 {
     std::vector<CameraInfo> result;
     ComPtr<IMFAttributes> attrs;
-    if (FAILED(MFCreateAttributes(&attrs, 1)))
+    if (FAILED(MFCreateAttributes(&attrs, 2)))
         return result;
     attrs->SetGUID(MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE, MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_GUID);
+    if (category)
+        attrs->SetGUID(MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_CATEGORY, *category);
     IMFActivate** devices = nullptr;
     UINT32 count = 0;
     if (FAILED(MFEnumDeviceSources(attrs.Get(), &devices, &count)))
@@ -283,7 +290,10 @@ static bool IsOurCamera(const CameraInfo& c)
 // self-test: open the camera like an app would and read a few frames
 struct SelfTest
 {
+    IMFVirtualCamera* vcam = nullptr;   // fallback source if Windows does not list the camera
     bool pass = false;
+    bool listed = false;
+    std::wstring listedHow;
     std::wstring detail;
 };
 
@@ -293,25 +303,55 @@ static DWORD WINAPI SelfTestThread(LPVOID param)
     CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     [&]() {
         ComPtr<IMFActivate> act;
+        const GUID* categories[3] = {nullptr, &RSV_KSCATEGORY_VIDEO_CAMERA, &RSV_KSCATEGORY_SENSOR_CAMERA};
+        const wchar_t* categoryNames[3] = {L"default camera list", L"KSCATEGORY_VIDEO_CAMERA", L"KSCATEGORY_SENSOR_CAMERA"};
         for (int tries = 0; tries < 20 && !act; tries++)
         {
-            for (auto& c : ListCameras())
-                if (IsOurCamera(c))
-                    act = c.activate;
+            for (int c = 0; c < 3 && !act; c++)
+            {
+                auto cams = ListCameras(categories[c]);
+                if (tries == 0 || tries == 19)
+                {
+                    std::wstring names;
+                    for (auto& cam : cams)
+                        names += L" [" + cam.name + L"]";
+                    Log(L"self-test: %s has %u camera(s):%s", categoryNames[c], (unsigned)cams.size(), names.c_str());
+                }
+                for (auto& cam : cams)
+                    if (IsOurCamera(cam))
+                    {
+                        act = cam.activate;
+                        t->listedHow = categoryNames[c];
+                        Log(L"self-test: found in %s: %s", categoryNames[c], cam.link.c_str());
+                    }
+            }
             if (!act)
                 Sleep(500);
         }
-        if (!act)
-        {
-            t->detail = L"Windows does not list \"" RSVCAM_FRIENDLY_NAME L"\" as a camera yet.";
-            return;
-        }
+        t->listed = act != nullptr;
+
         ComPtr<IMFMediaSource> source;
-        HRESULT hr = act->ActivateObject(IID_PPV_ARGS(&source));
-        if (FAILED(hr))
+        HRESULT hr = S_OK;
+        if (act)
         {
-            t->detail = L"the camera is listed but could not be opened: " + HrToText(hr);
-            return;
+            hr = act->ActivateObject(IID_PPV_ARGS(&source));
+            if (FAILED(hr))
+            {
+                t->detail = L"the camera is listed but could not be opened: " + HrToText(hr);
+                return;
+            }
+        }
+        else
+        {
+            // Not listed for apps: still check the camera makes pictures, straight
+            // through the virtual camera object.
+            hr = t->vcam ? t->vcam->GetMediaSource(&source) : E_POINTER;
+            Log(L"self-test: camera not listed; IMFVirtualCamera::GetMediaSource -> %s", HrToText(hr).c_str());
+            if (FAILED(hr))
+            {
+                t->detail = L"Windows does not list the camera, and it could not be opened directly: " + HrToText(hr);
+                return;
+            }
         }
         ComPtr<IMFSourceReader> reader;
         hr = MFCreateSourceReaderFromMediaSource(source.Get(), nullptr, &reader);
@@ -383,7 +423,8 @@ static DWORD WINAPI SelfTestThread(LPVOID param)
         }
         reader.Reset();
         source->Shutdown();
-        act->ShutdownObject();
+        if (act)
+            act->ShutdownObject();
     }();
     CoUninitialize();
     return 0;
@@ -560,13 +601,25 @@ static int CmdInstall()
 
     // 5. self-test
     Say(L"[5/5] Self-test: opening the camera like Zoom would (up to 20 seconds)...");
-    SelfTest test;
-    HANDLE th = CreateThread(nullptr, 0, SelfTestThread, &test, 0, nullptr);
-    DWORD wait = th ? WaitForSingleObject(th, 20000) : WAIT_FAILED;
+    // heap-allocated: if the test thread hangs we leave it running with valid memory
+    SelfTest* test = new SelfTest();
+    test->vcam = vcam.Get();
+    vcam->AddRef();
+    HANDLE th = CreateThread(nullptr, 0, SelfTestThread, test, 0, nullptr);
+    DWORD wait = th ? WaitForSingleObject(th, 30000) : WAIT_FAILED;
     if (wait == WAIT_OBJECT_0)
-        Say(test.pass ? L"      SELF-TEST PASSED: %s" : L"      SELF-TEST FAILED: %s", test.detail.c_str());
+    {
+        if (test->pass && test->listed)
+            Say(L"      SELF-TEST PASSED: %s", test->detail.c_str());
+        else if (test->pass)
+            Say(L"      SELF-TEST HALF PASSED: the camera makes pictures (%s), but Windows did not list it for apps.", test->detail.c_str());
+        else
+            Say(L"      SELF-TEST FAILED: %s", test->detail.c_str());
+        if (test->listed)
+            Log(L"self-test: listed via %s", test->listedHow.c_str());
+    }
     else
-        Say(L"      SELF-TEST FAILED: the camera did not deliver pictures within 20 seconds.");
+        Say(L"      SELF-TEST FAILED: the camera did not deliver pictures within 30 seconds.");
     // (if the thread is stuck we leave it; it does not stop the camera)
 
     Say(L"");
@@ -596,7 +649,14 @@ static int CmdInstall()
     Say(L"Camera is off.");
     SetEvent(g_doneEvent);
     if (th)
+    {
+        if (WaitForSingleObject(th, 0) == WAIT_OBJECT_0)
+        {
+            test->vcam->Release();
+            delete test;
+        }
         CloseHandle(th);
+    }
     return 0;
 }
 
