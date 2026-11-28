@@ -477,7 +477,7 @@ int main() {
     wait(2500);
     Json p1 = phone();
     check("its picture arrives at full size", p1["w"].i() == 1280 && p1["h"].i() == 720 && p1["frames"].i() > 20, p1.dump());
-    bool inMix = false; for (auto& x : L.command(J("{\"cmd\":\"levels\"}"))["inputs"].items()) if (x["id"].str() == "phone") inMix = true;
+    bool inMix = false; Json lv = L.command(J("{\"cmd\":\"levels\"}")); for (auto& x : lv["inputs"].items()) if (x["id"].str() == "phone") inMix = true;
     check("the phone's sound is off by default (not in the mix)", !inMix);
     S.command(J("{\"cmd\":\"stream.stop\"}"));
     check("when the phone stops, it goes back to waiting", waitState("waiting", 12000), phone().dump());

@@ -207,7 +207,7 @@ void AudioCapture::start() { stop_ = false; th_ = std::thread([this] { loop(); }
 void AudioCapture::stop() { stop_ = true; if (th_.joinable()) th_.join(); running = false; }
 
 void AudioCapture::loop() {
-  setThreadPrio(Prio::Sound);
+  setThreadPrio(Prio::Background);   // opening a device (and trying again when it won't open) must never compete with the program; the sound priority is taken only while sound flows
   int tries = 0;
   while (!stop_) {
     AVFormatContext* fc = avformat_alloc_context();
@@ -230,9 +230,10 @@ void AudioCapture::loop() {
       if (tries++ == 0) LOGW("Sound input \"%s\" can't be opened (%s); trying again every 2 s", dst_->name().c_str(), averr(r).c_str());
       if (dc) avcodec_free_context(&dc);
       avformat_close_input(&fc);
-      for (int i = 0; i < 20 && !stop_; i++) std::this_thread::sleep_for(std::chrono::milliseconds(100));
+      for (int i = 0, n = tries < 10 ? 20 : 100; i < n && !stop_; i++) std::this_thread::sleep_for(std::chrono::milliseconds(100));   // 2 s at first, then every 10 s
       continue;
     }
+    setThreadPrio(Prio::Sound);
     if (tries) LOGI("Sound input \"%s\" is back", dst_->name().c_str());
     tries = 0; running = true; { std::lock_guard<std::mutex> l(m_); err_.clear(); }
     LOGI("Sound input \"%s\": %d Hz, %d channels", dst_->name().c_str(), dc->sample_rate, dc->ch_layout.nb_channels);
@@ -256,7 +257,7 @@ void AudioCapture::loop() {
       av_packet_unref(pk);
     }
     av_packet_free(&pk); av_frame_free(&fr); avcodec_free_context(&dc); avformat_close_input(&fc);
-    running = false;
+    running = false; setThreadPrio(Prio::Background);
     if (!stop_) { LOGW("Sound input \"%s\" stopped (%s); trying again", dst_->name().c_str(), averr(r).c_str()); std::this_thread::sleep_for(std::chrono::milliseconds(500)); }
   }
 }

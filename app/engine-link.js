@@ -112,10 +112,13 @@ function createEngineLink({ root, log, stateFile }) {
     });
   }
   async function cmd(c) { try { await start(); } catch (e) { return { ok: false, error: e.message }; } return request(c); }
-  function overlay(header, rgba) { if (L.sock) L.sock.write(frame(1, withHeader(header, rgba))); }
+  // overlays are picture patches: one that cannot be sent because the engine is not keeping up is dropped (never queued without limit,
+  // which grew the helper's memory until it stopped answering) and the app is told to send its whole overlay again
+  function ovBusy() { if (L.sock.writableLength > 24e6) { if (!L.ovLost) { L.ovLost = true; say("The engine is not keeping up: overlay pictures are skipped until it does"); } onEvent({ type: "overlay-resync" }); return true; } L.ovLost = false; return false; }
+  function overlay(header, rgba) { if (L.sock && !ovBusy()) L.sock.write(frame(1, withHeader(header, rgba))); }
   function pageFrame(header, jpeg) { if (L.sock && L.sock.writableLength < 8e6) L.sock.write(frame(3, withHeader(header, jpeg))); }   // a slow engine: pictures are skipped, never queued up
   // a raw message from the app (first byte: 1 overlay, 3 page picture; then the same body the engine takes)
-  function rawFromApp(buf) { if (!L.sock || buf.length < 5) return; const k = buf[0]; if (k !== 1 && k !== 3 && k !== 4) return; if (k === 3 && L.sock.writableLength > 8e6) return; L.sock.write(frame(k, buf.subarray(1))); }
+  function rawFromApp(buf) { if (!L.sock || buf.length < 5) return; const k = buf[0]; if (k !== 1 && k !== 3 && k !== 4) return; if (k === 3 && L.sock.writableLength > 8e6) return; if (k === 1 && ovBusy()) return; if (k === 4 && L.sock.writableLength > 4e6) return; L.sock.write(frame(k, buf.subarray(1))); }
   function subscribe(fn) { L.subs.add(fn); return () => L.subs.delete(fn); }
   function stop() { L.stopping = true; if (L.sock) { try { L.sock.write(frame(0, Buffer.from(JSON.stringify({ cmd: "quit", rid: 0 })))); } catch {} } const p = L.proc; setTimeout(() => { try { p && p.kill(); } catch {} }, 3000); L.ready = null; }
   function kill() {   // the app is closing: the engine goes too (also one taken over from before)

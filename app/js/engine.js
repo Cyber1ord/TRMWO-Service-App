@@ -51,6 +51,7 @@ function sendBin(tag,header,payload){   // tag 1 overlay, 3 page picture: [tag][
 function onEvent(ev){
   if(ev.type==="levels")E.levels=ev;
   else if(ev.type==="stats")E.stats=ev;
+  else if(ev.type==="overlay-resync"){OV.prev=null;}
   else if(ev.type==="engine-restarted"){toast("The native engine started again after a problem. Setting it up again…",5000,"warn");E.map.clear();E.scene="";setup();}
   else if(ev.type==="log"&&ev.level!=="info"&&X.logEv)X.logEv("Engine: "+ev.message);
   if(ev.type==="log"&&/can't keep up encoding/.test(ev.message||""))toast("The computer can't encode this picture size fast enough. Use 1080p, or the sound may break up.",12000,"warn");
