@@ -36,12 +36,26 @@ jobs:
         run: cmake --build build-vcam --config Release --parallel
 
       - name: Test (pattern, in-process smoke test, exports / runtime / manifest)
-        run: ctest --test-dir build-vcam -C Release --output-on-failure
+        run: ctest --test-dir build-vcam -C Release --output-on-failure -V
 
       - name: rsvcam-ctl status (read-only, expected to say NOT Windows 11 on the build server)
         continue-on-error: true
         shell: cmd
         run: build-vcam\Release\rsvcam-ctl.exe status < NUL
+
+      - name: Try the real virtual camera on the build server (informational only)
+        # The build server is Windows Server, not Windows 11 desktop, so this may not
+        # work there; a real PC is the real test. Never fails the build.
+        continue-on-error: true
+        timeout-minutes: 4
+        shell: pwsh
+        run: |
+          # "q" is read after the self-test and turns the camera off again
+          "q" | & build-vcam\Release\rsvcam-ctl.exe install
+          Write-Host "install exit code: $LASTEXITCODE"
+          "" | & build-vcam\Release\rsvcam-ctl.exe uninstall
+          Write-Host "----- vcam.log -----"
+          Get-Content "$env:ProgramData\RevivalStudioCamera\vcam.log" -Tail 120 -ErrorAction SilentlyContinue
 
       - name: Package
         shell: pwsh
