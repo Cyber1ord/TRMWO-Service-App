@@ -121,6 +121,7 @@ function screenSync(){   // tell the engine which pictures the open screens need
 // what the engine can open itself, and how
 function nativeSpec(inp){
   if(inp.phoneName||String(inp.deviceId||"").startsWith("phone-"))return null;   // a phone camera comes over the network to this page: only the page has it
+  if(inp.bmd)return {kind:"listen",url:`rtmp://0.0.0.0:${inp.bmd.port}/live/${inp.bmd.key}`,audio:false};   // the phone (Blackmagic Camera): the engine listens, its sound stays off
   if(E.testMap&&E.testMap[inp.name])return E.testMap[inp.name];   // tests: a made-up camera stands for a real one
   if(inp.type==="camera"&&inp.stream){
     const tr=inp.stream.getVideoTracks()[0];const label=String((tr&&tr.label)||inp.orig||"").replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i,"").trim();
@@ -177,6 +178,7 @@ async function syncInputs(){
       for(const t of inp.stream.getTracks()){t.onended=null;t.stop();}
       const p=proxyFor(eid);inp.el.srcObject=p.stream;inp.el.play().catch(()=>{});
     }
+    if(inp.bmd){const p=proxyFor(eid);inp.el.srcObject=p.stream;inp.el.play().catch(()=>{});}   // the tile shows the engine's small copy, as a camera's does
     const r=await cmd({cmd:"input.add",id:eid,name:inp.name,audio:false,...sp});
     const m=E.map.get(inp.id);if(m)m.pending=false;
     if(!r.ok){toast(`The engine couldn't take “${inp.name}”: ${r.error}`,6000,"warn");if(m)m.native=false;}

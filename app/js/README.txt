@@ -18,6 +18,7 @@ graphics.js     graphics over the program
 guide.js        the first-run guide (a short skippable tour; Ctrl+K, type Guide, shows it again)
 headphones.js   headphone output and the mixer
 helperstart.js  starting the stream helper
+bmphone.js      the Phone (Blackmagic Camera) card: address, key, QR code, state
 inputpick.js    the Add input window
 keys.js         keyboard shortcuts
 layedit.js      moving and resizing overlays on the program monitor

@@ -592,3 +592,10 @@ Download Revival-Studio-Camera-(version).apk from the release page and install i
 - The phone's picture appears as an input. When you cut to it, the phone shows a red frame and ON AIR. Messages you type under Phone cameras ("Message to the phone cameras") appear on the phone.
 - On the phone: Flip, Torch, Mic on/off, zoom buttons (where the phone allows), quality (Automatic follows the Wi-Fi), and an option to dim the screen while on air. The screen stays awake. Keep the app in front while on air: Android stops cameras in the background.
 - An iPhone app is not part of this version: iPhones can still use the Phone camera page in Safari (scan the QR code under Phone cameras).
+
+PHONE WITH BLACKMAGIC CAMERA (iPhone)
+Add input, "Phone (Blackmagic Camera)". Needs the native engine on. The card shows the Server (rtmp://<this computer>:1936/live), the Key and a QR code.
+- On the iPhone: Blackmagic Camera, Live stream, custom RTMP server. Type the Server and the Key (or scan the picture). The phone and the computer must be on the same Wi-Fi or network.
+- Press "Start listening", then start streaming on the phone. The card says "Connected" when the picture arrives. A wrong key is turned away and the card says so. If the phone stops or loses Wi-Fi, this waits and takes it again by itself.
+- The phone's sound is not used; the church sound comes from the mixer. Use "New key" (while stopped) to change the key.
+- The first time, Windows asks if the engine may use the network: tick "Private networks".

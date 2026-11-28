@@ -44,6 +44,10 @@ void logf(const char* level, const char* fmt, ...);
 #define LOGW(...) ::rs::logf("warn", __VA_ARGS__)
 #define LOGE(...) ::rs::logf("error", __VA_ARGS__)
 std::string averr(int e);
+// FFmpeg's log goes through one engine callback (it forwards every line to FFmpeg's own log as before). It also notes, for the thread
+// that is listening, that a caller named the wrong stream key or app: FFmpeg only warns about that, so the phone input checks the flag.
+void installFfmpegLog();
+inline bool& rtmpWrongKey() { static thread_local bool b = false; return b; }
 
 // ---------- frames and packets ----------
 struct FrameDel { void operator()(AVFrame* f) const { av_frame_free(&f); } };

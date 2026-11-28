@@ -19,7 +19,8 @@ namespace rs {
 
 struct InputSpec {
   std::string id, name;
-  std::string kind;        // "device" (camera or capture card), "url" (file, rtmp/srt/rtsp/http), "lavfi" (test), "image", "color", "ndi"
+  std::string kind;        // "device" (camera or capture card), "url" (file, rtmp/srt/rtsp/http), "lavfi" (test), "image", "color", "ndi",
+                           // "listen" (the phone: the engine waits at an rtmp address and the phone sends to it)
   std::string format;      // FFmpeg input format: dshow, avfoundation, v4l2, lavfi … (empty: guess)
   std::string url;         // the address or device name (e.g. "video=HD Pro Webcam C920")
   std::map<std::string, std::string> opts;   // video_size, framerate, pixel_format, rtbufsize …
@@ -45,6 +46,9 @@ class VideoInput {
   std::atomic<double> fps{0};
   std::atomic<bool> connected{false};
   std::atomic<int64_t> frames{0}, drops{0};
+  // "listen" inputs: 0 not a listener, 1 waiting for the phone, 2 receiving, 3 refused a wrong key
+  std::atomic<int> listenState{0};
+  std::atomic<int64_t> lastRefusedMs{0};   // when (computer clock, ms) a wrong key was last refused
 
  protected:
   InputSpec spec_;

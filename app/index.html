@@ -3669,6 +3669,7 @@ if(typeof module!=="undefined")module.exports={BOOKS,normalize,detectRefs,Bible,
 <script src="js/sysmon.js"></script>
 <script src="js/multiview.js"></script>
 <script src="js/grading.js"></script>
+<script src="js/bmphone.js"></script>
 <script src="js/inputpick.js"></script>
 <script src="js/precheck.js"></script>
 <script src="js/status.js"></script>
@@ -4458,6 +4459,14 @@ async function addNetInput(port,key){
   const inp=addInput({type:"video",name,el:v});inp.net={port,key,gen:-1};inp.list=null;
   netPlay(inp);return inp;
 }
+/* Phone (Blackmagic Camera): the native engine listens at rtmp://<this computer>:<port>/live/<key> and the phone sends to it (js/bmphone.js).
+   The tile shows the engine's small copy like a camera's; the program takes the engine's full-size picture. The phone's sound is never used. */
+function addPhoneInput(port,key){
+  if(inputs.some(i=>i.bmd)){toast("The phone input is already added.");return null;}
+  if(!(window.TRMWO_ENG&&window.TRMWO_ENG.on())){toast("Turn on the native engine first: the phone input needs it.",5000);return null;}
+  const v=mkVideo();v.loop=false;
+  const inp=addInput({type:"phone",name:"Phone (Blackmagic)",el:v});inp.bmd={port,key};return inp;
+}
 async function netPlay(inp){
   const v=inp.el,N=inp.net;if(!N||inp.closed)return;
   const base=helperHttp();let st=null;try{st=await (await fetch(base+"/ingest/state",{cache:"no-store"})).json();}catch{}
@@ -4521,7 +4530,7 @@ function addTitle(tt){const inp=addInput({type:"title",name:(tt.text||"Title").s
 
 const M_inputpick=window.TRMWO_inputpick({store,BUILTINS,$:(...a)=>$(...a),setPreview:(...a)=>setPreview(...a),toast:(...a)=>toast(...a),
   mkVideo:(...a)=>mkVideo(...a),addInput:(...a)=>addInput(...a),addVideoList:(...a)=>addVideoList(...a),addStreamUrl:(...a)=>addStreamUrl(...a),
-  helperHttp:(...a)=>helperHttp(...a),addNetInput:(...a)=>addNetInput(...a),addPhotos:(...a)=>addPhotos(...a),addAudioFile:(...a)=>addAudioFile(...a),
+  helperHttp:(...a)=>helperHttp(...a),addNetInput:(...a)=>addNetInput(...a),addPhoneInput:(...a)=>addPhoneInput(...a),removeInput:(...a)=>removeInput(...a),addPhotos:(...a)=>addPhotos(...a),addAudioFile:(...a)=>addAudioFile(...a),
   addAudioInput:(...a)=>addAudioInput(...a),fontReady:(...a)=>fontReady(...a),addTitle:(...a)=>addTitle(...a),openMulti:(...a)=>openMulti(...a),
   addBuiltin:(...a)=>addBuiltin(...a),WEB_FONTS:()=>WEB_FONTS,SYS_FONTS:()=>SYS_FONTS,localFonts:()=>localFonts,inputs:()=>inputs});
 const {added}=M_inputpick;

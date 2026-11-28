@@ -18,6 +18,7 @@ Engine::Engine() : t0_(nowUs()), comp_([this](const std::string& id) { return fi
   avdevice_register_all();
   avformat_network_init();
   av_log_set_level(AV_LOG_ERROR);
+  installFfmpegLog();
   // the program and the sound run from the start (so the preview and the meters work before going live)
   comp_.configure(1920, 1080, 30, 1);
   comp_.addSink("enc", [this](FrameRef f, int64_t n) {
@@ -428,7 +429,7 @@ Json Engine::command(const Json& c) {
     if (cmd == "hello") {
       if (!token_.empty() && c["token"].str() != token_) return fail("wrong token");
       authed_ = true;
-      Json r = ok(); r["version"] = ENGINE_VERSION; r["encoders"] = encoderReport(); std::string why; r["ndi"] = ndiAvailable(&why); if (!why.empty()) r["ndiWhy"] = why;
+      Json r = ok(); r["version"] = ENGINE_VERSION; r["listen"] = true; r["encoders"] = encoderReport(); std::string why; r["ndi"] = ndiAvailable(&why); if (!why.empty()) r["ndiWhy"] = why;
       return r;
     }
     if (!token_.empty() && !authed_) return fail("say hello first");

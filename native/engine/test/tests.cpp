@@ -10,8 +10,17 @@
 
 #include "../src/engine.hpp"
 #ifdef _WIN32
+#include <winsock2.h>
+#include <ws2tcpip.h>
 #include <windows.h>
 #include <timeapi.h>
+#define CLOSESOCK closesocket
+#else
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <unistd.h>
+#define CLOSESOCK close
 #endif
 
 using namespace rs;
@@ -29,6 +38,24 @@ static void setEnv(const char* k, const char* v) {
 #else
   setenv(k, v, 1);
 #endif
+}
+
+// a caller that connects to 127.0.0.1:port and sends nothing: seconds until the other side hangs up (-1: connect failed, -2: still open after maxSecs)
+static double silentCallerDroppedAfter(int port, int maxSecs) {
+  const auto t0 = std::chrono::steady_clock::now();
+#ifdef _WIN32
+  SOCKET s = socket(AF_INET, SOCK_STREAM, 0); if (s == INVALID_SOCKET) return -1;
+#else
+  int s = socket(AF_INET, SOCK_STREAM, 0); if (s < 0) return -1;
+#endif
+  sockaddr_in a; memset(&a, 0, sizeof a); a.sin_family = AF_INET; a.sin_port = htons((uint16_t)port); inet_pton(AF_INET, "127.0.0.1", &a.sin_addr);
+  if (connect(s, (sockaddr*)&a, sizeof a) != 0) { CLOSESOCK(s); return -1; }
+  double out = -2; char b[8];
+  while (std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count() < maxSecs) {
+    fd_set rd; FD_ZERO(&rd); FD_SET(s, &rd); timeval tv{0, 200000};
+    if (select((int)s + 1, &rd, nullptr, nullptr, &tv) > 0) { const int n = (int)recv(s, b, sizeof b, 0); if (n <= 0) { out = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count(); break; } }
+  }
+  CLOSESOCK(s); return out;
 }
 
 // ------------------------------------------------------------------ reading a file back
@@ -423,6 +450,61 @@ int main() {
     wait(1500);
     Json l2 = e.command(J("{\"cmd\":\"levels\"}")); bool pcLive2 = true; for (auto& x : l2["inputs"].items()) if (x["id"].str() == "pc") pcLive2 = x["live"].boolean();
     check("when the app stops sending, the input goes quiet by itself and the mixer carries on", !pcLive2);
+  }
+
+  printf("▶ Phone listener: the engine waits at an rtmp address and the phone sends to it\n");
+  {
+    const int port = 19360 + (int)(nowUs() % 200);
+    const std::string base = "rtmp://127.0.0.1:" + std::to_string(port);
+    Engine L, S;   // L is the engine the phone calls; S plays the phone
+    L.command(J("{\"cmd\":\"program.size\",\"w\":1280,\"h\":720,\"fps\":30}"));
+    S.command(J("{\"cmd\":\"program.size\",\"w\":1280,\"h\":720,\"fps\":30}"));
+    S.command(J("{\"cmd\":\"input.add\",\"id\":\"cam1\",\"kind\":\"lavfi\",\"url\":\"testsrc2=size=1280x720:rate=30\"}"));
+    S.command(J("{\"cmd\":\"sound.add\",\"id\":\"mix\",\"format\":\"lavfi\",\"url\":\"sine=frequency=440:sample_rate=48000\"}"));
+    S.command(J("{\"cmd\":\"cut\",\"scene\":\"cam1\"}"));
+    Json hello = L.command(J("{\"cmd\":\"hello\"}"));
+    check("the engine says it can take a phone (listen) input", hello["listen"].boolean(), hello.dump().substr(0, 200));
+    Json a = L.command(Json::parse("{\"cmd\":\"input.add\",\"id\":\"phone\",\"name\":\"Phone\",\"kind\":\"listen\",\"url\":\"rtmp://0.0.0.0:" + std::to_string(port) + "/live/KEY123\"}"));
+    check("a listen input is added", a["ok"].boolean(), a.dump());
+    auto phone = [&]() { Json r = L.command(J("{\"cmd\":\"inputs\"}")); for (auto& x : r["inputs"].items()) if (x["id"].str() == "phone") return x; return Json::object(); };
+    auto waitState = [&](const char* want, int ms) { for (int t = 0; t < ms; t += 100) { if (phone()["state"].str() == want) return true; wait(100); } return false; };
+    auto send = [&](const std::string& url) {
+      S.command(J("{\"cmd\":\"stream.stop\"}"));
+      return S.command(Json::parse("{\"cmd\":\"stream.start\",\"video\":{\"kbps\":2500},\"audio\":{\"kbps\":128},\"outputs\":[{\"id\":\"p\",\"name\":\"phone\",\"url\":\"" + url + "\"}]}")); };
+    check("before anyone calls it waits", waitState("waiting", 3000), phone().dump());
+    send(base + "/live/KEY123");
+    check("a push with the right key is taken", waitState("receiving", 12000), phone().dump());
+    wait(2500);
+    Json p1 = phone();
+    check("its picture arrives at full size", p1["w"].i() == 1280 && p1["h"].i() == 720 && p1["frames"].i() > 20, p1.dump());
+    bool inMix = false; for (auto& x : L.command(J("{\"cmd\":\"levels\"}"))["inputs"].items()) if (x["id"].str() == "phone") inMix = true;
+    check("the phone's sound is off by default (not in the mix)", !inMix);
+    S.command(J("{\"cmd\":\"stream.stop\"}"));
+    check("when the phone stops, it goes back to waiting", waitState("waiting", 12000), phone().dump());
+    const int64_t framesBefore = phone()["frames"].i();
+
+    send(base + "/live/WRONG");
+    check("a wrong key is refused", waitState("refused", 12000), phone().dump());
+    wait(1500);
+    check("a refused stream shows no picture", phone()["frames"].i() == framesBefore, phone().dump());
+    check("the time of the refusal is reported", phone()["lastRefusedAt"].num() > 0);
+    send(base + "/other/KEY123");
+    check("a wrong app name is refused too", waitState("refused", 12000) && phone()["frames"].i() == framesBefore, phone().dump());
+    send(base + "/live/KEY123");
+    check("after a refusal the right key is taken", waitState("receiving", 15000), phone().dump());
+    wait(1500);
+    check("and its picture flows", phone()["frames"].i() > framesBefore + 10, phone().dump());
+    S.command(J("{\"cmd\":\"stream.stop\"}"));
+    check("back to waiting again", waitState("waiting", 12000), phone().dump());
+
+    // a caller that connects and says nothing must not hold the listener
+    const double dropped = silentCallerDroppedAfter(port, 25);
+    check("a silent caller is dropped within the 15 s cap", dropped >= 0 && dropped < 17, std::to_string(dropped) + " s");
+    send(base + "/live/KEY123");
+    check("then listening resumed: the right key is taken", waitState("receiving", 15000), phone().dump());
+    S.command(J("{\"cmd\":\"stream.stop\"}"));
+    L.command(J("{\"cmd\":\"input.remove\",\"id\":\"phone\"}"));
+    check("removing the input stops the listening at once", L.command(J("{\"cmd\":\"inputs\"}"))["inputs"].size() == 0);
   }
 
   printf("══ %d passed, %d failed ══\n", passed, failed);

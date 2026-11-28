@@ -14,11 +14,27 @@ namespace rs {
 
 static int interruptCb(void* p) { return ((std::atomic<bool>*)p)->load() ? 1 : 0; }
 
+// A listening input: one attempt (wait for a caller, the handshake, the first look at the stream) may last at most kListenCapUs, so a caller
+// that connects and says nothing can't hold the port; once pictures flow, 5 s without a packet means the phone is gone.
+struct ListenGuard {
+  std::atomic<bool>* stop; std::atomic<int64_t> deadlineUs{0}, lastPacketUs{0}; std::atomic<bool> capped{false};
+};
+static const int64_t kListenCapUs = 15 * 1000000, kListenQuietUs = 5 * 1000000;
+static int listenInterruptCb(void* p) {
+  auto* g = (ListenGuard*)p;
+  if (g->stop->load()) return 1;
+  const int64_t now = nowUs(), dl = g->deadlineUs.load(), lp = g->lastPacketUs.load();
+  if (dl && now > dl) { g->capped = true; return 1; }
+  if (lp && now - lp > kListenQuietUs) { g->capped = true; return 1; }
+  return 0;
+}
+
 InputSpec specFromJson(const Json& j) {
   InputSpec s;
   s.id = j["id"].str(); s.name = j["name"].str(s.id); s.kind = j["kind"].str("device");
   s.format = j["format"].str(); s.url = j["url"].str(); s.loop = j["loop"].boolean(false); s.audio = j["audio"].boolean(true);
   s.color = j["color"].str("#000000");
+  if (s.kind == "listen") s.audio = j["audio"].boolean(false);   // the phone's sound is off unless asked for
   for (auto& kv : j["opts"].fields()) s.opts[kv.first] = kv.second.isStr() ? kv.second.str() : kv.second.dump();
   if (s.kind == "device" && s.format.empty()) {
 #ifdef _WIN32
@@ -55,6 +71,10 @@ Json VideoInput::status() {
   j["fps"] = std::round(fps.load() * 10) / 10; j["frames"] = (int64_t)frames;
   j["frozen"] = f && nowUs() - at > 1500000 && spec_.kind != "image" && spec_.kind != "color";
   { std::lock_guard<std::mutex> l(m_); if (!err_.empty()) j["error"] = err_; }
+  if (const int ls = listenState.load()) {
+    j["state"] = ls == 2 ? "receiving" : ls == 3 ? "refused" : "waiting";
+    if (lastRefusedMs) j["lastRefusedAt"] = (int64_t)lastRefusedMs;
+  }
   return j;
 }
 
@@ -76,14 +96,33 @@ void VideoInput::loop() {
   }
   std::shared_ptr<AudioSource> as;
   int tries = 0;
+  const bool listen = spec_.kind == "listen";
+  auto napMs = [&](int ms) { for (int i = 0; i < ms / 100 && !stop_; i++) std::this_thread::sleep_for(std::chrono::milliseconds(100)); };
   while (!stop_) {
+    ListenGuard lg; lg.stop = &stop_;
     AVFormatContext* fc = avformat_alloc_context();
-    fc->interrupt_callback.callback = interruptCb; fc->interrupt_callback.opaque = &stop_;
+    if (listen) {   // wait for the phone: at most kListenCapUs for one attempt, then close the port and listen again
+      fc->interrupt_callback.callback = listenInterruptCb; fc->interrupt_callback.opaque = &lg;
+      lg.deadlineUs = nowUs() + kListenCapUs; rtmpWrongKey() = false; listenState = 1; connected = false;
+    } else { fc->interrupt_callback.callback = interruptCb; fc->interrupt_callback.opaque = &stop_; }
     AVDictionary* d = nullptr; for (auto& kv : spec_.opts) av_dict_set(&d, kv.first.c_str(), kv.second.c_str(), 0);
+    if (listen) {   // never "timeout": on rtmp it means seconds of listening
+      av_dict_set(&d, "listen", "1", 0);
+      if (!spec_.opts.count("probesize")) av_dict_set(&d, "probesize", "1000000", 0);
+      if (!spec_.opts.count("analyzeduration")) av_dict_set(&d, "analyzeduration", "2000000", 0);
+    }
     if (spec_.kind == "url" && (spec_.url.rfind("rtmp", 0) == 0 || spec_.url.rfind("srt", 0) == 0 || spec_.url.rfind("rtsp", 0) == 0)) av_dict_set(&d, "timeout", "5000000", 0);
     const AVInputFormat* inf = spec_.format.empty() ? nullptr : av_find_input_format(spec_.format.c_str());
     int r = avformat_open_input(&fc, spec_.url.c_str(), inf, &d);
     av_dict_free(&d);
+    if (listen && rtmpWrongKey()) {   // FFmpeg only warns about a wrong key; the engine refuses it
+      if (fc) avformat_close_input(&fc);
+      lastRefusedMs = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+      listenState = 3; connected = false;
+      LOGW("Phone input \"%s\": refused a stream with the wrong key", spec_.name.c_str());
+      napMs(3000);
+      continue;
+    }
     if (r >= 0) r = avformat_find_stream_info(fc, nullptr);
     int vi = -1, ai = -1;
     AVCodecContext *vc = nullptr, *ac = nullptr;
@@ -102,6 +141,17 @@ void VideoInput::loop() {
     };
     if (r >= 0) r = openDec(vi, vc);
     if (r >= 0 && ai >= 0 && openDec(ai, ac) < 0) { avcodec_free_context(&ac); ai = -1; }
+    if (r < 0 && listen) {   // nobody came within the cap (normal), or the port can't be used
+      if (vc) avcodec_free_context(&vc);
+      if (ac) avcodec_free_context(&ac);
+      avformat_close_input(&fc);
+      if (!lg.capped && !stop_) {
+        setError(r == AVERROR(EADDRINUSE) ? "The port is already used by another program" : averr(r));
+        if (tries++ == 0) LOGW("Phone input \"%s\" can't listen (%s)", spec_.name.c_str(), averr(r).c_str());
+        napMs(2000);
+      }
+      continue;
+    }
     if (r < 0) {
       setError(averr(r)); connected = false;
       if (tries++ == 0) LOGW("Input \"%s\" can't be opened (%s); trying again every 2 s", spec_.name.c_str(), averr(r).c_str());
@@ -113,6 +163,7 @@ void VideoInput::loop() {
     }
     if (tries) LOGI("Input \"%s\" is back", spec_.name.c_str());
     tries = 0; setError("");
+    if (listen) { lg.deadlineUs = 0; lg.lastPacketUs = nowUs(); listenState = 2; }
     if (ai >= 0 && !as) as = mix_->add(spec_.id, spec_.name);
     LOGI("Input \"%s\": %dx%d %s%s", spec_.name.c_str(), vc->width, vc->height, avcodec_get_name(vc->codec_id), ai >= 0 ? " + sound" : "");
     connected = true;
@@ -128,6 +179,7 @@ void VideoInput::loop() {
         t0 = 0; p0 = AV_NOPTS_VALUE; continue;
       }
       if (r < 0) break;
+      if (listen) lg.lastPacketUs = nowUs();
       if (pk->stream_index == vi && avcodec_send_packet(vc, pk) >= 0) {
         while (avcodec_receive_frame(vc, fr) >= 0) {
           if (spec_.realtime && fr->best_effort_timestamp != AV_NOPTS_VALUE) {   // files and tests: at their own speed
@@ -155,6 +207,10 @@ void VideoInput::loop() {
     avcodec_free_context(&vc); if (ac) avcodec_free_context(&ac);
     avformat_close_input(&fc);
     connected = false;
+    if (listen) {   // the phone stopped (or went quiet): back to waiting, for good
+      if (!stop_) { listenState = 1; setError(""); LOGI("Phone input \"%s\": the phone's stream ended; waiting again", spec_.name.c_str()); }
+      continue;
+    }
     if (!stop_) {
       setError(r == AVERROR_EOF ? "ended" : averr(r));
       if (spec_.kind == "url" && !spec_.loop && r == AVERROR_EOF) { LOGI("Input \"%s\" reached its end", spec_.name.c_str()); break; }
@@ -162,6 +218,7 @@ void VideoInput::loop() {
       std::this_thread::sleep_for(std::chrono::milliseconds(500));
     }
   }
+  if (listen) listenState = 1;
   if (as && mix_) mix_->remove(spec_.id);
 }
 
@@ -247,7 +304,7 @@ Json listDevices() {
     AVFormatContext* fc = nullptr; AVDictionary* d = nullptr; av_dict_set(&d, "list_devices", "true", 0);
     avformat_open_input(&fc, dummy, f, &d);
     av_dict_free(&d); if (fc) avformat_close_input(&fc);
-    av_log_set_callback(av_log_default_callback);
+    installFfmpegLog();
     std::istringstream in(logCap); std::string line; int section = 0;
     std::smatch m;
     while (std::getline(in, line)) {

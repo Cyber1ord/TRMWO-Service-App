@@ -35,6 +35,12 @@ void logf(const char* level, const char* fmt, ...) {
 }
 std::string averr(int e) { char b[AV_ERROR_MAX_STRING_SIZE] = {0}; av_strerror(e, b, sizeof b); return b; }
 
+static void ffLogCb(void* p, int level, const char* fmt, va_list vl) {
+  if (level == AV_LOG_WARNING && fmt && (strstr(fmt, "Unexpected stream") || strstr(fmt, "App field don't match"))) rtmpWrongKey() = true;
+  va_list c; va_copy(c, vl); av_log_default_callback(p, level, fmt, c); va_end(c);
+}
+void installFfmpegLog() { av_log_set_callback(ffLogCb); }
+
 FrameRef newVideoFrame(int w, int h, AVPixelFormat fmt) {
   AVFrame* f = av_frame_alloc();
   f->width = w; f->height = h; f->format = fmt;
