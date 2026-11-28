@@ -9,8 +9,11 @@ exports.run = async (R, { startApp, wait, hasFfmpeg, freePort }) => {
   if (!BIN) { R.note("skipped: the native engine is not built here (native/engine; RS_ENGINE points to it)"); return; }
   if (!hasFfmpeg()) { R.ok("ffmpeg is installed (needed for this test)", false); return; }
   const app = await startApp({ env: { RS_ENGINE: BIN, TRMWO_TEST_MIXER: "1" } });
-  const push = key => spawn("ffmpeg", ["-v", "error", "-re", "-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=30", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-g", "30",
-    "-f", "flv", `rtmp://127.0.0.1:${port}/live/${key}`], { stdio: "ignore" });
+  // ffmpeg stands in for the phone. Like the phone's app it calls again when it is turned away (the engine waits a few seconds after a wrong key).
+  const push = key => { const h = { dead: false, kill() { h.dead = true; try { h.p.kill("SIGKILL"); } catch {} } };
+    const go = () => { if (h.dead) return; h.p = spawn("ffmpeg", ["-v", "error", "-re", "-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=30", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-g", "30",
+      "-f", "flv", `rtmp://127.0.0.1:${port}/live/${key}`], { stdio: "ignore" }); h.p.on("exit", () => setTimeout(go, 1000)); };
+    go(); return h; };
   const port = await freePort();
   let sender = null;
   const state = () => app.D(() => { const t = document.querySelector("#bmState"); return t ? { text: t.textContent, k: t.dataset.state } : null; });
