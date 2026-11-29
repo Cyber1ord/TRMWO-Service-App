@@ -205,6 +205,7 @@ HRESULT MediaStream::StartLocked(IMFMediaType* type)
     _errors = 0;
     _layoutLogged = false;
     _state = MF_STREAM_STATE_RUNNING;
+    _feed.Start();
     Log(L"Stream: started %ux%u %s (allocator %s)", _width, _height, SubtypeName(_subtype).c_str(),
         _allocatorReady ? L"from Frame Server" : L"own");
     return _queue->QueueEventParamVar(MEStreamStarted, GUID_NULL, S_OK, nullptr);
@@ -223,6 +224,7 @@ HRESULT MediaStream::StopLocked()
         _allocator->UninitializeSampleAllocator();
     _allocatorReady = false;
     _state = MF_STREAM_STATE_STOPPED;
+    _feed.Stop();
     Log(L"Stream: stopped after %llu frames", _samples);
     return _queue->QueueEventParamVar(MEStreamStopped, GUID_NULL, S_OK, nullptr);
 }
@@ -240,6 +242,7 @@ void MediaStream::Shutdown()
     _desc.Reset();
     _source.Reset();
     _state = MF_STREAM_STATE_STOPPED;
+    _feed.Stop();
 }
 
 HRESULT MediaStream::WriteFrame(IMFSample* sample)
@@ -398,7 +401,8 @@ STDMETHODIMP MediaStream::RequestSample(IUnknown* token)
         // frame number comes from the clock, so the picture moves at the right
         // speed whatever rate the app pulls frames at
         unsigned long long frame = (unsigned long long)((now - _startTime) / kFrameDuration);
-        _pattern.Render(frame);
+        if (!_feed.Fetch(_pattern))   // live NDI picture if the receiver is sending one
+            _pattern.Render(frame);
         hr = WriteFrame(sample.Get());
         if (SUCCEEDED(hr)) hr = sample->SetSampleTime(now);
         if (SUCCEEDED(hr)) hr = sample->SetSampleDuration(kFrameDuration);

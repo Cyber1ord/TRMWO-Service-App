@@ -13,6 +13,7 @@ on:
     branches: [feature/vcam]
     paths:
       - "native/vcam/**"
+      - "native/ndi/**"
       - ".github/workflows/build-vcam.yml"
 
 permissions:
@@ -42,6 +43,17 @@ jobs:
 
       - name: Test (pattern, in-process smoke test, exports / runtime / manifest)
         run: ctest --test-dir build-vcam -C Release --output-on-failure -V
+
+      - name: Receiver self-test (picture pipe + NDI loopback with the bundled NDI runtime)
+        # exit 0 = all fine, 2 = the pipe works but NDI loopback did not deliver on this server (not a failure here)
+        shell: pwsh
+        run: |
+          Copy-Item native\ndi\win-x64\Processing.NDI.Lib.x64.dll build-vcam\Release\
+          $p = Start-Process build-vcam\Release\rsvcam-receiver.exe -ArgumentList "--selftest" -PassThru -Wait -RedirectStandardOutput selftest.txt -RedirectStandardError selftest-err.txt
+          Get-Content selftest.txt; Get-Content selftest-err.txt -ErrorAction SilentlyContinue
+          Write-Host "exit code: $($p.ExitCode)"
+          Get-Content "$env:ProgramData\RevivalStudioCamera\vcam.log" -Tail 40 -ErrorAction SilentlyContinue
+          if ($p.ExitCode -ne 0 -and $p.ExitCode -ne 2) { throw "receiver self-test failed (exit $($p.ExitCode))" }
 
       - name: rsvcam-ctl status (read-only, expected to say NOT Windows 11 on the build server)
         continue-on-error: true
@@ -92,7 +104,8 @@ jobs:
         run: |
           $out = "rs-vcam-windows"
           New-Item -ItemType Directory -Force $out | Out-Null
-          Copy-Item build-vcam\Release\rsvcam.dll, build-vcam\Release\rsvcam-ctl.exe $out
+          Copy-Item build-vcam\Release\rsvcam.dll, build-vcam\Release\rsvcam-ctl.exe, build-vcam\Release\rsvcam-receiver.exe $out
+          Copy-Item native\ndi\win-x64\Processing.NDI.Lib.x64.dll $out   # the NDI runtime comes with the kit: no NDI Tools needed
           # README with Windows line endings so Notepad shows it properly everywhere
           (Get-Content native\vcam\README-TEST.txt) -join "`r`n" | Set-Content -NoNewline -Encoding ascii "$out\README-TEST.txt"
           Copy-Item "native\vcam\Uninstall camera.cmd", "native\vcam\Camera status.cmd" $out
@@ -113,8 +126,8 @@ jobs:
           Compress-Archive -Path rs-vcam-windows\* -DestinationPath RS-Virtual-Camera-Windows-test.zip -Force
           gh release delete virtual-camera-test --yes --cleanup-tag 2>$null
           gh release create virtual-camera-test RS-Virtual-Camera-Windows-test.zip --prerelease --target ${{ github.sha }} `
-            --title "Revival Studio Camera (Windows 11 virtual camera), test 1" `
-            --notes "Test kit for the virtual camera (step 1: a moving test pattern). Unzip, run rsvcam-ctl.exe as administrator, then pick Revival Studio Camera in Zoom. Read README-TEST.txt. Untested on a real PC yet."
+            --title "Revival Studio Camera (Windows 11 virtual camera), test 2: NDI picture and sound" `
+            --notes "Test kit: a Windows 11 virtual camera that shows an NDI source and plays its sound into a virtual microphone (VB-Cable). Unzip, run rsvcam-ctl.exe as administrator and leave it open, then open rsvcam-receiver.exe and pick the NDI source from its tray icon. Read README-TEST.txt. Not yet tried on a real PC."
 
       - name: Upload test pictures and symbols (for developers)
         if: always()

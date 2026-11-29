@@ -22,6 +22,10 @@ public:
     // pitch means the rows go upwards in memory (bottom-up buffer).
     bool ToRGB32(uint8_t* dst, int pitch) const;
 
+    // Puts a live BGRX picture (any size, packed rows) in place of the drawn pattern.
+    // Other sizes are scaled to fit. The next Render() draws the pattern again.
+    void LoadBGRX(const uint32_t* px, int w, int h);
+
     int Width() const { return _w; }
     int Height() const { return _h; }
     const uint32_t* Pixels() const { return _frame.data(); }

@@ -7,6 +7,7 @@
 //                    clock "FRAME 000123  00:00:04", a bar that fills once per second and
 //                    a square that flips black/white every frame.
 #include "pattern.h"
+#include "feedproto.h"
 #include <cstdio>
 #include <cstddef>
 #include <cstring>
@@ -204,4 +205,11 @@ bool TestPattern::ToRGB32(uint8_t* dst, int pitch) const
     for (int j = 0; j < _h; j++)
         memcpy(dst + (ptrdiff_t)j * pitch, &_frame[(size_t)j * _w], (size_t)_w * 4);
     return true;
+}
+
+void TestPattern::LoadBGRX(const uint32_t* px, int w, int h)
+{
+    if (!px || _w <= 0 || _h <= 0 || _frame.size() < (size_t)_w * _h) return;
+    FeedFit((const uint8_t*)px, w, h, w * 4, _frame.data(), _w, _h);
+    _drawn = ~0ull;   // the pattern has to be drawn again next time
 }

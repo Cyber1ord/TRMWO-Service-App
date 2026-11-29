@@ -1,4 +1,4 @@
-# Revival Studio Camera - Windows 11 virtual camera (step 1: test pattern)
+# Revival Studio Camera - Windows 11 virtual camera (test pattern + live NDI picture/sound via the receiver)
 #
 #   cmake -S native/vcam -B build-vcam -A x64
 #   cmake --build build-vcam --config Release
@@ -30,6 +30,8 @@ add_library(rsvcam SHARED
   src/dllmain.cpp
   src/source.cpp
   src/pattern.cpp
+  src/feedproto.cpp
+  src/feed.cpp
   src/log.cpp
   src/rsvcam.def)
 target_link_libraries(rsvcam PRIVATE mfplat mfuuid mfsensorgroup ole32 advapi32 delayimp)
@@ -43,11 +45,29 @@ target_link_options(rsvcam-ctl PRIVATE
   /DELAYLOAD:mfplat.dll /DELAYLOAD:mf.dll /DELAYLOAD:mfreadwrite.dll
   "/MANIFESTUAC:level='requireAdministrator' uiAccess='false'")
 
+# ---- rsvcam-receiver.exe : NDI receiver (tray program) -----------------------
+# Picture -> the camera (pipe), sound -> the virtual microphone (VB-Cable). Needs no admin rights.
+add_executable(rsvcam-receiver WIN32
+  receiver/main.cpp
+  receiver/core.cpp
+  receiver/selftest.cpp
+  receiver/feed_server.cpp
+  receiver/audio_out.cpp
+  receiver/ndi_dyn.cpp
+  src/feed.cpp
+  src/feedproto.cpp
+  src/pattern.cpp
+  src/log.cpp)
+target_link_libraries(rsvcam-receiver PRIVATE mfplat mfuuid ole32 oleaut32 uuid propsys advapi32 shell32 user32)
+
 # ---- tests ---------------------------------------------------------------------
 enable_testing()
 
-add_executable(pattern_test tests/pattern_test.cpp src/pattern.cpp)
+add_executable(pattern_test tests/pattern_test.cpp src/pattern.cpp src/feedproto.cpp)
 add_test(NAME pattern_test COMMAND pattern_test)
+
+add_executable(feed_test tests/feed_test.cpp src/feedproto.cpp src/pattern.cpp)
+add_test(NAME feed_test COMMAND feed_test)
 
 add_executable(rsvcam-smoke tests/smoke.cpp src/log.cpp)
 target_link_libraries(rsvcam-smoke PRIVATE mfplat mfuuid ole32 advapi32 delayimp)

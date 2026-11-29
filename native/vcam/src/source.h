@@ -2,6 +2,7 @@
 #pragma once
 #include "attributes.h"
 #include "pattern.h"
+#include "feed.h"
 
 extern volatile LONG g_dllObjects;   // live COM objects (for DllCanUnloadNow)
 
@@ -75,6 +76,7 @@ private:
     UINT32 _width = RSVCAM_WIDTH;
     UINT32 _height = RSVCAM_HEIGHT;
     TestPattern _pattern;
+    FeedClient _feed;        // live picture from the receiver app (NDI)
     LONGLONG _startTime = 0;
     LONGLONG _nextDue = 0;     // when the next frame may go out (30 fps pacing)
     unsigned long long _samples = 0;
