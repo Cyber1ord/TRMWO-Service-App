@@ -11,6 +11,7 @@
 #define ID_QUIT 1
 #define ID_AUTOSTART 2
 #define ID_LOG 3
+#define ID_IPS 4
 #define ID_SOURCE0 1000
 
 static FeedServer* g_feed;
@@ -49,31 +50,34 @@ static std::wstring IniPath()
     return dir + L"\\receiver.ini";
 }
 
-static std::string LoadSource()
+struct Settings { std::string source, ips; };
+
+static Settings LoadSettings()
 {
+    Settings st;
     std::wstring ini = IniPath();
-    if (ini.empty()) return "";
+    if (ini.empty()) return st;
     FILE* f = nullptr;
-    if (_wfopen_s(&f, ini.c_str(), L"rb") != 0 || !f) return "";
+    if (_wfopen_s(&f, ini.c_str(), L"rb") != 0 || !f) return st;
     char line[1024] = {};
-    std::string out;
     while (fgets(line, sizeof(line), f))
     {
-        std::string s = line;
-        while (!s.empty() && (s.back() == '\n' || s.back() == '\r')) s.pop_back();
-        if (s.rfind("source=", 0) == 0) out = s.substr(7);
+        std::string l = line;
+        while (!l.empty() && (l.back() == '\n' || l.back() == '\r')) l.pop_back();
+        if (l.rfind("source=", 0) == 0) st.source = l.substr(7);
+        else if (l.rfind("ips=", 0) == 0) st.ips = l.substr(4);
     }
     fclose(f);
-    return out;
+    return st;
 }
 
-static void SaveSource(const std::string& name)
+static void SaveSettings(const Settings& st)
 {
     std::wstring ini = IniPath();
     if (ini.empty()) return;
     FILE* f = nullptr;
     if (_wfopen_s(&f, ini.c_str(), L"wb") != 0 || !f) return;
-    fprintf(f, "source=%s\r\n", name.c_str());
+    fprintf(f, "source=%s\r\nips=%s\r\n", st.source.c_str(), st.ips.c_str());
     fclose(f);
 }
 
@@ -99,6 +103,93 @@ static void SetAutoStart(bool on)
     }
     else RegDeleteValueW(k, kRunName);
     RegCloseKey(k);
+}
+
+// ---- a small "type something" window (plain Win32, no resources) ------------------------------------------
+struct AskState { std::wstring text; bool ok = false, done = false; HWND edit = nullptr; };
+
+static LRESULT CALLBACK AskProc(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    AskState* st = (AskState*)GetWindowLongPtrW(h, GWLP_USERDATA);
+    switch (m)
+    {
+    case WM_NCCREATE:
+        SetWindowLongPtrW(h, GWLP_USERDATA, (LONG_PTR)((CREATESTRUCTW*)l)->lpCreateParams);
+        break;
+    case WM_COMMAND:
+        if (st && LOWORD(w) == IDOK)
+        {
+            wchar_t b[512] = {};
+            GetWindowTextW(st->edit, b, 512);
+            st->text = b; st->ok = true; st->done = true;
+            DestroyWindow(h);
+            return 0;
+        }
+        if (st && LOWORD(w) == IDCANCEL) { st->done = true; DestroyWindow(h); return 0; }
+        break;
+    case WM_CLOSE:
+        if (st) st->done = true;
+        DestroyWindow(h);
+        return 0;
+    }
+    return DefWindowProcW(h, m, w, l);
+}
+
+static bool AskText(const wchar_t* title, const wchar_t* label, std::wstring& text)
+{
+    static bool reg = false;
+    HINSTANCE inst = GetModuleHandleW(nullptr);
+    if (!reg)
+    {
+        WNDCLASSW wc = {};
+        wc.lpfnWndProc = AskProc;
+        wc.hInstance = inst;
+        wc.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
+        wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+        wc.lpszClassName = L"RSVCamAsk";
+        RegisterClassW(&wc);
+        reg = true;
+    }
+    AskState st;
+    const int W = 520, H = 190;
+    RECT wa; SystemParametersInfoW(SPI_GETWORKAREA, 0, &wa, 0);
+    RECT r = { 0, 0, W, H };
+    AdjustWindowRect(&r, WS_CAPTION | WS_SYSMENU, FALSE);
+    int ww = r.right - r.left, wh = r.bottom - r.top;
+    HWND h = CreateWindowExW(WS_EX_TOPMOST | WS_EX_CONTROLPARENT, L"RSVCamAsk", title, WS_CAPTION | WS_SYSMENU | WS_VISIBLE,
+                             wa.left + (wa.right - wa.left - ww) / 2, wa.top + (wa.bottom - wa.top - wh) / 2, ww, wh,
+                             nullptr, nullptr, inst, &st);
+    if (!h) return false;
+    HFONT font = (HFONT)GetStockObject(DEFAULT_GUI_FONT);
+    HWND lab = CreateWindowW(L"STATIC", label, WS_CHILD | WS_VISIBLE, 14, 12, W - 28, 80, h, nullptr, inst, nullptr);
+    st.edit = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", text.c_str(), WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL,
+                              14, 100, W - 28, 24, h, nullptr, inst, nullptr);
+    HWND ok = CreateWindowW(L"BUTTON", L"OK", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON, W - 190, 140, 84, 28, h, (HMENU)(INT_PTR)IDOK, inst, nullptr);
+    HWND cancel = CreateWindowW(L"BUTTON", L"Cancel", WS_CHILD | WS_VISIBLE | WS_TABSTOP, W - 98, 140, 84, 28, h, (HMENU)(INT_PTR)IDCANCEL, inst, nullptr);
+    for (HWND c : { lab, st.edit, ok, cancel }) SendMessageW(c, WM_SETFONT, (WPARAM)font, TRUE);
+    SetForegroundWindow(h);
+    SetFocus(st.edit);
+    SendMessageW(st.edit, EM_SETSEL, 0, -1);
+    MSG msg;
+    while (!st.done && GetMessageW(&msg, nullptr, 0, 0) > 0)
+    {
+        if (!IsDialogMessageW(h, &msg)) { TranslateMessage(&msg); DispatchMessageW(&msg); }
+    }
+    if (st.ok) text = st.text;
+    return st.ok;
+}
+
+// keeps only what an address list can contain (letters, digits . - : and commas), no spaces
+static std::string CleanAddresses(const std::wstring& w)
+{
+    std::string out;
+    for (wchar_t c : w)
+    {
+        if ((c >= L'0' && c <= L'9') || (c >= L'a' && c <= L'z') || (c >= L'A' && c <= L'Z') || c == L'.' || c == L'-' || c == L':') out += (char)c;
+        else if (c == L',' || c == L';' || c == L' ') { if (!out.empty() && out.back() != ',') out += ','; }
+    }
+    while (!out.empty() && out.back() == ',') out.pop_back();
+    return out;
 }
 
 // ---- tray -----------------------------------------------------------------------------------------------
@@ -161,6 +252,13 @@ static void ShowMenu(HWND hwnd)
     }
     if (g_menuSources.empty()) AppendMenuW(m, MF_STRING | MF_DISABLED, 0, L"(no NDI sources found yet)");
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+    {
+        std::string ips = g_rx->ExtraIps();
+        std::wstring t = ips.empty() ? L"Add an NDI computer by IP address..." : (L"NDI computers added: " + Wide(ips) + L"  (change...)");
+        AppendMenuW(m, MF_STRING, ID_IPS, t.c_str());
+        AppendMenuW(m, MF_STRING | MF_DISABLED, 0, (L"NDI sources seen: " + std::to_wstring(g_rx->SourceCount())).c_str());
+    }
+    AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(m, MF_STRING | MF_DISABLED, 0, g_cam->Status().c_str());
     AppendMenuW(m, MF_STRING | MF_DISABLED, 0, g_audio->Status().c_str());
     AppendMenuW(m, MF_STRING | (AutoStartOn() ? MF_CHECKED : 0), ID_AUTOSTART, L"Start with Windows");
@@ -174,6 +272,20 @@ static void ShowMenu(HWND hwnd)
     DestroyMenu(m);
     if (cmd == ID_QUIT) DestroyWindow(hwnd);
     else if (cmd == ID_AUTOSTART) SetAutoStart(!AutoStartOn());
+    else if (cmd == ID_IPS)
+    {
+        std::wstring text = Wide(g_rx->ExtraIps());
+        if (AskText(L"Revival Studio Camera - NDI computers",
+                    L"Type the IP address of the computer that sends NDI (for example Revival Studio's computer), "
+                    L"for example 192.168.1.20. Several: separate them with commas. Leave empty to search the network automatically only.\n\n"
+                    L"Find it on that computer: Start > type cmd > ipconfig > \"IPv4 Address\".", text))
+        {
+            std::string clean = CleanAddresses(text);
+            g_rx->SetExtraIps(clean);
+            Settings st = LoadSettings(); st.ips = clean; SaveSettings(st);
+            Log(L"NDI computer addresses set to \"%S\"", clean.c_str());
+        }
+    }
     else if (cmd == ID_LOG) ShellExecuteW(nullptr, L"open", LogFilePath().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
     else if (cmd >= ID_SOURCE0 && cmd - ID_SOURCE0 < g_menuSources.size())
     {
@@ -182,7 +294,7 @@ static void ShowMenu(HWND hwnd)
         std::string now = g_rx->Selected();
         std::string next = (name == now) ? std::string() : name;
         g_rx->Select(next);
-        SaveSource(next);
+        Settings st = LoadSettings(); st.source = next; SaveSettings(st);
         Log(L"Source chosen: \"%S\"", next.c_str());
         UpdateTip();
     }
@@ -287,7 +399,11 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int)
                     L"Revival Studio Camera", MB_OK | MB_ICONWARNING);
     audio.Start();
     cam.Start();          // the Windows 10/11 camera; fine if it is not installed (the status line says so)
-    rx.Select(LoadSource());
+    {
+        Settings st = LoadSettings();
+        rx.SetExtraIps(st.ips);
+        rx.Select(st.source);
+    }
 
     g_taskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
     WNDCLASSW wc = {};

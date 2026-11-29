@@ -18,6 +18,12 @@ public:
     void Stop();
     std::wstring Why() const { return _why; }
 
+    // other computers to look at directly (comma separated IP addresses or names), for networks where
+    // the automatic search does not reach them. Takes effect within a second.
+    void SetExtraIps(const std::string& csv);
+    std::string ExtraIps();
+    int SourceCount();
+
     void Select(const std::string& name);       // "" = receive nothing
     std::string Selected();
     std::vector<SourceInfo> Sources();
@@ -44,6 +50,8 @@ private:
     CRITICAL_SECTION _cs;
     std::vector<SourceInfo> _sources;
     std::string _selected;
+    std::string _extraIps;
+    volatile LONG _ipsVersion = 0;
     std::vector<uint32_t> _scratch;
     std::wstring _why;
     volatile bool _receiving = false;

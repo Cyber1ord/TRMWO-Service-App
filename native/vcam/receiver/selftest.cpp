@@ -79,6 +79,7 @@ int RunSelfTest()
             AudioOut audio;       // not started: only counts sound
             NdiReceiver rx(feed, audio);
             rx.ConvertAlways(true);
+            rx.SetExtraIps("127.0.0.1");      // the finder with an address list must keep working
             rx.Start();
 
             const int W = 640, H = 360;

@@ -68,6 +68,13 @@ STEP 3 - START THE RECEIVER AND CHOOSE THE NDI SOURCE
    (Click it again to switch it off. The choice is remembered.)
 4. The icon's tooltip (hover) says what it is doing, for example
    "Revival Studio Camera: MYPC (Revival Studio) (30 fps)".
+   NDI NOT SHOWING? The menu item "Add an NDI computer by IP address..." lets you
+   type the IP address of the Revival Studio computer (find it there with
+   Start > cmd > ipconfig > IPv4 Address). The receiver then looks at that
+   computer directly - this works even when the two computers are on different
+   networks. Also check: NDI output is ON in Revival Studio ("TRMWO Program"),
+   both computers are on a "Private" network, and the firewall allowed
+   rsvcam-receiver.exe (and Revival Studio) - Windows asks the first time.
 5. The menu also has: the sound status line, "Start with Windows" and
    "Open the log file".
 

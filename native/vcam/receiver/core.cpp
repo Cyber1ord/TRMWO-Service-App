@@ -35,6 +35,30 @@ void NdiReceiver::Stop()
     _stop = nullptr;
 }
 
+void NdiReceiver::SetExtraIps(const std::string& csv)
+{
+    EnterCriticalSection(&_cs);
+    _extraIps = csv;
+    LeaveCriticalSection(&_cs);
+    InterlockedIncrement(&_ipsVersion);
+}
+
+std::string NdiReceiver::ExtraIps()
+{
+    EnterCriticalSection(&_cs);
+    std::string s = _extraIps;
+    LeaveCriticalSection(&_cs);
+    return s;
+}
+
+int NdiReceiver::SourceCount()
+{
+    EnterCriticalSection(&_cs);
+    int n = (int)_sources.size();
+    LeaveCriticalSection(&_cs);
+    return n;
+}
+
 void NdiReceiver::Select(const std::string& name)
 {
     EnterCriticalSection(&_cs);
@@ -81,11 +105,22 @@ DWORD WINAPI NdiReceiver::RecvMain(LPVOID self) { static_cast<NdiReceiver*>(self
 void NdiReceiver::FindLoop()
 {
     ndi::Lib& L = ndi::Get();
-    ndi::FindCreate fc = { true, nullptr, nullptr };    // include sources on this computer
-    void* finder = L.find_create_v2(&fc);
-    if (!finder) { Log(L"NDI: cannot start the source finder"); return; }
+    void* finder = nullptr;
+    LONG ver = -1;
     while (WaitForSingleObject(_stop, 0) != WAIT_OBJECT_0)
     {
+        if (ver != _ipsVersion || !finder)
+        {
+            // (re)start the finder; a changed address list needs a new one
+            if (finder) { L.find_destroy(finder); finder = nullptr; }
+            ver = _ipsVersion;
+            std::string ips = ExtraIps();
+            ndi::FindCreate fc = { true, nullptr, ips.empty() ? nullptr : ips.c_str() };    // include sources on this computer
+            finder = L.find_create_v2(&fc);
+            Log(L"NDI: source finder %S (extra addresses: \"%S\")", finder ? "started" : "FAILED to start", ips.c_str());
+            if (!finder) { if (WaitForSingleObject(_stop, 2000) == WAIT_OBJECT_0) break; continue; }
+            EnterCriticalSection(&_cs); _sources.clear(); LeaveCriticalSection(&_cs);
+        }
         if (L.find_wait_for_sources) L.find_wait_for_sources(finder, 1000); else Sleep(1000);
         uint32_t n = 0;
         const ndi::Source* s = L.find_get_current_sources(finder, &n);
@@ -95,11 +130,15 @@ void NdiReceiver::FindLoop()
         EnterCriticalSection(&_cs);
         bool changed = now.size() != _sources.size();
         for (size_t i = 0; !changed && i < now.size(); i++) changed = now[i].name != _sources[i].name;
-        if (changed) Log(L"NDI: %u source(s) on the network", (unsigned)now.size());
+        if (changed)
+        {
+            Log(L"NDI: %u source(s) on the network", (unsigned)now.size());
+            for (auto& x : now) Log(L"NDI:   - %S  (%S)", x.name.c_str(), x.url.c_str());
+        }
         _sources = std::move(now);
         LeaveCriticalSection(&_cs);
     }
-    L.find_destroy(finder);
+    if (finder) L.find_destroy(finder);
 }
 
 void NdiReceiver::RecvLoop()
