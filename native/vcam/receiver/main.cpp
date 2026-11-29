@@ -211,15 +211,27 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
 static void ConsoleOn()
 {
+    // already redirected to a file or pipe (CI, "> out.txt")? then keep that
+    HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
+    if (out && out != INVALID_HANDLE_VALUE && GetFileType(out) != FILE_TYPE_UNKNOWN) return;
     if (!AttachConsole(ATTACH_PARENT_PROCESS)) AllocConsole();
     FILE* f;
     freopen_s(&f, "CONOUT$", "w", stdout);
     freopen_s(&f, "CONOUT$", "w", stderr);
 }
 
+static LONG WINAPI CrashLog(EXCEPTION_POINTERS* ep)
+{
+    Log(L"CRASH: exception %08X at %p", ep->ExceptionRecord->ExceptionCode, ep->ExceptionRecord->ExceptionAddress);
+    fprintf(stdout, "CRASH: exception %08X at %p\n", ep->ExceptionRecord->ExceptionCode, ep->ExceptionRecord->ExceptionAddress);
+    fflush(stdout);
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int)
 {
     LogSetComponent(L"receiver");
+    SetUnhandledExceptionFilter(CrashLog);
     std::wstring cmdline = GetCommandLineW();
     if (cmdline.find(L"--selftest") != std::wstring::npos)
     {

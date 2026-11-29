@@ -49,6 +49,7 @@ jobs:
         shell: pwsh
         run: |
           Copy-Item native\ndi\win-x64\Processing.NDI.Lib.x64.dll build-vcam\Release\
+          New-Item -ItemType Directory -Force "$env:ProgramData\RevivalStudioCamera" | Out-Null
           $p = Start-Process build-vcam\Release\rsvcam-receiver.exe -ArgumentList "--selftest" -PassThru -Wait -RedirectStandardOutput selftest.txt -RedirectStandardError selftest-err.txt
           Get-Content selftest.txt; Get-Content selftest-err.txt -ErrorAction SilentlyContinue
           Write-Host "exit code: $($p.ExitCode)"
