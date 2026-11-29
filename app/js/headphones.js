@@ -204,7 +204,6 @@ function openFx(key,name){
 }
 $("#fxOn").onchange=()=>fxSet(fxKey,{on:$("#fxOn").checked});
 $("#fxPreset").onchange=()=>{const p=FX_PRESETS[$("#fxPreset").value];if(!p)return;const cf=mixCfg(fxKey);cf.fx={...FX_DEF,...p[1]};fxSet(fxKey,{});openFx(fxKey,$("#fxTitle").textContent.replace(/: audio effects$/,""));toast(`${p[0]} applied. Fine-tune with the sliders.`,2500);};
-$("#fxMx").onclick=()=>{const k=fxKey,n=$("#fxTitle").textContent.replace(/: audio effects$/,"");$("#dlgFx").close();openMx(k,n);};
 $("#fxReset").onclick=()=>{const cf=mixCfg(fxKey);cf.fx={...FX_DEF};fxSet(fxKey,{});openFx(fxKey,$("#fxTitle").textContent.replace(/: audio effects$/,""));};
 return {HP,hpInit,hpFallback,SOLO,soloToggle,hpList,themeApply,updPoll,inputAudioToggle,inputAudioOn,renderMixerSoon,mixFlash,syncMixRow,renderMixer,MIXBAR};
 };

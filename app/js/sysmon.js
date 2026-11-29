@@ -36,7 +36,7 @@ function sysRows(){
     const used=1-j.mem.free/j.mem.total;rows.push({k:"Memory",v:`${gb(j.mem.total-j.mem.free)} of ${gb(j.mem.total)}`,bar:used*100,c:lvl(used*100,85,93),note:used>.93?"Almost full: close other programs.":`${gb(j.mem.free)} free`});
     if(j.gpu)rows.push({k:"Graphics card"+(j.gpu.name?" ("+j.gpu.name+")":""),v:(j.gpu.util!=null?Math.round(j.gpu.util)+"%":"")+(j.gpu.temp?` · ${j.gpu.temp} °C`:""),bar:j.gpu.util,c:lvl(Math.max(j.gpu.util||0,(j.gpu.temp||0)>=85?100:0),80,92),note:(j.gpu.temp||0)>=85?"Running hot: check the computer's fans.":""});
     for(const p of j.procs)rows.push({k:p.label,v:(p.speed!=null?p.speed.toFixed(2)+"x":"…")+(p.cpu!=null?` · CPU ${Math.round(p.cpu)}%`:""),bar:p.speed!=null?Math.min(100,p.speed*100):null,c:p.speed==null?"":p.speed<.9?"bad":p.speed<.98?"warn":"ok",note:p.speed!=null&&p.speed<.98?slowWhy(p.label):"1.00x = keeping up"});
-    if(j.disk){const kb=(streamKbps?streamKbps():6000)+(+$("#streamAk")?.value||160),left=j.disk.free*8/1000/kb;
+    if(j.disk){const kb=(streamKbps?streamKbps():6000)+192,left=j.disk.free*8/1000/kb;
       rows.push({k:"Recording space",v:gb(j.disk.free)+" free",bar:100*(1-j.disk.free/j.disk.total),c:left<1200?"bad":left<3600?"warn":"ok",note:`About ${hm(left)} of recording left at the current quality`});}
   }
   {const g=gpuInfo();rows.push({k:"Graphics card drawing the app",v:g.soft?"OFF (software)":"On",bar:null,c:g.soft?"bad":"ok",note:g.soft?"Turn on graphics acceleration in Edge or Chrome settings (System), then restart the app.":g.name});}
@@ -66,7 +66,7 @@ function sysUi(){
   setTxt(p,(SYS.ok&&j&&j.cpu!=null?"CPU "+Math.round(j.cpu)+"%":"CPU --")+(ECO.on?" ·ECO":""));
   // disk: free space where recordings go, and roughly how long you can still record
   {const dp=$("#diskPill");if(dp){const d=SYS.ok&&j&&j.disk;if(!d){setTxt(dp,"DISK --");dp.className="pill syspill";dp.title="Space left where recordings are saved (shown when the app runs with its built-in server)";}
-    else{const kb=(streamKbps?streamKbps():6000)+(+$("#streamAk")?.value||160),left=d.free*8/1000/kb,dc=left<1200?"slow":left<3600?"busy":"";
+    else{const kb=(streamKbps?streamKbps():6000)+192,left=d.free*8/1000/kb,dc=left<1200?"slow":left<3600?"busy":"";
       setTxt(dp,"DISK "+gb(d.free));if(dp._c!==dc){dp.className="pill syspill "+dc;dp._c=dc;}
       dp.title=`${gb(d.free)} free of ${gb(d.total)} where recordings are saved (${d.path}). About ${hm(left)} of recording at the current quality.${left<1200?" Almost full: free some space or choose another folder before recording.":""}`;}}}if(p._c!==cls){p.className="pill syspill "+cls;p._c=cls;}
   p.title=(bad[0]||warn[0])?(bad[0]||warn[0]).k+": "+((bad[0]||warn[0]).note||(bad[0]||warn[0]).v)+". Click for the system monitor.":"System monitor: click for processor, memory, encoders and disk";

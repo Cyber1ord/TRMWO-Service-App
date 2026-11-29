@@ -317,7 +317,7 @@ async function sendConfig(){
   if(!E.ready)return;
   const live=!!(X.isLive&&X.isLive());
   bigCheck(live);
-  const c={kbps:X.streamKbps?X.streamKbps():6000,enc:($("#streamEnc")&&$("#streamEnc").value)==="software"?"software":"auto",ak:+($("#streamAk")&&$("#streamAk").value)||160,w:X.pgm().width,h:X.pgm().height,fps:progFps()};
+  const c={kbps:X.streamKbps?X.streamKbps():6000,enc:($("#streamEnc")&&$("#streamEnc").value)==="software"?"software":"auto",ak:192,w:X.pgm().width,h:X.pgm().height,fps:progFps()};
   const sz=c.w+"x"+c.h+"@"+c.fps;
   if(sz!==sizeKey&&!live){sizeKey=sz;await cmd({cmd:"program.size",w:c.w,h:c.h,fps:c.fps});}   // a size chosen after the engine started (not while live: the stream keeps its size)
   const k=JSON.stringify(c);

@@ -1165,7 +1165,6 @@ dialog.vr{width:min(480px,calc(100vw - 16px));max-height:calc(100vh - 24px);padd
 .folsw.on{background:var(--gold);color:#111;border-color:var(--gold)}
 .lynow .lyl{display:block}.lynow .lyl.fr:after{content:" ✓"}.lynow .lyl.fn{display:block;background:var(--gold);color:#111;border-radius:3px;padding:0 3px}
 #lySlides .slide.sung{opacity:.5}
-.field:has(#streamAk),.field:has(#streamAch),.field:has(#sfSnd),#dYtA,#dFbA,#dCuA,#fxMx{display:none!important}
 </style>
 <script>
 /* If this browser is too old for the app, say so plainly instead of showing buttons that do nothing. */
@@ -1836,7 +1835,6 @@ Finish what God started in you</textarea></div>
         <label class="field" id="dNwPortWrap"><span>Port</span><input class="inp" id="dNwPort" type="number" min="1024" max="65535" value="9000"></label>
         <label class="field" id="dNwHostWrap" hidden><span>Address (IP:port)</span><input class="inp" id="dNwHost" placeholder="192.168.1.20:9000"></label>
         <label class="field"><span>Quality</span><select class="inp" id="dNwQ"><option value="">Same as the stream quality</option><option value="1080:6000">1080p · 6 Mbps</option><option value="1080:4500">1080p · 4.5 Mbps</option><option value="720:4000">720p · 4 Mbps</option><option value="720:2500">720p · 2.5 Mbps</option><option value="480:1500">480p · 1.5 Mbps</option></select></label>
-        <label class="field"><span>Audio</span><select class="inp" id="dNwA"><option value="">Same as the stream</option><option value="128">128 kbps</option><option value="160">160 kbps</option><option value="192">192 kbps</option><option value="256">256 kbps</option><option value="320">320 kbps</option></select></label>
         <div class="hint nwhint" id="dNwHint"></div>
         <input type="checkbox" id="dNwOn" hidden><input type="hidden" id="dNwUrl"><input type="hidden" id="dNwKey" value="-">
       </div>
@@ -1857,21 +1855,21 @@ Finish what God started in you</textarea></div>
       <input type="checkbox" id="dYtOn" aria-label="Stream to YouTube"><b>YouTube Live</b>
       <div class="line"><div class="field grow"><span>Server</span><input id="dYtUrl" value="rtmp://a.rtmp.youtube.com/live2"></div></div>
       <div class="line"><div class="field grow"><span>Stream key (YouTube Studio → Go live → Stream)</span><div class="keywrap"><input id="dYtKey" type="password" autocomplete="off" spellcheck="false"><button class="btn sm" data-reveal="dYtKey">Show</button></div></div></div>
-      <div class="line dq"><select class="inp" id="dYtQ" aria-label="Video quality for this stream"><option value="">Same as the main quality</option><option value="1080:6000">1080p · 6 Mbps</option><option value="1080:4500">1080p · 4.5 Mbps</option><option value="720:4000">720p · 4 Mbps</option><option value="720:2500">720p · 2.5 Mbps (mobile data)</option><option value="480:1500">480p · 1.5 Mbps (weak internet)</option></select><select class="inp" id="dYtA" aria-label="Audio quality for this stream"><option value="">Audio: same as main</option><option value="96">Audio 96 kbps</option><option value="128">Audio 128 kbps</option><option value="160">Audio 160 kbps</option><option value="192">Audio 192 kbps</option><option value="256">Audio 256 kbps</option><option value="320">Audio 320 kbps</option></select></div>
+      <div class="line dq"><select class="inp" id="dYtQ" aria-label="Video quality for this stream"><option value="">Same as the main quality</option><option value="1080:6000">1080p · 6 Mbps</option><option value="1080:4500">1080p · 4.5 Mbps</option><option value="720:4000">720p · 4 Mbps</option><option value="720:2500">720p · 2.5 Mbps (mobile data)</option><option value="480:1500">480p · 1.5 Mbps (weak internet)</option></select></div>
     </div>
     <div class="dest" data-dest="fb">
       <div class="sdctl"><span class="sdst" data-sdst="fb">Off</span><button class="btn sm" type="button" data-sdbtn="fb">▶ Start</button></div>
       <input type="checkbox" id="dFbOn" aria-label="Stream to Facebook"><b>Facebook Live</b>
       <div class="line"><div class="field grow"><span>Server</span><input id="dFbUrl" value="rtmps://live-api-s.facebook.com:443/rtmp/"></div></div>
       <div class="line"><div class="field grow"><span>Stream key (Facebook → Live video → Streaming software)</span><div class="keywrap"><input id="dFbKey" type="password" autocomplete="off" spellcheck="false"><button class="btn sm" data-reveal="dFbKey">Show</button></div></div></div>
-      <div class="line dq"><select class="inp" id="dFbQ" aria-label="Video quality for this stream"><option value="">Same as the main quality</option><option value="1080:6000">1080p · 6 Mbps</option><option value="1080:4500">1080p · 4.5 Mbps</option><option value="720:4000">720p · 4 Mbps</option><option value="720:2500">720p · 2.5 Mbps (mobile data)</option><option value="480:1500">480p · 1.5 Mbps (weak internet)</option></select><select class="inp" id="dFbA" aria-label="Audio quality for this stream"><option value="">Audio: same as main</option><option value="96">Audio 96 kbps</option><option value="128">Audio 128 kbps</option><option value="160">Audio 160 kbps</option><option value="192">Audio 192 kbps</option><option value="256">Audio 256 kbps</option><option value="320">Audio 320 kbps</option></select></div>
+      <div class="line dq"><select class="inp" id="dFbQ" aria-label="Video quality for this stream"><option value="">Same as the main quality</option><option value="1080:6000">1080p · 6 Mbps</option><option value="1080:4500">1080p · 4.5 Mbps</option><option value="720:4000">720p · 4 Mbps</option><option value="720:2500">720p · 2.5 Mbps (mobile data)</option><option value="480:1500">480p · 1.5 Mbps (weak internet)</option></select></div>
     </div>
     <div class="dest" data-dest="cu">
       <div class="sdctl"><span class="sdst" data-sdst="cu">Off</span><button class="btn sm" type="button" data-sdbtn="cu">▶ Start</button></div>
       <input type="checkbox" id="dCuOn" aria-label="Stream to another server"><b>Other RTMP server</b>
       <div class="line"><div class="field grow"><span>Server</span><input id="dCuUrl" placeholder="rtmp://…"></div></div>
       <div class="line"><div class="field grow"><span>Stream key</span><div class="keywrap"><input id="dCuKey" type="password" autocomplete="off" spellcheck="false"><button class="btn sm" data-reveal="dCuKey">Show</button></div></div></div>
-      <div class="line dq"><select class="inp" id="dCuQ" aria-label="Video quality for this stream"><option value="">Same as the main quality</option><option value="1080:6000">1080p · 6 Mbps</option><option value="1080:4500">1080p · 4.5 Mbps</option><option value="720:4000">720p · 4 Mbps</option><option value="720:2500">720p · 2.5 Mbps (mobile data)</option><option value="480:1500">480p · 1.5 Mbps (weak internet)</option></select><select class="inp" id="dCuA" aria-label="Audio quality for this stream"><option value="">Audio: same as main</option><option value="96">Audio 96 kbps</option><option value="128">Audio 128 kbps</option><option value="160">Audio 160 kbps</option><option value="192">Audio 192 kbps</option><option value="256">Audio 256 kbps</option><option value="320">Audio 320 kbps</option></select></div>
+      <div class="line dq"><select class="inp" id="dCuQ" aria-label="Video quality for this stream"><option value="">Same as the main quality</option><option value="1080:6000">1080p · 6 Mbps</option><option value="1080:4500">1080p · 4.5 Mbps</option><option value="720:4000">720p · 4 Mbps</option><option value="720:2500">720p · 2.5 Mbps (mobile data)</option><option value="480:1500">480p · 1.5 Mbps (weak internet)</option></select></div>
     </div>
     <div id="xDests" class="xdests"></div>
     <div class="line" style="align-items:center"><button class="btn" id="xdAdd" type="button">+ Add server</button><span class="hint" id="upNeed" style="margin:0"></span></div>
@@ -1893,8 +1891,6 @@ Finish what God started in you</textarea></div>
       <div class="field" style="width:140px" id="customWrap" hidden><span>Custom (kbps)</span><input id="streamKbps" type="number" min="1000" max="60000" step="500" value="6000"></div>
     </div>
     <div class="line">
-      <div class="field grow"><span>Audio quality</span><select id="streamAk"><option value="96">96 kbps</option><option value="128">128 kbps (YouTube minimum for stereo)</option><option value="160" selected>160 kbps (recommended)</option><option value="192">192 kbps</option><option value="256">256 kbps (music)</option><option value="320">320 kbps (best)</option></select></div>
-      <div class="field" style="width:150px"><span>Audio channels</span><select id="streamAch"><option value="2" selected>Stereo</option><option value="1">Mono</option></select></div>
     </div>
     <div class="field"><span>Streaming engine</span>
       <select id="streamEng" title="Both are free. Standard ffmpeg has every feature (x264 on the processor). LGPL ffmpeg leaves out the GPL parts: on Windows it uses OpenH264 on the processor, on a Mac Apple's own encoder; both use the graphics card when there is one.">
@@ -1949,7 +1945,6 @@ Finish what God started in you</textarea></div>
     <div class="field"><span>Message on the standby picture</span><input id="sbText" value="Please stay with us. We'll be right back."></div>
     <div class="line">
       <div class="field grow"><span>Stream shows</span><select id="streamSrc2" aria-label="Stream shows"></select></div>
-      <div class="field" style="width:220px"><span>Stream sound</span><select id="sfSnd"><option value="on" selected>Program sound</option><option value="off">Silent (nothing from the church)</option></select></div>
     </div>
     <div class="hint">Send any input to the stream on its own (a flyer, a holding video, a camera) while the screens in church keep showing the program. The standby picture also only goes to the stream; people in church never see it.</div>
     <div class="hint">The stream itself never stops on its own. If a stream's internet drops, it keeps reconnecting until you press Stop; its light turns amber (weak) or red (not connected) so you can lower its quality or restart it. With the box unticked, the standby picture shows only when you press <b>Standby</b> at the top.</div>
@@ -2251,7 +2246,7 @@ Finish what God started in you</textarea></div>
 <dialog id="dlgFx" class="wide">
   <div class="ph" id="fxTitle">Audio effects <span class="spacer"></span></div>
   <div class="pb">
-    <div class="line"><label class="check"><input type="checkbox" id="fxOn" checked> Effects on (untick to compare with the dry sound)</label><span class="spacer"></span><button class="btn sm" id="fxMx" type="button" title="Channel Matrix for this channel">Matrix…</button><select class="inp" id="fxPreset" style="max-width:240px" aria-label="Preset"></select></div>
+    <div class="line"><label class="check"><input type="checkbox" id="fxOn" checked> Effects on (untick to compare with the dry sound)</label><span class="spacer"></span><select class="inp" id="fxPreset" style="max-width:240px" aria-label="Preset"></select></div>
     <div class="line" style="align-items:center;gap:8px"><span class="k" style="font-size:12px;color:var(--muted)">Compressor / limiter working</span><div style="flex:1;height:8px;background:#000;border-radius:4px;overflow:hidden"><div id="fxGr" style="height:100%;width:0;background:var(--gold);margin-left:auto"></div></div><output id="fxGrV" style="font:500 11px var(--mono);width:60px;text-align:right">0 dB</output></div>
     <div class="fxwrap" id="fxBody"></div>
     <div class="hint">Double-click a slider to reset it. Changes are heard straight away, on the stream and the recording too.</div>
@@ -5629,7 +5624,7 @@ async function netTick(){
   NET.hist.push([NET.up,NET.dn]);if(NET.hist.length>90)NET.hist.shift();
   setTxt(p.querySelector(".up"),"Tx "+fmtRate(NET.up));setTxt(p.querySelector(".dn"),"Rx "+fmtRate(NET.dn));
   // while live: warn when the upload is below what the running streams need
-  const on=live.state==="live"?Object.keys(live.ds).filter(id=>dState(id)==="live"||dState(id)==="retrying").length:0,need=on*(streamKbps()+(+$("#streamAk").value||160))*1000/8;
+  const on=live.state==="live"?Object.keys(live.ds).filter(id=>dState(id)==="live"||dState(id)==="retrying").length:0,need=on*(streamKbps()+192)*1000/8;
   const ratio=need?NET.up/need:1;p.classList.toggle("slow",!!need&&ratio<.6);p.classList.toggle("busy",!!need&&ratio>=.6&&ratio<.9);NET.need=need;NET.ratio=ratio;
   p.title=`Network monitor: upload ${fmtRate(NET.up)}, download ${fmtRate(NET.dn)}. Click for details.`+(need?` The running stream${on>1?"s":""} need about ${fmtRate(need)} of upload.`+(ratio<.9?" The upload is falling behind: lower the stream quality or stop a stream.":""):"");
   netMenuUi();
@@ -6117,7 +6112,7 @@ const {opOut}=M_social;
 const PERSIST=["ltName","ltTitle","tpLabel","tpText","tpProj","ptText","ptMode","ptProj","tkText",
   "stBg","stFg","stAccent","stAccFg","stOpacity","stFont","sbCustom","sbBg","sbFg","sbRef","sbOpacity",
   "theme","projIdle","vzSize","lzSize","ndiSize","ndiFps","ndiNamePgm","ndiNamePvw","idleText","optProj","optBar","verseMode","lyMode","optAuto","optVerAuto","optPvwVerse","optBarHide","barHideSec","bbBlur","bbDim","txType","txDur","lang","afv",
-  "rcFeed","streamRes","streamCap","streamAq","streamAqSeamless","streamFps","streamQ","streamKbps","streamEnc","streamEng","rcBak","saSil","saSilS","saFrz","saBlkS","saBeep","saAutoLock","saEndAsk","streamRoute","streamAac","streamDms","relayUrl","dYtOn","dYtUrl","dFbOn","dFbUrl","dCuOn","dCuUrl","dYtQ","dYtA","dFbQ","dFbA","dCuQ","dCuA","dNwOn","dNwMode","dNwPort","dNwHost","dNwQ","dNwA","streamAk","streamAch","sbAuto","sbText","sgBrb","sgBk","lyLines","lyProj","rcEng","rcEnc","rcHFmt","rcHDir","rcFmt","rcVq","rcAq","rcSame","rcFps","rcName","tmWarn","tmAuto","tmRun","tmStageClock","tmStageMode","tmClockFmt","tmMsg","idleLogo"];
+  "rcFeed","streamRes","streamCap","streamAq","streamAqSeamless","streamFps","streamQ","streamKbps","streamEnc","streamEng","rcBak","saSil","saSilS","saFrz","saBlkS","saBeep","saAutoLock","saEndAsk","streamRoute","streamAac","streamDms","relayUrl","dYtOn","dYtUrl","dFbOn","dFbUrl","dCuOn","dCuUrl","dYtQ","dFbQ","dCuQ","dNwOn","dNwMode","dNwPort","dNwHost","dNwQ","sbAuto","sbText","sgBrb","sgBk","lyLines","lyProj","rcEng","rcEnc","rcHFmt","rcHDir","rcFmt","rcVq","rcAq","rcSame","rcFps","rcName","tmWarn","tmAuto","tmRun","tmStageClock","tmStageMode","tmClockFmt","tmMsg","idleLogo"];
 const SECRETS=["dYtKey","dFbKey","dCuKey"];   // stream keys: this computer only, never in templates
 function readField(el){return el.type==="checkbox"?el.checked:el.value;}
 function writeField(el,v){if(!el)return;if(el.type==="checkbox")el.checked=!!v;else el.value=v;el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));}
@@ -6137,7 +6132,6 @@ function initPersist(){
   // the stream's sound has no settings: always 192 kbps stereo, the same for every destination (volume, balance and mute are in the mixer)
 /* keep the screen and computer awake while this page is open (the desktop app does this by itself too) */
 {let wl=null;const wake=async()=>{try{if(navigator.wakeLock&&document.visibilityState==="visible"&&!wl){wl=await navigator.wakeLock.request("screen");wl.addEventListener("release",()=>{wl=null;});}}catch{}};document.addEventListener("visibilitychange",wake);wake();}
-  [["streamAk","192"],["streamAch","2"],["dYtA",""],["dFbA",""],["dCuA",""],["sfSnd","on"]].forEach(([id,v])=>{const el=$("#"+id);if(el&&el.value!==v)el.value=v;});
   opOut();updatePtPos();
 }
 

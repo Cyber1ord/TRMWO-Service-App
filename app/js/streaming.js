@@ -31,7 +31,7 @@ function nwUrl(){const lat="latency=200000&pkt_size=1316";
   if($("#dNwMode").value==="caller"){const h=$("#dNwHost").value.trim().replace(/^srt:\/\//i,"");return h?`srt://${h}?mode=caller&${lat}`:"";}
   return `srt://0.0.0.0:${Math.max(1024,Math.min(65535,+$("#dNwPort").value||9000))}?mode=listener&${lat}`;}
 function destOf(k,name){
-  const id=k.toLowerCase(),q=($("#d"+k+"Q")?.value||"").split(":"),ak=+($("#d"+k+"A")?.value||0)||0;
+  const id=k.toLowerCase(),q=($("#d"+k+"Q")?.value||"").split(":"),ak=0;
   const qual={h:+q[0]||0,kbps:+q[1]||0,akbps:ak};
   if(id==="nw"){const u=nwUrl();return {id,name,url:u,key:"-",full:u,ok:!!u,...qual};}
   const url=$("#d"+k+"Url").value.trim(),kEl=$("#d"+k+"Key"),key=window.TRMWO_KV?window.TRMWO_KV.kvKey(kEl):kEl.value.trim();
@@ -196,7 +196,7 @@ function goLive0(only){
   live.direct=routeDirect();live.mixer=!!mixerDev()&&live.direct;live.mixStat=null;
   if($("#streamRoute").value==="mixer"&&!mixerDev())toast("Sound route is “Straight from the mixer”, but no mixer input is picked (Stream settings → Quality): the app's own sound is used.",6000);
   live.native=!!(window.TRMWO_ENG&&window.TRMWO_ENG.on());   // the native engine has the cameras and the sound: it streams by itself
-  ws.onopen=()=>ws.send(JSON.stringify({type:"start",native:live.native,mixer:live.mixer?mixerDev():"",encoder:effEnc(),hwFallback:effEnc()!==$("#streamEnc").value,engine:$("#streamEng").value,inputH264:live.mime.h264&&canKeyframe(),autoStandby:$("#sbAuto").checked,autoQuality:!$("#streamAq")||$("#streamAq").checked,seamlessAq:!!($("#streamAqSeamless")&&$("#streamAqSeamless").checked),outputs:d.map(destOut),audioProtect:store.get("streamProtect",true)!==false,audioKbps:+$("#streamAk").value||160,direct:live.direct,aacEncoder:$("#streamAac").value,directMs:+$("#streamDms").value||0,directRate:audio.ctx?audio.ctx.sampleRate:48000,audioCh:+$("#streamAch").value||2,videoKbps:streamKbps(),fps:+$("#streamFps").value||30,width:pgm.width,height:pgm.height}));
+  ws.onopen=()=>ws.send(JSON.stringify({type:"start",native:live.native,mixer:live.mixer?mixerDev():"",encoder:effEnc(),hwFallback:effEnc()!==$("#streamEnc").value,engine:$("#streamEng").value,inputH264:live.mime.h264&&canKeyframe(),autoStandby:$("#sbAuto").checked,autoQuality:!$("#streamAq")||$("#streamAq").checked,seamlessAq:!!($("#streamAqSeamless")&&$("#streamAqSeamless").checked),outputs:d.map(destOut),audioProtect:store.get("streamProtect",true)!==false,audioKbps:192,direct:live.direct,aacEncoder:$("#streamAac").value,directMs:+$("#streamDms").value||0,directRate:audio.ctx?audio.ctx.sampleRate:48000,audioCh:2,videoKbps:streamKbps(),fps:+$("#streamFps").value||30,width:pgm.width,height:pgm.height}));
 }
 /* the helper's address for the stream and recordings. With the usual setting and the app opened from the helper itself, the address
    the page came from is used (the same rule as helperHttp), so a helper on another port still works */
@@ -330,7 +330,6 @@ function sfOptions(){
 function sfSet(v,quiet){$("#streamSrc").value=v;$("#streamSrc2").value=v;$("#streamSrc").classList.toggle("alt",v!=="program");
   if(!quiet){const inp=v!=="program"&&byId(+v);toast(inp?`The stream now shows “${inp.name}”. The screens in church keep showing the program.`:"The stream shows the program again.",3500);}}
 $("#streamSrc").onchange=()=>sfSet($("#streamSrc").value);$("#streamSrc2").onchange=()=>sfSet($("#streamSrc2").value);
-$("#sfSnd").onchange=()=>{ensureAudio();if(audio.sGain)audio.sGain.gain.setTargetAtTime($("#sfSnd").value==="off"?0:1,audio.ctx.currentTime,.05);toast($("#sfSnd").value==="off"?"The stream is silent now. The sound in church is unchanged.":"The stream has the program sound again.",3000);};
 setInterval(sfOptions,1000);setTimeout(sfOptions,300);
 /* Direct sound route: an AudioWorklet (its own thread, so the busy page can't make it stutter) hands raw 32-bit sound to the helper in small blocks.
  * Every message carries one tag byte first: 0 = picture (WebM), 1 = sound. */

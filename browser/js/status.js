@@ -11,7 +11,7 @@ function statGather(){
   g.live=X.live().state==="live";g.liveTxt=X.live().state==="live"?"LIVE "+fmtTime((now()-X.live().start)/1000):X.live().state==="off"?"OFF AIR":String(X.live().state).toUpperCase();
   g.kbps=X.live().kbps||0;g.dests=X.dests?X.dests():[];g.drops=Math.round((PERF.drops||[]).reduce((a,b)=>a+b,0));
   g.rec=!!X.rec().mr;g.recTxt=X.rec().mr?fmtTime((now()-X.rec().start)/1000):"not recording";g.recSize=X.rec().mr&&X.rec().bytes?fmtBytes(X.rec().bytes):"";
-  if(j&&j.disk){const kb=(streamKbps?streamKbps():6000)+(+$("#streamAk")?.value||160),left=j.disk.free*8/1000/kb;g.disk=gb(j.disk.free)+" free";g.left=hm(left);g.diskC=left<1200?"bad":left<3600?"warn":"ok";}
+  if(j&&j.disk){const kb=(streamKbps?streamKbps():6000)+192,left=j.disk.free*8/1000/kb;g.disk=gb(j.disk.free)+" free";g.left=hm(left);g.diskC=left<1200?"bad":left<3600?"warn":"ok";}
   g.up=NET.up||0;g.dn=NET.dn||0;const c=navigator.connection||{};g.ping=c.rtt||0;g.online=navigator.onLine;
   g.cpu=j&&j.cpu!=null?Math.round(j.cpu):null;g.ram=j&&j.mem?Math.round(100*(1-j.mem.free/j.mem.total)):null;g.fps=PERF.fps||0;g.temp=j&&j.gpu&&j.gpu.temp?j.gpu.temp:null;
   g.pgm=byId(X.programId())?.name||"—";g.pvw=byId(X.previewId())?.name||"—";

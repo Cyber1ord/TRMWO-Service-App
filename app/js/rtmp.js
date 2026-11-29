@@ -19,10 +19,10 @@ function xdBlock(x){
   const cb=tpl.querySelector("#d"+k+"On");cb.setAttribute("aria-label","Stream to "+x.name);
   const del=document.createElement("button");del.type="button";del.className="btn sm xddel";del.textContent="Remove";del.title="Remove this server";
   tpl.querySelector(".sdctl").appendChild(del);
-  const url=tpl.querySelector("#d"+k+"Url"),key=tpl.querySelector("#d"+k+"Key"),q=tpl.querySelector("#d"+k+"Q"),a=tpl.querySelector("#d"+k+"A");
+  const url=tpl.querySelector("#d"+k+"Url"),key=tpl.querySelector("#d"+k+"Key"),q=tpl.querySelector("#d"+k+"Q");
   url.value=store.get("f:d"+k+"Url","");url.placeholder="rtmp://… or rtmps://…";setTimeout(()=>rtmpsWatch(url),0);key.type="password";
-  cb.checked=!!store.get("f:d"+k+"On",true);if(q)q.value=store.get("f:d"+k+"Q","");if(a)a.value=store.get("f:d"+k+"A","");
-  for(const [el,sk] of [[url,"f:d"+k+"Url"],[q,"f:d"+k+"Q"],[a,"f:d"+k+"A"]])if(el){const sv=()=>store.set(sk,el.value);el.addEventListener("input",sv);el.addEventListener("change",sv);}
+  cb.checked=!!store.get("f:d"+k+"On",true);if(q)q.value=store.get("f:d"+k+"Q","");
+  for(const [el,sk] of [[url,"f:d"+k+"Url"],[q,"f:d"+k+"Q"]])if(el){const sv=()=>store.set(sk,el.value);el.addEventListener("input",sv);el.addEventListener("change",sv);}
   kvBind(key,"k:d"+k+"Key");
   cb.addEventListener("change",()=>{store.set("f:d"+k+"On",cb.checked);renderDests();upNeed();});
   q&&q.addEventListener("change",upNeed);
@@ -32,7 +32,7 @@ function xdBlock(x){
   del.onclick=()=>{if(X.dActive()(id)){toast("Stop this stream first, then remove it.");return;}
     if(!confirmInline(del,"Remove?"))return;
     X.set_XD(X.XD().filter(y=>y.k!==k));xdSave();const i=X.DESTS().findIndex(d=>d[0]===k);if(i>=0)X.DESTS().splice(i,1);delete X.SHORT()[id];
-    kvForget("d"+k+"Key");["f:d"+k+"Url","f:d"+k+"On","f:d"+k+"Q","f:d"+k+"A","k:d"+k+"Key"].forEach(sk=>store.set(sk,null));tpl.remove();$("#sdTop")._sig="";renderDests();upNeed();};
+    kvForget("d"+k+"Key");["f:d"+k+"Url","f:d"+k+"On","f:d"+k+"Q","k:d"+k+"Key"].forEach(sk=>store.set(sk,null));tpl.remove();$("#sdTop")._sig="";renderDests();upNeed();};
   return tpl;
 }
 // two clicks to remove (no browser pop-up)
@@ -43,13 +43,13 @@ $("#xdAdd").onclick=()=>{const n=1+X.XD().reduce((m,x)=>Math.max(m,+x.k.slice(1)
   X.XD().push(x);xdSave();store.set("f:d"+x.k+"On",true);xdMount(x);renderDests();upNeed();
   const el=$("#d"+x.k+"Name");el.focus();el.select();el.closest(".dest").scrollIntoView({block:"nearest"});};
 // how much upload the ticked servers need together
-function upNeed(){const el=$("#upNeed");if(!el)return;const ds=destinations(),ak=+$("#streamAk").value||160;
+function upNeed(){const el=$("#upNeed");if(!el)return;const ds=destinations(),ak=192;
   const kb=ds.reduce((t,d)=>t+(d.kbps||streamKbps())+(d.akbps||ak),0),n=ds.length;
   if(!n){el.textContent="";return;}
   const have=NET&&NET.up?NET.up*8/1000:0;
   el.textContent=`${n} stream${n>1?"s":""} ticked: about ${(kb/1000).toFixed(1)} Mbps of upload needed together${n>2?". If your internet is slow, stream once to a service like Restream and let it send to the others":""}.`;
   el.classList.toggle("warn",n>1&&X.live().state==="live"&&have>0&&have<kb*.9);}
-["#streamQ","#streamKbps","#streamAk"].forEach(id=>$(id).addEventListener("change",upNeed));
+["#streamQ","#streamKbps"].forEach(id=>$(id).addEventListener("change",upNeed));
 X.DESTS().forEach(([k])=>{const c=$("#d"+k+"On");c&&c.addEventListener("change",upNeed);});
 setInterval(()=>{if(streamOpen())upNeed();},3000);upNeed();
 
