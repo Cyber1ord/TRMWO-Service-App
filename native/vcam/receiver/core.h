@@ -29,6 +29,8 @@ public:
     int Fps() const { return _fps; }
     void ConvertAlways(bool on) { _always = on; }                     // self-test: convert even if the camera is not looking
     uint32_t Probe(int x, int y);                                     // pixel of the last converted picture
+    void NeedPicture() { _needUntil = GetTickCount64() + 1500; }      // a camera output wants pictures for the next 1.5 s
+    bool CopyLatest(uint32_t* dst);                                   // newest picture (kFeedW x kFeedH BGRX); false if nothing is live
 
 private:
     static DWORD WINAPI FindMain(LPVOID self);
@@ -46,6 +48,7 @@ private:
     std::wstring _why;
     volatile bool _receiving = false;
     volatile bool _always = false;
+    volatile ULONGLONG _needUntil = 0;
     volatile unsigned long long _videoFrames = 0, _audioSamples = 0;
     volatile int _fps = 0;
 };

@@ -66,6 +66,15 @@ uint32_t NdiReceiver::Probe(int x, int y)
     return v;
 }
 
+bool NdiReceiver::CopyLatest(uint32_t* dst)
+{
+    if (!_receiving) return false;
+    EnterCriticalSection(&_cs);
+    memcpy(dst, _scratch.data(), (size_t)kFeedW * kFeedH * 4);
+    LeaveCriticalSection(&_cs);
+    return true;
+}
+
 DWORD WINAPI NdiReceiver::FindMain(LPVOID self) { static_cast<NdiReceiver*>(self)->FindLoop(); return 0; }
 DWORD WINAPI NdiReceiver::RecvMain(LPVOID self) { static_cast<NdiReceiver*>(self)->RecvLoop(); return 0; }
 
@@ -138,7 +147,7 @@ void NdiReceiver::RecvLoop()
                 _videoFrames++;
                 fpsCount++;
                 lastVideo = GetTickCount64();
-                if (_feed.Connected() || _always)
+                if (_feed.Connected() || _always || GetTickCount64() < _needUntil)
                 {
                     EnterCriticalSection(&_cs);
                     FeedFit(v.p_data, v.xres, v.yres, v.line_stride_in_bytes, _scratch.data(), kFeedW, kFeedH);

@@ -54,6 +54,7 @@ add_executable(rsvcam-receiver WIN32
   receiver/feed_server.cpp
   receiver/audio_out.cpp
   receiver/ndi_dyn.cpp
+  receiver/dshow_out.cpp
   src/feed.cpp
   src/feedproto.cpp
   src/pattern.cpp

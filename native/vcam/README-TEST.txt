@@ -1,8 +1,8 @@
-REVIVAL STUDIO CAMERA - TEST 2: NDI PICTURE AND SOUND
-=====================================================
+REVIVAL STUDIO CAMERA - TEST 3: WINDOWS 10 AND 11, NDI PICTURE AND SOUND
+=======================================================================
 
 This makes a camera called "Revival Studio Camera" appear in Zoom, Microsoft
-Teams, Google Meet and the Windows Camera app. A small program, the RECEIVER
+Teams, Google Meet and OBS. A small program, the RECEIVER
 (rsvcam-receiver.exe, an icon near the clock), takes an NDI source - for
 example the Revival Studio program output - and:
 
@@ -13,9 +13,10 @@ example the Revival Studio program output - and:
 Without the receiver (or while no NDI source is chosen) the camera shows the
 moving TEST PICTURE from test 1, so you can always tell the camera itself works.
 
-You need: a Windows 11 computer (64-bit) and an administrator password.
-It will NOT work on Windows 10. NDI Tools are NOT needed - the NDI part is
-inside this folder (Processing.NDI.Lib.x64.dll, keep it next to the .exe files).
+You need: a Windows 10 or Windows 11 computer (64-bit) and an administrator
+password (asked once, to install the camera). NDI Tools are NOT needed - the
+NDI part is inside this folder (Processing.NDI.Lib.x64.dll, keep it next to
+the .exe files).
 
 For SOUND you also need the free VB-Cable (https://vb-audio.com/Cable/).
 Install it once, restart the computer, and the receiver finds it by itself.
@@ -29,6 +30,7 @@ THE TEST PICTURE (when no NDI source is chosen)
   counting numbers.
 Zoom and Teams often show your own picture mirrored (back to front). That
 is normal - other people see it the right way round.
+(You only see this while the receiver program is open - see step 3.)
 
 
 STEP 1 - UNZIP
@@ -37,19 +39,22 @@ STEP 1 - UNZIP
 2. Right-click it > Properties. If you see a tick box called "Unblock" at the
    bottom, tick it and click OK. (If there is no Unblock box, that is fine.)
 3. Right-click the zip > Extract All... > Extract.
+   Keep all the files together in one folder.
 
 
-STEP 2 - TURN THE CAMERA ON
----------------------------
+STEP 2 - INSTALL THE CAMERA (once)
+----------------------------------
 1. Open the unzipped folder.
-2. Right-click rsvcam-ctl.exe > "Run as administrator".
-3. Windows asks "Do you want to allow this app to make changes?" > click Yes.
-   (If a blue "Windows protected your PC" box appears first, click
-   "More info" and then "Run anyway".)
-4. A black window opens and prints steps [1/5] to [5/5].
-   At step [5/5] it should say "SELF-TEST PASSED".
-5. LEAVE THAT BLACK WINDOW OPEN. The camera only works while it is open.
-   (You can minimise it.)
+2. Double-click  "Install camera (Windows 10 and 11).cmd"
+3. Windows asks for permission: click Yes.
+   (If a blue "Windows protected your PC" box appears, click "More info" and
+   then "Run anyway".)
+4. A black window prints DONE when the camera is installed. Press a key to close it.
+   The camera stays installed (also after a restart) until you uninstall it.
+
+(Windows 11 only, optional, an older method: rsvcam-ctl.exe, run as
+administrator and left open. It makes a second camera of the same name. You do
+not need it - the install above works on Windows 11 as well.)
 
 
 STEP 3 - START THE RECEIVER AND CHOOSE THE NDI SOURCE
@@ -57,7 +62,7 @@ STEP 3 - START THE RECEIVER AND CHOOSE THE NDI SOURCE
 1. Start Revival Studio (or any NDI sender) on this computer or another one on
    the same network, with NDI output on.
 2. In the unzipped folder, double-click rsvcam-receiver.exe. (No administrator
-   needed. If Windows asks about the firewall, click Allow - NDI needs it.)
+   needed. Keep it open while you use the camera. If Windows asks about the firewall, click Allow - NDI needs it.)
 3. A small icon appears near the clock (click the ^ arrow if it is hidden).
    Right-click it: the NDI sources it can see are listed. Click yours.
    (Click it again to switch it off. The choice is remembered.)
@@ -83,8 +88,8 @@ STEP 4 - TRY IT IN ZOOM
    the virtual microphone.
 
 ALSO PLEASE TRY (if you can):
-- Windows Camera app: Start menu > type "Camera" > open it. If it shows a
-  different camera, click the "switch camera" button.
+- (The built-in Windows "Camera" app may NOT list this camera on Windows 10:
+  it only shows the Windows 11 method. That is not a problem for Zoom.)
 - Microsoft Teams: Settings > Devices > Camera > "Revival Studio Camera",
   Microphone > "CABLE Output".
   Best of all, join a test call with someone and ask whether THEY can see and
@@ -98,21 +103,28 @@ clean or cut?
 
 STEP 5 - TURN IT OFF
 --------------------
-Right-click the receiver's icon > Quit. Then click the black window, type q
-and press Enter (or just close the window).
+Right-click the receiver's icon > Quit. The camera stays installed; it simply
+shows a black picture until the receiver is opened again.
 
 
 HOW TO UNINSTALL
 ----------------
-Double-click "Uninstall camera.cmd" in the unzipped folder and click Yes
-when Windows asks. (This removes the camera completely.)
+Double-click "Uninstall camera (Windows 10 and 11).cmd" in the unzipped folder
+and click Yes when Windows asks. (This removes the camera completely.)
+For the Windows 11 method only: "Uninstall camera.cmd".
 "Camera status.cmd" shows whether the camera is installed and switched on.
 The receiver needs no uninstall: Quit it, untick "Start with Windows" first
 if you ticked it, and delete the folder.
 
 
-IF IT SAYS "Access is denied" OR NO APP SHOWS THE CAMERA
---------------------------------------------------------
+IF NO APP SHOWS THE CAMERA
+--------------------------
+Close the app completely and open it again (Zoom: right-click its icon near the
+clock > Exit). If it still is not in the list, restart the computer once.
+Apps that are 32-bit (very old) will not see it. Zoom, Teams, Chrome, Edge and
+OBS are fine.
+
+(Windows 11 method only) If it says "Access is denied":
 Start > Settings > Privacy & security > Camera. Make sure "Camera access",
 "Let apps access your camera" and "Let desktop apps access your camera" are
 all On. Then run rsvcam-ctl.exe as administrator again.

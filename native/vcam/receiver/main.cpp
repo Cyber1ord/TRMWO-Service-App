@@ -2,6 +2,7 @@
 // Pick an NDI source from the tray menu: its picture appears in the "Revival Studio Camera"
 // (Zoom, Teams, Meet...) and its sound plays into the virtual microphone (VB-Cable).
 #include "core.h"
+#include "dshow_out.h"
 #include <shellapi.h>
 #include <shlobj.h>
 #include <cstdio>
@@ -15,6 +16,7 @@
 static FeedServer* g_feed;
 static AudioOut* g_audio;
 static NdiReceiver* g_rx;
+static DShowOut* g_cam;
 static NOTIFYICONDATAW g_nid;
 static UINT g_taskbarCreated;
 static std::vector<std::string> g_menuSources;
@@ -159,6 +161,7 @@ static void ShowMenu(HWND hwnd)
     }
     if (g_menuSources.empty()) AppendMenuW(m, MF_STRING | MF_DISABLED, 0, L"(no NDI sources found yet)");
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(m, MF_STRING | MF_DISABLED, 0, g_cam->Status().c_str());
     AppendMenuW(m, MF_STRING | MF_DISABLED, 0, g_audio->Status().c_str());
     AppendMenuW(m, MF_STRING | (AutoStartOn() ? MF_CHECKED : 0), ID_AUTOSTART, L"Start with Windows");
     AppendMenuW(m, MF_STRING, ID_LOG, L"Open the log file");
@@ -239,6 +242,24 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int)
         return RunSelfTest();
     }
 
+    size_t dt = cmdline.find(L"--dshow-test");
+    if (dt != std::wstring::npos)
+    {
+        ConsoleOn();
+        int secs = _wtoi(cmdline.c_str() + dt + 12);
+        if (secs < 5) secs = 30;
+        FeedServer feed; AudioOut audio; NdiReceiver rx(feed, audio);
+        DShowOut cam(&rx);
+        bool ok = cam.Start();
+        printf("camera output: %s (%ls)\n", ok ? "started" : "NOT started", cam.Status().c_str());
+        fflush(stdout);
+        if (!ok) return 1;
+        Sleep(secs * 1000);
+        printf("camera output: %ls\n", cam.Status().c_str());
+        cam.Stop();
+        return 0;
+    }
+
     HANDLE once = CreateMutexW(nullptr, TRUE, L"Local\\RevivalStudioCameraReceiver");
     if (GetLastError() == ERROR_ALREADY_EXISTS)
     {
@@ -252,7 +273,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int)
     FeedServer feed;
     AudioOut audio;
     NdiReceiver rx(feed, audio);
-    g_feed = &feed; g_audio = &audio; g_rx = &rx;
+    DShowOut cam(&rx);
+    g_feed = &feed; g_audio = &audio; g_rx = &rx; g_cam = &cam;
 
     if (!rx.Start())
     {
@@ -264,6 +286,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int)
         MessageBoxW(nullptr, L"The camera feed could not start (is another receiver open?). The picture will not reach the camera.",
                     L"Revival Studio Camera", MB_OK | MB_ICONWARNING);
     audio.Start();
+    cam.Start();          // the Windows 10/11 camera; fine if it is not installed (the status line says so)
     rx.Select(LoadSource());
 
     g_taskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
@@ -281,6 +304,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int)
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }
+    cam.Stop();
     rx.Stop();
     audio.Stop();
     feed.Stop();

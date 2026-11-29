@@ -493,7 +493,12 @@ static int CmdInstall()
     if (build < 22000)
     {
         Say(L"ERROR: this needs Windows 11 (build 22000 or newer). This PC has Windows build %lu.", build);
-        Say(L"       Software cameras like this one are only supported by Windows 11.");
+        Say(L"       This (Windows 11) camera type is not available on Windows 10.");
+        Say(L"");
+        Say(L"  USE THIS INSTEAD on Windows 10: close this window and double-click");
+        Say(L"      \"Install camera (Windows 10 and 11).cmd\"");
+        Say(L"  in the same folder. It makes the same \"Revival Studio Camera\" with a method");
+        Say(L"  that Windows 10 supports.");
         return 2;
     }
     if (build < 22621)
