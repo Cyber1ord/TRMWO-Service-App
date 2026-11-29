@@ -2931,10 +2931,12 @@ const NDI = { tried: false, ok: false, why: "", lib: null, koffi: null, fake: !!
 function ndiLibPath() {
   const env = process.env;
   if (process.platform === "win32") {
+    for (const f of [path.join(ROOT, "engine", "Processing.NDI.Lib.x64.dll"), path.join(ROOT, "Processing.NDI.Lib.x64.dll")]) if (fs.existsSync(f)) return f;  // the copy that comes with Revival Studio
     for (const k of ["NDI_RUNTIME_DIR_V6", "NDI_RUNTIME_DIR_V5", "NDI_RUNTIME_DIR_V4"]) if (env[k]) { const f = path.join(env[k], "Processing.NDI.Lib.x64.dll"); if (fs.existsSync(f)) return f; }
     return "Processing.NDI.Lib.x64.dll";
   }
   const c = [];
+  for (const f of [path.join(ROOT, "engine", "libndi.dylib"), path.join(ROOT, "libndi.dylib")]) if (fs.existsSync(f)) c.push(f);  // the copy that comes with Revival Studio
   for (const k of ["NDI_RUNTIME_DIR_V6", "NDI_RUNTIME_DIR_V5", "NDI_RUNTIME_DIR_V4"]) if (env[k]) c.push(path.join(env[k], "libndi.dylib"));
   c.push("/usr/local/lib/libndi.dylib", "/Library/NDI SDK for Apple/lib/macOS/libndi.dylib", "libndi.dylib");
   return c.find(f => !f.includes("/") || fs.existsSync(f));

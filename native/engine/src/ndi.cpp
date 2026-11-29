@@ -49,15 +49,20 @@ static NdiLib& lib() {
   std::call_once(once, [] {
     void* h = nullptr;
 #ifdef _WIN32
-    const char* env = getenv("NDI_RUNTIME_DIR_V6"); if (!env) env = getenv("NDI_RUNTIME_DIR_V5");
-    std::string p = env ? std::string(env) + "\\Processing.NDI.Lib.x64.dll" : "Processing.NDI.Lib.x64.dll";
-    h = (void*)LoadLibraryA(p.c_str()); if (!h) h = (void*)LoadLibraryA("Processing.NDI.Lib.x64.dll");
+    // the copy that comes with RS (next to rs-engine.exe) first, then any NDI install on this computer
+    char me[MAX_PATH] = {0}; DWORD len = GetModuleFileNameA(nullptr, me, MAX_PATH);
+    if (len > 0 && len < MAX_PATH) { std::string d(me); size_t k = d.find_last_of("\\/"); if (k != std::string::npos) h = (void*)LoadLibraryA((d.substr(0, k) + "\\Processing.NDI.Lib.x64.dll").c_str()); }
+    if (!h) {
+      const char* env = getenv("NDI_RUNTIME_DIR_V6"); if (!env) env = getenv("NDI_RUNTIME_DIR_V5");
+      std::string p = env ? std::string(env) + "\\Processing.NDI.Lib.x64.dll" : "Processing.NDI.Lib.x64.dll";
+      h = (void*)LoadLibraryA(p.c_str()); if (!h) h = (void*)LoadLibraryA("Processing.NDI.Lib.x64.dll");
+    }
     auto sym = [&](const char* n) { return (void*)GetProcAddress((HMODULE)h, n); };
 #else
     for (const char* n : {"libndi.dylib", "/usr/local/lib/libndi.dylib", "/Library/NDI SDK for Apple/lib/macOS/libndi.dylib", "libndi.so.6", "libndi.so.5", "libndi.so"}) { h = dlopen(n, RTLD_NOW); if (h) break; }
     auto sym = [&](const char* n) { return dlsym(h, n); };
 #endif
-    if (!h) { L.why = "The NDI runtime is not installed (free: NDI Tools from ndi.video)."; return; }
+    if (!h) { L.why = "The NDI runtime was not found (it normally comes with Revival Studio)."; return; }
 #define S(f, n) *(void**)&L.f = sym(n)
     S(initialize, "NDIlib_initialize"); S(find_create_v2, "NDIlib_find_create_v2"); S(find_wait_for_sources, "NDIlib_find_wait_for_sources");
     S(find_get_current_sources, "NDIlib_find_get_current_sources"); S(find_destroy, "NDIlib_find_destroy"); S(recv_create_v3, "NDIlib_recv_create_v3");
@@ -163,7 +168,7 @@ namespace rs {
 NdiBackend makeNdiBackend(const std::string& name, std::string* err) {
   NdiBackend b;
   std::string why;
-  if (!ndiAvailable(&why)) { *err = why.empty() ? "The NDI runtime is not installed (free: NDI Tools from ndi.video)." : why; return b; }
+  if (!ndiAvailable(&why)) { *err = why.empty() ? "The NDI runtime was not found (it normally comes with Revival Studio)." : why; return b; }
   auto s = std::make_shared<NdiSender>(name);
   if (!s->ok()) { *err = "NDI output can't start (the NDI runtime refused to open a sender)."; return b; }
   b.video = [s](const AVFrame* f, int n, int d) { s->video(f, n, d); };

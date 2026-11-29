@@ -120,6 +120,18 @@ jobs:
           brew install nasm pkg-config || true
           bash scripts/build-engine.sh "$PWD/electron/app/engine" ${{ matrix.arch == 'x64' && 'x86_64' || 'arm64' }}
 
+      - name: NDI runtime that comes with the app (Windows)
+        if: steps.want.outputs.go == '1' && runner.os == 'Windows' && inputs.engine
+        shell: bash
+        run: |
+          if [ -f native/ndi/win-x64/Processing.NDI.Lib.x64.dll ]; then cp native/ndi/win-x64/Processing.NDI.Lib.x64.dll electron/app/engine/ && echo "NDI runtime bundled"; else echo "::warning title=NDI runtime not bundled::native/ndi/win-x64/Processing.NDI.Lib.x64.dll is missing, so NDI Tools must be installed on the PC"; fi
+
+      - name: NDI runtime that comes with the app (Mac)
+        if: steps.want.outputs.go == '1' && runner.os == 'macOS' && inputs.engine
+        shell: bash
+        run: |
+          if [ -f native/ndi/mac/libndi.dylib ]; then cp native/ndi/mac/libndi.dylib electron/app/engine/ && echo "NDI runtime bundled"; else echo "::warning title=NDI runtime not bundled::native/ndi/mac/libndi.dylib is missing"; fi
+
       - name: Keep the native engine on its own too (for the browser copy)
         if: steps.want.outputs.go == '1' && inputs.engine
         uses: actions/upload-artifact@v4
