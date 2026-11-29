@@ -36,7 +36,7 @@ file(GLOB CORE src/softcamcore/*.cpp)
 add_library(rsvcam_dshow SHARED ${BASE} ${CORE} src/softcam/softcam.cpp src/softcam/softcam.def)
 set_target_properties(rsvcam_dshow PROPERTIES OUTPUT_NAME "rsvcam-dshow")
 target_include_directories(rsvcam_dshow PRIVATE src src/baseclasses)
-target_compile_definitions(rsvcam_dshow PRIVATE WIN32 _CRT_SECURE_NO_WARNINGS UNICODE _UNICODE NOMINMAX)
+target_compile_definitions(rsvcam_dshow PRIVATE WIN32 _CRT_SECURE_NO_WARNINGS UNICODE _UNICODE)
 # old Microsoft sample code: not strict about the standard
 target_compile_options(rsvcam_dshow PRIVATE /W3 /EHsc /utf-8 /Zi)
 target_link_options(rsvcam_dshow PRIVATE /DEBUG /OPT:REF /OPT:ICF)
