@@ -37,6 +37,7 @@ exports.run = async (R, { startApp, wait, hasFfmpeg, rtmpSink, freePort, fakeCam
     const tile = await app.D(id => { const i = window.TRMWO_DEBUG.inputs.find(x => x.id === id); return { owned: !!i.engineOwned, w: i.el.videoWidth, h: i.el.videoHeight }; }, ids.Wide);
     R.ok("the Wide tile now shows the engine's picture (480x270)", tile.owned && tile.w === 480 && tile.h === 270, JSON.stringify(tile));
     // screens: a full-size picture from the engine for a screen window (the page's own program is built from the small 480x270 tile pictures)
+    await app.D(() => { localStorage.setItem("smx:engScreens", "true"); });   // screens use the engine's picture only when this is switched on (off by default)
     await app.D(() => window.TRMWO_DEBUG.engine.cmd({ cmd: "screen.set", feeds: [{ id: "program", w: 1920, h: 1080, fps: 30 }] }));
     await wait(2500);
     const scr = await app.D(async () => {

@@ -92,6 +92,7 @@ function screenIn(fid,jpeg){
   createImageBitmap(new Blob([jpeg],{type:"image/jpeg"})).then(bm=>{f.busy=false;const o=f.bm;f.bm=bm;f.t=performance.now();if(o)o.close();},()=>{f.busy=false;});
 }
 function screenFeedId(src){
+  if(store.get("engScreens",false)!==true)return null;   // screens use the page's own picture unless this is switched on (the engine's JPEG copy made projectors stutter)
   if(src==="pgm")return "program";
   const m=/^in:(\d+)$/.exec(src||"");if(!m)return null;
   const mm=E.map.get(+m[1]);return mm&&mm.native&&!mm.pending?"input:"+mm.eid:null;
@@ -376,11 +377,13 @@ function ui(){
   d.innerHTML=`<span>Native engine (test)</span><label class="check"><input type="checkbox" id="engOn"> Cameras, sound, mixing the program, encoding and sending in the native engine (lighter and steadier; the stream carries on even if this window reloads)</label><div class="hint" id="engStatus"></div><div class="hint" id="engWarn" style="color:var(--bad)"></div>
     <label class="field" style="margin-top:6px"><span>Mark starts the recording</span><select class="inp" id="engMark"><option value="30">30 seconds before the click</option><option value="10">10 seconds before the click</option><option value="0">At the click</option></select></label>
     <label class="field" style="margin-top:6px"><span>Keep the seconds before the click</span><select class="inp" id="engMarkWhen"><option value="live">Only while live (lightest)</option><option value="always">Always</option></select></label><div class="hint" id="engMarkNote"></div>
-    <label class="check" style="margin-top:6px"><input type="checkbox" id="engPc"> Also send RS's own videos, songs and sound effects to the stream</label><div class="hint">Off by default. If this computer's sound already goes into the mixer by a cable, it will be heard twice. Leave this off then.</div>`;
+    <label class="check" style="margin-top:6px"><input type="checkbox" id="engPc"> Also send RS's own videos, songs and sound effects to the stream</label><div class="hint">Off by default. If this computer's sound already goes into the mixer by a cable, it will be heard twice. Leave this off then.</div>
+    <label class="check" style="margin-top:6px"><input type="checkbox" id="engScr"> Projector and other screens use the engine's picture (test)</label><div class="hint">Off by default. Screens show the page's own picture, which is smoother. Turn on only to try the engine's full-size copy. Reopen the screens after changing it.</div>`;
   after.parentNode.insertBefore(d,after.nextSibling);
   const cb=$("#engOn");cb.checked=E.on;cb.onchange=()=>{E.explicit=true;store.set("engineOn",cb.checked);if(cb.checked){toast("Native engine on: the cameras move to the engine. Their pictures here come from it.",5000);start();}else stop();};
   const mk=$("#engMark");mk.value=String(markSecs());mk.onchange=()=>{store.set("markPre",+mk.value);sendConfig();markNote();};
   const pcb=$("#engPc");pcb.checked=pcOn();pcb.onchange=()=>{store.set("engPc",pcb.checked);pcSync();};
+  const scb=$("#engScr");scb.checked=store.get("engScreens",false)===true;scb.onchange=()=>{store.set("engScreens",scb.checked);screenKey="";screenSync();};
   const mw=$("#engMarkWhen");mw.value=markWhen();mw.onchange=()=>{store.set("markWhen",mw.value);sendConfig();markNote();};markNote();
   setStatus(E.on?E.status||"Starting…":"Off");
 }

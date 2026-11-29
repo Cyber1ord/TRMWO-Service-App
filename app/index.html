@@ -855,6 +855,18 @@ label.check:has(#vcOn){display:none!important}
 .tile .x{color:#9aa4b2;border-radius:5px}.tile .x:hover{color:#fff;background:var(--pgm)}
 .tile .x.armed{width:auto}
 .tile .acts .pl{flex:0 0 34px}.tile .acts .pl svg{width:13px;height:13px}
+.tile .mc{padding:0 8px 6px;display:flex;flex-direction:column;gap:5px}
+.tile .mc[hidden]{display:none}
+.tile .mc .mb[hidden]{display:none}
+.tile .mc .sk{width:100%;height:14px;margin:0;accent-color:var(--gold);cursor:pointer}
+.tile .mc .mr1,.tile .mc .mr2{display:flex;align-items:center;gap:3px}
+.tile .mc .mb{background:var(--panel-2);border:1px solid var(--line-2);border-radius:5px;min-width:26px;height:24px;padding:0 4px;display:inline-flex;align-items:center;justify-content:center;color:var(--fg);font:700 10.5px var(--mono);cursor:pointer;flex:0 0 auto}
+.tile .mc .mb svg{width:12px;height:12px}
+.tile .mc .mb:hover{border-color:var(--gold)}
+.tile .mc .mb.main{background:var(--gold);color:#1a1200;border-color:transparent;min-width:32px}
+.tile .mc .mb.on{background:#f2b13433;border-color:var(--gold);color:var(--gold)}
+.tile .mc .mtl{text-align:right;line-height:1;padding-top:2px}.tile .mc .mt{font:600 10.5px var(--mono);color:var(--muted);white-space:nowrap}
+.tile.mini .mc{display:none}
 .orlist{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .orbtn{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px;border:2px solid var(--line-2);border-radius:8px;background:var(--panel-2);color:var(--fg);font-size:13px;font-weight:600}
 .orbtn small{color:var(--muted);font-weight:400;font-size:11.5px;text-align:center}
@@ -4219,7 +4231,7 @@ function renderInputs(){
     let tile=old.get(inp.id);
     if(!tile){
       tile=document.createElement("div");tile.className="tile";tile.dataset.id=inp.id;tile.tabIndex=0;
-      tile.innerHTML=`<div class="thumb"><span class="num"></span></div><div class="meta"><span class="mnum"></span><button class="fold" type="button" title="Collapse or expand this input" aria-label="Collapse or expand"></button><span class="name"></span>${inp.el||inp.type==="multi"?'<button class="cfg" type="button"></button>':""}${inp.el||inp.type==="photos"?'<button class="cg" type="button" title="Picture: zoom, crop, rotate, effects, colour and LUT" aria-label="Picture, colour and LUT">'+ICO.adjust+'</button>':""}${inp.akey?'<button class="au" type="button"></button><button class="so" type="button" title="Solo: hear only this input in the headphones (the stream and recording are not changed)" aria-label="Solo in headphones">&#127911;</button>':""}<button class="x" title="Close this input" aria-label="Close input">${ICO.close}</button></div><div class="acts"><button class="btn pv">${pi("eye",13)}Preview</button><button class="btn red ct">${pi("zap",13)}Cut</button>${inp.type==="video"||inp.type==="audio"?'<button class="btn pl" title="Pause" aria-label="Play or pause">'+ICO.pause+'</button>':""}</div>`;
+      tile.innerHTML=`<div class="thumb"><span class="num"></span></div><div class="meta"><span class="mnum"></span><button class="fold" type="button" title="Collapse or expand this input" aria-label="Collapse or expand"></button><span class="name"></span>${inp.el||inp.type==="multi"?'<button class="cfg" type="button"></button>':""}${inp.el||inp.type==="photos"?'<button class="cg" type="button" title="Picture: zoom, crop, rotate, effects, colour and LUT" aria-label="Picture, colour and LUT">'+ICO.adjust+'</button>':""}${inp.akey?'<button class="au" type="button"></button><button class="so" type="button" title="Solo: hear only this input in the headphones (the stream and recording are not changed)" aria-label="Solo in headphones">&#127911;</button>':""}<button class="x" title="Close this input" aria-label="Close input">${ICO.close}</button></div>${inp.type==="video"||inp.type==="audio"?mediaStripHtml(inp):""}<div class="acts"><button class="btn pv">${pi("eye",13)}Preview</button><button class="btn red ct">${pi("zap",13)}Cut</button></div>`;
       const th=tile.querySelector(".thumb");
       {const c=document.createElement("canvas");c.width=320;c.height=180;inp.thumb=c;th.appendChild(c);}
       tile.draggable=true;tile.title=tile.title||"";
@@ -4246,7 +4258,7 @@ function renderInputs(){
       const cg=tile.querySelector(".cg");if(cg){cg.onclick=()=>openGrade(inp);cg.classList.toggle("on",!!(gradeActive(gradeOf(inp))||frameActive(frameOf(inp))));}
       tile.querySelector(".fold").onclick=e=>{e.stopPropagation();inFold[inp.name]=!tileMini(inp);store.set("inFold",inFold);renderInputs();};
       const cfg=tile.querySelector(".cfg");if(cfg)cfg.onclick=()=>inp.type==="loop"?window.TRMWO_LOOP.open():inp.type==="frame"?FRM.openEditor(inp):inp.type==="slide"?editSlide(inp):inp.type==="multi"?openMulti(inp):inp.type==="camera"?openCamCfg(inp):openOrient(inp);
-      const pl=tile.querySelector(".pl");if(pl)pl.onclick=()=>{const m=inp.el||inp.media;if(m.paused){inp.userPaused=false;m.play();pl.innerHTML=ICO.pause;pl.title="Pause";}else{inp.userPaused=true;m.pause();pl.innerHTML=ICO.play;pl.title="Play";}};
+      mediaStripWire(tile,inp);
     }
     tile.querySelector(".num").textContent=idx+1;
     {const mini=tileMini(inp);tile.classList.toggle("mini",mini);tile.querySelector(".mnum").textContent=idx+1;const f=tile.querySelector(".fold");f.innerHTML=mini?ICO.chevR:ICO.chevD;f.title=mini?"Open this input":"Collapse this input";f.setAttribute("aria-expanded",String(!mini));tile.title=mini?inp.name:"";}
@@ -4618,9 +4630,65 @@ function openMulti(...a){return M_multidialog.openMulti(...a);}
 
 /* ---------- transitions ---------- */
 const tx={active:false,from:null,to:null,p:0,start:0,dur:700,type:"fade",manual:false};
+/* ---------- media controls on video files, video lists and audio files: seek, restart, play/pause, stop, loop, 5 seconds, speed ---------- */
+const MCI={
+  restart:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14"/><path d="M19 5v14L8 12z" fill="currentColor" stroke="none"/></svg>',
+  stop:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor" stroke="none"/></svg>',
+  loop:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg>',
+  next:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14"/><path d="M5 5v14l11-7z" fill="currentColor" stroke="none"/></svg>'
+};
+const MC_RATES=[1,1.5,2,0.5];
+const mcFmt=s=>{if(!isFinite(s)||s<0)s=0;s=Math.floor(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),r=s%60;return (h?h+":"+String(m).padStart(2,"0"):m)+":"+String(r).padStart(2,"0");};
+function mediaOf(inp){return inp.el&&inp.el.tagName==="VIDEO"?inp.el:inp.media||null;}
+function mediaStripHtml(inp){
+  return `<div class="mc" hidden><div class="mtl"><span class="mt"></span></div><input class="sk" type="range" min="0" max="1000" value="0" step="1" aria-label="Where in the clip: drag to jump" title="Drag to jump">`+
+   `<div class="mr1"><button class="mb mr" type="button" title="Restart: back to the start and play" aria-label="Restart">${MCI.restart}</button>`+
+   `<button class="mb main mp" type="button" title="Pause" aria-label="Play or pause">${ICO.pause}</button>`+
+   `<button class="mb ms" type="button" title="Stop: back to the start and wait" aria-label="Stop">${MCI.stop}</button>`+
+   `<button class="mb ml" type="button" title="Loop" aria-label="Loop">${MCI.loop}</button></div>`+
+   `<div class="mr2"><button class="mb mq" type="button" hidden title="Previous video" aria-label="Previous video">${MCI.restart}</button><button class="mb mn" type="button" hidden title="Next video" aria-label="Next video">${MCI.next}</button>`+
+   `<button class="mb mk" type="button" title="Back 5 seconds" aria-label="Back 5 seconds">−5</button><button class="mb mf" type="button" title="Forward 5 seconds" aria-label="Forward 5 seconds">+5</button>`+
+   `<button class="mb mv" type="button" title="Speed (click to change)" aria-label="Speed">1×</button>`+
+   `<button class="mb ma" type="button" title="Start from the beginning every time this goes live (Cut)" aria-label="Restart when it goes live">↺ Cut</button></div></div>`;
+}
+function mediaStripWire(tile,inp){
+  const mc=tile.querySelector(".mc");if(!mc)return;
+  const q=s=>mc.querySelector(s),m=()=>mediaOf(inp);let drag=false;
+  const play=()=>{const e=m();if(!e)return;inp.userPaused=false;inp.ended=false;e.play().catch(()=>{});};
+  const toList=n=>{const e=m();if(!e||!inp.list)return;inp.li=n;e.src=inp.list[n].url;};
+  q(".mp").onclick=ev=>{ev.stopPropagation();const e=m();if(!e)return;if(e.paused||e.ended)play();else{inp.userPaused=true;e.pause();}mediaStripSync(tile,inp);};
+  q(".mr").onclick=ev=>{ev.stopPropagation();const e=m();if(!e)return;try{e.currentTime=0;}catch{}play();mediaStripSync(tile,inp);};
+  q(".ms").onclick=ev=>{ev.stopPropagation();const e=m();if(!e)return;inp.userPaused=true;e.pause();if(inp.list&&inp.li){toList(0);}else{try{e.currentTime=0;}catch{}}mediaStripSync(tile,inp);};
+  q(".ml").onclick=ev=>{ev.stopPropagation();const e=m();if(!e)return;if(inp.list)inp.listLoop=!inp.listLoop;else e.loop=!e.loop;mediaStripSync(tile,inp);};
+  q(".mk").onclick=ev=>{ev.stopPropagation();const e=m();if(e)try{e.currentTime=Math.max(0,e.currentTime-5);}catch{}};
+  q(".mf").onclick=ev=>{ev.stopPropagation();const e=m();if(!e||!isFinite(e.duration))return;try{e.currentTime=Math.min(e.duration,e.currentTime+5);}catch{}};
+  q(".mv").onclick=ev=>{ev.stopPropagation();const e=m();if(!e)return;const i=MC_RATES.indexOf(inp.rate||1);inp.rate=MC_RATES[(i+1)%MC_RATES.length];e.playbackRate=inp.rate;mediaStripSync(tile,inp);};
+  q(".ma").onclick=ev=>{ev.stopPropagation();inp.restartLive=!inp.restartLive;mediaStripSync(tile,inp);};
+  const mq=q(".mq"),mn=q(".mn"),step=d=>{if(!inp.list)return;const n=inp.list.length;let k=inp.li+d;if(k<0)k=n-1;if(k>=n)k=0;toList(k);play();};
+  if(mq)mq.onclick=ev=>{ev.stopPropagation();step(-1);};if(mn)mn.onclick=ev=>{ev.stopPropagation();step(1);};
+  const sk=q(".sk");sk.addEventListener("pointerdown",()=>{drag=true;});sk.addEventListener("pointerup",()=>{drag=false;});sk.addEventListener("keydown",ev=>ev.stopPropagation());
+  sk.oninput=()=>{const e=m();if(e&&isFinite(e.duration)&&e.duration>0)try{e.currentTime=sk.value/1000*e.duration;}catch{}};
+  sk.onclick=ev=>ev.stopPropagation();
+  tile._mcDrag=()=>drag;
+}
+function mediaStripSync(tile,inp){
+  const mc=tile.querySelector(".mc"),e=mediaOf(inp);if(!mc||!e)return;
+  const ok=isFinite(e.duration)&&e.duration>0;mc.hidden=!ok&&!inp.list;
+  {const a=mc.querySelector(".mq"),b=mc.querySelector(".mn");if(a)a.hidden=b.hidden=!inp.list;}
+  const mp=mc.querySelector(".mp"),playing=!e.paused&&!e.ended;
+  const want=playing?"pause":"play";if(mp.dataset.s!==want){mp.dataset.s=want;mp.innerHTML=ICO[want];mp.title=playing?"Pause":"Play";}
+  const lp=inp.list?!!inp.listLoop:!!e.loop;mc.querySelector(".ml").classList.toggle("on",lp);
+  const mv=mc.querySelector(".mv");mv.textContent=(inp.rate||1)+"×";mv.classList.toggle("on",(inp.rate||1)!==1);
+  mc.querySelector(".ma").classList.toggle("on",!!inp.restartLive);
+  const sk=mc.querySelector(".sk");if(!(tile._mcDrag&&tile._mcDrag())&&ok)sk.value=Math.round(e.currentTime/e.duration*1000);
+  mc.querySelector(".mt").textContent=ok?mcFmt(e.currentTime)+" / "+mcFmt(e.duration):mcFmt(e.currentTime);
+  if(inp.rate&&e.playbackRate!==inp.rate)e.playbackRate=inp.rate;
+}
+setInterval(()=>{for(const i of inputs){if(i.type!=="video"&&i.type!=="audio")continue;const t=document.querySelector('.tile[data-id="'+i.id+'"]');if(t)mediaStripSync(t,i);}},250);
 function cutTo(id){
   if(id==null)return;tx.active=false;
   const old=programId;programId=id;
+  {const ni=inputs.find(x=>x.id===id),ne=ni&&ni.restartLive?mediaOf(ni):null;if(ne){try{ne.currentTime=0;}catch{}ni.userPaused=false;ni.ended=false;ne.play().catch(()=>{});}}
   if(id===previewId)previewId=old??previewId;
   $("#tbar").value=0;renderInputs();updateAudioRouting();
 }
