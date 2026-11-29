@@ -124,11 +124,15 @@ int RunSelfTest()
                 uint32_t corner = rx.Probe(2, 2);
                 CHECK(Near(corner & 255, 200, 2), "the 16:9 picture fills the frame (corner B%d)", (int)(corner & 255));
             }
+            Say("stopping the receiver");
             rx.Stop();
+            Say("receiver stopped, closing the NDI sender");
             L.send_destroy(sender);
+            Say("NDI sender closed");
         }
     }
 
+    Say("listing sound outputs");
     auto names = AudioOut::RenderDeviceNames();
     Say("sound outputs on this computer: %u", (unsigned)names.size());
     for (auto& n : names) Say("  - %S", n.c_str());

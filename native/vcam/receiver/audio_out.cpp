@@ -96,23 +96,25 @@ std::vector<std::wstring> AudioOut::RenderDeviceNames()
 {
     std::vector<std::wstring> names;
     HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-    ComPtr<IMMDeviceEnumerator> en;
-    if (SUCCEEDED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&en))))
-    {
-        ComPtr<IMMDeviceCollection> col;
-        UINT n = 0;
-        if (SUCCEEDED(en->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, &col)) && SUCCEEDED(col->GetCount(&n)))
-            for (UINT i = 0; i < n; i++)
-            {
-                ComPtr<IMMDevice> dev;
-                ComPtr<IPropertyStore> ps;
-                PROPVARIANT v;
-                PropVariantInit(&v);
-                if (SUCCEEDED(col->Item(i, &dev)) && SUCCEEDED(dev->OpenPropertyStore(STGM_READ, &ps)) &&
-                    SUCCEEDED(ps->GetValue(PKEY_Device_FriendlyName, &v)) && v.vt == VT_LPWSTR)
-                    names.push_back(v.pwszVal);
-                PropVariantClear(&v);
-            }
+    {   // every COM object is released inside this block, before CoUninitialize
+        ComPtr<IMMDeviceEnumerator> en;
+        if (SUCCEEDED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&en))))
+        {
+            ComPtr<IMMDeviceCollection> col;
+            UINT n = 0;
+            if (SUCCEEDED(en->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, &col)) && SUCCEEDED(col->GetCount(&n)))
+                for (UINT i = 0; i < n; i++)
+                {
+                    ComPtr<IMMDevice> dev;
+                    ComPtr<IPropertyStore> ps;
+                    PROPVARIANT v;
+                    PropVariantInit(&v);
+                    if (SUCCEEDED(col->Item(i, &dev)) && SUCCEEDED(dev->OpenPropertyStore(STGM_READ, &ps)) &&
+                        SUCCEEDED(ps->GetValue(PKEY_Device_FriendlyName, &v)) && v.vt == VT_LPWSTR && v.pwszVal)
+                        names.push_back(v.pwszVal);
+                    PropVariantClear(&v);
+                }
+        }
     }
     if (SUCCEEDED(co)) CoUninitialize();
     return names;
