@@ -1386,6 +1386,7 @@ body:not(.lay-studio) .tbarcol{contain:size;min-height:176px}
           <div class="line" style="margin:2px 0 4px"><button class="btn sm pvfirst" data-k="lt" type="button"></button><button class="btn sm primary pvsend" data-k="lt" type="button" hidden>Send to program ▶</button></div>
           <div class="pvmirror" data-k="lt" hidden><canvas width="640" height="360"></canvas><span>PREVIEW</span></div>
           <div class="nmstyles" id="nmStyles"></div>
+          <details class="adv"><summary>Advanced: fonts, position, colours, animation</summary>
           <div class="fxsec">Text</div>
           <div class="nmtext">
             <span class="k">Name</span><select class="inp" id="nmFn" aria-label="Name font"></select><select class="inp" id="nmWn" aria-label="Name weight"></select><label class="check"><input type="checkbox" id="nmIn"> Italic</label><input type="range" id="nmSn" min="30" max="140" step="1" aria-label="Name size"><output id="nmSnv"></output>
@@ -1405,6 +1406,7 @@ body:not(.lay-studio) .tbarcol{contain:size;min-height:176px}
           <div class="fxsec">Colour and animation</div>
           <div class="line nmcol"><span class="k">Colours for <b id="nmColFor"></b>:</span><label>Accent <input type="color" id="nmAcc"></label><label>Bar <input type="color" id="nmBar"></label><label>Text <input type="color" id="nmTxt"></label><button class="btn sm" id="nmColReset" type="button">Reset</button></div>
           <div class="line"><div class="field grow"><span>Animation in and out</span><select id="nmAnim"><option value="style">The style's own (slide, spin, wipe)</option><option value="fade">Fade</option><option value="zoom">Zoom</option></select></div><div class="field" style="width:170px"><span>Hide by itself after</span><select id="nmHideAfter"><option value="0">Never</option><option value="8">8 seconds</option><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="20">20 seconds</option><option value="30">30 seconds</option><option value="60">1 minute</option></select></div></div>
+          </details>
         </div>
         <div hidden><input id="ltName" value="Pastor John Adeyemi"><input id="ltTitle" value="Senior Pastor"></div>
 
@@ -1526,7 +1528,6 @@ Finish what God started in you</textarea></div>
       <span class="hint">Volume: drag the slider, double-click it for 100%. Balance: left ◀ ▶ right, double-click it for the centre. Camera sound is off until you switch it on (🔈 on the input or here).</span>
       <label class="check"><input type="checkbox" id="afv" checked> Video and camera sound follows the program</label>
       <label class="check"><input type="checkbox" id="monitor"> Monitor through speakers (use headphones)</label>
-      <label class="check" title="Only a too-loud peak is held back, just under full scale, so it can't clip into distortion on the stream. Quieter sound is not touched."><input type="checkbox" id="streamProtect" checked> Protect the stream from clipping (recommended)</label>
       <div class="sub">Headphones</div>
       <div class="hpbox">
         <select class="inp" id="hpDev" aria-label="Headphone device"><option value="">Headphones: off</option></select>
@@ -1742,18 +1743,6 @@ Finish what God started in you</textarea></div>
         <div class="hint">A phone appears as a new input (“Phone camera”) that you can cut to like any camera. If its Wi-Fi drops it reconnects by itself and takes the same input again. The picture travels straight from the phone to this computer.</div>
       </div>
       <div style="height:1px;background:var(--line);margin:14px 0"></div>
-      <div hidden id="oldCompanion">
-      <div class="hint"><b>GoStream Duet / Bitfocus Companion (optional).</b> Switch this on only when you want the Duet to drive TRMWO. When it is off, TRMWO works on its own and nothing from the Duet is accepted.</div>
-      <label class="check rmtoggle"><input type="checkbox" id="dtOn"> Let the Duet (via Companion) control TRMWO</label>
-      <div id="dtBody" hidden>
-        <div class="hint" id="dtInfo"></div>
-        <div class="rmurl" id="dtUrl"></div>
-        <div class="line"><button class="btn sm" id="dtCopy" type="button">Copy example link</button></div>
-        <div class="hint" id="dtLast">Nothing received from the Duet yet.</div>
-        <div class="hint">In Companion, make a button on the Duet's row and add the action <b>Generic HTTP → GET</b> with an address like the one above, for example <b>/ext/take/2</b> (cut to TRMWO input 2), <b>/ext/cut</b>, <b>/ext/auto</b>, <b>/ext/goLive</b>. The number is the input's position in TRMWO's list (1 = first). Same pairing code as the phone remote; “New code” above also changes this.</div>
-      </div>
-      </div>
-      <div style="height:1px;background:var(--line);margin:14px 0"></div>
       <div class="hint"><b>GoStream Duet, direct (no Companion).</b> TRMWO talks to the Duet itself over the network cable. Both must be on the same network. The Duet has no password, so use this only on your own church network.</div>
       <label class="check rmtoggle"><input type="checkbox" id="gsOn"> Pair the Duet directly with TRMWO</label>
       <div id="gsBody" hidden>
@@ -1849,40 +1838,53 @@ Finish what God started in you</textarea></div>
         <div class="pb" data-ovp="sdest">
     <div class="banner" id="helperBanner"><span id="helperMsg">Checking for the stream helper…</span></div>
     <div class="line"><button class="btn sm primary" id="btnPreflight" type="button" title="Tests the stream address and runs a short test encode with your settings. Nothing is sent to YouTube or Facebook.">✓ Pre-flight check</button><span class="hint" style="margin:0">Tests the address and your encoder before you go live. Nothing is sent to the stream.</span></div>
-    <label class="check" title="The helper runs in the background from when the computer starts, so streaming, recording and the app installed from Chrome always work"><input type="checkbox" id="hlpAuto"> Start the helper with the computer</label>
     <div class="dest" data-dest="yt">
       <div class="sdctl"><span class="sdst" data-sdst="yt">Off</span><button class="btn sm" type="button" data-sdbtn="yt">▶ Start</button></div>
       <input type="checkbox" id="dYtOn" aria-label="Stream to YouTube"><b>YouTube Live</b>
-      <div class="line"><div class="field grow"><span>Server</span><input id="dYtUrl" value="rtmp://a.rtmp.youtube.com/live2"></div></div>
       <div class="line"><div class="field grow"><span>Stream key (YouTube Studio → Go live → Stream)</span><div class="keywrap"><input id="dYtKey" type="password" autocomplete="off" spellcheck="false"><button class="btn sm" data-reveal="dYtKey">Show</button></div></div></div>
+      <details class="adv dadv"><summary>Advanced: server address, quality of this stream</summary>
+      <div class="line"><div class="field grow"><span>Server</span><input id="dYtUrl" value="rtmps://a.rtmps.youtube.com:443/live2"></div></div>
       <div class="line dq"><select class="inp" id="dYtQ" aria-label="Video quality for this stream"><option value="">Same as the main quality</option><option value="1080:6000">1080p · 6 Mbps</option><option value="1080:4500">1080p · 4.5 Mbps</option><option value="720:4000">720p · 4 Mbps</option><option value="720:2500">720p · 2.5 Mbps (mobile data)</option><option value="480:1500">480p · 1.5 Mbps (weak internet)</option></select></div>
+      </details>
     </div>
     <div class="dest" data-dest="fb">
       <div class="sdctl"><span class="sdst" data-sdst="fb">Off</span><button class="btn sm" type="button" data-sdbtn="fb">▶ Start</button></div>
       <input type="checkbox" id="dFbOn" aria-label="Stream to Facebook"><b>Facebook Live</b>
-      <div class="line"><div class="field grow"><span>Server</span><input id="dFbUrl" value="rtmps://live-api-s.facebook.com:443/rtmp/"></div></div>
       <div class="line"><div class="field grow"><span>Stream key (Facebook → Live video → Streaming software)</span><div class="keywrap"><input id="dFbKey" type="password" autocomplete="off" spellcheck="false"><button class="btn sm" data-reveal="dFbKey">Show</button></div></div></div>
+      <details class="adv dadv"><summary>Advanced: server address, quality of this stream</summary>
+      <div class="line"><div class="field grow"><span>Server</span><input id="dFbUrl" value="rtmps://live-api-s.facebook.com:443/rtmp/"></div></div>
       <div class="line dq"><select class="inp" id="dFbQ" aria-label="Video quality for this stream"><option value="">Same as the main quality</option><option value="1080:6000">1080p · 6 Mbps</option><option value="1080:4500">1080p · 4.5 Mbps</option><option value="720:4000">720p · 4 Mbps</option><option value="720:2500">720p · 2.5 Mbps (mobile data)</option><option value="480:1500">480p · 1.5 Mbps (weak internet)</option></select></div>
+      </details>
     </div>
     <div class="dest" data-dest="cu">
       <div class="sdctl"><span class="sdst" data-sdst="cu">Off</span><button class="btn sm" type="button" data-sdbtn="cu">▶ Start</button></div>
       <input type="checkbox" id="dCuOn" aria-label="Stream to another server"><b>Other RTMP server</b>
       <div class="line"><div class="field grow"><span>Server</span><input id="dCuUrl" placeholder="rtmp://…"></div></div>
       <div class="line"><div class="field grow"><span>Stream key</span><div class="keywrap"><input id="dCuKey" type="password" autocomplete="off" spellcheck="false"><button class="btn sm" data-reveal="dCuKey">Show</button></div></div></div>
+      <details class="adv dadv"><summary>Advanced: quality of this stream</summary>
       <div class="line dq"><select class="inp" id="dCuQ" aria-label="Video quality for this stream"><option value="">Same as the main quality</option><option value="1080:6000">1080p · 6 Mbps</option><option value="1080:4500">1080p · 4.5 Mbps</option><option value="720:4000">720p · 4 Mbps</option><option value="720:2500">720p · 2.5 Mbps (mobile data)</option><option value="480:1500">480p · 1.5 Mbps (weak internet)</option></select></div>
+      </details>
     </div>
     <div id="xDests" class="xdests"></div>
     <div class="line" style="align-items:center"><button class="btn" id="xdAdd" type="button">+ Add server</button><span class="hint" id="upNeed" style="margin:0"></span></div>
     <div class="stats" id="streamStats">Not streaming.</div>
     <div class="hint">Stream keys are kept only on this computer and are never saved into templates.</div>
-    <div class="line" style="justify-content:flex-end"><button class="btn" id="btnLiveRest" hidden title="Start every ticked stream that isn't running yet">Start the others</button><button class="btn primary" id="btnLive2">Start all</button></div>
   </div>
         <div class="pb" data-ovp="squal" hidden><b class="sub" style="border:0;padding:0">Quality (also used for recording)</b>
-    <div class="line" id="lpRow" style="align-items:center;flex-wrap:wrap;gap:6px"><button type="button" class="btn sm" id="benchBtn" title="About a minute, off air: checks what this computer can do and suggests the right stream setting">🧪 Test this computer</button><button type="button" class="btn sm" id="lpBtn" title="For a computer without a dedicated graphics card: 720p, 30 fps, 4 Mbps, the lightest encoder, and Eco mode always on">⚡ Low-power profile</button><button type="button" class="btn sm" id="lpOff" hidden title="Put your own stream settings back">Back to my settings</button><button type="button" class="btn sm" id="safeBtn" title="Alarms, health, backup and lock for live services">🛡 Safety</button><span class="hint" id="lpHint" style="margin:0">For a PC without a dedicated graphics card.</span></div>
-    <div class="line" id="qpRow" style="align-items:center;flex-wrap:wrap;gap:6px"><span class="hint" style="margin:0">Preset:</span><select id="qpSel" title="One choice sets resolution, frame rate and bitrate for your network" style="min-width:230px"></select><button type="button" class="btn sm" id="qpSave" title="Keep the settings that are showing now as a preset of your own">Save current…</button><button type="button" class="btn sm" id="qpDel" hidden title="Remove this preset of yours">Delete</button><span class="hint" id="qpHint" style="margin:0;flex-basis:100%"></span></div>
+    <div class="line" id="qpRow" style="align-items:center;flex-wrap:wrap;gap:6px"><span class="hint" style="margin:0">Quality:</span><select id="qpSel" title="Pick one: it sets the picture size, frame rate and bitrate for your internet" style="min-width:260px"></select><button type="button" class="btn sm" id="benchBtn" title="About a minute, off air: checks what this computer can do and picks the right quality">🧪 Test this computer</button><button type="button" class="btn sm" id="safeBtn" title="Alarms, health, backup and lock for live services">🛡 Safety</button><span class="hint" id="qpHint" style="margin:0;flex-basis:100%"></span></div>
+    <div class="field" id="streamMixerRow"><span>Sound for the stream comes from</span>
+      <div class="line" style="gap:6px"><select id="streamMixer" class="grow" title="The sound input your mixer is plugged into (its USB). The helper takes the stream's sound straight from it."><option value="">(pick the mixer)</option></select><button class="btn sm" type="button" id="streamMixerRe" title="Look for sound inputs again (after plugging the mixer in)">Refresh</button></div>
+      <div class="hint">Pick the mixer's USB input to send its sound straight to the stream (steadiest). Leave it on “none” to use the app's own mixer (levels, ducking). If the input can't be opened, the app's own sound is used at once.</div></div>
+    <div class="hint" id="qualityHint"></div>
+    <div class="fxsec" style="margin-top:6px">Standby picture</div>
+    <div class="field"><span>Message</span><input id="sbText" value="Please stay with us. We'll be right back."></div>
+    <div class="field"><span>Line under the message</span><input id="sbSlogan" value="Showcasing Jesus to the World"></div>
+    <div class="hint">Viewers see it by themselves when the app's picture stops or the upload is too slow, and the program comes back when it recovers. You can also press <b>Standby</b> at the top. People in church never see it.</div>
+    <div class="hint">Send any input to the stream on its own (a flyer, a holding video, a camera) while the screens in church keep showing the program. The standby picture also only goes to the stream; people in church never see it.</div>
+    <details class="adv" id="streamAdv"><summary>Advanced</summary>
     <div class="line">
       <div class="field grow"><span>Resolution</span>
-        <select id="streamRes"><option value="640x360">360p · 640×360 (very slow internet)</option><option value="854x480">480p · 854×480 (slow internet)</option><option value="1280x720">HD · 1280×720 (720p)</option><option value="1920x1080" selected>Full HD · 1920×1080 (1080p)</option><option value="2560x1440">2K · 2560×1440 (1440p)</option><option value="3840x2160">4K · 3840×2160 (2160p)</option></select></div>
+        <select id="streamRes"><option value="854x480">480p · 854×480 (slow internet)</option><option value="1280x720">HD · 1280×720 (720p)</option><option value="1920x1080" selected>Full HD · 1920×1080 (1080p)</option><option value="2560x1440">2K · 2560×1440 (1440p, strong computer and fast internet only)</option></select></div>
       <div class="field" style="width:120px"><span>Frame rate</span>
         <select id="streamFps"><option value="30" selected>30 fps</option><option value="60">60 fps</option></select></div>
     </div>
@@ -1892,39 +1894,15 @@ Finish what God started in you</textarea></div>
     </div>
     <div class="line">
     </div>
-    <div class="field"><span>Streaming engine</span>
-      <select id="streamEng" title="Both are free. Standard ffmpeg has every feature (x264 on the processor). LGPL ffmpeg leaves out the GPL parts: on Windows it uses OpenH264 on the processor, on a Mac Apple's own encoder; both use the graphics card when there is one.">
-        <option value="std" selected>Standard ffmpeg (x264 · all features)</option>
-        <option value="lgpl">LGPL ffmpeg (OpenH264 on Windows · Apple encoder on Mac)</option>
-      </select></div>
     <div class="field"><span>Video encoding</span>
-      <select id="streamEnc">
-        <option value="auto">Automatic: lightest that works (recommended without a graphics card)</option>
-        <option value="browser">Browser encodes, helper passes it on (lightest)</option>
-        <option value="hardware" selected>Graphics card (NVIDIA, Intel, AMD) · recommended</option>
-        <option value="software">Processor only (most compatible, heaviest)</option>
-      </select></div>
-    <div class="field"><span>Sound route</span>
-      <select id="streamRoute" title="Straight from the mixer: the helper takes the sound itself from the mixer's USB input, so a busy app or a big picture can't disturb it. Direct: the app sends raw sound to the helper (AAC once). Standard: the browser packs the sound and picture together.">
-        <option value="mixer" selected>Straight from the mixer (the helper takes the sound itself): steadiest, recommended</option>
-        <option value="direct">Direct (the app sends raw sound, encoded once)</option>
-        <option value="standard">Standard (the browser packs sound and picture together)</option>
-      </select></div>
-    <div class="field" id="streamMixerRow"><span>Mixer input (for “Straight from the mixer”)</span>
-      <div class="line" style="gap:6px"><select id="streamMixer" class="grow" title="The sound input your mixer is plugged into (its USB). The helper takes the stream's sound straight from it."><option value="">(pick the mixer)</option></select><button class="btn sm" type="button" id="streamMixerRe" title="Look for sound inputs again (after plugging the mixer in)">Refresh</button></div>
-      <div class="hint">The sound goes straight from the mixer to the stream; the app's sound mixer (levels, ducking) is not on the stream with this route. If the input can't be opened, the app's own sound is used at once.</div></div>
-    <div class="field"><span>AAC encoder</span>
-      <select id="streamAac" title="Automatic uses this computer's own AAC encoder (Windows or Apple) when it works, otherwise ffmpeg's. Standard always uses ffmpeg's.">
-        <option value="auto" selected>Automatic (Windows' or Apple's own when available)</option>
-        <option value="native">Standard (ffmpeg's)</option>
+      <select id="streamEnc" title="Automatic is right for almost every computer: the app picks the lightest way that works, and switches to the processor by itself if a graphics-card encoder fails. Processor only is for troubleshooting.">
+        <option value="auto" selected>Automatic (recommended)</option>
+        <option value="software">Processor only (troubleshooting)</option>
       </select></div>
     <div class="field"><span>Sound delay (ms)</span><input id="streamDms" type="number" min="-500" max="500" step="10" value="0" title="Only for the Direct route. If the sound is a little early or late against the picture, nudge it here: positive delays the sound."></div>
-    <div class="hint" id="qualityHint"></div>
-    <label class="check"><input type="checkbox" id="streamCap" checked> Keep the stream at 1080p or lower (recommended): if the picture is larger, it is lowered to Full HD automatically when you go live</label>
-    <div class="fxsec" style="margin-top:6px">Standby picture</div>
-    <label class="check"><input type="checkbox" id="sbAuto"> Show it automatically if the app's picture stops (window freezes, closes or crashes)</label>
-    <label class="check" title="When the internet can't carry a destination at your setting, it is lowered one step so it keeps playing, with a pop-up. It goes back to your setting by itself when the network is steady again. The recording is not affected."><input type="checkbox" id="streamAq" checked> Lower the stream quality by itself when the internet is slow, and restore it when it recovers</label>
     <label class="check" style="margin-left:24px" title="Normally each change of quality reconnects that platform, which viewers see as a short pause. With this on, RS changes the picture on the same connection: no pause, and the sound carries on unbroken. New: try it on a test stream (for example an unlisted YouTube stream) before a service."><input type="checkbox" id="streamAqSeamless"> Change quality without reconnecting (new: try it on a test stream first)</label>
+    <label class="check"><input type="checkbox" id="sgBk"> Backup: if YouTube or Facebook can't connect for 30 seconds, also start “your RTMP server” (fill it in as the backup)</label>
+    <div class="hint" id="sgNote"></div>
     <div class="fxsec" style="margin-top:6px">Internet backup</div>
     <div id="netBox">
       <label class="check"><input type="checkbox" id="netOn"> When the internet stops, move the stream to another connection by itself</label>
@@ -1937,20 +1915,8 @@ Finish what God started in you</textarea></div>
       <div class="line" style="gap:8px"><button class="btn sm" id="netUse" type="button">Use the other connection now</button><button class="btn sm" id="netWifi" type="button">Move Wi-Fi to the other network now</button></div>
       <div class="hint">A connection counts as down after about 20 seconds without internet, not on a short blip. While you are live it never moves back by itself unless the one in use stops; off air it goes back to the main one after it has worked for a minute. The recording is never affected.</div>
     </div>
-    <div class="fxsec" style="margin-top:6px">Stream guard (heals by itself)</div>
-    <label class="check"><input type="checkbox" id="cgOn"> If the camera on the program goes black, shows colour bars or loses its signal for over a second, cut to the camera in preview (or another camera that works)</label>
-    <label class="check"><input type="checkbox" id="sgBrb"> If the upload gets too slow, show the standby picture to viewers, and go back to the program when it recovers</label>
-    <label class="check"><input type="checkbox" id="sgBk"> Backup: if YouTube or Facebook can't connect for 30 seconds, also start “your RTMP server” (fill it in above as the backup)</label>
-    <div class="hint" id="sgNote"></div>
-    <div class="field"><span>Message on the standby picture</span><input id="sbText" value="Please stay with us. We'll be right back."></div>
-    <div class="line">
-      <div class="field grow"><span>Stream shows</span><select id="streamSrc2" aria-label="Stream shows"></select></div>
-    </div>
-    <div class="hint">Send any input to the stream on its own (a flyer, a holding video, a camera) while the screens in church keep showing the program. The standby picture also only goes to the stream; people in church never see it.</div>
-    <div class="hint">The stream itself never stops on its own. If a stream's internet drops, it keeps reconnecting until you press Stop; its light turns amber (weak) or red (not connected) so you can lower its quality or restart it. With the box unticked, the standby picture shows only when you press <b>Standby</b> at the top.</div>
-    <details class="adv"><summary>Advanced</summary>
-      <div class="field"><span>Stream helper address</span><input id="relayUrl" value="ws://localhost:8090"></div>
-      <div class="hint">The stream helper is the small built-in program that sends your stream to YouTube, Facebook and the network. It runs on this computer, so this address is always ws://localhost:8090. Change it only if you run the helper on another computer.</div>
+    <label class="check" title="The helper runs in the background from when the computer starts, so streaming, recording and the app installed from Chrome always work"><input type="checkbox" id="hlpAuto"> Start the helper with the computer</label>
+    <div id="advEngineSlot"></div>
     </details>
     </div>
   </section>
@@ -2315,13 +2281,13 @@ Finish what God started in you</textarea></div>
 <dialog id="dlgSafe" style="width:min(560px,calc(100vw - 32px))"><div class="pb">
   <h3 style="margin:0 0 4px">Safety</h3><div class="hint">Alarms and protection for live services. They only watch while you are live or recording.</div>
   <b class="sub">Sound and picture alarms</b>
-  <label class="check"><input type="checkbox" id="saSil" checked> Silence alarm: warn if the programme sound is silent for <input class="inp" id="saSilS" type="number" min="5" max="300" value="30" style="width:64px"> seconds</label>
-  <label class="check"><input type="checkbox" id="saFrz" checked> Picture alarm: warn if the picture stops updating (about 4 seconds) or stays black for <input class="inp" id="saBlkS" type="number" min="5" max="300" value="20" style="width:64px"> seconds</label>
+  <label class="check"><input type="checkbox" id="saSil" checked> Silence alarm: warn if the programme sound is silent for 30 seconds</label>
+  <label class="check"><input type="checkbox" id="saFrz" checked> Picture alarm: warn if the picture stops updating (about 4 seconds) or stays black for 20 seconds</label>
+  <label class="check"><input type="checkbox" id="cgOn"> If the camera on the program goes black, shows colour bars or loses its signal for over a second, cut to the camera in preview (or another camera that works)</label>
   <label class="check"><input type="checkbox" id="saBeep" checked> Also make a warning beep on this computer's speakers (never on the stream)</label>
   <b class="sub">Lock</b>
   <label class="check"><input type="checkbox" id="saAutoLock"> Lock the stream settings and screen outputs automatically when I go live</label>
   <div class="hint">The 🔓 button next to the live light locks or unlocks by hand. A lock stops accidental changes; it is not a password.</div>
-  <label class="check"><input type="checkbox" id="saEndAsk" checked> Ask before ending a stream while the lock is on</label>
   <b class="sub">Backup of your settings, songs and set lists</b>
   <div class="hint" id="bkInfo">No backup yet.</div>
   <div class="line" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn sm" id="bkNow">Back up now</button><button type="button" class="btn sm" id="bkSave">Save a backup file…</button><button type="button" class="btn sm" id="bkLoad">Restore from a file…</button><input type="file" id="bkFile" accept=".json,application/json" hidden></div>
@@ -2381,7 +2347,6 @@ Finish what God started in you</textarea></div>
         <label>Show scores from</label><select class="inp" id="smMin"><option value="50">50</option><option value="60">60</option><option value="65" selected>65</option><option value="75">75</option><option value="85">85</option></select>
         <label>Moments to list</label><select class="inp" id="smN"><option value="5">5</option><option value="8" selected>8</option><option value="12">12</option></select>
         <label>Follow the speaker</label><select class="inp" id="smFollow" title="A small face finder (runs on this computer, offline) keeps vertical Shorts centred on the speaker."><option value="1" selected>Automatic (stay on the speaker)</option><option value="0">Off (centre crop)</option></select>
-        <label>Encoder</label><select class="inp" id="clEnc" title="Automatic: the graphics card when there is one, except while you are live or recording (then the processor, so the stream keeps the card)."><option value="auto" selected>Automatic (graphics card, except while live)</option><option value="software">Processor (keeps the graphics card free)</option><option value="hardware">Graphics card (always)</option></select>
       </div>
     </section>
   </div>
@@ -2582,17 +2547,14 @@ Finish what God started in you</textarea></div>
 <dialog id="dlgRec" class="wide">
   <div class="ph">Recording settings <span class="spacer"></span><button class="btn sm" data-close type="button">Close ✕</button></div>
   <div class="pb">
-    <div class="hint">The recording is the <b>program</b>: exactly what goes to the stream, with all overlays, lyrics and verses, and the master sound. Its picture size follows Stream setup → Resolution (now <span id="rcSize">1920×1080</span>).</div>
+    <div class="hint">By default the recording is the <b>clean feed</b>: the picture without your graphics (lower thirds, verses, lyrics, ticker), plus the master sound, so you can edit it later. Choose “Program” under Picture to record what viewers see. Its picture size follows the stream quality (now <span id="rcSize">1920×1080</span>).</div>
     <div class="ccgrid">
       <label>Recorder</label><select class="inp" id="rcEng"><option value="helper" selected>Built-in recorder: every format, one file until you press Stop (recommended)</option><option value="stream">From the stream: lightest for the computer (no second encode). Saves exactly what viewers get, only while live</option><option value="browser">Browser only (MP4/WebM, for the browser version without the helper)</option></select>
       <label>Format</label><select class="inp" id="rcFmt"></select>
-      <label>Video encoder</label><select class="inp" id="rcEnc" title="Which part of the computer makes the recording's video. Each output has its own choice: the stream's is in Stream setup, clips are in Highlights."><option value="auto" selected>Automatic: graphics card when there is one</option><option value="hardware">Graphics card (light on the processor)</option><option value="software">Processor (best picture per size, heaviest)</option></select>
       <label>Video quality</label><select class="inp" id="rcVq"><option value="4000">Low · 4 Mbps (small files)</option><option value="8000" selected>Standard · 8 Mbps</option><option value="12000">High · 12 Mbps</option><option value="20000">Very high · 20 Mbps</option><option value="40000">Master · 40 Mbps (very large files)</option></select>
-      <label>Audio quality</label><select class="inp" id="rcAq"><option value="128000">128 kbps</option><option value="192000" selected>192 kbps</option><option value="256000">256 kbps</option><option value="320000">320 kbps</option></select>
       <label>Quality with the native engine</label><select class="inp" id="rcSame"><option value="same" selected>Same as the stream (lightest for the computer)</option><option value="own">The quality set above (a second encode while live)</option></select>
       <label></label><div class="hint" id="rcSameNote" style="margin:0">With the native engine the recording can use the stream's quality. That is one encode, so it is light. Mark always does this, so the seconds before the click can be kept.</div>
       <label>Lossless sound</label><label class="check" style="margin:0"><input type="checkbox" id="rcBak"> Also save the sound as a lossless FLAC file (built-in recorder only)</label>
-      <label>Frame rate</label><select class="inp" id="rcFps"><option value="25">25 fps</option><option value="30" selected>30 fps</option><option value="50">50 fps</option><option value="60">60 fps</option></select>
       <label>Picture</label><select class="inp" id="rcFeed" title="Clean feed records the picture without your graphics (lower thirds, verses, lyrics, ticker, logo), so you can edit it later and Shorts and Marks come out clean. Program records exactly what viewers see."><option value="clean" selected>Clean feed: no graphics (best for editing, Marks and Shorts)</option><option value="program">Program: with graphics, as viewers see it</option></select>
       <label>File name</label><input class="inp" id="rcName" value="TRMWO Service">
       <label>Save to</label><div class="line" style="margin:0"><span class="tm" id="rcDirName" style="flex:1;word-break:break-all">Downloads folder</span><button class="btn sm" type="button" id="rcDir">Choose folder…</button><button class="btn sm" type="button" id="rcDirClear" hidden>Use default</button></div>
@@ -2716,9 +2678,11 @@ Finish what God started in you</textarea></div>
     <div class="hint"><b>Names and terms Whisper should know.</b> Pastors, church and place names, and words you use often, separated by commas. Whisper is told these before it listens, so it spells them right.</div>
     <textarea class="inp" id="whVocab" rows="4" maxlength="400" placeholder="e.g. Raphael Adeyemo, Revivalist, Pentecostal, Ibadan, Ogbomosho" style="width:100%;resize:vertical"></textarea>
     <label class="check"><input type="checkbox" id="whLive"> Show words while he is still speaking (they are corrected when the sentence ends)</label>
+    <details class="adv"><summary>Advanced: accuracy and graphics card</summary>
     <label class="check"><input type="checkbox" id="whBeam"> Careful search: more accurate, a little slower</label>
     <label class="check"><input type="checkbox" id="whGpu"> Use the graphics card (experimental)</label>
     <div class="hint" id="whGpuHint"></div>
+    </details>
     <div class="hint">Changes apply the next time you press Start listening.</div>
   </div>
 </dialog>
@@ -3861,7 +3825,7 @@ function applyStrip(st,now0){
 
 /* Pure sound: ONE switch (the PURE button in the top bar, or the B key) takes every effect off every sound and the master, so the
    stream and recording carry the input exactly as it comes in. Volume, balance and mute are not effects and stay as set. */
-function streamProtectApply(){if(!audio.sPro)return;const on=store.get("streamProtect",true)!==false,t=audio.ctx.currentTime;audio.sPro.gain.setTargetAtTime(on?1:0,t,.02);audio.sRaw.gain.setTargetAtTime(on?0:1,t,.02);}
+function streamProtectApply(){if(!audio.sPro)return;const on=true,t=audio.ctx.currentTime;audio.sPro.gain.setTargetAtTime(on?1:0,t,.02);audio.sRaw.gain.setTargetAtTime(on?0:1,t,.02);}
 function pureUi(){const b=$("#pureBtn");if(!b)return;const on=!!audio.pure;b.setAttribute("aria-pressed",String(on));b.querySelector(".hps").textContent=on?"Pure on":"Pure";
   b.title=on?"Pure sound is ON: all sound effects are off, you hear the input exactly as it comes in. Click (or press B) to bring your effects back.":"Click (or press B) to switch off ALL sound effects at once and hear the pure input.";}
 function pureSet(on,quiet){ensureAudio();audio.pure=!!on;store.set("pure",!!on);
@@ -3943,10 +3907,12 @@ function agcOpen(){let p=$("#agcPop");
   if(!p){p=document.createElement("div");p.id="agcPop";p.className="mkpop";p.hidden=true;
     p.innerHTML=`<h3>Sound · Auto gain</h3>
     <div class="mr"><div class="g"><b>Auto gain</b><br><small>Keeps the final mix at your target, however soft or loud the speaker is</small></div><label class="check"><input type="checkbox" id="agcOn"> On</label></div>
+    <details class="adv"><summary>Advanced: level, speed, boost, noise gate</summary>
     <div class="mr"><label class="lb">Target level</label><input type="range" id="agcT" min="-24" max="-10" step="1"><span class="val" id="agcTv"></span></div>
     <div class="mr"><label class="lb">Reaction speed</label><select class="inp" id="agcS"><option value="slow">Slow</option><option value="normal">Normal</option><option value="fast">Fast</option></select></div>
     <div class="mr"><label class="lb">Maximum boost</label><input type="range" id="agcM" min="0" max="24" step="1"><span class="val" id="agcMv"></span></div>
     <div class="mr"><label class="lb">Ignore quiet noise</label><input type="range" id="agcF" min="-70" max="-35" step="1"><span class="val" id="agcFv"></span></div>
+    </details>
     <div class="rd"><div><small>Level now</small><br><b id="agcNow">--</b></div><div style="text-align:center"><small>Status</small><br><span id="agcSt" style="font-weight:600"></span></div><div style="text-align:right"><small>Gain applied</small><br><b id="agcGain">0 dB</b></div></div>
     <small>The limiter stays on at −1 dB so loud peaks never distort. Switch it off to go back to your own levels.</small>`;
     document.body.appendChild(p);
@@ -6112,20 +6078,17 @@ const {opOut}=M_social;
 const PERSIST=["ltName","ltTitle","tpLabel","tpText","tpProj","ptText","ptMode","ptProj","tkText",
   "stBg","stFg","stAccent","stAccFg","stOpacity","stFont","sbCustom","sbBg","sbFg","sbRef","sbOpacity",
   "theme","projIdle","vzSize","lzSize","ndiSize","ndiFps","ndiNamePgm","ndiNamePvw","idleText","optProj","optBar","verseMode","lyMode","optAuto","optVerAuto","optPvwVerse","optBarHide","barHideSec","bbBlur","bbDim","txType","txDur","lang","afv",
-  "rcFeed","streamRes","streamCap","streamAq","streamAqSeamless","streamFps","streamQ","streamKbps","streamEnc","streamEng","rcBak","saSil","saSilS","saFrz","saBlkS","saBeep","saAutoLock","saEndAsk","streamRoute","streamAac","streamDms","relayUrl","dYtOn","dYtUrl","dFbOn","dFbUrl","dCuOn","dCuUrl","dYtQ","dFbQ","dCuQ","dNwOn","dNwMode","dNwPort","dNwHost","dNwQ","sbAuto","sbText","sgBrb","sgBk","lyLines","lyProj","rcEng","rcEnc","rcHFmt","rcHDir","rcFmt","rcVq","rcAq","rcSame","rcFps","rcName","tmWarn","tmAuto","tmRun","tmStageClock","tmStageMode","tmClockFmt","tmMsg","idleLogo"];
+  "rcFeed","streamRes","streamAqSeamless","streamFps","streamQ","streamKbps","streamEnc","rcBak","saSil","saFrz","saBeep","saAutoLock","streamDms","dYtOn","dYtUrl","dFbOn","dFbUrl","dCuOn","dCuUrl","dYtQ","dFbQ","dCuQ","dNwOn","dNwMode","dNwPort","dNwHost","dNwQ","sbText","sbSlogan","sgBk","lyLines","lyProj","rcEng","rcHFmt","rcHDir","rcFmt","rcVq","rcSame","rcName","tmWarn","tmAuto","tmRun","tmStageClock","tmStageMode","tmClockFmt","tmMsg","idleLogo"];
 const SECRETS=["dYtKey","dFbKey","dCuKey"];   // stream keys: this computer only, never in templates
 function readField(el){return el.type==="checkbox"?el.checked:el.value;}
 function writeField(el,v){if(!el)return;if(el.type==="checkbox")el.checked=!!v;else el.value=v;el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));}
 // 1.24: Fade (a cross-fade) is the transition for Auto, Enter and the T-bar; set once, the operator can still change it
 if(!store.get("fadeDefault124",false)){store.set("f:txType","fade");store.set("fadeDefault124",true);}
 function initPersist(){
-  if(!store.get("encGpu1",false)){store.set("encGpu1",true);   // one time: use the graphics card, unless this computer has none
-    let none=false;try{none=lpDetect().suggest;}catch{}
-    try{store.set("f:streamEnc",none?"auto":"hardware");}catch{}}
-  if(!store.get("routeDirect1",false)){store.set("routeDirect1",true);try{store.set("f:streamRoute","direct");}catch{}}
-  if(!store.get("routeMixer1",false)){store.set("routeMixer1",true);try{if(store.get("f:streamRoute","direct")==="direct")store.set("f:streamRoute","mixer");}catch{}}   // one time: the mixer route becomes the default (Direct stays as backup)   // one time: move everyone to the Direct sound route; they can still pick Standard later
+  if(!store.get("encAuto1",false)){store.set("encAuto1",true);try{if(store.get("f:streamEnc","auto")!=="software")store.set("f:streamEnc","auto");}catch{}}   // one time: the graphics-card and browser choices are gone: Automatic does it
+  if(!store.get("res2k1",false)){store.set("res2k1",true);try{const r=store.get("f:streamRes",null),h=r?+String(r).split("x")[1]:0;if(h&&h<480)store.set("f:streamRes","854x480");else if(h>1080)store.set("f:streamRes","1920x1080");}catch{}}   // one time: 360p and 4K are gone; 2K is chosen again in Advanced
   // a recording quality chosen before this choice existed is kept: those people get "the quality set above"
-  try{if(store.get("f:rcSame",null)==null&&(store.get("f:rcVq",null)!=null||store.get("f:rcAq",null)!=null))store.set("f:rcSame","own");}catch{}
+  try{if(store.get("f:rcSame",null)==null&&store.get("f:rcVq",null)!=null)store.set("f:rcSame","own");}catch{}
   PERSIST.forEach(id=>{const el=$("#"+id);if(!el)return;const v=store.get("f:"+id,undefined);if(v!==undefined&&v!==null)writeField(el,v);
     const save=()=>store.set("f:"+id,readField(el));el.addEventListener("input",save);el.addEventListener("change",save);});
   // the stream keys (SECRETS) are loaded and kept by rtmp.js (kvBind): sealed by the helper when it can, never in templates
@@ -6133,6 +6096,7 @@ function initPersist(){
 /* keep the screen and computer awake while this page is open (the desktop app does this by itself too) */
 {let wl=null;const wake=async()=>{try{if(navigator.wakeLock&&document.visibilityState==="visible"&&!wl){wl=await navigator.wakeLock.request("screen");wl.addEventListener("release",()=>{wl=null;});}}catch{}};document.addEventListener("visibilitychange",wake);wake();}
   opOut();updatePtPos();
+  setTimeout(()=>{try{qpSync();}catch{}},0);setTimeout(()=>{try{qpSync();}catch{}},1500);   // show which quality is in use, once the saved values are in
 }
 
 /* ---------- render loop (worker timer keeps outputs running when this tab is in the background) ---------- */
@@ -6221,59 +6185,33 @@ $("#stgTest").onclick=()=>{if(!STG.ready){toast("Choose a stinger video first.",
 setTimeout(async()=>{try{const r=await idb.get("stinger");if(r&&r.blob)await stgLoad(r.blob,r.name||"stinger");}catch{}},1500);
 /* ---------- quality presets: one choice for the picture size, speed and bitrate that suit a network ---------- */
 const QP_BUILT=[
-  ["4K · very fast internet",{res:"3840x2160",fps:30,kbps:30000},"needs about 40 Mbps upload"],
-  ["2K · fast internet",{res:"2560x1440",fps:30,kbps:13000},"needs about 18 Mbps upload"],
-  ["Full HD · good internet (recommended)",{res:"1920x1080",fps:30,kbps:6000},"needs about 9 Mbps upload"],
-  ["Full HD · weaker internet",{res:"1920x1080",fps:30,kbps:4500},"needs about 7 Mbps upload"],
-  ["HD · normal internet",{res:"1280x720",fps:30,kbps:4000},"needs about 6 Mbps upload"],
-  ["HD · weak internet",{res:"1280x720",fps:30,kbps:2500},"needs about 4 Mbps upload"],
-  ["SD · very weak internet",{res:"854x480",fps:30,kbps:1500},"needs about 2.5 Mbps upload"]];
-const QPU=()=>{const a=store.get("qpUser",[]);return Array.isArray(a)?a:[];};
-function qpFill(sel){const s=$("#qpSel"),u=QPU();
-  s.innerHTML='<option value="">Choose a preset…</option><optgroup label="For your network">'+QP_BUILT.map((b,i)=>`<option value="b${i}">${b[0]}</option>`).join("")+"</optgroup>"+(u.length?'<optgroup label="Mine">'+u.map((b,i)=>`<option value="u${i}">${String(b.name).replace(/</g,"&lt;")}</option>`).join("")+"</optgroup>":"");
-  if(sel)s.value=sel;$("#qpDel").hidden=!/^u/.test(s.value);}
-function qpGet(v){return /^b/.test(v)?{...QP_BUILT[+v.slice(1)][1],note:QP_BUILT[+v.slice(1)][2]}:/^u/.test(v)?QPU()[+v.slice(1)]:null;}
+  ["Standard · 1080p (recommended)",{res:"1920x1080",fps:30,kbps:6000},"needs about 9 Mbps upload"],
+  ["Light · 720p (weaker internet or no graphics card)",{res:"1280x720",fps:30,kbps:4000,eco:true},"needs about 6 Mbps upload"],
+  ["Very weak internet · 480p",{res:"854x480",fps:30,kbps:1500},"needs about 2.5 Mbps upload"]];
+function qpFill(){const s=$("#qpSel");
+  s.innerHTML=QP_BUILT.map((b,i)=>`<option value="b${i}">${b[0]}</option>`).join("")+'<option value="custom" disabled>Custom (set under Advanced)</option>';qpSync();}
+function qpGet(v){return /^b\d$/.test(v)?{...QP_BUILT[+v.slice(1)][1],note:QP_BUILT[+v.slice(1)][2]}:null;}
+function qpSync(){const s=$("#qpSel");if(!s)return;const kb=$("#streamQ").value==="custom"?+$("#streamKbps").value:+$("#streamQ").value;
+  const i=QP_BUILT.findIndex(b=>b[1].res===$("#streamRes").value&&String(b[1].fps)===$("#streamFps").value&&+b[1].kbps===kb);
+  s.value=i>=0?"b"+i:"custom";const h=$("#qpHint");if(h)h.textContent=i>=0?"":"Your own settings from Advanced are in use.";}
 function qpApply(v){const q=qpGet(v);if(!q)return;
-  if(live.state!=="off"||rec.mr){toast("End the stream and recording before changing the preset.",4000);$("#qpSel").value="";return;}
+  if(live.state!=="off"||rec.mr){toast("End the stream and recording before changing the quality.",4000);qpSync();return;}
   $("#streamRes").value=q.res;$("#streamFps").value=String(q.fps);fillRates();
   if([...$("#streamQ").options].some(x=>+x.value===+q.kbps))$("#streamQ").value=String(q.kbps);else{$("#streamQ").value="custom";$("#streamKbps").value=q.kbps;}
-  if(q.enc)$("#streamEnc").value=q.enc;
-  qualityUi();LP.on=false;store.set("lpOn",false);store.set("lpSaved",null);
+  if($("#streamEnc").value!=="software")$("#streamEnc").value="auto";
+  qualityUi();if(q.eco)try{ecoSet("on");}catch{}
   for(const id of ["streamRes","streamFps","streamQ","streamKbps","streamEnc"]){const e=$("#"+id);if(e)e.dispatchEvent(new Event("change",{bubbles:true}));}
-  try{applyProgramRes();}catch{}try{lpUi();}catch{}
-  $("#qpHint").textContent=(q.note?q.note+" (stream bitrate plus audio, with some room to spare). ":"")+"Applies at the next stream start.";
-  $("#qpDel").hidden=!/^u/.test(v);toast("Preset set: "+$("#qpSel").selectedOptions[0].textContent,3500);}
-$("#qpSel").onchange=()=>{const v=$("#qpSel").value;$("#qpDel").hidden=!/^u/.test(v);if(v)qpApply(v);else $("#qpHint").textContent="";};
-$("#qpSave").onclick=()=>{const name=(prompt("Name for this preset (it keeps resolution, frame rate, bitrate and encoder):","My production")||"").trim();if(!name)return;
-  const kb=$("#streamQ").value==="custom"?+$("#streamKbps").value:+$("#streamQ").value,u=QPU().filter(x=>x.name!==name);
-  u.push({name,res:$("#streamRes").value,fps:+$("#streamFps").value,kbps:kb,enc:$("#streamEnc").value});store.set("qpUser",u);qpFill("u"+(u.length-1));toast("Saved as "+name,3000);};
-$("#qpDel").onclick=()=>{const v=$("#qpSel").value;if(!/^u/.test(v))return;const u=QPU();u.splice(+v.slice(1),1);store.set("qpUser",u);qpFill("");$("#qpHint").textContent="";toast("Preset removed.",2500);};
-qpFill("");
+  try{applyProgramRes();}catch{}qpSync();
+  $("#qpHint").textContent="Applies at the next stream start.";toast("Quality set: "+$("#qpSel").selectedOptions[0].textContent,3500);}
+$("#qpSel").onchange=()=>{const v=$("#qpSel").value;if(v)qpApply(v);};
+for(const id of ["streamRes","streamFps","streamQ","streamKbps"]){const e=$("#"+id);if(e)e.addEventListener("change",()=>{try{qpSync();}catch{}});}
+try{if((store.get("qpUser",[])||[]).length)store.set("qpUser",null);}catch{}   // your own saved presets are gone: what was set is still in Advanced
+qpFill();
 /* ---------- low-power profile, first-start suggestion and the "computer is struggling" warning ---------- */
-const LP={on:store.get("lpOn",false),bad:0,ok:0,snooze:0};
-function lpUi(){const on=LP.on,b=$("#lpBtn"),o=$("#lpOff"),h=$("#lpHint");if(!b)return;b.classList.toggle("primary",on);b.setAttribute("aria-pressed",on);o.hidden=!on;
-  let diff=[];if(on){const kb=$("#streamQ").value==="custom"?+$("#streamKbps").value:+$("#streamQ").value;
-    if($("#streamRes").value!=="1280x720")diff.push("resolution "+$("#streamRes").value.replace("x","×"));if($("#streamFps").value!=="30")diff.push($("#streamFps").value+" fps");
-    if(kb!==4000)diff.push((kb/1000)+" Mbps");if($("#streamEnc").value!=="auto")diff.push("encoder");}
-  h.textContent=on?(diff.length?"On, but you have since changed: "+diff.join(", ")+". Those are your values now, not the profile's.":"On: 720p, 30 fps, 4 Mbps, lightest encoder, Eco mode. It applies at the next stream start."):"For a PC without a dedicated graphics card.";}
-for(const id of ["streamRes","streamFps","streamQ","streamKbps","streamEnc"]){const e=$("#"+id);if(e)e.addEventListener("change",()=>{try{lpUi();}catch{}});}
-function lpApply(on){
-  if(on){
-    if(!store.get("lpSaved",null))store.set("lpSaved",{res:$("#streamRes").value,fps:$("#streamFps").value,q:$("#streamQ").value,kbps:$("#streamKbps").value,enc:$("#streamEnc").value,eco:ECO.mode});
-    $("#streamRes").value="1280x720";$("#streamFps").value="30";fillRates();
-    if([...$("#streamQ").options].some(x=>+x.value===4000))$("#streamQ").value="4000";else{$("#streamQ").value="custom";$("#streamKbps").value=4000;}
-    $("#streamEnc").value="auto";qualityUi();ecoSet("on");
-    toast("Low-power profile on: 720p, 30 fps, 4 Mbps, lightest encoder, Eco mode. It applies at the next stream start.",6000);
-  }else{
-    const s=store.get("lpSaved",null);
-    if(s){$("#streamRes").value=s.res;$("#streamFps").value=s.fps;fillRates();$("#streamQ").value=s.q;$("#streamKbps").value=s.kbps;$("#streamEnc").value=s.enc;qualityUi();ecoSet(s.eco||"auto");}
-    store.set("lpSaved",null);toast("Your own stream settings are back.",3500);
-  }
-  LP.on=on;store.set("lpOn",on);
-  for(const id of ["streamRes","streamFps","streamQ","streamKbps","streamEnc"]){const e=$("#"+id);if(e)e.dispatchEvent(new Event("change",{bubbles:true}));}
-  try{applyProgramRes();}catch{}lpUi();
-}
-$("#lpBtn").onclick=()=>lpApply(true);$("#lpOff").onclick=()=>lpApply(false);lpUi();
+const LP={on:false,bad:0,ok:0,snooze:0};
+function lpUi(){}
+function lpApply(on){if(on)qpApply("b1");}   // the old Low-power profile is the "Light" quality now
+try{store.set("lpOn",null);store.set("lpSaved",null);}catch{}
 // first start: a computer without a dedicated graphics card gets a one-time suggestion
 function lpDetect(){const g=gpuInfo(),n=String(g.name||""),cores=navigator.hardwareConcurrency||0,mem=navigator.deviceMemory||0;
   const dedicated=/nvidia|geforce|rtx|gtx|quadro|radeon\s*(rx|pro)|arc\b|apple/i.test(n),integrated=g.soft||/intel|uhd|iris|hd graphics|vega|radeon\(tm\)|radeon graphics|basic render/i.test(n);
@@ -6282,8 +6220,8 @@ function lpDetect(){const g=gpuInfo(),n=String(g.name||""),cores=navigator.hardw
 setTimeout(()=>{try{
   if(store.get("lpAsked",false)||LP.on)return;const d=lpDetect();if(!d.suggest)return;
   const c=$("#lpCard");c.innerHTML="";const b=document.createElement("b");b.textContent="No dedicated graphics card found";const p=document.createElement("p");
-  p.textContent=`${d.name}${d.cores?" · "+d.cores+" processor cores":""}${d.mem?" · "+d.mem+" GB memory or more":""}. For a smooth stream we suggest the Low-power profile (720p, 30 fps, lightest encoder, Eco mode). You can change it any time in Stream setup.`;
-  const y=document.createElement("button"),n=document.createElement("button");y.className="btn primary sm";y.type=n.type="button";y.textContent="Use Low-power profile";n.className="btn sm";n.textContent="Keep my settings";
+  p.textContent=`${d.name}${d.cores?" · "+d.cores+" processor cores":""}${d.mem?" · "+d.mem+" GB memory or more":""}. For a smooth stream we suggest the Light quality (720p, 30 fps). You can change it any time in Stream settings.`;
+  const y=document.createElement("button"),n=document.createElement("button");y.className="btn primary sm";y.type=n.type="button";y.textContent="Use Light quality";n.className="btn sm";n.textContent="Keep my settings";
   const done=()=>{store.set("lpAsked",true);c.hidden=true;};y.onclick=()=>{lpApply(true);done();};n.onclick=done;c.append(b,p,y,n);c.hidden=false;
 }catch{}},20000);
 // while live or recording: tell the person early when the computer cannot keep up
@@ -6302,7 +6240,7 @@ function lpWatch(){
 setInterval(()=>{try{lpWatch();}catch{}},2000);
 /* ---------- safety: alarms, stream health, lock and backup ---------- */
 const SA={sil:0,blk:0,frz:0,seen:{},snooze:{},ac:null,recon:0,lastSt:{}};
-const saCfg=()=>({sil:$("#saSil").checked,silS:Math.max(5,+$("#saSilS").value||30),frz:$("#saFrz").checked,blkS:Math.max(5,+$("#saBlkS").value||20),beep:$("#saBeep").checked});
+const saCfg=()=>({sil:$("#saSil").checked,silS:30,frz:$("#saFrz").checked,blkS:20,beep:$("#saBeep").checked});
 function saBeep(){try{if(!saCfg().beep)return;SA.ac=SA.ac||new (window.AudioContext||window.webkitAudioContext)();const c=SA.ac,o=c.createOscillator(),g=c.createGain();o.type="sine";o.frequency.value=880;g.gain.value=.0001;o.connect(g);g.connect(c.destination);const n=c.currentTime;g.gain.exponentialRampToValueAtTime(.25,n+.02);g.gain.exponentialRampToValueAtTime(.0001,n+.5);o.start(n);o.stop(n+.55);}catch{}}
 function saShow(key,text){const w=$("#saWarn");if(Date.now()<(SA.snooze[key]||0))return;if(SA.seen[key])return;SA.seen[key]=1;
   const row=document.createElement("div");row.dataset.k=key;row.className="saw";row.style.cssText="display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#3a1212;color:#fecaca;border:1px solid #7f1d1d;border-radius:10px;padding:8px 12px;font-size:13px;margin-top:6px";
@@ -6348,7 +6286,7 @@ function saLock(on,quiet){SA.locked=on;document.body.classList.toggle("locked",o
   if(!quiet)toast(on?"Locked: stream settings and screen outputs are protected.":"Unlocked.",2500);}
 $("#lockBtn").onclick=()=>saLock(!SA.locked);
 // ending a stream while locked asks first
-document.addEventListener("click",ev=>{if(!SA.locked||!$("#saEndAsk").checked)return;const b=ev.target.closest&&ev.target.closest("#btnLive,[data-sdbtn]");if(!b)return;
+document.addEventListener("click",ev=>{if(!SA.locked)return;const b=ev.target.closest&&ev.target.closest("#btnLive,[data-sdbtn]");if(!b)return;
   if(live.state!=="off"&&(b.id==="btnLive"||b.classList.contains("red"))){if(!confirm("End the stream? The lock is on.")){ev.stopImmediatePropagation();ev.preventDefault();}}},true);
 {let was="off";setInterval(()=>{try{if(live.state==="live"&&was!=="live"&&$("#saAutoLock").checked&&!SA.locked)saLock(true);if(live.state==="off"&&was!=="off"&&SA.locked&&$("#saAutoLock").checked)saLock(false,true);was=live.state;}catch{}},700);}
 // backup
@@ -8196,10 +8134,7 @@ setInterval(()=>{
   const r=NET.ratio,known=NET.need>0&&NET.last;
   if(known&&r<.5){SG.bad++;SG.good=0;}else if(known&&r>=.9){SG.good++;SG.bad=0;}else{SG.bad=Math.max(0,SG.bad-1);}
   if(known&&r<.6&&Date.now()-SG.warnAt>120000&&SG.bad>=3){SG.warnAt=Date.now();toast("⚠ Your upload is too slow for this stream. Lower the resolution or bitrate in Stream setup.",7000);}
-  if($("#sgBrb").checked){
-    if(!live.standby&&SG.bad>=5){SG.auto=true;liveSend({type:"standby-set",on:true});toast("Upload too slow: viewers now see the standby picture until it recovers.",6000);}
-    else if(live.standby&&SG.auto&&SG.good>=6){SG.auto=false;liveSend({type:"standby-set",on:false});toast("Upload recovered: the program is back on the stream.",4000);}
-  }
+  // a slow upload only warns (above); it no longer switches viewers to the standby picture by itself (that was an opt-in setting, now removed)
   if($("#sgBk").checked&&!dActive("cu")){
     for(const id of ["yt","fb"]){const st=dState(id),bad=st==="error"||st==="retrying"||(st==="live"&&live.ds[id]?.health==="bad");
       if(bad){SG.since[id]=SG.since[id]||Date.now();if(Date.now()-SG.since[id]>30000){SG.since[id]=0;const d=destOf("Cu","your RTMP server");if(destReady(d)){toggleDest("cu");toast("Backup stream started on “your RTMP server” because "+id.toUpperCase()+" lost its connection.",7000);}break;}}else SG.since[id]=0;}
@@ -8392,7 +8327,7 @@ function openDrawer(key,{toggle=false}={}){
   if(key==="presets")prUi();
   if(key==="remote")rmRender();
   if(key==="bible"){syncVerSel2();renderVList();}
-  if(key==="stream"){logoUi();checkHelper();nwUi();autostartUi();engineUi();upNeed();}
+  if(key==="stream"){logoUi();checkHelper();nwUi();autostartUi();upNeed();}
   d.classList.toggle("wide",key==="stream");
 }
 function closeDrawer(){$("#drawer").hidden=true;drawerKey=null;$$(".rail [data-open]").forEach(b=>b.setAttribute("aria-expanded","false"));$("#btnStreamSet")?.setAttribute("aria-expanded","false");}
@@ -8743,7 +8678,7 @@ const M_autopilot=window.TRMWO_autopilot({$,store,toast:(...a)=>toast(...a),audi
   lastDetected:()=>{const d=detected[0];if(!d||d.kind==="story"||d.kind==="topic"||d.bi==null)return null;return {label:Bible.label(d.bi,d.c,d.vs,d.ve),time:d.time||0,score:d.score};},
   verseShown:lab=>!!S.live&&Bible.label(S.live.bi,S.live.c,S.live.vs,S.live.ve)===lab,cutTo:id=>cutTo(id),busy:()=>!!(window.TRMWO_streamPress&&window.TRMWO_streamPress())});
 $("#btnAp").onclick=()=>M_autopilot.open();
-window.TRMWO_DEBUG={packs:M_packs,statGather,destList:()=>M_streaming.destList(),engine:M_engine,fxSet:(...a)=>fxSet(...a),autopilot:M_autopilot,nmNow:()=>({on:!!OV.lt.on,id:NM.drawId,ptr:NM.ptr,ptrName:(NMS.list[NM.ptr]||{}).name}),setMinisters:l=>{NMS.list=l;NM.ptr=0;nmSave();nmRenderList();},features:M_features,startListening:()=>startListening(),listening:()=>listen.on,get PF(){return PF;},get PERF(){return PERF;},slideDraw:(c,W,H,k,e)=>prFrame(c,W,H,k,PRS.cfg[k],e==null?4:e,1,true),slideKinds:()=>PR_KINDS.map(x=>x[0]),slideCfg:k=>PRS.cfg[k],verseDraw:(c,w,h)=>drawScripture(c,w,h,0),themeNow:()=>S.theme,drawBase:t=>drawProgramBase(t),tx,frameSet:(...a)=>frameSet(...a),gradeSet:(...a)=>gradeSet(...a),drawOverlays:(c,W,H)=>liveLooks(()=>drawOverlays(c,W,H,now())),M_tracking,M_guide,M_resume,showRef:(...a)=>showRef(...a),get S(){return S;},get OV(){return OV;},goLive:(...a)=>goLive(...a),endLive:(...a)=>endLive(...a),get live(){return live;},SUGL,suggest,sugAdd,renderSug,renderDetected,get detected(){return detected;},M_meaning,Index,M_designer,M_beat,LY,get songs(){return songs;},loadSong,gotoLyric,lyListen,toggleOv,onSpeech,handleText,get LM(){return LM;},OFF,M_voicecleanup,M_pnotes,M_sermonnotes,M_transcript,M_verswitch,onHelperSpeech,detectRefs,get translation(){return translation;},setVersion,renderVerSel,PV,PVSH,pvTake,pvLabel,get ovPvwMode(){return ovPvwMode;},get LTX(){return LTX;},gfxRt,get gfx(){return gfx;},KEYL,PSHOW,S,OV,keyLayer,presetToggle,gfxToggle,showRef,takePend,drawPreviewOverlays,pvx,pvw,pgm,CLN,recSource,qpApply,qpFill,QPU,VH,hlGo,DUCK,duckSet,STG,get live(){return live;},get SND(){return SND;},SA,saWatch,healthWatch,saLock,bkNow,bkCollect,bkRestore,saCfg,LP,lpApply,lpWatch,lpDetect,PERF,SYS,ECO,rec,get audio(){return audio;},addFrameInput,FRM,pcAttach,pcLeave,addInput,cutTo,setPreview,get programId(){return programId;},get previewId(){return previewId;},get inputs(){return inputs;},quoteAdd,showQuote,get quotes(){return QT.list();},drawStatus,AGC,whFeed,WHS,WHSET,drawVerseSbs,drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
+window.TRMWO_DEBUG={packs:M_packs,statGather,destList:()=>M_streaming.destList(),engine:M_engine,fxSet:(...a)=>fxSet(...a),autopilot:M_autopilot,nmNow:()=>({on:!!OV.lt.on,id:NM.drawId,ptr:NM.ptr,ptrName:(NMS.list[NM.ptr]||{}).name}),setMinisters:l=>{NMS.list=l;NM.ptr=0;nmSave();nmRenderList();},features:M_features,startListening:()=>startListening(),listening:()=>listen.on,get PF(){return PF;},get PERF(){return PERF;},slideDraw:(c,W,H,k,e)=>prFrame(c,W,H,k,PRS.cfg[k],e==null?4:e,1,true),slideKinds:()=>PR_KINDS.map(x=>x[0]),slideCfg:k=>PRS.cfg[k],verseDraw:(c,w,h)=>drawScripture(c,w,h,0),themeNow:()=>S.theme,drawBase:t=>drawProgramBase(t),tx,frameSet:(...a)=>frameSet(...a),gradeSet:(...a)=>gradeSet(...a),drawOverlays:(c,W,H)=>liveLooks(()=>drawOverlays(c,W,H,now())),M_tracking,M_guide,M_resume,showRef:(...a)=>showRef(...a),get S(){return S;},get OV(){return OV;},goLive:(...a)=>goLive(...a),endLive:(...a)=>endLive(...a),get live(){return live;},SUGL,suggest,sugAdd,renderSug,renderDetected,get detected(){return detected;},M_meaning,Index,M_designer,M_beat,LY,get songs(){return songs;},loadSong,gotoLyric,lyListen,toggleOv,onSpeech,handleText,get LM(){return LM;},OFF,M_voicecleanup,M_pnotes,M_sermonnotes,M_transcript,M_verswitch,onHelperSpeech,detectRefs,get translation(){return translation;},setVersion,renderVerSel,PV,PVSH,pvTake,pvLabel,get ovPvwMode(){return ovPvwMode;},get LTX(){return LTX;},gfxRt,get gfx(){return gfx;},KEYL,PSHOW,S,OV,keyLayer,presetToggle,gfxToggle,showRef,takePend,drawPreviewOverlays,pvx,pvw,pgm,CLN,recSource,qpApply,qpFill,VH,hlGo,DUCK,duckSet,STG,get live(){return live;},get SND(){return SND;},SA,saWatch,healthWatch,saLock,bkNow,bkCollect,bkRestore,saCfg,LP,lpApply,lpWatch,lpDetect,PERF,SYS,ECO,rec,get audio(){return audio;},addFrameInput,FRM,pcAttach,pcLeave,addInput,cutTo,setPreview,get programId(){return programId;},get previewId(){return previewId;},get inputs(){return inputs;},quoteAdd,showQuote,get quotes(){return QT.list();},drawStatus,AGC,whFeed,WHS,WHSET,drawVerseSbs,drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
 let templates=store.get("templates",{});
 const M_templates=window.TRMWO_templates({bkNow:(...a)=>bkNow(...a),PERSIST,FCFG,OVS_DEF,store,OV,NM,TM,idb,KEYL,BUILTINS,$:(...a)=>$(...a),readField:(...a)=>readField(...a),
   nmHide:(...a)=>nmHide(...a),nmPanel:(...a)=>nmPanel(...a),writeField:(...a)=>writeField(...a),renderQueue:(...a)=>renderQueue(...a),
@@ -8814,7 +8749,6 @@ const M_helperstart=window.TRMWO_helperstart({store,helperHttp:(...a)=>helperHtt
 function autostartUi(...a){return M_helperstart.autostartUi(...a);}
 function streamOpen(...a){return M_helperstart.streamOpen(...a);}
 function openStreamDlg(...a){return M_helperstart.openStreamDlg(...a);}
-function engineUi(...a){return M_helperstart.engineUi(...a);}
 
 /* ---------- start ---------- */
 {const keep=store.get("builtins",["pattern","scripture","black"]);

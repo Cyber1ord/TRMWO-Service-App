@@ -46,7 +46,7 @@ function call(msg,quiet){if(!quiet)K.last=Date.now();   // only real use keeps i
   return r.then(()=>new Promise((ok,no)=>{const id=++K.seq;K.wait.set(id,{ok,no});K.w.postMessage({...msg,id});}));}
 async function teach(words){KNOWN=known();if(K.w)try{await call({t:"words",words});}catch{}}
 /* ---------- which boxes, and what kind of box ---------- */
-const EXCL=new Set(["palIn","lsSearch","searchBox","scrQ","hlQ","lvSearch","lyQuick","qtFind","keySearch","tmSet","cdAt","smPath","smUrl","gsHost","gsPort","gsRaw","dNwHost","rlUrl","relayUrl","ndiNamePgm","ndiNamePvw","snModel","snKey","snBase","whVocab","gvLink","gvN0","gvN1","gvN2","prNum2","prNum3","dYtUrl","dFbUrl","dCuUrl","rcName","mvName","colName","vrWant","pfWords","pfKey","pfModel","pfBase"]);
+const EXCL=new Set(["palIn","lsSearch","searchBox","scrQ","hlQ","lvSearch","lyQuick","qtFind","keySearch","tmSet","cdAt","smPath","smUrl","gsHost","gsPort","gsRaw","dNwHost","rlUrl","ndiNamePgm","ndiNamePvw","snModel","snKey","snBase","whVocab","gvLink","gvN0","gvN1","gvN2","prNum2","prNum3","dYtUrl","dFbUrl","dCuUrl","rcName","mvName","colName","vrWant","pfWords","pfKey","pfModel","pfBase"]);
 const NAMEY=new Set(["nmName","ltName","qtWho","pnSpeaker","gvA0","gvA1","gvA2","gvB0","gvB1","gvB2","prName2","prName3","prBank","prBank2","prBank3","hlTitle","lyBy"]);
 const SONG=new Set(["lyText","lyTitle"]);
 const TECH=/search|find|filter|url|link|address|https?:|rtmp|wss?:|\bport\b|\bhost\b|path|\bkey\b|token|password|model name|mm:ss|\btime\b|\bip\b|e-?mail|account number|vocab|phone|code/i;

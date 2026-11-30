@@ -71,10 +71,10 @@ function streamKbps(){return $("#streamQ").value==="custom"?Math.max(1000,Math.m
 function qualityUi(){
   $("#customWrap").hidden=$("#streamQ").value!=="custom";
   const kb=streamKbps(),h=resHeight(),notes=[`Needs an upload speed of at least ${Math.ceil(kb*1.3/1000)} Mbps.`];
-  if(h>1080&&$("#streamCap")?.checked!==false)notes.push("Above 1080p: it will be lowered to 1080p when you go live (change this with the tick box below).");if(h>1080)notes.push("Facebook only takes up to 1080p, so it automatically gets its own Full HD copy while YouTube gets the full picture.");
-  if(h>=1440)notes.push("2K and 4K need a powerful computer. Cameras below this resolution are scaled up.");
+  if(h>1080)notes.push("Facebook only takes up to 1080p, so it automatically gets its own Full HD copy while YouTube gets the full picture.");
+  if(h>=1440)notes.push("2K needs a powerful computer and about 18 Mbps of upload. Cameras below this resolution are scaled up.");
   if((+$("#streamFps").value)>30)notes.push("60 fps needs more computer power and bitrate.");
-  {const e=$("#streamEnc").value;if(e==="hardware"||e==="software")notes.push("For the cleanest sound choose \"Browser encodes, helper passes it on\": with the graphics card or processor the helper has to decode and re-encode the picture too, and when it falls behind the sound can crackle.");}
+  {if($("#streamEnc").value==="software")notes.push("Processor only: the helper decodes and re-encodes the picture, which is heavier. Use Automatic unless you are troubleshooting.");}
   $("#qualityHint").textContent=notes.join(" ");
 }
 let appliedRes="";
@@ -92,7 +92,7 @@ $("#streamQ").addEventListener("change",qualityUi);$("#streamKbps").addEventList
 $("#streamEnc").addEventListener("change",qualityUi);qualityUi();
 fillRates();applyProgramRes();
 
-function helperHttp(){const v=($("#relayUrl").value.trim()||"ws://localhost:8090");
+function helperHttp(){const v="ws://localhost:8090";
   // served by the app's own helper (the installed app): talk to the address the page came from, whatever port it uses
   if(/^(?:ws|http)s?:\/\/(?:localhost|127\.0\.0\.1):8090\/?$/i.test(v)&&/^https?:$/.test(location.protocol)&&/^(?:localhost|127\.0\.0\.1)$/.test(location.hostname))return location.origin;
   return v.replace(/^ws/i,"http").replace(/\/+$/,"");}

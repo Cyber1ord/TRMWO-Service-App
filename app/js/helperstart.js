@@ -53,10 +53,6 @@ async function autostartUi(){const el=$("#hlpAuto");if(!el)return;try{const j=aw
 $("#hlpAuto")&&$("#hlpAuto").addEventListener("change",async e=>{try{const j=await (await fetch(helperHttp()+"/autostart?on="+(e.target.checked?1:0),{method:"POST",headers:{"x-trmwo":"autostart"}})).json();e.target.checked=!!j.on;toast(j.on?"The helper will start with the computer, in the background.":"The helper won't start with the computer.",3000);}catch{toast("The helper isn't running, so this can't be changed now.",3000);autostartUi();}});
 function streamOpen(){return X.drawerKey()==="stream"&&!$("#drawer").hidden;}
 function openStreamDlg(tab){openDrawer("stream");if(tab)$(`[data-drawer="stream"] .subtabs [data-ov="${tab}"]`)?.click();}
-async function engineUi(){try{const h=await (await fetch(helperHttp()+"/health",{cache:"no-store"})).json(),L=h.lgpl||{},o=$('#streamEng option[value="lgpl"]');
-  o.disabled=!L.available;o.textContent=L.available?`LGPL ffmpeg (${L.openh264?"OpenH264":""}${L.openh264&&L.videotoolbox?" · ":""}${L.videotoolbox?"Apple encoder":""}${!L.openh264&&!L.videotoolbox?"graphics card only":""})`:"LGPL ffmpeg (not included in this copy)";
-  if(!L.available&&$("#streamEng").value==="lgpl")$("#streamEng").value="std";}catch{}}
-let helperT;$("#relayUrl").addEventListener("input",()=>{clearTimeout(helperT);helperT=setTimeout(checkHelper,500);});
 $("#btnStreamSet").onclick=()=>streamOpen()?closeDrawer():openStreamDlg();
 $$("[data-reveal]").forEach(b=>b.onclick=()=>{const i=$("#"+b.dataset.reveal);if(i&&i._kv&&window.TRMWO_KV)return window.TRMWO_KV.kvReveal(i,b);i.type=i.type==="password"?"text":"password";b.textContent=i.type==="password"?"Show":"Hide";});
 setInterval(()=>{
@@ -66,5 +62,5 @@ setInterval(()=>{
     if(X.live().ws&&X.live().ws.bufferedAmount>6e6){X.live().warn="The internet upload is too slow for this quality. Choose a lower quality next time.";renderStats();$("#livePill").classList.add("warn");}}
 },500);
 window.addEventListener("beforeunload",e=>{if(X.live().state==="live"||X.rec().mr){e.preventDefault();e.returnValue="";}});
-return {autostartUi,streamOpen,openStreamDlg,engineUi};
+return {autostartUi,streamOpen,openStreamDlg};
 };

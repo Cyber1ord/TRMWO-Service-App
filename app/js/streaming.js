@@ -117,8 +117,7 @@ function setLive(state){
   live.state=state;const p=$("#livePill");p.className="pill"+(state==="live"?" live":state==="off"?"":" warn");
   p.textContent={off:"OFF AIR",connecting:"CONNECTING…",live:"LIVE 00:00:00",ending:"ENDING…"}[state];
   const label=state==="off"?null:state==="connecting"?"Connecting…":"End all";
-  [["#btnLive","Go live"],["#btnLive2","Start all"]].forEach(([s,l])=>{const b=$(s);b.textContent=label||l;b.classList.toggle("red",state!=="off");b.classList.toggle("primary",state==="off");});
-  $("#btnLiveRest").hidden=state!=="live";
+  [["#btnLive","Go live"]].forEach(([s,l])=>{const b=$(s);b.textContent=label||l;b.classList.toggle("red",state!=="off");b.classList.toggle("primary",state==="off");});
   if(state==="off"){live.ds={};live.standby=false;live.resuming=false;clearTimeout(live.rcTimer);live.aq={};live.aqAt={};aqPop();}
   renderDests();railLive();
 }
@@ -171,7 +170,7 @@ setTimeout(hwCheck,1500);
    a rare 10 ms sound gap came more often with them; the gap was the computer briefly not handing over the microphone's sound, and the
    sound route now covers such dropouts (see the worklet), so they are back. */
 const HW_FALLBACK=store.get("hwFallback",false)===true;   // off by default again until tried on real Windows PCs (1.45.1)
-function effEnc(){const v=$("#streamEnc").value;return HW_FALLBACK&&v==="hardware"&&live.hw===""?"auto":v;}
+function effEnc(){return $("#streamEnc").value==="software"?"software":"auto";}   // Automatic, or the processor only (troubleshooting)
 function goLive(...a){live.encWarned=false;live.press=null;live.warn="";SF.cap=0;
   // going live straight after start-up, before the helper has finished looking for a graphics-card encoder: wait for the answer (up to 8 s),
   // so "Graphics card" on a computer without one still takes the light route
@@ -187,20 +186,17 @@ function goLive0(only){
   if(bad){toast(!bad.ok?`The ${bad.name} server address should start with rtmp:// or rtmps://.`:`Add the ${bad.name} stream key.`);streamOpen()||openStreamDlg();return;}
   if(!window.MediaRecorder||!pgm.captureStream){toast("Streaming needs Chrome or Edge on a computer.");return;}
   ensureAudio();if(!audio.dest){toast("Audio couldn't start, so the stream can't begin. Reload the page and try again.");return;}
-  if($("#streamCap")?.checked!==false&&Math.max(pgm.height,resHeight())>1080){   // 1440p/4K would make the computer fall behind and Facebook needs its own copy
-    const was=pgm.height+"p";$("#streamRes").value="1920x1080";fillRates();applyProgramRes();toast(`The picture was ${was}. It is now Full HD 1080p so the stream stays smooth.`,5000);}
   live.dests=d;live.ds={};d.forEach(x=>live.ds[x.id]={state:"connecting"});setLive("connecting");$("#streamStats").textContent="Connecting to the stream helper…";
   let ws;try{ws=liveSocket();}catch{failLive("The stream helper address isn't valid. It is usually ws://localhost:8090.");return;}
   const timer=setTimeout(()=>{if(live.state==="connecting")failLive("Can't reach the stream helper. Start it on this computer (see the setup guide), then press Go live again.");},6000);
   live.timer=timer;live.mime=pickStreamMime();
   live.direct=routeDirect();live.mixer=!!mixerDev()&&live.direct;live.mixStat=null;
-  if($("#streamRoute").value==="mixer"&&!mixerDev())toast("Sound route is “Straight from the mixer”, but no mixer input is picked (Stream settings → Quality): the app's own sound is used.",6000);
   live.native=!!(window.TRMWO_ENG&&window.TRMWO_ENG.on());   // the native engine has the cameras and the sound: it streams by itself
-  ws.onopen=()=>ws.send(JSON.stringify({type:"start",native:live.native,mixer:live.mixer?mixerDev():"",encoder:effEnc(),hwFallback:effEnc()!==$("#streamEnc").value,engine:$("#streamEng").value,inputH264:live.mime.h264&&canKeyframe(),autoStandby:$("#sbAuto").checked,autoQuality:!$("#streamAq")||$("#streamAq").checked,seamlessAq:!!($("#streamAqSeamless")&&$("#streamAqSeamless").checked),outputs:d.map(destOut),audioProtect:store.get("streamProtect",true)!==false,audioKbps:192,direct:live.direct,aacEncoder:$("#streamAac").value,directMs:+$("#streamDms").value||0,directRate:audio.ctx?audio.ctx.sampleRate:48000,audioCh:2,videoKbps:streamKbps(),fps:+$("#streamFps").value||30,width:pgm.width,height:pgm.height}));
+  ws.onopen=()=>ws.send(JSON.stringify({type:"start",native:live.native,mixer:live.mixer?mixerDev():"",encoder:effEnc(),hwFallback:effEnc()!==$("#streamEnc").value,engine:"auto",inputH264:live.mime.h264&&canKeyframe(),autoStandby:true,autoQuality:true,seamlessAq:!!($("#streamAqSeamless")&&$("#streamAqSeamless").checked),outputs:d.map(destOut),audioProtect:true,audioKbps:192,direct:live.direct,aacEncoder:"auto",directMs:+$("#streamDms").value||0,directRate:audio.ctx?audio.ctx.sampleRate:48000,audioCh:2,videoKbps:streamKbps(),fps:+$("#streamFps").value||30,width:pgm.width,height:pgm.height}));
 }
 /* the helper's address for the stream and recordings. With the usual setting and the app opened from the helper itself, the address
    the page came from is used (the same rule as helperHttp), so a helper on another port still works */
-const relayAddr=()=>{const v=$("#relayUrl").value.trim()||"ws://localhost:8090";
+const relayAddr=()=>{const v="ws://localhost:8090";   // the helper always runs on this computer
   if(/^(?:ws|http)s?:\/\/(?:localhost|127\.0\.0\.1):8090\/?$/i.test(v)&&/^https?:$/.test(location.protocol)&&/^(?:localhost|127\.0\.0\.1)$/.test(location.hostname))return location.origin.replace(/^http/i,"ws");
   return v;};
 function liveSocket(){const ws=new WebSocket(relayAddr());live.ws=ws;ws.onmessage=e=>{if(typeof e.data!=="string")return;let m;try{m=JSON.parse(e.data);}catch{return;}if(live.ws===ws)liveMsg(m);};ws.onclose=()=>{if(live.ws===ws)liveClosed();};return ws;}
@@ -247,7 +243,7 @@ function liveClosed(){
   if(live.state==="off")return;
   try{if(live.mr&&live.mr.state!=="inactive"){live.mr.ondataavailable=null;live.mr.stop();}}catch{}live.mr=null;live.ws=null;pcmStop();
   if(!live.resuming){live.resuming=true;live.lostAt=now();toast("Lost touch with the stream helper. Reconnecting; the stream keeps running.",5000);}
-  $("#streamStats").textContent="Reconnecting to the stream helper… The stream keeps running"+($("#sbAuto").checked?" (viewers see the standby picture meanwhile).":".");
+  $("#streamStats").textContent="Reconnecting to the stream helper… The stream keeps running"+" (viewers see the standby picture meanwhile).";
   clearTimeout(live.rcTimer);live.rcTimer=setTimeout(liveReconnect,2000);
 }
 function liveReconnect(){
@@ -275,13 +271,12 @@ function standbyImage(){
   const lg=document.querySelector(".sp-logo")||document.querySelector(".brand .logo");
   try{if(lg&&lg.complete&&lg.naturalWidth){const sz=H*.34;g.save();g.beginPath();g.arc(W/2,H*.4,sz/2,0,7);g.clip();g.drawImage(lg,W/2-sz/2,H*.4-sz/2,sz,sz);g.restore();}}catch{}
   g.fillStyle="#fff";g.textAlign="center";g.textBaseline="middle";g.font=`600 ${Math.round(H*.055)}px system-ui,Segoe UI,sans-serif`;
-  const t=($("#sbText").value||"").trim()||"Please stay with us. We'll be right back.";g.fillText(t,W/2,H*.7,W*.9);
-  g.fillStyle="#f2b134";g.font=`500 ${Math.round(H*.032)}px system-ui,Segoe UI,sans-serif`;g.fillText("Showcasing Jesus to the World",W/2,H*.79,W*.9);
+  const t=($("#sbText").value||"").trim()||"Please stay with us. We'll be right back.";g.fillText(t,W/2,H*.7,W*.9);const sl=($("#sbSlogan").value||"").trim();
+  g.fillStyle="#f2b134";g.font=`500 ${Math.round(H*.032)}px system-ui,Segoe UI,sans-serif`;if(sl)g.fillText(sl,W/2,H*.79,W*.9);
   return c.toDataURL("image/png");
 }
 function sendStandbyImage(){liveSend({type:"standby-image",png:standbyImage()});}
-$("#sbText").addEventListener("change",()=>{if(live.state==="live")sendStandbyImage();});
-$("#sbAuto").addEventListener("change",()=>{if(liveSend({type:"standby-set",auto:$("#sbAuto").checked}))toast($("#sbAuto").checked?"The standby picture will show by itself if the app's picture stops.":"The standby picture will only show when you press Standby.",4000);});
+$("#sbText").addEventListener("change",()=>{if(live.state==="live")sendStandbyImage();});$("#sbSlogan").addEventListener("change",()=>{if(live.state==="live")sendStandbyImage();});
 $("#btnStandby").onclick=()=>{if(live.state!=="live")return;if(!liveSend({type:"standby-set",on:!live.standby}))toast("Reconnecting to the stream helper. Try again in a moment.");};
 /* what the stream shows: the program, or any one input on its own, without touching the screens in church */
 const SF={c:null,x:null,st:null,fps:0,cap:0,lastT:0,gen:null,w:null,busy:0};
@@ -323,13 +318,13 @@ function drawStreamFeed(t){
 function sfOptions(){
   const opts=[["program","Stream: program"],...X.inputs().filter(i=>i.type!=="audio"&&i.type!=="audioin").map(i=>[String(i.id),"Stream: "+i.name])],sig=opts.map(o=>o.join("=")).join("|");
   const cur=$("#streamSrc").value;
-  for(const id of ["#streamSrc","#streamSrc2"]){const sel=$(id);if(sel._sig!==sig){sel._sig=sig;sel.innerHTML=opts.map(([v,l])=>`<option value="${v}">${l.replace(/[<&]/g,"")}</option>`).join("");}sel.value=opts.some(o=>o[0]===cur)?cur:"program";}
+  for(const id of ["#streamSrc"]){const sel=$(id);if(sel._sig!==sig){sel._sig=sig;sel.innerHTML=opts.map(([v,l])=>`<option value="${v}">${l.replace(/[<&]/g,"")}</option>`).join("");}sel.value=opts.some(o=>o[0]===cur)?cur:"program";}
   if(!opts.some(o=>o[0]===cur)&&cur!=="program")sfSet("program",true);
   $("#streamSrc").classList.toggle("alt",$("#streamSrc").value!=="program");
 }
-function sfSet(v,quiet){$("#streamSrc").value=v;$("#streamSrc2").value=v;$("#streamSrc").classList.toggle("alt",v!=="program");
+function sfSet(v,quiet){$("#streamSrc").value=v;$("#streamSrc").classList.toggle("alt",v!=="program");
   if(!quiet){const inp=v!=="program"&&byId(+v);toast(inp?`The stream now shows “${inp.name}”. The screens in church keep showing the program.`:"The stream shows the program again.",3500);}}
-$("#streamSrc").onchange=()=>sfSet($("#streamSrc").value);$("#streamSrc2").onchange=()=>sfSet($("#streamSrc2").value);
+$("#streamSrc").onchange=()=>sfSet($("#streamSrc").value);
 setInterval(sfOptions,1000);setTimeout(sfOptions,300);
 /* Direct sound route: an AudioWorklet (its own thread, so the busy page can't make it stutter) hands raw 32-bit sound to the helper in small blocks.
  * Every message carries one tag byte first: 0 = picture (WebM), 1 = sound. */
@@ -339,15 +334,14 @@ setInterval(sfOptions,1000);setTimeout(sfOptions,300);
 /* the list of sound inputs (asked from the helper); the choice is kept by name */
 async function mixerList(){const sel=$("#streamMixer");if(!sel)return;
   try{const r=await fetch(X.helperHttp()+"/mixer-inputs",{cache:"no-store"});const j=r.ok?await r.json():null;const L=(j&&j.inputs)||[];const want=store.get("streamMixerDev","");
-    sel.innerHTML='<option value="">'+(L.length?"(pick the mixer)":"(no sound inputs found)")+'</option>'+L.map(x=>`<option></option>`).join("");
+    sel.innerHTML='<option value="">'+(L.length?"(none: use the app\'s own mixer)":"(none: no sound inputs found, the app\'s own mixer is used)")+'</option>'+L.map(x=>`<option></option>`).join("");
     L.forEach((x,i)=>{const o=sel.options[i+1];o.value=x.id;o.textContent=x.name;});
     if(want&&!L.some(x=>x.id===want)){const o=document.createElement("option");o.value=want;o.textContent=want+" (not found now)";sel.appendChild(o);}
     sel.value=want||"";}catch{}}
-function mixerUi(){const r=$("#streamMixerRow");if(r)r.hidden=$("#streamRoute").value!=="mixer";}
 setTimeout(()=>{const sel=$("#streamMixer");if(!sel)return;sel.onchange=()=>store.set("streamMixerDev",sel.value);const re=$("#streamMixerRe");if(re)re.onclick=mixerList;
-  $("#streamRoute").addEventListener("change",()=>{mixerUi();if($("#streamRoute").value==="mixer")mixerList();});mixerUi();mixerList();},2000);
-const mixerDev=()=>{const e=$("#streamMixer");return $("#streamRoute").value==="mixer"&&e&&e.value?e.value:"";};
-const routeDirect=()=>(($("#streamRoute").value==="direct"||$("#streamRoute").value==="mixer")&&!!(audio.ctx&&audio.ctx.audioWorklet)&&!!audio.sTap)||!!mixerDev();
+  mixerList();},2000);
+const mixerDev=()=>{const e=$("#streamMixer");return e&&e.value?e.value:"";};   // a mixer input picked = the sound comes straight from it
+const routeDirect=()=>(!!(audio.ctx&&audio.ctx.audioWorklet)&&!!audio.sTap)||!!mixerDev();   // automatic: the mixer when one is picked, otherwise the direct route, and the standard one only when the browser has no AudioWorklet
 /* The Direct route's sound, with a clock lock.
    The picture is timed by the computer's clock and the sound by the sound card's clock. The two are never exactly alike, so over a long
    service they drift apart (YouTube then drops and stutters the sound; Facebook repairs it quietly). The worklet below re-times the sound by
@@ -431,7 +425,7 @@ function pickStreamMime(){
 function canKeyframe(){const m=navigator.userAgent.match(/(?:Chrome|Edg)\/(\d+)/);return !!m&&+m[1]>=128;}   // Safari: the helper re-encodes
 async function startEncoder(resumedAt){
   const direct=live.direct!==undefined?live.direct:routeDirect();live.direct=direct;
-  if(direct&&!live.mixer){try{await pcmStart();}catch(e){try{live.ws.send(JSON.stringify({type:"stop"}));}catch{}failLive("The Direct sound route couldn't start: "+e.message+". Choose Sound route: Standard.");return;}}
+  if(direct&&!live.mixer){try{await pcmStart();}catch(e){try{live.ws.send(JSON.stringify({type:"stop"}));}catch{}failLive("The Direct sound route couldn't start: "+e.message+". Unplug and re-plug the mixer, or pick another sound input.");return;}}
   const tracks=[...streamVideo().getVideoTracks(),...(direct?[]:(audio.sDest||audio.dest).stream.getAudioTracks())];
   const type=direct?live.mime.type.replace(/,\s*opus/,""):live.mime.type,pass=live.mime.h264&&canKeyframe()&&effEnc()!=="software"&&effEnc()!=="hardware";
   // when the helper passes the video straight on, the browser's bitrate is what viewers get; otherwise send extra so re-encoding stays clean
@@ -457,9 +451,8 @@ function endLive(){
   setTimeout(()=>{try{live.ws&&live.ws.send(JSON.stringify({type:"stop"}));}catch{}},500);
   setTimeout(()=>{if(live.state==="ending")endedLive();},9000);
 }
-for(const id of ["#btnLive","#btnLive2"]){const el=$(id);el&&el.addEventListener("click",e=>{if(live.state==="off"&&!X.PRE().go){e.stopImmediatePropagation();e.preventDefault();X.preOpen()();}},true);}
-$("#btnLive").onclick=()=>goLive();$("#btnLive2").onclick=()=>goLive();
-$("#btnLiveRest").onclick=()=>{const add=destinations().filter(x=>!dActive(x.id));if(!add.length){toast("Every ticked stream is already running.");return;}add.forEach(x=>toggleDest(x.id));};
+for(const id of ["#btnLive"]){const el=$(id);el&&el.addEventListener("click",e=>{if(live.state==="off"&&!X.PRE().go){e.stopImmediatePropagation();e.preventDefault();X.preOpen()();}},true);}
+$("#btnLive").onclick=()=>goLive();
 $("#dNwOn").checked=false;   // the network output is started on its own (Outputs), never by Go live
 DESTS.forEach(([k])=>$("#d"+k+"On").addEventListener("change",renderDests));renderDests();
 return {live,DESTS,SHORT,setDestLogo,logoUi,destOf,nwUi,destinations,dState,dActive,destLight,destList,destReady,renderDests,railLive,toggleDest,setLive,renderStats,goLive,relayAddr,liveSend,drawStreamFeed,sfSet,endLive};

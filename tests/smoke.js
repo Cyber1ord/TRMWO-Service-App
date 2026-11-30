@@ -59,9 +59,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 
   console.log("Streaming");
   const capOk = await D(async () => { const set = (id, v) => { const e = document.getElementById(id); if (e.type === "checkbox") e.checked = v; else e.value = v; e.dispatchEvent(new Event("change", { bubbles: true })); };
-    set("streamRes", "2560x1440"); set("streamCap", true); set("dYtOn", true); set("dYtUrl", "rtmp://a.rtmp.youtube.com/live2"); set("dYtKey", "abcd-1234");
+    set("streamRes", "2560x1440"); set("dYtOn", true); set("dYtUrl", "rtmp://a.rtmp.youtube.com/live2"); set("dYtKey", "abcd-1234");
     document.getElementById("btnLive").click(); await new Promise(r => setTimeout(r, 400)); document.getElementById("preLive")?.click(); await new Promise(r => setTimeout(r, 800)); return document.getElementById("streamRes").value; });
-  ok("going live above 1080p lowers the picture to 1080p", capOk === "1920x1080", capOk);
+  const resOpts = await D(() => [...document.getElementById("streamRes").options].map(o => o.value));
+  ok("2K is kept and 4K/360p are not offered", capOk === "2560x1440" && resOpts.includes("2560x1440") && !resOpts.includes("3840x2160") && !resOpts.includes("640x360"), capOk + " | " + resOpts.join(","));
   // that stream really starts now (the app finds its helper on any port): end it, so the later checks begin off air
   await D(() => { try { window.TRMWO_DEBUG.endLive(); } catch {} }); await page.waitForTimeout(2500);
 

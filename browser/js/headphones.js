@@ -70,7 +70,6 @@ $("#hpTop").addEventListener("click",async()=>{ensureAudio();HP.on=!HP.on;store.
 $("#hpVol").value=HP.vol;$("#hpVol").addEventListener("input",e=>{HP.vol=+e.target.value;store.set("hpVol",HP.vol);ensureAudio();hpVolApply();});
 $("#hpVol").addEventListener("dblclick",e=>{e.target.value=80;e.target.dispatchEvent(new Event("input"));});
 try{navigator.mediaDevices.addEventListener("devicechange",()=>hpList());}catch{}hpTopUi();$("#pureBtn").addEventListener("click",()=>pureSet(!audio.pure));pureUi();
-$("#streamProtect").checked=store.get("streamProtect",true)!==false;$("#streamProtect").addEventListener("change",e=>{store.set("streamProtect",e.target.checked);ensureAudio();streamProtectApply();toast(e.target.checked?"Stream protection on.":"Stream protection off: keep the meter out of the red.",2500);});
 /* ---- theme: dark, light or automatic ---- */
 function themeApply(mode){const light=mode==="light"||(mode==="auto"&&matchMedia("(prefers-color-scheme: light)").matches);
   document.documentElement.dataset.theme=light?"light":"dark";const b=$("#themeBtn");

@@ -38,18 +38,17 @@ async function preRun(){
     add("up","Upload speed",!sp||!sp.ok?Y:sp.mbps<need?R:sp.mbps<need*1.5?Y:G,!sp||!sp.ok?"Could not measure (is the internet connected?).":`${sp.mbps} Mbps up${sp.ping?" · ping "+sp.ping+" ms":""}. ${nDest>1?nDest+" streams (one upload each) need":"The stream needs"} about ${need.toFixed(1)} Mbps with a safety margin.${sp.mbps<need*1.5?" Lower the quality or send to fewer places.":""}`,sp&&sp.ok&&sp.mbps<need*1.5?lowFx:undefined);}
   // computer: who does the encoding, and is the picture too big
   {let hw="";try{hw=(await (await fetch(helperHttp()+"/health",{cache:"no-store"})).json()).hw||"";}catch{}
-    const h=resHeight(),fps=+$("#streamFps").value||30,enc=$("#streamEnc").value,cap=$("#streamCap")?.checked!==false;
+    const h=resHeight(),fps=+$("#streamFps").value||30,enc=$("#streamEnc").value;
     const soft=enc==="software"||(enc==="auto"&&!hw);let c=G,m=`${h}p at ${fps} fps${nDest>1?" to "+nDest+" places":""}. `;
-    if(h>1080&&!cap){c=R;m+="Above 1080p with the cap off: the computer will fall behind. Turn the cap on or lower the picture.";}
-    else if(h>1080){c=Y;m+="Larger than 1080p; it will be lowered to 1080p when you go live.";}
-    else if(soft&&(h>=1080&&nDest>=2||fps>30&&h>=1080)){c=Y;m+="The processor does all the encoding"+(hw?" (a graphics card is available: "+hw+")":"")+" and may fall behind in a long service."+(hw?" Choose Graphics card in Stream settings.":" Use 720p, or one destination.");}
+    if(h>1080){c=Y;m+="2K needs a powerful computer and about 18 Mbps of upload.";}
+    else if(soft&&(h>=1080&&nDest>=2||fps>30&&h>=1080)){c=Y;m+="The processor does all the encoding"+(hw?" (a graphics card is available: "+hw+")":"")+" and may fall behind in a long service."+(hw?" Set Video encoding to Automatic (Stream settings → Advanced).":" Use 720p, or one destination.");}
     else if(enc==="hardware"&&!hw){c=Y;m+="Graphics-card encoding is chosen but none was found.";}
     else m+=soft?"Processor encoding; fine at this size.":"Encoding is light enough.";
-    add("pc","Computer for streaming",c,m,c!==G?(hw&&soft?["Choose graphics card",()=>{$("#streamEnc").value="hardware";$("#streamEnc").dispatchEvent(new Event("change",{bubbles:true}));toast("Graphics-card encoding chosen.",2500);}]:resHeight()>720?["Lower to 720p",lower720]:["Stream settings",()=>$("#btnStreamSet").click()]):undefined);}
+    add("pc","Computer for streaming",c,m,c!==G?(hw&&soft?["Use automatic encoding",()=>{$("#streamEnc").value="auto";$("#streamEnc").dispatchEvent(new Event("change",{bubbles:true}));toast("Automatic encoding chosen.",2500);}]:resHeight()>720?["Lower to 720p",lower720]:["Stream settings",()=>$("#btnStreamSet").click()]):undefined);}
   // a short test encode with the chosen settings: does this computer keep up, and does the chosen encoder start at all?
   if(X.live&&X.live().state==="live")add("enc","Test encode",Y,"Skipped while you are live (it would take power from the stream).");
   else{let e=null;const h=resHeight(),fps=+$("#streamFps").value||30;
-    try{e=await (await fetch(helperHttp()+"/preflight?what=enc&height="+h+"&fps="+fps+"&kbps="+(streamKbps?streamKbps():4000)+"&encoder="+encodeURIComponent($("#streamEnc").value)+"&engine="+encodeURIComponent($("#streamEng")?.value||""),{headers:{"x-trmwo":"preflight"},cache:"no-store"})).json();}catch{}
+    try{e=await (await fetch(helperHttp()+"/preflight?what=enc&height="+h+"&fps="+fps+"&kbps="+(streamKbps?streamKbps():4000)+"&encoder="+encodeURIComponent($("#streamEnc").value)+"&engine=auto",{headers:{"x-trmwo":"preflight"},cache:"no-store"})).json();}catch{}
     const lowFx=h>720?["Lower to 720p",lower720]:["Stream settings",()=>$("#btnStreamSet").click()];
     add("enc","Test encode",!e?Y:!e.ok?R:e.speed<1.1?R:e.speed<1.6?Y:G,!e?"The helper didn't answer.":!e.ok?e.error:`${e.encoder}: 4 seconds of ${h}p at ${fps} fps took ${e.took} s (${e.speed}× live speed). ${e.speed<1.1?"Too slow: the stream would stutter and drop frames.":e.speed<1.6?"It only just keeps up: with the cameras and overlays running it may fall behind.":"Plenty of room."}`,(!e||e.ok&&e.speed>=1.6)?undefined:lowFx);}
   // disk

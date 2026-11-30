@@ -12,7 +12,7 @@ exports.run = async (R, { startApp, wait, hasFfmpeg, rtmpSink, toneWav, freePort
   const app = await startApp({ env: { TRMWO_TEST_MIXER: "1" }, args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--use-file-for-fake-audio-capture=" + tone], permissions: ["microphone", "camera"] });
   const live = async (port, dev) => {
     await app.D(([port, dev]) => { const set = (id, v) => { const e = document.querySelector(id); if (!e) return; if (e.type === "checkbox") e.checked = v; else e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); };
-      set("#dYtOn", false); set("#dFbOn", false); set("#dCuUrl", "rtmp://127.0.0.1:" + port + "/live"); set("#dCuKey", "k"); set("#dCuOn", true); set("#streamRoute", "mixer");
+      set("#dYtOn", false); set("#dFbOn", false); set("#dCuUrl", "rtmp://127.0.0.1:" + port + "/live"); set("#dCuKey", "k"); set("#dCuOn", true); 
       const s = document.getElementById("streamMixer"); if (![...s.options].some(o => o.value === dev)) { const o = document.createElement("option"); o.value = dev; o.textContent = dev; s.appendChild(o); } set("#streamMixer", dev); }, [port, dev]);
     await app.D(() => window.TRMWO_DEBUG.goLive());
     let ok = false; for (let i = 0; i < 30 && !ok; i++) { await wait(1000); ok = await app.D(() => /LIVE/.test((document.querySelector("#livePill") || {}).textContent || "")); }
@@ -23,7 +23,7 @@ exports.run = async (R, { startApp, wait, hasFfmpeg, rtmpSink, toneWav, freePort
     for (const sel of ["#grail [data-gid=sound]", "#rail [data-open=mixer]", "[data-open=mixer]"]) { const l = app.page.locator(sel).first(); if (await l.count() && await l.isVisible()) { await l.click(); await wait(800); } if (await app.page.locator("#micSel").count()) break; }
     await app.D(() => { const s = document.getElementById("micSel"); if (!s) return; const v = [...s.options].find(o => o.value && o.value !== "__ask"); if (v) { s.value = v.value; s.dispatchEvent(new Event("change", { bubbles: true })); } });
     await wait(2500);
-    R.ok("“Straight from the mixer” is the sound route at first", (await app.D(() => document.getElementById("streamRoute").value)) === "mixer");
+    R.ok("the sound route is chosen by the picked input", !(await app.D(() => document.getElementById("streamRoute"))));
     const list = await app.D(() => [...document.getElementById("streamMixer").options].map(o => o.textContent));
     R.ok("the sound inputs are listed to pick from", list.some(t => /Test tone/.test(t)), list.join(" | "));
     // 1) the mixer's sound on the stream

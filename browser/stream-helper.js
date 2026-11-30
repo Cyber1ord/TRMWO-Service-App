@@ -963,7 +963,7 @@ function streamPlan(o) {
   const h = +o.height || 1080;
   const mode = ["auto", "browser", "hardware", "software"].includes(o.encoder) ? o.encoder : "auto";
   const copy = !!o.inputH264 && (mode === "auto" || mode === "browser");
-  const lg = o.engine === "lgpl" && LGPL.available;
+  const lg = LGPL.available && (o.engine === "lgpl" || (path.isAbsolute(FFMPEG) ? !fs.existsSync(FFMPEG) : false));   // the standard ffmpeg unless it is missing
   const sw = lg ? (LGPL.openh264 ? "libopenh264" : LGPL.videotoolbox ? "h264_videotoolbox" : (hwEncoder || "libopenh264")) : "libx264";   // the processor (software) encoder of that engine
   const encoder = mode === "software" ? sw : (hwEncoder || sw);
   const ak = [96, 128, 160, 192, 256, 320].includes(+o.audioKbps) ? +o.audioKbps : 160, ach = +o.audioCh === 1 ? 1 : 2;
@@ -1321,6 +1321,8 @@ function startEncoder(s) {
   ff.on("close", code => {
     if (s.encGen !== gen) return;                     // an older encoder that was replaced
     s.enc = null;
+    { const pl = streamPlan(s.o);   // a graphics-card encoder that stops is replaced by the processor encoder, so the stream does not loop on it forever
+      if (code !== 0 && !s.stopping && !s.ended && !pl.copy && pl.encoder !== pl.sw && s.o.encoder !== "software") { s.o.encoder = "software"; log("The graphics-card encoder (" + pl.encoder + ") stopped; the processor encoder is used from now on"); } }
     if (code !== 0 && streamPlan(s.o).aac !== "aac" && Date.now() - s.encT0 < 15000) { aacMf.set(streamPlan(s.o).bin, false); log("This computer's own AAC encoder didn't work here, so the standard AAC encoder is used instead"); }
     if (s.stopping || s.ended) { finishSession(s); return; }
     // the encoder stopped by itself: viewers get the standby picture; it restarts with the app's next data

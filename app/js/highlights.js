@@ -31,7 +31,7 @@ async function hlCutOne(m,dur){
   if(m.s!=null&&m.e!=null){dur=Math.max(5,Math.round(m.e-m.s));}
   const start=m.s!=null?m.s:hlMomentWin(m,dur),verse=m.kind==="verse"&&$("#hlRef").value==="1";
   const nm=(m.kind==="verse"?m.text:m.kind==="key"?m.text.replace(/[“”"]/g,"").split(/\s+/).slice(0,5).join(" "):m.kind==="crowd"?"Reaction":m.kind==="now"?"Viral":"Moment")+" "+hms(m.t).replace(/:/g,"-");
-  try{const j=await hlPost("/clip",{src,start,dur,name:nm,vertical:$("#hlShape").value==="v",captions:$("#hlCap").value==="1",style:X.capStyle(),title:$("#hlTitle").value.trim(),ref:verse?m.text:"",enc:$("#clEnc").value,caps:hlCaps(start,start+dur)});
+  try{const j=await hlPost("/clip",{src,start,dur,name:nm,vertical:$("#hlShape").value==="v",captions:$("#hlCap").value==="1",style:X.capStyle(),title:$("#hlTitle").value.trim(),ref:verse?m.text:"",enc:"auto",caps:hlCaps(start,start+dur)});
     if(j.error){toast(j.error,6000);return false;}return true;}
   catch{toast("The video maker needs the app's helper (desktop app or the helper running).",5000);return false;}
 }
@@ -52,7 +52,7 @@ $("#hlClearM").onclick=()=>{HL.moments=[];hlSave();hlUi();};
 $("#hlCut").onclick=async()=>{const dur=+$("#hlDur").value||45,sel=HL.moments.filter(m=>m.sel);if(!sel.length){toast("Tick the moments you want first.",2500);return;}
   let n=0;for(const m of sel){if(await hlCutOne(m,dur))n++;}if(n){toast(n+" video"+(n>1?"s":"")+" queued, made in the background.",3500);hlPoll(true);}};
 $("#hlDur").addEventListener("change",()=>{const e=$("#hlDur");e.value=String(Math.max(10,Math.min(3600,Math.round(+e.value)||45)));});
-for(const id of ["hlDur","hlBack","hlShape","hlCap","hlTitle","hlRef","clEnc"]){const e=$("#"+id),v=store.get("hl_"+id,null);if(v!=null)e.value=v;e.addEventListener("change",()=>store.set("hl_"+id,e.value));}
+for(const id of ["hlDur","hlBack","hlShape","hlCap","hlTitle","hlRef"]){const e=$("#"+id),v=store.get("hl_"+id,null);if(v!=null)e.value=v;e.addEventListener("change",()=>store.set("hl_"+id,e.value));}
 const HLK={verse:"verse",key:"key point",crowd:"crowd",mark:"mark"};
 function hlUi(){
   setTxt($("#hlRec"),hlT()==null?"Not recording":"Recording "+hms(hlT()));

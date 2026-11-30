@@ -67,7 +67,7 @@ $("#btnRec").onclick=async()=>{
     if(!recH.info)await recInfo();if(recH.info){recFromStream(btn);return;}toast("The built-in recorder isn't reachable, so the browser recorder is used.",4000);}
   if($("#rcEng").value==="helper"){if(!recH.info)await recInfo();if(recH.info){recFill();recHelper(btn);return;}toast("The built-in recorder isn't reachable, so the browser recorder is used.",4000);}
   const type=$("#rcFmt").value||(recFormats()[0]||[""])[0],fmt=REC_FORMATS.find(f=>f[0]===type),ext=fmt?fmt[2]:"webm";
-  rec.vs=X.recSource().captureStream(+$("#rcFps").value||30);   // its own frame rate, separate from the stream; the clean feed (no graphics) unless you chose Program
+  rec.vs=X.recSource().captureStream(+$("#streamFps").value||30);   // its own frame rate, separate from the stream; the clean feed (no graphics) unless you chose Program
   const tracks=[...rec.vs.getVideoTracks()];if(audio.dest)tracks.push(...audio.dest.stream.getAudioTracks());
   const name=`${($("#rcName").value||"TRMWO Service").replace(/[\\/:*?"<>|]+/g," ").trim()} ${stamp()}.${ext}`;
   // straight to the chosen folder, or kept in memory for Downloads
@@ -78,7 +78,7 @@ $("#btnRec").onclick=async()=>{
   if(X.recDir()){try{if((await X.recDir().queryPermission({mode:"readwrite"}))!=="granted"&&(await X.recDir().requestPermission({mode:"readwrite"}))!=="granted")throw new Error("permission");
       const fh=await X.recDir().getFileHandle(name,{create:true});rec.writer=await fh.createWritable();}
     catch(e){toast("Couldn't write to “"+X.recDir().name+"”, so this recording goes to Downloads.",5000);rec.writer=null;}}
-  try{rec.mr=new MediaRecorder(new MediaStream(tracks),{mimeType:type,videoBitsPerSecond:(+$("#rcVq").value||8000)*1000,audioBitsPerSecond:+$("#rcAq").value||192000});}
+  try{rec.mr=new MediaRecorder(new MediaStream(tracks),{mimeType:type,videoBitsPerSecond:(+$("#rcVq").value||8000)*1000,audioBitsPerSecond:192000});}
   catch(e){toast("Recording couldn't start: "+e.message);recFinish(btn);return;}
   rec.chunks=[];rec.start=now();
   rec.mr.ondataavailable=e=>{if(!e.data.size)return;rec.bytes+=e.data.size;if(!rec.writer&&rec.bytes>(rec.warnAt||(rec.warnAt=1.5e9))){rec.warnAt+=1e9;toast(`⚠ This recording is kept in memory (${(rec.bytes/1e9).toFixed(1)} GB). Stop it soon to save it, or choose a recordings folder, so the app doesn't run out of memory.`,9000);}if(rec.writer){const w=rec.writer,d=e.data;rec.queue=rec.queue.then(()=>w.write(d)).catch(err=>{console.warn(err);});}else rec.chunks.push(e.data);};
@@ -162,7 +162,7 @@ function recEngine(btn,pre){
   const t=setTimeout(()=>{if(!rec.mr)fail("The recorder didn't answer.");},10000);
   const f=$("#rcFmt").value,preset=/^(mp4|mkv|ts|mov|mxf|avi)-/.test(f)?f:"mkv-h264";
   const same=$("#rcSame").value!=="own";   // "same as the stream" (the default): one encode, the stream's quality; otherwise the quality set above
-  ws.onopen=()=>ws.send(JSON.stringify({type:"rec-start",preset,folder:$("#rcHDir").value.trim(),name,fromStream:same,preroll:pre,videoKbps:+$("#rcVq").value||12000,audioBps:+$("#rcAq").value||192000}));
+  ws.onopen=()=>ws.send(JSON.stringify({type:"rec-start",preset,folder:$("#rcHDir").value.trim(),name,fromStream:same,preroll:pre,videoKbps:+$("#rcVq").value||12000,audioBps:192000}));
   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch{return;}
     if(m.type==="rec-ready"){clearTimeout(t);rec.hpath=m.path;
       rec.mr={state:"recording",fromStream:true,stop(){if(this.state==="inactive")return;this.state="inactive";rec.stopping=true;btn.textContent="Saving…";try{ws.send(JSON.stringify({type:"rec-stop"}));}catch{}
@@ -190,7 +190,7 @@ function recHelper(btn){
   else type=(h264In?["video/webm;codecs=h264,opus","video/webm;codecs=vp8,opus"]:["video/webm;codecs=h264,opus","video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus"]).concat(["video/webm","video/mp4"]).find(t=>MediaRecorder.isTypeSupported(t))||"";
   const pass=h264In&&/webm;codecs=h264/.test(type);
   const vq=(+$("#rcVq").value||8000),vbps=pass?vq*1000:Math.min(80e6,Math.max(12e6,vq*1500));   // re-encoded formats get a clean, high-quality picture to work from
-  if(!audioOnly){rec.vs=X.recSource().captureStream(+$("#rcFps").value||30);}
+  if(!audioOnly){rec.vs=X.recSource().captureStream(+$("#streamFps").value||30);}
   const tracks=[...(rec.vs?rec.vs.getVideoTracks():[])];if(audio.dest)tracks.push(...audio.dest.stream.getAudioTracks());
   if(audioOnly&&!tracks.length){toast("There's no sound to record yet.");return;}
   const name=`${($("#rcName").value||"TRMWO Service").replace(/[\\/:*?"<>|]+/g," ").trim()} ${stamp()}`;
@@ -198,10 +198,10 @@ function recHelper(btn){
   rec.hws=ws;rec.bytes=0;rec.hpath="";rec.hbytes=0;btn.textContent="Starting…";
   const fail=msg=>{toast(msg,7000);try{rec.mr&&rec.mr.state!=="inactive"&&rec.mr.stop();}catch{}try{ws.close();}catch{}recFinish(btn);};
   const t=setTimeout(()=>{if(!rec.mr)fail("The built-in recorder didn't answer. Try again, or switch Recorder to Browser in Recording settings.");},8000);
-  ws.onopen=()=>ws.send(JSON.stringify({type:"rec-start",encoder:$("#rcEnc").value,preset:id,folder:$("#rcHDir").value.trim(),name,inputH264:pass,videoKbps:vq,audioBps:+$("#rcAq").value||192000,fps:+$("#rcFps").value||30,height:pgm.height}));
+  ws.onopen=()=>ws.send(JSON.stringify({type:"rec-start",encoder:"auto",preset:id,folder:$("#rcHDir").value.trim(),name,inputH264:pass,videoKbps:vq,audioBps:192000,fps:+$("#streamFps").value||30,height:pgm.height}));
   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch{return;}
     if(m.type==="rec-ready"){clearTimeout(t);rec.hpath=m.path;bakStart($("#rcHDir").value.trim(),m.path.split(/[\\/]/).pop().replace(/\.[^.]+$/,""));
-      let mr;try{mr=new MediaRecorder(new MediaStream(tracks),{mimeType:type,...(audioOnly?{}:{videoBitsPerSecond:vbps,videoKeyFrameIntervalDuration:2000}),audioBitsPerSecond:audioOnly?256000:Math.max(192000,+$("#rcAq").value||192000)});}
+      let mr;try{mr=new MediaRecorder(new MediaStream(tracks),{mimeType:type,...(audioOnly?{}:{videoBitsPerSecond:vbps,videoKeyFrameIntervalDuration:2000}),audioBitsPerSecond:audioOnly?256000:Math.max(192000,192000)});}
       catch(err){try{ws.send(JSON.stringify({type:"rec-stop"}));}catch{}fail("Recording couldn't start: "+err.message);return;}
       mr.ondataavailable=ev=>{if(ev.data.size&&ws.readyState===1){ws.send(ev.data);rec.bytes+=ev.data.size;}};
       mr.onstop=()=>{rec.stopping=true;bakStop();btn.textContent="Saving…";setTimeout(()=>{try{ws.send(JSON.stringify({type:"rec-stop"}));}catch{}},700);

@@ -12,8 +12,8 @@
  * The page stays in charge: everything you press works as before; this part tells the engine. */
 window.TRMWO_engine=function(X){
 const $=X.$,store=X.store,toast=(...a)=>X.toast(...a);
-// on by default wherever the engine is installed; a copy without it (or a computer where it can't start) quietly uses the page as before
-const E={on:store.get("engineOn",true)!==false,explicit:store.get("engineOn",null)!=null,ws:null,ready:false,hello:null,rid:0,wait:new Map(),map:new Map(),scene:"",txSent:false,
+// off by default: it is switched on under Stream settings → Advanced; a copy without it (or a computer where it can't start) quietly uses the page
+const E={on:store.get("engineOn",false)===true,explicit:store.get("engineOn",null)!=null,ws:null,ready:false,hello:null,rid:0,wait:new Map(),map:new Map(),scene:"",txSent:false,
   stats:null,levels:null,status:"",pageOn:false,lastMsg:0};
 const isWin=/Win/.test(navigator.platform),isMac=/Mac/.test(navigator.platform);
 
@@ -372,19 +372,16 @@ function stop(){
 
 /* ---------- the switch (Stream settings, under the sound route) ---------- */
 function ui(){
-  const after=$("#streamMixerRow");if(!after||$("#engRow"))return;
+  const after=$("#advEngineSlot");if(!after||$("#engRow"))return;
   const d=document.createElement("div");d.className="field";d.id="engRow";
   d.innerHTML=`<span>Native engine (test)</span><label class="check"><input type="checkbox" id="engOn"> Cameras, sound, mixing the program, encoding and sending in the native engine (lighter and steadier; the stream carries on even if this window reloads)</label><div class="hint" id="engStatus"></div><div class="hint" id="engWarn" style="color:var(--bad)"></div>
-    <label class="field" style="margin-top:6px"><span>Mark starts the recording</span><select class="inp" id="engMark"><option value="30">30 seconds before the click</option><option value="10">10 seconds before the click</option><option value="0">At the click</option></select></label>
-    <label class="field" style="margin-top:6px"><span>Keep the seconds before the click</span><select class="inp" id="engMarkWhen"><option value="live">Only while live (lightest)</option><option value="always">Always</option></select></label><div class="hint" id="engMarkNote"></div>
-    <label class="check" style="margin-top:6px"><input type="checkbox" id="engPc"> Also send RS's own videos, songs and sound effects to the stream</label><div class="hint">Off by default. If this computer's sound already goes into the mixer by a cable, it will be heard twice. Leave this off then.</div>
-    <label class="check" style="margin-top:6px"><input type="checkbox" id="engScr"> Projector and other screens use the engine's picture (test)</label><div class="hint">Off by default. Screens show the page's own picture, which is smoother. Turn on only to try the engine's full-size copy. Reopen the screens after changing it.</div>`;
+    <label class="field" style="margin-top:6px"><span>Mark starts the recording</span><select class="inp" id="engMark"><option value="30">30 seconds before the click</option><option value="10">10 seconds before the click</option><option value="0">At the click</option></select></label><div class="hint" id="engMarkNote"></div>
+    <label class="check" style="margin-top:6px"><input type="checkbox" id="engPc"> Also send RS's own videos, songs and sound effects to the stream</label><div class="hint">Off by default. If this computer's sound already goes into the mixer by a cable, it will be heard twice. Leave this off then.</div>`;
   after.parentNode.insertBefore(d,after.nextSibling);
   const cb=$("#engOn");cb.checked=E.on;cb.onchange=()=>{E.explicit=true;store.set("engineOn",cb.checked);if(cb.checked){toast("Native engine on: the cameras move to the engine. Their pictures here come from it.",5000);start();}else stop();};
   const mk=$("#engMark");mk.value=String(markSecs());mk.onchange=()=>{store.set("markPre",+mk.value);sendConfig();markNote();};
   const pcb=$("#engPc");pcb.checked=pcOn();pcb.onchange=()=>{store.set("engPc",pcb.checked);pcSync();};
-  const scb=$("#engScr");scb.checked=store.get("engScreens",false)===true;scb.onchange=()=>{store.set("engScreens",scb.checked);screenKey="";screenSync();};
-  const mw=$("#engMarkWhen");mw.value=markWhen();mw.onchange=()=>{store.set("markWhen",mw.value);sendConfig();markNote();};markNote();
+  markNote();
   setStatus(E.on?E.status||"Starting…":"Off");
 }
 setTimeout(ui,1500);

@@ -18,7 +18,7 @@ exports.run = async (R, { startApp, wait, hasFfmpeg, rtmpSink, freePort, fakeCam
   if (!BIN) { R.note("skipped: the native engine is not built here (native/engine; RS_ENGINE points to it)"); return; }
   if (!hasFfmpeg()) { R.ok("ffmpeg is installed (needed for this test)", false); return; }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trmwo-eng-"));
-  const app = await startApp({ env: { RS_ENGINE: BIN, TRMWO_TEST_MIXER: "1" }, args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"], permissions: ["microphone", "camera"] });
+  const app = await startApp({ init: () => { try { localStorage.setItem("smx:engineOn", "true"); } catch {} }, env: { RS_ENGINE: BIN, TRMWO_TEST_MIXER: "1" }, args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"], permissions: ["microphone", "camera"] });
   try {
     await app.D(() => { localStorage.setItem("smx:markPre", "10"); });   // Mark: 10 s before the click (quicker to test than 30)
     await app.D(() => localStorage.setItem("smx:camGuard", "false"));   // the test's Pulpit is one flat colour, which the camera guard rightly calls "no signal"
@@ -27,7 +27,7 @@ exports.run = async (R, { startApp, wait, hasFfmpeg, rtmpSink, freePort, fakeCam
       Wide: { kind: "lavfi", url: "testsrc2=size=1280x720:rate=30" },
       Pulpit: { kind: "lavfi", url: "color=c=0x1840d0:size=1280x720:rate=30" } }));
     await app.D(() => { const s = document.getElementById("streamMixer"), dev = "lavfi:sine=frequency=600:sample_rate=48000";
-      if (![...s.options].some(o => o.value === dev)) { const o = document.createElement("option"); o.value = dev; o.textContent = dev; s.appendChild(o); } s.value = dev; document.getElementById("streamRoute").value = "mixer"; });
+      if (![...s.options].some(o => o.value === dev)) { const o = document.createElement("option"); o.value = dev; o.textContent = dev; s.appendChild(o); } s.value = dev; });
     await app.D(id => window.TRMWO_DEBUG.cutTo(id), ids.Wide);
     // the engine starts by itself (on by default): wait for it
     let st = null; for (let i = 0; i < 40; i++) { await wait(500); st = await app.D(() => window.TRMWO_DEBUG.engine.state()); if (st.ready && st.map.filter(m => m.native && !m.pending).length >= 2) break; }

@@ -51,9 +51,9 @@ function fourK(){if(!R.d2160){row("k4","bad","No",R.d1080&&R.d1080.avg>8?"This c
   const comp=parts.slice(0,3).every(p=>p[1]),net=parts[3][1];R.k4={comp,net};
   const txt=parts.map(p=>(p[1]?"✓ ":"✗ ")+p[0]+": "+p[2]).join(" · ");
   row("k4",comp&&net?"ok":comp?"warn":"bad",comp&&net?"Yes":comp?"Computer yes":"No",
-    (comp&&net?"This computer and connection can stream 4K at 30 fps to YouTube (Facebook takes 1080p at most). Set Stream → 2160p, 30 fps, about 25 Mbps, and turn off “keep the stream at 1080p”. Try an unlisted stream first. ":comp?"The computer can do 4K, but the upload is too slow for it. ":"Not on this computer: 1080p is the right choice. ")+txt);}
+    (comp&&net?"This computer and connection are strong enough for 2K at 30 fps to YouTube (Facebook takes 1080p at most). Revival Studio streams up to 2K (1440p, about 13 Mbps): choose it in Stream settings → Advanced. Try an unlisted stream first. ":comp?"The computer can do 4K, but the upload is too slow for it. ":"Not on this computer: 1080p is the right choice. ")+txt);}
 /* the verdict */
-const QP=[{q:"b2",name:"Full HD 1080p, 30 fps, 6 Mbps",h:1080,need:9},{q:"b3",name:"Full HD 1080p, 30 fps, 4.5 Mbps",h:1080,need:7},{q:"b4",name:"HD 720p, 30 fps, 4 Mbps",h:720,need:6},{q:"b5",name:"HD 720p, 30 fps, 2.5 Mbps",h:720,need:4},{q:"b6",name:"SD 480p, 30 fps, 1.5 Mbps",h:480,need:2.5}];
+const QP=[{q:"b0",name:"Standard 1080p, 30 fps, 6 Mbps",h:1080,need:9},{q:"b1",name:"Light 720p, 30 fps, 4 Mbps",h:720,need:6},{q:"b2",name:"Very weak internet 480p, 30 fps, 1.5 Mbps",h:480,need:2.5}];
 function verdict(r){const e=r.enc||{},hw=e.hw1080&&e.hw1080.ok?e.hw1080.speed:0,sw=e.sw1080&&e.sw1080.ok?e.sw1080.speed:0,sw7=e.sw720&&e.sw720.ok?e.sw720.speed:0;
   const can1080=(hw>=1.5||sw>=1.6)&&r.d1080.p90<=16&&r.cores>=4&&r.ramGB>=8,can720=(hw>=1.5||sw>=1.3||sw7>=1.4)&&r.d720.p90<=16;
   const maxH=can1080?1080:can720?720:0,up=r.upOk?r.up:0;

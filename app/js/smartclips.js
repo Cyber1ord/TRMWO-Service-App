@@ -171,7 +171,7 @@ $("#smAnalyse").onclick=()=>{smAnalyse();smUi();};
 async function smCutList(sel){
   const isF=!!(SM.file&&SM.useFile),src=isF?SM.file.path:(X.HL().src||X.rec().hpath);if(!src){toast("Shorts are made from a recording made with the built-in recorder, or from a video you choose.",5000);return 0;}
   let n=0;for(const c of sel){
-    try{const j=await hlPost("/clip",{src,start:c.s,dur:c.e-c.s,name:"Short "+X.hms()(c.s).replace(/:/g,"-")+" score "+c.score,vertical:$("#hlShape").value==="v",captions:(!isF||!!(SM.file&&SM.file.sents&&SM.file.sents.length))&&$("#hlCap").value==="1",style:SM.capStyle,title:$("#hlTitle").value.trim(),ref:"",enc:$("#clEnc").value,caps:isF?(SM.file.sents||[]).filter(g=>g.e>=c.s-1&&g.s<=c.e+1).map(g=>({s:Math.max(0,g.s-.3),e:g.e,t:g.x})):hlCaps(c.s,c.e),track:smTrack(c.s,c.e)||undefined});
+    try{const j=await hlPost("/clip",{src,start:c.s,dur:c.e-c.s,name:"Short "+X.hms()(c.s).replace(/:/g,"-")+" score "+c.score,vertical:$("#hlShape").value==="v",captions:(!isF||!!(SM.file&&SM.file.sents&&SM.file.sents.length))&&$("#hlCap").value==="1",style:SM.capStyle,title:$("#hlTitle").value.trim(),ref:"",enc:"auto",caps:isF?(SM.file.sents||[]).filter(g=>g.e>=c.s-1&&g.s<=c.e+1).map(g=>({s:Math.max(0,g.s-.3),e:g.e,t:g.x})):hlCaps(c.s,c.e),track:smTrack(c.s,c.e)||undefined});
       if(j.error){toast(j.error,6000);break;}c.jobId=j.id;n++;}catch{toast("The Short maker needs the app's helper (desktop app or the helper running).",5000);break;}}
   if(n){toast(n+" Short"+(n>1?"s":"")+" queued, made in the background at low priority.",4000);hlPoll(true);}return n;
 }

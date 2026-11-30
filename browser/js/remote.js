@@ -59,7 +59,7 @@ function qrMatrix(text){
 }
 const RM={ws:null,info:null,count:0,want:store.get("rmOn",false),ext:false,extLast:"",extLastAt:0,retry:null,lastState:"",lastStateAt:0,replaced:false};
 // opened through the built-in server: talk to that same server; otherwise use the stream helper address
-function rmBase(){if(location.protocol==="http:"&&/^(localhost|127\.0\.0\.1)$/.test(location.hostname))return "ws://"+location.host;return ($("#relayUrl").value.trim()||"ws://localhost:8090").replace(/\/+$/,"");}
+function rmBase(){if(location.protocol==="http:"&&/^(localhost|127\.0\.0\.1)$/.test(location.hostname))return "ws://"+location.host;return "ws://localhost:8090";}
 function rmConnect(){
   clearTimeout(RM.retry);if(RM.replaced)return;
   if(RM.ws&&RM.ws.readyState<2)return;
@@ -128,8 +128,8 @@ function dtRender(){
 }
 const {GSX,gsEv,gsMsg,gsPush}=window.TRMWO_duet({$,store,RM,QT,KEY_ACTIONS:()=>X.KEY_ACTIONS(),programId:()=>X.programId(),previewId:()=>X.previewId(),inputs:()=>X.inputs(),SD_LIST:()=>X.SD_LIST(),
   byId:(...a)=>byId(...a),clearLive:(...a)=>clearLive(...a),cutTo:(...a)=>cutTo(...a),presetHide:(...a)=>presetHide(...a),presetToggle:(...a)=>presetToggle(...a),addSlideInput:(...a)=>addSlideInput(...a),showQuote:(...a)=>X.showQuote()(...a),rmConnect:(...a)=>rmConnect(...a),rmSend:(...a)=>rmSend(...a),setPreview:(...a)=>setPreview(...a),setTxt:(...a)=>setTxt(...a),toast:(...a)=>toast(...a)});
-$("#dtOn").onchange=e=>{RM.ext=e.target.checked;store.set("dtOn",RM.ext);rmSend({type:"ext",on:RM.ext});if(!RM.ext&&RM.info)RM.info.ext=false;RM.extLast="";dtRender();if(RM.ext&&!(RM.ws&&RM.ws.readyState===1))rmConnect();};
-$("#dtCopy").onclick=async()=>{const l=dtLink("take/2");if(!l)return;try{await navigator.clipboard.writeText(l);toast("Example link copied.",1500);}catch{toast(l,6000);}};
+{const dt=$("#dtOn");if(dt)dt.onchange=e=>{RM.ext=e.target.checked;store.set("dtOn",RM.ext);rmSend({type:"ext",on:RM.ext});if(!RM.ext&&RM.info)RM.info.ext=false;RM.extLast="";dtRender();if(RM.ext&&!(RM.ws&&RM.ws.readyState===1))rmConnect();};}
+{const dc=$("#dtCopy");if(dc)dc.onclick=async()=>{const l=dtLink("take/2");if(!l)return;try{await navigator.clipboard.writeText(l);toast("Example link copied.",1500);}catch{toast(l,6000);}};}
 /* a new pairing code (if the old one may have been shared too widely): asks once more first, as phones are disconnected */
 {const b=$("#rmNewCode");let armed=0;if(b)b.onclick=()=>{if(!armed){armed=setTimeout(()=>{armed=0;b.textContent="New code";},4000);b.textContent="Sure? Phones disconnect";return;}
   clearTimeout(armed);armed=0;b.textContent="New code";rmSend({type:"pair-new"});toast("New pairing code made. Phones and Companion need the new code.",5000);};}
