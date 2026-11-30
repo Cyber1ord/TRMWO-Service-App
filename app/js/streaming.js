@@ -174,7 +174,7 @@ function effEnc(){return $("#streamEnc").value==="software"?"software":"auto";} 
 function goLive(...a){live.encWarned=false;live.press=null;live.warn="";SF.cap=0;
   // going live straight after start-up, before the helper has finished looking for a graphics-card encoder: wait for the answer (up to 8 s),
   // so "Graphics card" on a computer without one still takes the light route
-  if(HW_FALLBACK&&$("#streamEnc").value==="hardware"&&live.hw===undefined){if(live.hwWait)return;live.hwWait=true;
+  if(HW_FALLBACK&&$("#streamEnc").value!=="software"&&live.hw===undefined){if(live.hwWait)return;live.hwWait=true;
     Promise.race([hwCheck(),new Promise(r=>setTimeout(r,8000))]).then(()=>{live.hwWait=false;if(live.state==="off")goLive0(...a);});return;}
   hwCheck();return goLive0(...a);}
 function goLive0(only){
@@ -192,7 +192,7 @@ function goLive0(only){
   live.timer=timer;live.mime=pickStreamMime();
   live.direct=routeDirect();live.mixer=!!mixerDev()&&live.direct;live.mixStat=null;
   live.native=!!(window.TRMWO_ENG&&window.TRMWO_ENG.on());   // the native engine has the cameras and the sound: it streams by itself
-  ws.onopen=()=>ws.send(JSON.stringify({type:"start",native:live.native,mixer:live.mixer?mixerDev():"",encoder:effEnc(),hwFallback:effEnc()!==$("#streamEnc").value,engine:"auto",inputH264:live.mime.h264&&canKeyframe(),autoStandby:true,autoQuality:true,seamlessAq:!!($("#streamAqSeamless")&&$("#streamAqSeamless").checked),outputs:d.map(destOut),audioProtect:true,audioKbps:192,direct:live.direct,aacEncoder:"auto",directMs:+$("#streamDms").value||0,directRate:audio.ctx?audio.ctx.sampleRate:48000,audioCh:2,videoKbps:streamKbps(),fps:+$("#streamFps").value||30,width:pgm.width,height:pgm.height}));
+  ws.onopen=()=>ws.send(JSON.stringify({type:"start",native:live.native,mixer:live.mixer?mixerDev():"",encoder:effEnc(),hwFallback:effEnc()==="auto"&&live.hw==="",engine:"auto",inputH264:live.mime.h264&&canKeyframe(),autoStandby:true,autoQuality:true,seamlessAq:!!($("#streamAqSeamless")&&$("#streamAqSeamless").checked),outputs:d.map(destOut),audioProtect:true,audioKbps:192,direct:live.direct,aacEncoder:"auto",directMs:+$("#streamDms").value||0,directRate:audio.ctx?audio.ctx.sampleRate:48000,audioCh:2,videoKbps:streamKbps(),fps:+$("#streamFps").value||30,width:pgm.width,height:pgm.height}));
 }
 /* the helper's address for the stream and recordings. With the usual setting and the app opened from the helper itself, the address
    the page came from is used (the same rule as helperHttp), so a helper on another port still works */
