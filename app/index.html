@@ -7,6 +7,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0c1015">
 <script>(function(){try{var t=JSON.parse(localStorage.getItem("smx:uiTheme")||'"dark"');var l=t==="light"||(t==="auto"&&matchMedia("(prefers-color-scheme: light)").matches);document.documentElement.dataset.theme=l?"light":"dark";}catch(e){}})();</script>
+<script>/* clear on close: marked moments, the transcript and sermon-note drafts are wiped on the next start after the app was closed (a plain reload keeps them) */(function(){try{var L=localStorage;if(L.getItem("smx:wipeNext")!=="1")return;L.removeItem("smx:wipeNext");var n=(performance.getEntriesByType("navigation")||[])[0];if(n&&n.type==="reload")return;["hlMoments","hlSrc","trCur","snList","packWin","packLast"].forEach(function(k){L.removeItem("smx:"+k);});}catch(e){}})();</script>
 <meta name="application-name" content="TRMWO">
 <meta name="apple-mobile-web-app-title" content="TRMWO">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -745,6 +746,11 @@ label.check:has(#vcOn){display:none!important}
 .tile .cfg.on{color:var(--gold);border-color:#f2b13488}
 .tile .cg{flex:0 0 auto;background:#000;border:1px solid var(--line-2);border-radius:5px;font-size:10px;line-height:1;padding:2px 4px;cursor:pointer;filter:grayscale(1) opacity(.7)}
 .tile .cg.on{filter:none;border-color:#f2b13488}
+.tile .sendout{flex:0 0 auto;background:#000;border:1px solid var(--line-2);border-radius:5px;font-size:10px;line-height:1;padding:2px 5px;cursor:pointer;color:#c9d1dc;filter:grayscale(1) opacity(.75)}
+.tile .sendout.on{filter:none;border-color:#f2b13488;color:var(--gold)}
+.tile.mini .sendout{display:none}
+.somenu{position:fixed;z-index:60;min-width:240px;max-width:320px;background:var(--bg-2,#151b26);border:1px solid var(--line-2);border-radius:8px;padding:8px;box-shadow:0 8px 30px #000a;font-size:12px;display:grid;gap:6px}
+.somenu .sosec{font-weight:600;opacity:.8;margin-top:2px}.somenu .btn{justify-content:flex-start;text-align:left}.somenu .btn.on{border-color:var(--gold);color:var(--gold)}
 .tile.mini .cg{display:none}
 .ovsgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:7px}
 .ovsrow{display:grid;grid-template-columns:48px 1fr 46px;gap:6px;align-items:center;font-size:12px;margin:8px 0}.ovsrow output{font:500 11px var(--mono);color:var(--muted);text-align:right}
@@ -926,7 +932,7 @@ dialog.wide{width:min(640px,calc(100vw - 32px))}
 .hdot.good{background:#36d27a}.hdot.weak{background:#f2b134}.hdot.bad{background:#ff4d4d}
 .sdbtns .btn.weak{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}
 #streamSrc{height:26px;padding:0 6px;font-size:12px;max-width:170px}#streamSrc.alt{border-color:var(--gold);color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}
-#btnStandby{padding:4px 8px;font-size:12px}#btnStandby.on{background:var(--gold);border-color:var(--gold);color:#111}
+
 .sdnote{display:block;font:500 11px var(--sans,inherit);color:var(--gold);text-transform:none;letter-spacing:0;margin-top:2px}
 
 .fontlist{display:flex;flex-direction:column;gap:8px}
@@ -1306,7 +1312,7 @@ body:not(.lay-studio) .tbarcol{contain:size;min-height:176px}
   <button class="pill rmpill" id="rmPill" type="button" data-open="remote" hidden title="Phones connected to the remote">📱 0</button>
   <span class="pill" id="perfPill" title="How smoothly the app is running">-- fps</span><button type="button" class="pill syspill" id="sysPill" title="System monitor: processor, memory, encoders, disk">CPU --</button><button type="button" class="pill syspill" id="diskPill" title="Space left where recordings are saved">DISK --</button><span class="cgwrap" id="cgWrap"><button type="button" class="pill cgbtn" id="cgBtn" title="Cut to the congregation camera for a few seconds, then back. Press again to go back at once."><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3"/><circle cx="16.5" cy="8.5" r="2.6"/><path d="M2 20c0-3.6 2.7-6 6-6s6 2.4 6 6zM13.5 20c.3-2.6 1.9-4.6 4.4-5 2.5.3 4.1 2.4 4.1 5z"/></svg><span class="cgl">Congregation</span></button><button type="button" class="pill" id="cgMore" title="Auto camera director settings" aria-haspopup="true">▾</button></span><span class="appop" id="apPop" hidden></span><div id="cgApStash" hidden><span class="apwrap" id="apWrap"><button type="button" class="pill aptog" id="apTog" role="switch" aria-checked="false" title="Auto-pilot: switches the program through the inputs you tick, by itself. Grey = off, green = on. It runs until you turn it off."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg></button><input class="inp apsec" id="apSec" type="number" min="5" max="600" value="20" title="Seconds on each input (5 or more)" aria-label="Auto-pilot seconds"><button type="button" class="pill" id="apPick" title="Choose which inputs auto-pilot steps through" aria-haspopup="true">▾</button></span></div><button type="button" class="pill netpill" id="netPill" aria-haspopup="dialog" title="Network monitor: this computer's internet upload ↑ and download ↓ right now. Click for details."><b class="up">Tx --</b><b class="dn">Rx --</b></button><span class="pill batpill" id="batPill" hidden title="Battery"><i class="bat"><i></i></i><span></span></span>
   <button class="btn" id="btnInstall" type="button" hidden title="Install Revival Studio on this computer, with its own icon">⤓ Install app</button>
-  <span class="sdbtns" id="sdTop" aria-label="Start or stop each stream"></span><select class="inp" id="streamSrc" title="What the live stream viewers see. The screens in church keep showing the program." aria-label="Stream shows"><option value="program">Stream: program</option></select><button class="btn sm" id="btnStandby" hidden title="Show the standby picture to viewers instead of the program (press again to go back)">Standby</button>
+  <span class="sdbtns" id="sdTop" aria-label="Start or stop each stream"></span><select class="inp" id="streamSrc" title="What the live stream viewers see. The screens in church keep showing the program." aria-label="Stream shows"><option value="program">Stream: program</option></select>
   <button class="btn primary" id="btnLive" title="Start every ticked stream at once">Go live</button>
   <span class="recgrp"><button class="btn red" id="btnRec">● Record</button><button class="btn hlb" id="smBtn" type="button" hidden title="Strong moments found in this service. Click to see them.">★ <span id="smCount">0</span></button><button class="btn" id="btnRecCfg" type="button" title="Recording settings: quality, format, where to save" aria-label="Recording settings">⚙</button></span>
   <button class="btn" type="button" data-open="outputs" title="Send program, projector and stage timer to your screens"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="4" width="13" height="9" rx="1.5"/><rect x="9.5" y="9" width="13" height="9" rx="1.5"/><path d="M5 17h5M16 21h3"/></svg> <span class="olbl">Outputs</span></button>
@@ -1833,7 +1839,7 @@ Finish what God started in you</textarea></div>
 <section data-drawer="stream" hidden>
         <div class="subtabs" role="tablist" aria-label="Stream settings">
           <button role="tab" aria-selected="true" data-ov="sdest">Destinations</button>
-          <button role="tab" aria-selected="false" data-ov="squal">Quality, standby &amp; backup</button>
+          <button role="tab" aria-selected="false" data-ov="squal">Quality &amp; backup</button>
         </div>
         <div class="pb" data-ovp="sdest">
     <div class="banner" id="helperBanner"><span id="helperMsg">Checking for the stream helper…</span></div>
@@ -1876,11 +1882,7 @@ Finish what God started in you</textarea></div>
       <div class="line" style="gap:6px"><select id="streamMixer" class="grow" title="The sound input your mixer is plugged into (its USB). The helper takes the stream's sound straight from it."><option value="">(pick the mixer)</option></select><button class="btn sm" type="button" id="streamMixerRe" title="Look for sound inputs again (after plugging the mixer in)">Refresh</button></div>
       <div class="hint">Pick the mixer's USB input to send its sound straight to the stream (steadiest). Leave it on “none” to use the app's own mixer (levels, ducking). If the input can't be opened, the app's own sound is used at once.</div></div>
     <div class="hint" id="qualityHint"></div>
-    <div class="fxsec" style="margin-top:6px">Standby picture</div>
-    <div class="field"><span>Message</span><input id="sbText" value="Please stay with us. We'll be right back."></div>
-    <div class="field"><span>Line under the message</span><input id="sbSlogan" value="Showcasing Jesus to the World"></div>
-    <div class="hint">Viewers see it by themselves when the app's picture stops or the upload is too slow, and the program comes back when it recovers. You can also press <b>Standby</b> at the top. People in church never see it.</div>
-    <div class="hint">Send any input to the stream on its own (a flyer, a holding video, a camera) while the screens in church keep showing the program. The standby picture also only goes to the stream; people in church never see it.</div>
+    <div class="hint">Send any input to the stream on its own (a flyer, a holding video, a camera) while the screens in church keep showing the program.</div>
     <details class="adv" id="streamAdv"><summary>Advanced</summary>
     <div class="line">
       <div class="field grow"><span>Resolution</span>
@@ -1902,7 +1904,6 @@ Finish what God started in you</textarea></div>
     <div class="field"><span>Sound delay (ms)</span><input id="streamDms" type="number" min="-500" max="500" step="10" value="0" title="Only for the Direct route. If the sound is a little early or late against the picture, nudge it here: positive delays the sound."></div>
     <label class="check" style="margin-left:24px" title="Normally each change of quality reconnects that platform, which viewers see as a short pause. With this on, RS changes the picture on the same connection: no pause, and the sound carries on unbroken. New: try it on a test stream (for example an unlisted YouTube stream) before a service."><input type="checkbox" id="streamAqSeamless"> Change quality without reconnecting (new: try it on a test stream first)</label>
     <label class="check"><input type="checkbox" id="sgBk"> Backup: if YouTube or Facebook can't connect for 30 seconds, also start “your RTMP server” (fill it in as the backup)</label>
-    <div class="hint" id="sgNote"></div>
     <div class="fxsec" style="margin-top:6px">Internet backup</div>
     <div id="netBox">
       <label class="check"><input type="checkbox" id="netOn"> When the internet stops, move the stream to another connection by itself</label>
@@ -2328,7 +2329,7 @@ Finish what God started in you</textarea></div>
       <div class="hint" id="smInfo" style="margin:0 0 6px"></div>
       <div id="vrCards"></div>
       <div id="vrMade" hidden><div id="hlJobs"><div class="hint">Nothing made yet.</div></div><div class="hint">Made in the background at the lowest priority, so the live program is never slowed. Each Short is saved in a Clips folder beside the video.</div></div>
-      <div id="vrMarks" hidden><div id="hlMoments"></div><div class="line wrap"><button class="btn primary" id="hlCut" type="button">Make selected</button><button class="btn sm" id="hlClearM" type="button">Clear list</button></div></div>
+      <div id="vrMarks" hidden><div id="hlMoments"></div><div class="line wrap"><button class="btn primary" id="hlCut" type="button">Make selected</button><button class="btn sm" id="hlClearM" type="button">Clear list</button><label class="check" title="When the app is closed, the marked moments, the transcript and the sermon-note drafts are deleted, so the next service starts clean. Recordings and settings are never touched."><input type="checkbox" id="clrClose" checked> Clear marks, moments and transcript when the app closes</label></div></div>
       <div class="hint" id="smHint"></div>
     </section>
     <section data-vv="4" hidden>
@@ -4154,6 +4155,7 @@ function addBuiltin(type){if(inputs.some(i=>i.type===type))return;const inp=addI
 const ICO={"gear": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"3.2\"/><path d=\"M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z\"/></svg>", "flip": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 3v18\"/><path d=\"M8 7 3 12l5 5V7z\"/><path d=\"m16 7 5 5-5 5V7z\"/></svg>", "adjust": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0\"/><circle cx=\"16\" cy=\"6\" r=\"2\"/><circle cx=\"10\" cy=\"12\" r=\"2\"/><circle cx=\"18\" cy=\"18\" r=\"2\"/></svg>", "vol": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 9v6h4l5 4V5L8 9H4z\"/><path d=\"M16.5 8.5a5 5 0 0 1 0 7\"/><path d=\"M19 6a8.5 8.5 0 0 1 0 12\"/></svg>", "mute": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 9v6h4l5 4V5L8 9H4z\"/><path d=\"m17 9 5 6M22 9l-5 6\"/></svg>", "close": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M6 6l12 12M18 6 6 18\"/></svg>", "chevD": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"m6 9 6 6 6-6\"/></svg>", "chevR": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"m9 6 6 6-6 6\"/></svg>", "play": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M7 4.5v15l12-7.5z\" fill=\"currentColor\"/></svg>", "pause": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M7 4h3.5v16H7zM13.5 4H17v16h-3.5z\" fill=\"currentColor\" stroke=\"none\"/></svg>"};
 function removeInput(id){
   const inp=inputs.find(i=>i.id===id);if(!inp)return;
+  try{sendOutInputGone(id);}catch{}
   if(tx.active&&(tx.from===id||tx.to===id)){tx.active=false;$("#tbar").value=0;}
   if(inp.stream)inp.stream.getTracks().forEach(t=>t.stop());
   if(inp.url)URL.revokeObjectURL(inp.url);
@@ -4214,6 +4216,7 @@ function renderInputs(){
         removeInput(inp.id);
       };
       const au=tile.querySelector(".au");if(au)au.onclick=()=>inputAudioToggle(inp);
+      try{sendOutAttach(tile,inp);}catch{}
       const so=tile.querySelector(".so");if(so){so.dataset.k=inp.akey;so.onclick=e=>{e.stopPropagation();soloToggle(inp.akey);};}
       try{M_tracking.attach(tile,inp);}catch{}
       const cg=tile.querySelector(".cg");if(cg){cg.onclick=()=>openGrade(inp);cg.classList.toggle("on",!!(gradeActive(gradeOf(inp))||frameActive(frameOf(inp))));}
@@ -5564,7 +5567,6 @@ function onAirList(){
   for(const id of KEYL){const inp=byId(id);if(inp)out.push({k:"key"+id,t:"Key: "+inp.name,on:true,f:()=>keyLayer(id,false),extra:true});}
   if(S.pend)out.push({k:"pend",t:"Preview: "+Bible.label(S.pend.bi,S.pend.c,S.pend.vs,S.pend.ve)+" (click to show)",on:true,pv:true,f:()=>takePend()});
   for(const k of PV)out.push({k:"pv"+k,t:"Preview: "+pvLabel(k),on:true,pv:true,f:()=>pvSet(k,false)});
-  if(live.state==="live"&&live.standby)out.push({k:"sb",t:"Standby picture (stream)",on:true,gold:true,f:()=>$("#btnStandby").click()});
   if($("#streamSrc").value!=="program"){const inp=byId(+$("#streamSrc").value);if(inp)out.push({k:"sf",t:"Stream shows: "+inp.name,on:true,gold:true,f:()=>sfSet("program")});}
   return out;
 }
@@ -6078,7 +6080,7 @@ const {opOut}=M_social;
 const PERSIST=["ltName","ltTitle","tpLabel","tpText","tpProj","ptText","ptMode","ptProj","tkText",
   "stBg","stFg","stAccent","stAccFg","stOpacity","stFont","sbCustom","sbBg","sbFg","sbRef","sbOpacity",
   "theme","projIdle","vzSize","lzSize","ndiSize","ndiFps","ndiNamePgm","ndiNamePvw","idleText","optProj","optBar","verseMode","lyMode","optAuto","optVerAuto","optPvwVerse","optBarHide","barHideSec","bbBlur","bbDim","txType","txDur","lang","afv",
-  "rcFeed","streamRes","streamAqSeamless","streamFps","streamQ","streamKbps","streamEnc","rcBak","saSil","saFrz","saBeep","saAutoLock","streamDms","dYtOn","dYtUrl","dFbOn","dFbUrl","dCuOn","dCuUrl","dYtQ","dFbQ","dCuQ","dNwOn","dNwMode","dNwPort","dNwHost","dNwQ","sbText","sbSlogan","sgBk","lyLines","lyProj","rcEng","rcHFmt","rcHDir","rcFmt","rcVq","rcSame","rcName","tmWarn","tmAuto","tmRun","tmStageClock","tmStageMode","tmClockFmt","tmMsg","idleLogo"];
+  "rcFeed","clrClose","streamRes","streamAqSeamless","streamFps","streamQ","streamKbps","streamEnc","rcBak","saSil","saFrz","saBeep","saAutoLock","streamDms","dYtOn","dYtUrl","dFbOn","dFbUrl","dCuOn","dCuUrl","dYtQ","dFbQ","dCuQ","dNwOn","dNwMode","dNwPort","dNwHost","dNwQ","sgBk","lyLines","lyProj","rcEng","rcHFmt","rcHDir","rcFmt","rcVq","rcSame","rcName","tmWarn","tmAuto","tmRun","tmStageClock","tmStageMode","tmClockFmt","tmMsg","idleLogo"];
 const SECRETS=["dYtKey","dFbKey","dCuKey"];   // stream keys: this computer only, never in templates
 function readField(el){return el.type==="checkbox"?el.checked:el.value;}
 function writeField(el,v){if(!el)return;if(el.type==="checkbox")el.checked=!!v;else el.value=v;el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));}
@@ -6306,6 +6308,7 @@ $("#bkSave").onclick=()=>{const a=document.createElement("a");a.href=URL.createO
 $("#bkLoad").onclick=()=>$("#bkFile").click();$("#bkFile").onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(bkRestore);e.target.value="";};
 $("#safeBtn").onclick=()=>{bkInfoUpdate();$("#dlgSafe").showModal();};$("#saClose").onclick=()=>$("#dlgSafe").close();
 setTimeout(()=>{if(Date.now()-store.get("bkLast",0)>20*3600*1000)bkNow("",true);},25000);setInterval(()=>{if(Date.now()-store.get("bkLast",0)>24*3600*1000)bkNow("",true);},30*60*1000);
+window.addEventListener("pagehide",()=>{try{const c=document.getElementById("clrClose");if(c&&c.checked)localStorage.setItem("smx:wipeNext","1");}catch{}});
 window.addEventListener("pagehide",()=>{try{if(Date.now()-store.get("bkLast",0)>10*60*1000){const text=bkCollect();fetch(helperHttp()+"/backup-save",{method:"POST",keepalive:text.length<60000,headers:{"content-type":"application/json","x-trmwo":"section"},body:JSON.stringify({text,tag:"exit"})}).catch(()=>{});store.set("bkLast",Date.now());}}catch{}});
 // how smoothly things run, shown next to the meter
 setInterval(()=>{
@@ -6907,7 +6910,7 @@ function prInit(){
 }
 
 /* ---------- NDI: send the program and preview to other computers, and bring NDI sources in as inputs ---------- */
-const NDI={out:{pgm:null,pvw:null},ins:new Map(),ok:false};
+const NDI={out:{pgm:null,pvw:null},ins:new Map(),ok:false};   // out also holds "in:<id>" for an input sent on its own
 const ndiWs=path=>(helperHttp().replace(/^http/,"ws"))+path;
 async function ndiCheck(){const b=$("#ndiBanner");if(!b)return;
   try{const j=await (await fetch(helperHttp()+"/ndi/status",{cache:"no-store"})).json();NDI.ok=!!j.ok&&(j.desktop||j.fake);if(j.ok&&!NDI.ok)j.why="NDI works in the desktop apps (Windows or Mac), not in the browser version.";
@@ -6916,7 +6919,7 @@ async function ndiCheck(){const b=$("#ndiBanner");if(!b)return;
 const engNdi=()=>{const E=window.TRMWO_ENG;return E&&E.on&&E.on()?E:null;};   // the native engine, when it is running
 function ndiOutStop(kind){if(kind==="pgm"&&window.TRMWO_ENG&&window.TRMWO_ENG.ndiOn&&window.TRMWO_ENG.ndiOn())window.TRMWO_ENG.ndiOut(false);const o=NDI.out[kind];if(!o)return;NDI.out[kind]=null;clearInterval(o.t);try{o.proc&&(o.proc.onaudioprocess=null,o.proc.disconnect());}catch{}try{o.ws.close();}catch{}}
 function ndiOutStart(kind){
-  ndiOutStop(kind);const chk=$(kind==="pgm"?"#ndiOutPgm":"#ndiOutPvw"),name=($(kind==="pgm"?"#ndiNamePgm":"#ndiNamePvw").value||(kind==="pgm"?"TRMWO Program":"TRMWO Preview")).trim();
+  ndiOutStop(kind);const isIn=kind.startsWith("in:"),ii=isIn?byId(+kind.slice(3)):null;if(isIn&&!ii)return;const chk=isIn?{checked:true}:$(kind==="pgm"?"#ndiOutPgm":"#ndiOutPvw"),name=(isIn?"TRMWO "+ii.name:($(kind==="pgm"?"#ndiNamePgm":"#ndiNamePvw").value||(kind==="pgm"?"TRMWO Program":"TRMWO Preview"))).trim();
   const eng=kind==="pgm"?engNdi():null;
   if(eng){   // engine on: the engine sends its own program picture (at program size) and the mixer's program sound, not this page's canvas
     eng.ndiOut(true,name).then(r=>{const b=$("#ndiBanner");
@@ -6932,7 +6935,7 @@ function ndiOutStart(kind){
     if(m.type==="ready"){toast("NDI: sending “"+m.name+"”.",2600);
       /* the picture is shrunk on the graphics chip and copied out without making the drawing wait (VideoFrame), with the old way as the fallback */
       const gcv=document.createElement("canvas");gcv.width=w;gcv.height=h;const gx=gcv.getContext("2d",{alpha:false});
-      o.t=setInterval(()=>{if(ws.bufferedAmount>w*h*4*3||o.busy)return;const src=kind==="pgm"?pgm:srcCanvas("pvw");
+      o.t=setInterval(()=>{if(ws.bufferedAmount>w*h*4*3||o.busy)return;const src=kind==="pgm"?pgm:srcCanvas(kind==="pvw"?"pvw":kind);
         if(o.async!==false&&window.VideoFrame){o.busy=true;let f=null;
           try{gx.drawImage(src,0,0,w,h);f=new VideoFrame(gcv,{timestamp:Math.round(performance.now()*1000)});}catch{o.async=false;o.busy=false;try{f&&f.close();}catch{}return;}
           f.copyTo(buf.subarray(1),{format:"RGBA"}).then(()=>{if(ws.readyState===1)ws.send(buf);},()=>{o.async=false;}).finally(()=>{o.busy=false;try{f.close();}catch{}});return;}
@@ -6943,6 +6946,41 @@ function ndiOutStart(kind){
   ws.onclose=()=>{if(NDI.out[kind]===o){NDI.out[kind]=null;clearInterval(o.t);chk.checked=false;}};
   ws.onerror=()=>{toast("NDI: could not reach the app's helper.",3000);chk.checked=false;};
 }
+/* ---------- each input out on its own: NDI (its own name) or full-screen on a screen / HDMI port ---------- */
+function sendOutOn(inp){return !!NDI.out["in:"+inp.id]||M_directout.inScrOn(inp.id);}
+function sendOutAttach(tile,inp){
+  if(inp.type==="audio"||inp.type==="audioin"||tile.querySelector(".sendout"))return;
+  const b=document.createElement("button");b.type="button";b.className="sendout";b.textContent="Out";b.title="Send this input out on NDI or to a screen (HDMI)";b.setAttribute("aria-label","Send this input out");
+  b.onclick=e=>{e.stopPropagation();sendOutMenu(inp,b);};
+  const x=tile.querySelector(".meta .x");x?x.before(b):tile.querySelector(".meta").appendChild(b);
+}
+setInterval(()=>{document.querySelectorAll(".tile .sendout").forEach(b=>{try{const t=b.closest(".tile"),inp=t&&inputs.find(i=>i.id===+t.dataset.id);b.classList.toggle("on",!!inp&&sendOutOn(inp));}catch{}});},1000);
+let SOMENU=null;
+function sendOutClose(){if(SOMENU){SOMENU.remove();SOMENU=null;}}
+document.addEventListener("click",e=>{if(SOMENU&&!SOMENU.contains(e.target)&&!e.target.closest(".sendout"))sendOutClose();});
+async function sendOutMenu(inp,btn){
+  const had=SOMENU&&SOMENU.dataset.id===String(inp.id);sendOutClose();if(had)return;
+  const m=document.createElement("div");m.className="somenu";m.dataset.id=inp.id;SOMENU=m;
+  const nm="TRMWO "+inp.name;
+  const fill=()=>{
+    m.innerHTML="";
+    const t1=document.createElement("div");t1.className="sosec";t1.textContent="NDI (other computers on this network)";m.appendChild(t1);
+    const nb=document.createElement("button");nb.type="button";nb.className="btn sm"+(NDI.out["in:"+inp.id]?" on":"");nb.textContent=NDI.out["in:"+inp.id]?"■ Stop NDI “"+nm+"”":"▶ Send as NDI “"+nm+"”";
+    nb.onclick=async()=>{if(NDI.out["in:"+inp.id])ndiOutStop("in:"+inp.id);else{await ndiCheck().catch(()=>{});ndiOutStart("in:"+inp.id);}setTimeout(fill,400);};m.appendChild(nb);
+    const t2=document.createElement("div");t2.className="sosec";t2.textContent="Screen / HDMI (full screen)";m.appendChild(t2);
+    const list=screenList;
+    if(!list.length){const h=document.createElement("div");h.className="hint";h.textContent="No screens found yet.";m.appendChild(h);
+      const fb=document.createElement("button");fb.type="button";fb.className="btn sm";fb.textContent="Find connected screens";fb.onclick=async()=>{await findScreens(true);fill();};m.appendChild(fb);}
+    list.forEach((sc,i)=>{const sb=document.createElement("button");sb.type="button";sb.className="btn sm";sb.textContent="Show on "+screenName(sc,i).replace(/</g,"");sb.onclick=()=>{M_directout.inScrSet(inp.id,i);setTimeout(fill,400);};m.appendChild(sb);});
+    const wb=document.createElement("button");wb.type="button";wb.className="btn sm";wb.textContent="Show in a window I drag myself";wb.onclick=()=>{M_directout.inScrSet(inp.id,"");setTimeout(fill,400);};m.appendChild(wb);
+    if(M_directout.inScrOn(inp.id)){const ob=document.createElement("button");ob.type="button";ob.className="btn sm red";ob.textContent="■ Take it off the screen";ob.onclick=()=>{M_directout.inScrOff(inp.id);setTimeout(fill,200);};m.appendChild(ob);}
+    const hn=document.createElement("div");hn.className="hint";hn.textContent="Screens: connect the TV or projector and set Windows/Mac to Extend. Click the window once to make it full screen.";m.appendChild(hn);
+  };
+  fill();document.body.appendChild(m);
+  const r=btn.getBoundingClientRect();m.style.left=Math.max(8,Math.min(innerWidth-m.offsetWidth-8,r.left))+"px";m.style.top=Math.max(8,Math.min(innerHeight-m.offsetHeight-8,r.bottom+4))+"px";
+}
+// an input that is closed stops its own NDI and screen output
+function sendOutInputGone(id){try{ndiOutStop("in:"+id);}catch{}try{M_directout.inScrOff(id);}catch{}}
 $("#ndiOutPgm").onchange=e=>e.target.checked?ndiOutStart("pgm"):ndiOutStop("pgm");
 $("#ndiOutPvw").onchange=e=>e.target.checked?ndiOutStart("pvw"):ndiOutStop("pvw");
 ["ndiSize","ndiFps","ndiNamePgm","ndiNamePvw"].forEach(id=>$("#"+id).addEventListener("change",()=>{for(const k of ["pgm","pvw"])if(NDI.out[k]||(k==="pgm"&&window.TRMWO_ENG&&window.TRMWO_ENG.ndiOn&&window.TRMWO_ENG.ndiOn()))ndiOutStart(k);}));
@@ -8128,18 +8166,16 @@ let secLastSrc=store.get("secSrc","");
 
 
 /* ---------- v1.29 stream guard: heals the stream by itself ---------- */
-const SG={bad:0,good:0,auto:false,since:{},warnAt:0};
+const SG={bad:0,good:0,since:{},warnAt:0};
 setInterval(()=>{
-  if(live.state!=="live"){SG.bad=SG.good=0;SG.auto=false;SG.since={};setTxt($("#sgNote"),"");return;}
+  if(live.state!=="live"){SG.bad=SG.good=0;SG.since={};return;}
   const r=NET.ratio,known=NET.need>0&&NET.last;
   if(known&&r<.5){SG.bad++;SG.good=0;}else if(known&&r>=.9){SG.good++;SG.bad=0;}else{SG.bad=Math.max(0,SG.bad-1);}
   if(known&&r<.6&&Date.now()-SG.warnAt>120000&&SG.bad>=3){SG.warnAt=Date.now();toast("⚠ Your upload is too slow for this stream. Lower the resolution or bitrate in Stream setup.",7000);}
-  // a slow upload only warns (above); it no longer switches viewers to the standby picture by itself (that was an opt-in setting, now removed)
   if($("#sgBk").checked&&!dActive("cu")){
     for(const id of ["yt","fb"]){const st=dState(id),bad=st==="error"||st==="retrying"||(st==="live"&&live.ds[id]?.health==="bad");
       if(bad){SG.since[id]=SG.since[id]||Date.now();if(Date.now()-SG.since[id]>30000){SG.since[id]=0;const d=destOf("Cu","your RTMP server");if(destReady(d)){toggleDest("cu");toast("Backup stream started on “your RTMP server” because "+id.toUpperCase()+" lost its connection.",7000);}break;}}else SG.since[id]=0;}
   }
-  setTxt($("#sgNote"),SG.auto&&live.standby?"Stream guard: standby picture shown because the upload is too slow.":"");
 },2000);
 
 /* ---------- v1.29 multiview monitor: every input, preview and program in one window (re-uses the pictures the app already draws) ---------- */
@@ -8225,7 +8261,7 @@ function rcvRestore(...a){return M_recovery.rcvRestore(...a);}
 function rcvAsk(...a){return M_recovery.rcvAsk(...a);}
 /* ---------- v1.28 the top bar always fits the window: what does not fit folds into "More" ---------- */
 (function(){
-  const ids=["btnSnap","btnMaint","layBtn","themeBtn","pureBtn","btnInstall","diskPill","perfPill","sysPill","hpTop","netPill","rmPill","muteTop","sdTop","btnStandby","streamSrc","secBtn","hlMore"];
+  const ids=["btnSnap","btnMaint","layBtn","themeBtn","pureBtn","btnInstall","diskPill","perfPill","sysPill","hpTop","netPill","rmPill","muteTop","sdTop","streamSrc","secBtn","hlMore"];
   const top=$(".top"),more=$("#topMoreBtn");if(!top||!more)return;
   const pop=document.createElement("div");pop.className="topmore";pop.id="topMore";pop.hidden=true;document.body.appendChild(pop);
   const sync=()=>{for(const id of ids){const el=document.getElementById(id);if(el&&!el._ph){el._ph=document.createComment("");el.parentNode.insertBefore(el._ph,el);}}return ids.map(id=>document.getElementById(id)).filter(Boolean);};

@@ -132,25 +132,40 @@ function outStatus(){
 }
 setInterval(outStatus,1500);
 /* extra screen outputs, as many as needed */
-let XOUTS=store.get("xOuts",[]);
+let XOUTS=store.get("xOuts",[]).filter(x=>!x.auto);const saveX=()=>store.set("xOuts",XOUTS.filter(x=>!x.auto));   // outputs made from an input's "Send out" menu are not kept for the next start
 function xoutMount(x){
   const k=x.k,id=k[0].toUpperCase()+k.slice(1);
   OUTS[k]={name:x.name,canvas:()=>srcCanvas(outSrc(k)),sel:"#outScr"+id,btn:"#btnOut"+id,st:"#ost"+id};
-  const row=document.createElement("div");row.className="outrow xout";row.dataset.k=k;
+  const row=document.createElement("div");row.className="outrow xout";row.dataset.k=k;row.hidden=!!x.auto;
   row.innerHTML=`<div><input class="inp xoname" aria-label="Output name"><span class="hint">Pick what it shows below</span></div><select class="inp" id="outScr${id}" aria-label="Screen for this output"></select><button class="btn primary sm" id="btnOut${id}">Open</button><span class="ost" id="ost${id}"></span><button class="btn sm xorm" type="button" title="Remove this output">Remove</button><div class="outcfg" data-out="${k}"></div>`;
-  const nm=row.querySelector(".xoname");nm.value=x.name;nm.oninput=()=>{x.name=nm.value.trim()||"Screen output";OUTS[k].name=x.name;store.set("xOuts",XOUTS);};
+  const nm=row.querySelector(".xoname");nm.value=x.name;nm.oninput=()=>{x.name=nm.value.trim()||"Screen output";OUTS[k].name=x.name;saveX();};
   row.querySelector("#btnOut"+id).onclick=()=>openOutput(k);
   row.querySelector(".xorm").onclick=e=>{const b=e.target;if(outWin[k]&&!outWin[k].closed){toast("Close this output first.",2000);return;}
     if(!b.dataset.sure){b.dataset.sure=1;b.textContent="Sure?";b.classList.add("red");setTimeout(()=>{delete b.dataset.sure;b.textContent="Remove";b.classList.remove("red");},3000);return;}
-    XOUTS=XOUTS.filter(y=>y.k!==k);store.set("xOuts",XOUTS);delete OUTS[k];delete outCfg[k];store.set("outCfg",outCfg);row.remove();};
+    XOUTS=XOUTS.filter(y=>y.k!==k);saveX();delete OUTS[k];delete outCfg[k];store.set("outCfg",outCfg);row.remove();};
   $("#xOuts").appendChild(row);
 }
 XOUTS.forEach(xoutMount);
 $("#btnAddOut").onclick=()=>{const n=1+XOUTS.reduce((m,x)=>Math.max(m,+x.k.slice(1)||0),0),x={k:"x"+n,name:"Screen output "+(3+XOUTS.length+1)};
-  XOUTS.push(x);store.set("xOuts",XOUTS);ocfg(x.k).src="pgm";store.set("outCfg",outCfg);xoutMount(x);fillScreenSelects();renderOutCfg();outStatus();
+  XOUTS.push(x);saveX();ocfg(x.k).src="pgm";store.set("outCfg",outCfg);xoutMount(x);fillScreenSelects();renderOutCfg();outStatus();
   const el=$(`.xout[data-k="${x.k}"] .xoname`);el.focus();el.select();};
 $("#btnOutProgram").onclick=()=>openOutput("program");$("#btnOutProjector").onclick=()=>openOutput("projector");$("#btnOutStage").onclick=()=>openOutput("stage");$("#btnOutStatus").onclick=()=>openOutput("status");
 
 
-return {drawDirectOutputs,drawOutScales,renderOutCfg,openOutput,ALLW,programAllScreens,outStatus};
+/* ---------- one input to a screen (HDMI): the "Send out" menu on each input uses a hidden screen output of its own ---------- */
+const inScrKey=id=>{const x=XOUTS.find(y=>y.inId===id);return x?x.k:null;};
+const inScrOn=id=>{const k=inScrKey(id);return !!(k&&outWin[k]&&!outWin[k].closed);};
+function inScrOff(id){const k=inScrKey(id);if(!k)return;
+  if(outWin[k]&&!outWin[k].closed)openOutput(k);
+  XOUTS=XOUTS.filter(y=>y.k!==k);delete OUTS[k];delete outCfg[k];store.set("outCfg",outCfg);const row=document.querySelector(`.xout[data-k="${k}"]`);if(row)row.remove();outStatus();}
+function inScrSet(id,idx){
+  const inp=X.inputs().find(i=>i.id===id);if(!inp)return;
+  let k=inScrKey(id);
+  if(k&&outWin[k]&&!outWin[k].closed)openOutput(k);   // the button closes an open output: moves it to the new screen below
+  if(!k){const n=1+XOUTS.reduce((m,x)=>Math.max(m,+x.k.slice(1)||0),0);k="x"+n;const x={k,name:inp.name,inId:id,auto:true};XOUTS.push(x);ocfg(k).src="in:"+id;saveX();xoutMount(x);fillScreenSelects();}
+  OUTS[k].name=inp.name;ocfg(k).src="in:"+id;
+  const sel=$(OUTS[k].sel);if(sel)sel.value=String(idx);
+  openOutput(k);outStatus();
+}
+return {drawDirectOutputs,drawOutScales,renderOutCfg,openOutput,ALLW,programAllScreens,outStatus,inScrOn,inScrSet,inScrOff};
 };

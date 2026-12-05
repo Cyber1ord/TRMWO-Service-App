@@ -1083,8 +1083,7 @@ const maskUrl = u => u.replace(/\/[^/]*$/, "/****");
 
 /* A live session keeps going until the operator presses Stop:
  *  - each destination reconnects by itself, forever, and reports how healthy it is;
- *  - if the app's picture stops (window frozen, reloaded or closed), viewers see a standby picture and the
- *    destinations stay connected; when the app comes back it takes over again;
+ *  - if the app's picture stops (window frozen, reloaded or closed), the destinations stay connected; when the app comes back it takes over again;
  *  - if the encoder itself stops, it is started again. */
 const sjson = (s, o) => { if (s.ws && !s.ws.closed) s.ws.json(o); };
 const TS_DUMP = !SEAL && process.env.TRMWO_TS_DUMP || "";   // tests only: the stream as the encoder hands it out, before the platforms
@@ -1289,7 +1288,6 @@ function startEncoder(s) {
   ff.stdin.on("error", () => {});
   ff.stdout.on("data", chunk => {
     const pk = tsAligned(s, "encCarry", chunk); if (!pk) return;
-    if (s.source === "standby" && !s.manualStandby && Date.now() - s.lastData < 1500) { s.source = "app"; stopSlate(s); sjson(s, { type: "standby", on: false }); log("The app's picture is back on the stream"); }
     if (s.source === "app") fan(s, pk);
   });
   let lastStats = 0, slow = 0;
@@ -1325,31 +1323,12 @@ function startEncoder(s) {
       if (code !== 0 && !s.stopping && !s.ended && !pl.copy && pl.encoder !== pl.sw && s.o.encoder !== "software") { s.o.encoder = "software"; log("The graphics-card encoder (" + pl.encoder + ") stopped; the processor encoder is used from now on"); } }
     if (code !== 0 && streamPlan(s.o).aac !== "aac" && Date.now() - s.encT0 < 15000) { aacMf.set(streamPlan(s.o).bin, false); log("This computer's own AAC encoder didn't work here, so the standard AAC encoder is used instead"); }
     if (s.stopping || s.ended) { finishSession(s); return; }
-    // the encoder stopped by itself: viewers get the standby picture; it restarts with the app's next data
+    // the encoder stopped by itself: it restarts with the app's next data
     if (code !== 0) log("The encoder stopped (" + (s.encTail.filter(l => /error|invalid|failed/i.test(l)).slice(-2).join(" · ") || "code " + code) + "); starting it again");
-    goStandby(s);
     s.restartHeader = true;
   });
   return ff;
 }
-// standby picture: the image the app sent (logo and "Please stay with us"), or the church logo, with silence
-function startSlate(s) {
-  if (s.slate || s.ended) return;
-  const P = s.P, img = fs.existsSync(path.join(DATA_DIR, "standby.png")) ? path.join(DATA_DIR, "standby.png") : path.join(ROOT, "icon-512.png");
-  const enc = hwEncoder && P.encoder !== P.sw ? P.encoder : P.sw;
-  const args = ["-hide_banner", "-loglevel", "error", "-re", "-f", "lavfi", "-i", `color=c=0x0a1428:s=${P.w}x${P.h}:r=${P.fps}`, "-loop", "1", "-framerate", String(P.fps), "-i", img,
-    "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo",
-    "-filter_complex", `[1:v]scale=w='min(${P.w},iw*${P.h}/ih)':h='min(${P.h},ih)':force_original_aspect_ratio=decrease[l];[0:v][l]overlay=(W-w)/2:(H-h)/2:shortest=1,format=yuv420p[v]`,
-    "-map", "[v]", "-map", "2:a", ...encArgs(enc, Math.min(P.vb, 3000), P.fps, P.h, { preset: "ultrafast" }), "-c:a", "aac", "-b:a", "96k", "-ar", "48000", "-ac", "2",
-    "-f", "mpegts", "-mpegts_flags", "+resend_headers", "-muxdelay", "0", "-flush_packets", "1", "pipe:1"];
-  let p; try { p = spawn(P.bin || FFMPEG, args, { stdio: ["ignore", "pipe", "pipe"], ...NOWIN }); } catch { return; }
-  s.slate = p; s.slateCarry = null;
-  p.stdout.on("data", chunk => { const pk = tsAligned(s, "slateCarry", chunk); if (pk && s.source === "standby") fan(s, pk); });
-  p.stderr.on("data", () => {}); p.on("error", () => {});
-  p.on("close", () => { if (s.slate === p) { s.slate = null; if (s.source === "standby" && !s.ended && !s.stopping) setTimeout(() => startSlate(s), 1000); } });
-}
-function stopSlate(s) { const p = s.slate; s.slate = null; if (p) try { p.kill(); } catch {} }
-function goStandby(s, manual) { if (!manual && !s.autoStandby) return; if (s.source === "standby" || s.ended || s.stopping) return; s.source = "standby"; startSlate(s); sjson(s, { type: "standby", on: true }); log("The app's picture stopped; viewers see the standby picture"); }
 
 /* ---------------- the native engine (rs-engine): cameras, sound, program, encoding and sending in one native program ----------------
  * Used when the app's "Native engine" switch is on. The app sends commands (inputs, cuts, sound, overlays); the engine does the work.
@@ -1501,12 +1480,11 @@ async function startSession(ws, o) {
     : "No graphics-card encoder was found, and this browser can't make H.264 itself, so the processor encodes the stream.");
   await detectAac(streamPlan(o).bin);
   const P = streamPlan(o); P.w = +o.width || Math.round(P.h * 16 / 9); P.w -= P.w % 2;
-  const s = session = { ws, o, P, started: Date.now(), ended: false, dests: new Map(), source: "app", lastData: Date.now(), header: null, needHeader: true, autoStandby: !!o.autoStandby, manualStandby: false };
+  const s = session = { ws, o, P, started: Date.now(), ended: false, dests: new Map(), source: "app", lastData: Date.now(), header: null, needHeader: true };
   if (o.direct) { try { await listenAudio(s); } catch (e) { session = null; ws.json({ type: "error", message: "The direct sound route couldn't start (" + e.message + "). Choose Sound route: Standard and try again." }); return; } }
   if (o.direct && typeof o.mixer === "string" && o.mixer && o.mixer.length < 300) mixerStart(s, o.mixer, why => { if (!s.ended) sjson(s, { type: "mixer-failed", message: why }); });
   { const P0 = streamPlan(o); ws.json({ type: "info", message: buildArgs(o, s.aPort).info, enc: P0.copy ? "browser" : hwEncoder && P0.encoder === hwEncoder ? "gpu" : P0.encoder === "h264_videotoolbox" ? "gpu" : "cpu", encName: P0.copy ? "" : (HW_NAMES[P0.encoder] || P0.encoder) }); }   // who makes the stream: the app's own encoder, the graphics chip, or the processor
   if (!startEncoder(s)) { session = null; return; }
-  s.watch = setInterval(() => { if (!s.ended && !s.stopping && s.source === "app" && Date.now() - s.lastData > 4000) goStandby(s); }, 1000);
   log(`Quality: ${o.width || "?"}x${o.height || "?"} @ ${o.fps || 30} fps, ${o.videoKbps} kbps`);
   ws.json({ type: "ready", started: s.started });
   for (const out of outputs) startDest(s, out);
@@ -1648,8 +1626,7 @@ function pressSet(s, level) {
 function resumeSession(s, ws) {
   s.ws = ws; s.needHeader = true; s.header = null; s.press = null; s.vr = null;
   const old = s.enc; if (old) { s.encGen++; s.enc = null; try { old.stdin.end(); } catch {} setTimeout(() => { try { old.kill(); } catch {} }, 3000); }
-  if (s.source === "app") goStandby(s);
-  ws.json({ type: "resumed", direct: !!s.o.direct, mixer: !!(s.mixer && !s.mixer.dead), standby: s.source === "standby", manualStandby: s.manualStandby, started: s.started, dests: [...s.dests.values()].map(d => ({ id: d.id, name: d.name, state: d.state, health: d.health || "good", since: d.since || 0, aq: aqInfo(s, d) })) });
+  ws.json({ type: "resumed", direct: !!s.o.direct, mixer: !!(s.mixer && !s.mixer.dead), started: s.started, dests: [...s.dests.values()].map(d => ({ id: d.id, name: d.name, state: d.state, health: d.health || "good", since: d.since || 0, aq: aqInfo(s, d) })) });
   log("The app reconnected to the running stream");
 }
 function destMsg(s, d, extra) { sjson(s, { type: "dest", id: d.id, state: d.state, health: d.health || "good", ...extra }); }
@@ -1810,7 +1787,7 @@ function stopDest(s, id, quiet) {
 }
 function finishSession(s) {
   if (s.ended) return; s.ended = true; if (session === s) session = null; if (s.tees) for (const r of [...s.tees]) { stopRecording(r); if (!r.ws.closed) r.ws.json({ type: "rec-note", message: "The stream ended, so the recording made from it was finished and saved." }); }
-  clearInterval(s.watch); stopSlate(s);
+  clearInterval(s.watch);
   mixerStop(s);
   if (s.aSrv) { try { s.aSrv.close(); } catch {} if (s.aSock) { try { s.aSock.destroy(); } catch {} } }
   for (const d of s.dests.values()) stopDest(s, d.id, true);
@@ -1819,7 +1796,7 @@ function finishSession(s) {
 }
 function stopSession(s) {
   if (!s || s.ended) return;
-  s.stopping = true; stopSlate(s);
+  s.stopping = true;
   for (const d of s.dests.values()) stopDest(s, d.id, true);
   if (s.enc) { try { s.enc.stdin.end(); } catch {} const e = s.enc; setTimeout(() => { try { e.kill("SIGKILL"); } catch {} }, 6000); setTimeout(() => finishSession(s), 6500); }
   else finishSession(s);
@@ -3157,11 +3134,7 @@ server.on("upgrade", (req, socket) => {
       else if (msg.type === "start") { startSession(ws, msg).then(() => { mine = session && session.ws === ws ? session : null; }); }
       else if (msg.type === "resume") { if (session && !session.ended && !session.stopping) { mine = session; resumeSession(session, ws); } else ws.json({ type: "ended", code: 0, message: "" }); }
       else if (msg.type === "stop") { stopSession(mine || session); }
-      else if (msg.type === "standby-set" && (mine || session)) { const ss = mine || session;
-        if ("auto" in msg) ss.autoStandby = !!msg.auto;
-        if ("on" in msg) { ss.manualStandby = !!msg.on; if (msg.on) { goStandby(ss, true); log("Standby picture switched on by the operator"); } else if (ss.source === "standby") { log("Standby picture switched off by the operator"); if (Date.now() - ss.lastData < 1500) { ss.source = "app"; stopSlate(ss); sjson(ss, { type: "standby", on: false }); } } } }
       else if (msg.type === "dest" && mine && !mine.ended) { if (msg.action === "start") { const s0 = mine; vaultFill(normOutput(msg)).then(f => { if (!f || s0.ended) return; if (f.vaultMiss) ws.json({ type: "dest", id: f.id, state: "error", message: `The saved stream key for ${f.name || f.id} can't be opened on this computer. Paste it again in Stream settings.` }); else startDest(s0, f); }); } else if (msg.action === "stop") stopDest(mine, String(msg.id)); }
-      else if (msg.type === "standby-image" && typeof msg.png === "string" && msg.png.length < 6e6) { try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(path.join(DATA_DIR, "standby.png"), Buffer.from(msg.png.replace(/^data:image\/png;base64,/, ""), "base64")); } catch {} }
       else if (msg.type === "rec-start") { recS = engineMode && ENGINE.running() ? startNativeRecording(ws, msg) : startRecording(ws, msg); }
       else if (msg.type === "rec-stop") { if (recS && recS.native) stopNativeRecording(recS); else stopRecording(recS); }
       else if (msg.type === "bak-start") { bakS = startBackup(ws, msg); }
@@ -3178,8 +3151,8 @@ server.on("upgrade", (req, socket) => {
   }, () => {
     if (ws.engineUnsub) ws.engineUnsub();
     if (native && native.ws === ws) native.ws = null;   // a stream through the engine carries on as it is
-    // the app window went away: the stream carries on with the standby picture until the app comes back or Stop is pressed
-    if (mine && mine.ws === ws) { mine.ws = null; if (mine.enc) { const e = mine.enc; mine.encGen++; mine.enc = null; try { e.stdin.end(); } catch {} } goStandby(mine); }
+    // the app window went away: the stream carries on until the app comes back or Stop is pressed
+    if (mine && mine.ws === ws) { mine.ws = null; if (mine.enc) { const e = mine.enc; mine.encGen++; mine.enc = null; try { e.stdin.end(); } catch {} } }
     if (recS && !recS.native) stopRecording(recS);   // an engine recording carries on (the engine has the picture and sound itself)
     if (bakS) stopBackup(bakS);
   });

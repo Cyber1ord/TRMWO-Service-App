@@ -32,7 +32,6 @@ const KEY_ACTIONS=[
   ["ly","Lyrics on / off","Lyrics",["Y"],()=>toggleOv("ly")],
   ["lyNext","Next lyric","Lyrics",["ArrowDown"],()=>stepLyric(1)],
   ["lyPrev","Previous lyric","Lyrics",["ArrowUp"],()=>stepLyric(-1)],
-  ["standby","Standby picture on / off (while live)","Live & record",[],()=>$("#btnStandby").click()],
   ["goLive","Go live / end the stream","Live & record",[],()=>$("#btnLive").click()],
   ["rec","Start / stop recording","Live & record",[],()=>$("#btnRec").click()],
   ["stage","Open / close the timer on its stage screen","Timer",["K"],()=>openOutput("stage")],

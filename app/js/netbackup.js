@@ -28,6 +28,6 @@ function wire(){if(!$("#netBox"))return;
   $("#netWifi").onclick=async()=>{const j=N.j;if(!j)return;const to=j.wlan&&(j.wlan.ssid===j.wifiB)?j.wifiA:j.wifiB;if(!to)return;await post("/net-switch",{wifi:true,to});toast("Moving Wi-Fi to “"+to+"”…",4000);};
   new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting))profiles();}).observe($("#netBox"));}
 wire();setInterval(poll,4000);poll();
-function open(){try{X.openDrawer("stream");}catch{}setTimeout(()=>{const t=document.querySelector('[data-ov="squal"]');if(t&&t.getAttribute("aria-selected")!=="true")t.click();setTimeout(()=>{const ad=$("#streamAdv");if(ad)ad.open=true;const b=$("#netBox");if(b)b.scrollIntoView({block:"center"});},200);},250);}   // the box is on the Quality & standby tab
+function open(){try{X.openDrawer("stream");}catch{}setTimeout(()=>{const t=document.querySelector('[data-ov="squal"]');if(t&&t.getAttribute("aria-selected")!=="true")t.click();setTimeout(()=>{const ad=$("#streamAdv");if(ad)ad.open=true;const b=$("#netBox");if(b)b.scrollIntoView({block:"center"});},200);},250);}   // the box is on the Quality & backup tab
 return {poll,N,open};
 };

@@ -5,7 +5,7 @@ window.TRMWO_streaming=function(X){
 const store=X.store,pgm=X.pgm,PERF=X.PERF,audio=X.audio;
 const $=X.$,toast=(...a)=>X.toast(...a),$$=(...a)=>X.$$(...a),streamOpen=(...a)=>X.streamOpen(...a),openStreamDlg=(...a)=>X.openStreamDlg(...a),fmtTime=(...a)=>X.fmtTime(...a),now=(...a)=>X.now(...a),setCls=(...a)=>X.setCls(...a),ensureAudio=(...a)=>X.ensureAudio(...a),resHeight=(...a)=>X.resHeight(...a),fillRates=(...a)=>X.fillRates(...a),applyProgramRes=(...a)=>X.applyProgramRes(...a),streamKbps=(...a)=>X.streamKbps(...a),byId=(...a)=>X.byId(...a),drawInput=(...a)=>X.drawInput(...a);
 /* ---------- live streaming through the stream helper ---------- */
-const live={ws:null,mr:null,state:"off",start:0,stats:null,warn:"",dests:[],ds:{},standby:false,resuming:false,rcTimer:null};
+const live={ws:null,mr:null,state:"off",start:0,stats:null,warn:"",dests:[],ds:{},resuming:false,rcTimer:null};
 window.TRMWO_streamPress=()=>!!live.press;   // other parts (Autopilot's face looks) hold back while the stream is short of power
 const DESTS=[["Yt","YouTube"],["Fb","Facebook"],["Cu","your RTMP server"],["Nw","the network output"]];   // extra servers added by the operator are pushed here (X1, X2…)
 const SHORT={yt:"YouTube",fb:"Facebook",cu:"RTMP",nw:"Network"};
@@ -89,7 +89,6 @@ function renderDests(){
     if(dActive(id)){const dot=document.createElement("i");dot.className="hdot "+(st==="live"?info.health||"good":"bad");el.prepend(dot);
       if(info.note&&st==="live"){const n=document.createElement("span");n.className="sdnote";n.textContent=info.note+". Lower this stream's quality or restart it.";el.append(n);}}
     el.title=info.message||"";});
-  const sb=$("#btnStandby");if(sb){sb.hidden=live.state!=="live";sb.classList.toggle("on",live.standby);sb.textContent=live.standby?"● STANDBY":"Standby";}
   $$("[data-sdbtn]").forEach(b=>{const on=dActive(b.dataset.sdbtn);b.textContent=on?"■ Stop":"▶ Start";b.classList.toggle("red",on);});
 }
 setInterval(()=>{if(live.state!=="off")renderDests();railLive();},1000);
@@ -118,7 +117,7 @@ function setLive(state){
   p.textContent={off:"OFF AIR",connecting:"CONNECTING…",live:"LIVE 00:00:00",ending:"ENDING…"}[state];
   const label=state==="off"?null:state==="connecting"?"Connecting…":"End all";
   [["#btnLive","Go live"]].forEach(([s,l])=>{const b=$(s);b.textContent=label||l;b.classList.toggle("red",state!=="off");b.classList.toggle("primary",state==="off");});
-  if(state==="off"){live.ds={};live.standby=false;live.resuming=false;clearTimeout(live.rcTimer);live.aq={};live.aqAt={};aqPop();}
+  if(state==="off"){live.ds={};live.resuming=false;clearTimeout(live.rcTimer);live.aq={};live.aqAt={};aqPop();}
   renderDests();railLive();
 }
 function liveCleanup(){
@@ -131,7 +130,7 @@ function endedLive(note){liveCleanup();setLive("off");$("#streamStats").textCont
 function renderStats(){
   const s=live.stats;if(!s)return;
   const on=live.dests.filter(d=>dActive(d.id));
-  const txt=(live.standby?"STANDBY PICTURE ON AIR · ":"")+`On air to ${on.map(d=>d.name+(dState(d.id)==="live"?"":" ("+dState(d.id)+")")).join(" + ")||"no destination"} · ${pgm.height}p · ${s.fps??PERF.fps} fps · upload ${s.out?aqRate(s.out):(live.kbps||"…")+" kbps"} · speed ${s.speed}x · ${String(s.time).split(".")[0]}`;
+  const txt=`On air to ${on.map(d=>d.name+(dState(d.id)==="live"?"":" ("+dState(d.id)+")")).join(" + ")||"no destination"} · ${pgm.height}p · ${s.fps??PERF.fps} fps · upload ${s.out?aqRate(s.out):(live.kbps||"…")+" kbps"} · speed ${s.speed}x · ${String(s.time).split(".")[0]}`;
   const mx=live.native?`\nSound: in the native engine${live.mixStat?` · lock ${Math.abs(live.mixStat.ms)<40?"holding":"correcting"} (${live.mixStat.ms>0?"+":""}${live.mixStat.ms} ms, ${live.mixStat.ppm>0?"+":""}${live.mixStat.ppm} ppm${live.mixStat.covers?", "+live.mixStat.covers+" short dropout"+(live.mixStat.covers>1?"s":"")+" covered":""})${live.mixStat.live?"":" · NO SOUND INPUT"}`:" · starting"}`:live.mixer?`\nSound: straight from the mixer (${(live.mixStat&&live.mixStat.name)||mixerDev()})${live.mixStat?` · lock ${Math.abs(live.mixStat.ms)<40?"holding":"correcting"} (${live.mixStat.ms>0?"+":""}${live.mixStat.ms} ms, ${live.mixStat.ppm>0?"+":""}${live.mixStat.ppm} ppm)`:" · starting"}`:"";
   const lk=live.native||live.mixer?mx:live.direct&&live.lock&&live.lock.t0?`\nSound lock: ${Math.abs(live.lock.ms)<40?"holding":"correcting"} (${live.lock.ms>0?"+":""}${live.lock.ms} ms, correcting ${live.lock.ppm>0?"+":""}${live.lock.ppm} ppm${live.lock.fixes?", "+live.lock.fixes+" jump"+(live.lock.fixes>1?"s":"")+" repaired":""}${live.covers?", "+live.covers+" short dropout"+(live.covers>1?"s":"")+" covered":""})`:"";
   const aql=Object.entries(live.aq||{}).map(([id,a])=>`\nAutomatic quality: ${destName(id)} lowered to ${a.h}p · ${aqRate(a.kbps)} (your setting ${a.fullH}p · ${aqRate(a.fullKbps)} returns by itself)`).join("");
@@ -192,7 +191,7 @@ function goLive0(only){
   live.timer=timer;live.mime=pickStreamMime();
   live.direct=routeDirect();live.mixer=!!mixerDev()&&live.direct;live.mixStat=null;
   live.native=!!(window.TRMWO_ENG&&window.TRMWO_ENG.on());   // the native engine has the cameras and the sound: it streams by itself
-  ws.onopen=()=>ws.send(JSON.stringify({type:"start",native:live.native,mixer:live.mixer?mixerDev():"",encoder:effEnc(),hwFallback:effEnc()==="auto"&&live.hw==="",engine:"auto",inputH264:live.mime.h264&&canKeyframe(),autoStandby:true,autoQuality:true,seamlessAq:!!($("#streamAqSeamless")&&$("#streamAqSeamless").checked),outputs:d.map(destOut),audioProtect:true,audioKbps:192,direct:live.direct,aacEncoder:"auto",directMs:+$("#streamDms").value||0,directRate:audio.ctx?audio.ctx.sampleRate:48000,audioCh:2,videoKbps:streamKbps(),fps:+$("#streamFps").value||30,width:pgm.width,height:pgm.height}));
+  ws.onopen=()=>ws.send(JSON.stringify({type:"start",native:live.native,mixer:live.mixer?mixerDev():"",encoder:effEnc(),hwFallback:effEnc()==="auto"&&live.hw==="",engine:"auto",inputH264:live.mime.h264&&canKeyframe(),autoQuality:true,seamlessAq:!!($("#streamAqSeamless")&&$("#streamAqSeamless").checked),outputs:d.map(destOut),audioProtect:true,audioKbps:192,direct:live.direct,aacEncoder:"auto",directMs:+$("#streamDms").value||0,directRate:audio.ctx?audio.ctx.sampleRate:48000,audioCh:2,videoKbps:streamKbps(),fps:+$("#streamFps").value||30,width:pgm.width,height:pgm.height}));
 }
 /* the helper's address for the stream and recordings. With the usual setting and the app opened from the helper itself, the address
    the page came from is used (the same rule as helperHttp), so a helper on another port still works */
@@ -202,18 +201,17 @@ const relayAddr=()=>{const v="ws://localhost:8090";   // the helper always runs 
 function liveSocket(){const ws=new WebSocket(relayAddr());live.ws=ws;ws.onmessage=e=>{if(typeof e.data!=="string")return;let m;try{m=JSON.parse(e.data);}catch{return;}if(live.ws===ws)liveMsg(m);};ws.onclose=()=>{if(live.ws===ws)liveClosed();};return ws;}
 const destName=id=>live.dests.find(x=>x.id===id)?.name||SHORT[id]||id;
 function liveMsg(m){
-  if(m.type==="ready"){clearTimeout(live.timer);if(m.native){live.native=true;live.start=now();setLive("live");$("#streamStats").textContent="On air through the native engine to "+live.dests.map(d=>d.name).join(" + ")+". Waiting for the first figures…";return;}sendStandbyImage();startEncoder();}
+  if(m.type==="ready"){clearTimeout(live.timer);if(m.native){live.native=true;live.start=now();setLive("live");$("#streamStats").textContent="On air through the native engine to "+live.dests.map(d=>d.name).join(" + ")+". Waiting for the first figures…";return;}startEncoder();}
   else if(m.type==="resumed"){
     const off=Date.now()-now();live.resuming=false;clearTimeout(live.timer);
     live.aq={};(m.dests||[]).forEach(d=>{if(d.aq)live.aq[d.id]=d.aq;});
     live.ds={};(m.dests||[]).forEach(d=>{live.ds[d.id]={state:d.state==="stopped"?"off":d.state,health:d.health,note:d.note||"",since:d.since?d.since-off:0};
       if(!live.dests.some(x=>x.id===d.id)){const k=d.id[0].toUpperCase()+d.id.slice(1),e=DESTS.find(x=>x[0]===k);live.dests.push(e?destOf(k,e[1]):{id:d.id,name:d.name||d.id});}});
-    live.standby=!!m.manualStandby||!!m.standby;live.mime=live.mime||pickStreamMime();live.direct=!!m.direct;live.mixer=!!m.mixer;
+    live.mime=live.mime||pickStreamMime();live.direct=!!m.direct;live.mixer=!!m.mixer;
     if(m.native){live.native=true;live.start=m.started?m.started-off:now();setLive("live");renderDests();return;}
-    sendStandbyImage();startEncoder(m.started?m.started-off:0);
+    startEncoder(m.started?m.started-off:0);
   }
   else if(m.type==="stats"){live.stats=m;if(m.out>=0)live.kbps=m.out;renderStats();}
-  else if(m.type==="standby"){live.standby=!!m.on;renderDests();renderStats();if(m.on)toast("Viewers now see the standby picture.",3500);else toast("The program is back on the stream.",2500);}
   else if(m.type==="dest"){
     const prev=live.ds[m.id]||{},st=m.state==="stopped"?"off":m.state;
     if(prev.state==="off"&&st!=="off"&&st!=="error")return;                 // a late message after it was stopped here
@@ -243,7 +241,7 @@ function liveClosed(){
   if(live.state==="off")return;
   try{if(live.mr&&live.mr.state!=="inactive"){live.mr.ondataavailable=null;live.mr.stop();}}catch{}live.mr=null;live.ws=null;pcmStop();
   if(!live.resuming){live.resuming=true;live.lostAt=now();toast("Lost touch with the stream helper. Reconnecting; the stream keeps running.",5000);}
-  $("#streamStats").textContent="Reconnecting to the stream helper… The stream keeps running"+" (viewers see the standby picture meanwhile).";
+  $("#streamStats").textContent="Reconnecting to the stream helper… The stream keeps running"+".";
   clearTimeout(live.rcTimer);live.rcTimer=setTimeout(liveReconnect,2000);
 }
 function liveReconnect(){
@@ -264,20 +262,6 @@ async function liveProbe(){
 }
 setTimeout(liveProbe,1800);
 function liveSend(o){try{if(live.ws&&live.ws.readyState===1){live.ws.send(JSON.stringify(o));return true;}}catch{}return false;}
-// the picture viewers see while the standby is on
-function standbyImage(){
-  const c=document.createElement("canvas");c.width=pgm.width;c.height=pgm.height;const g=c.getContext("2d"),W=c.width,H=c.height;
-  const gr=g.createRadialGradient(W/2,H*.42,H*.05,W/2,H/2,W*.75);gr.addColorStop(0,"#1d2a44");gr.addColorStop(1,"#05070c");g.fillStyle=gr;g.fillRect(0,0,W,H);
-  const lg=document.querySelector(".sp-logo")||document.querySelector(".brand .logo");
-  try{if(lg&&lg.complete&&lg.naturalWidth){const sz=H*.34;g.save();g.beginPath();g.arc(W/2,H*.4,sz/2,0,7);g.clip();g.drawImage(lg,W/2-sz/2,H*.4-sz/2,sz,sz);g.restore();}}catch{}
-  g.fillStyle="#fff";g.textAlign="center";g.textBaseline="middle";g.font=`600 ${Math.round(H*.055)}px system-ui,Segoe UI,sans-serif`;
-  const t=($("#sbText").value||"").trim()||"Please stay with us. We'll be right back.";g.fillText(t,W/2,H*.7,W*.9);const sl=($("#sbSlogan").value||"").trim();
-  g.fillStyle="#f2b134";g.font=`500 ${Math.round(H*.032)}px system-ui,Segoe UI,sans-serif`;if(sl)g.fillText(sl,W/2,H*.79,W*.9);
-  return c.toDataURL("image/png");
-}
-function sendStandbyImage(){liveSend({type:"standby-image",png:standbyImage()});}
-$("#sbText").addEventListener("change",()=>{if(live.state==="live")sendStandbyImage();});$("#sbSlogan").addEventListener("change",()=>{if(live.state==="live")sendStandbyImage();});
-$("#btnStandby").onclick=()=>{if(live.state!=="live")return;if(!liveSend({type:"standby-set",on:!live.standby}))toast("Reconnecting to the stream helper. Try again in a moment.");};
 /* what the stream shows: the program, or any one input on its own, without touching the screens in church */
 const SF={c:null,x:null,st:null,fps:0,cap:0,lastT:0,gen:null,w:null,busy:0};
 /* The stream takes each picture straight from the program (no copy of the whole picture every frame) through a track the page feeds
