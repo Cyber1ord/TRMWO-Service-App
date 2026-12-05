@@ -9,6 +9,10 @@ on:
         description: "Version number, e.g. 1.38.0"
         required: true
         default: "1.38.0"
+      upload_to:
+        description: "Add the zip to this release (e.g. v1.47.6-browser); leave empty to keep it as a run artifact"
+        required: false
+        default: ""
   workflow_call:
     inputs:
       version:
