@@ -1,0 +1,22 @@
+{
+  "name": "revival-studio-receiver",
+  "productName": "Revival Studio Receiver",
+  "version": "0.1.0",
+  "description": "Shows what Revival Studio sends out on NDI, on this computer's screens",
+  "author": "Adeyemo Raphael <rooda43@gmail.com>",
+  "main": "main.js",
+  "private": true,
+  "scripts": { "start": "electron .", "test": "node test.js" },
+  "dependencies": { "koffi": "^2.9.2" },
+  "devDependencies": { "electron": "^33.2.0", "electron-builder": "^25.1.8" },
+  "build": {
+    "appId": "org.trmwo.receiver",
+    "productName": "Revival Studio Receiver",
+    "asar": false,
+    "files": ["main.js", "ndi.js", "config.js", "preload.js", "control.html", "display.html", "package.json"],
+    "extraResources": [{ "from": "../native/ndi/win-x64", "to": "ndi", "filter": ["Processing.NDI.Lib.x64.dll"] }],
+    "directories": { "output": "dist" },
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "artifactName": "Revival-Studio-Receiver-Setup-${version}.${ext}" },
+    "nsis": { "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "shortcutName": "Revival Studio Receiver" }
+  }
+}

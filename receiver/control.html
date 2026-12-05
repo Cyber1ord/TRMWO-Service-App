@@ -1,0 +1,56 @@
+<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'"><title>Revival Studio Receiver</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#12151c;color:#e8ecf3;font:14px system-ui,sans-serif;padding:18px 22px}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:14px;margin:22px 0 8px;color:#9fb3d1;text-transform:uppercase;letter-spacing:.06em}.sub{color:#8b97ab;margin:0 0 6px}
+.card{background:#1b2030;border:1px solid #2a3248;border-radius:10px;padding:12px 14px;margin:8px 0}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0}
+input,select,button{background:#222a3d;color:#e8ecf3;border:1px solid #34405e;border-radius:6px;padding:6px 9px;font:inherit}button{cursor:pointer}button.p{background:#2c6df0;border-color:#2c6df0}button.r{background:#a33;border-color:#a33}button:hover{filter:brightness(1.15)}
+.pill{display:inline-block;background:#222a3d;border:1px solid #34405e;border-radius:99px;padding:2px 10px;margin:2px 4px 2px 0}.ok{color:#7ee2a8}.bad{color:#ff9a9a}.grow{flex:1;min-width:140px}.tile{display:flex;gap:6px;align-items:center;margin:3px 0}.mut{color:#8b97ab;font-size:12px}
+</style>
+<h1>Revival Studio Receiver</h1><p class="sub">Shows what Revival Studio sends out on NDI, on this computer's screens.</p>
+<div id="ndiBad" class="card bad" hidden></div>
+<h2>Sources</h2>
+<div class="card"><div id="src" class="mut">Looking…</div>
+ <div class="row"><input id="ip" class="grow" placeholder="Computer's IP address, e.g. 192.168.1.20 (or 192.168.1.20:5961)" aria-label="Computer's IP address"><button id="addIp" class="p">Add computer</button><button id="again">Look again</button></div>
+ <div id="ips"></div><div class="mut">Use this when a source doesn't appear by itself (another network, Wi‑Fi to wired, VPN).</div></div>
+<h2>Screens</h2><div id="wins"></div>
+<div class="row"><button id="addWin" class="p">+ Add a screen</button></div>
+<h2>Options</h2><div class="card"><label><input type="checkbox" id="auto"> Open my screens when the app starts</label><br><label><input type="checkbox" id="login"> Start the Receiver when Windows starts</label></div>
+<p class="mut">NDI® is a registered trademark of Vizrt Group. Press Esc on a screen to close it.</p>
+<script>
+let S=null,devs=[];const $=s=>document.querySelector(s),el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
+const save=async()=>{S=await rcv.invoke("save",S.cfg);render();};
+const srcKey=s=>s?s.name+"|"+s.url:"";
+function srcSelect(cur,onch){const sel=el("select",{className:"grow"});sel.append(el("option",{value:"",textContent:"— no source —"}));
+  const list=[...S.sources.sources];if(cur&&!list.some(s=>s.name===cur.name))list.unshift({name:cur.name,url:cur.url,off:true});
+  for(const s of list)sel.append(el("option",{value:srcKey(s),textContent:s.name+(s.off?"  (not found now)":"")}));sel.value=cur?srcKey(list.find(s=>s.name===cur.name)||cur):"";
+  sel.onchange=()=>{const s=list.find(x=>srcKey(x)===sel.value);onch(s?{name:s.name,url:s.url}:null);};return sel;}
+function render(){if(!S)return;
+  const nb=$("#ndiBad");nb.hidden=S.ndi.ok;nb.textContent=S.ndi.why||"";
+  const sr=$("#src");sr.innerHTML="";if(!S.sources.ok)sr.textContent=S.sources.why||"NDI is not available.";else if(!S.sources.sources.length)sr.textContent="No NDI sources found yet. Make sure Revival Studio's NDI output is on and both computers are on the same network, or add the computer by IP address below.";
+  else for(const s of S.sources.sources)sr.append(el("span",{className:"pill",textContent:s.name}));
+  const ips=$("#ips");ips.innerHTML="";for(const ip of S.cfg.extraIps){const b=el("button",{textContent:"✕",title:"Remove"});b.onclick=()=>{S.cfg.extraIps=S.cfg.extraIps.filter(x=>x!==ip);save();};ips.append(el("span",{className:"pill"},ip+" ",b));}
+  const w=$("#wins");w.innerHTML="";
+  for(const c of S.cfg.windows){const on=S.open.includes(c.id),card=el("div",{className:"card"});
+    const name=el("input",{value:c.name,className:"grow",ariaLabel:"Screen name"});name.onchange=()=>{c.name=name.value;save();};
+    const go=el("button",{textContent:on?"Close":"Open",className:on?"r":"p"});go.onclick=async()=>{if(on)await rcv.invoke("close",c.id);else{await rcv.invoke("open",c.id);}S=await rcv.invoke("state");render();};
+    const del=el("button",{textContent:"Delete"});del.onclick=()=>{S.cfg.windows=S.cfg.windows.filter(x=>x!==c);save();};
+    card.append(el("div",{className:"row"},name,go,del));
+    c.tiles.forEach((t,i)=>{const row=el("div",{className:"tile"},el("span",{className:"mut",textContent:c.tiles.length>1?"Picture "+(i+1):"Source"}),srcSelect(t.source,s=>{t.source=s;save();}));
+      if(c.tiles.length>1){const x=el("button",{textContent:"✕",title:"Remove this picture"});x.onclick=()=>{c.tiles.splice(i,1);save();};row.append(x);}card.append(row);});
+    const more=el("div",{className:"row"});
+    if(c.tiles.length<4){const b=el("button",{textContent:"+ Another picture (grid)"});b.onclick=()=>{c.tiles.push({source:null});save();};more.append(b);}
+    const disp=el("select");disp.append(el("option",{value:"auto",textContent:"Screen: choose for me"}));for(const d of S.displays)disp.append(el("option",{value:d.id,textContent:d.name}));disp.value=c.display;disp.onchange=()=>{c.display=disp.value;save();};
+    const mode=el("select");mode.append(el("option",{value:"fullscreen",textContent:"Full screen"}),el("option",{value:"window",textContent:"In a window"}));mode.value=c.mode;mode.onchange=()=>{c.mode=mode.value;save();};
+    const snd=el("label",{},el("input",{type:"checkbox",checked:c.audio}),"Sound");snd.firstChild.onchange=e=>{c.audio=e.target.checked;save();};
+    const ad=el("select");ad.append(el("option",{value:"",textContent:"Speakers: default"}));devs.forEach((d,i)=>ad.append(el("option",{value:d.deviceId,textContent:d.label||"Output "+(i+1)})));ad.value=c.audioDevice;ad.onchange=()=>{c.audioDevice=ad.value;save();};
+    more.append(disp,mode,snd,ad);card.append(more);w.append(card);}
+  $("#auto").checked=S.cfg.autoStart;$("#login").checked=S.cfg.openAtLogin;}
+$("#addIp").onclick=()=>{const v=$("#ip").value.trim();if(!v)return;S.cfg.extraIps.push(v);$("#ip").value="";save();};
+$("#ip").onkeydown=e=>{if(e.key==="Enter")$("#addIp").click();};
+$("#again").onclick=async()=>{S.sources=await rcv.invoke("refresh");render();};
+$("#addWin").onclick=()=>{S.cfg.windows.push({id:"w"+Date.now().toString(36),name:"Screen "+(S.cfg.windows.length+1),tiles:[{source:null}]});save();};
+$("#auto").onchange=e=>{S.cfg.autoStart=e.target.checked;save();};$("#login").onchange=e=>{S.cfg.openAtLogin=e.target.checked;save();};
+rcv.on("sources",s=>{if(!S)return;const a=JSON.stringify(S.sources.sources)+S.sources.ok,b=JSON.stringify(s.sources)+s.ok;S.sources=s;if(a!==b&&!document.activeElement.matches("input,select"))render();});
+rcv.on("state",s=>{S=s;if(!document.activeElement.matches("input,select"))render();});
+(async()=>{try{devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==="audiooutput"&&d.deviceId!=="default"&&d.deviceId!=="communications");}catch{}S=await rcv.invoke("state");render();})();
+</script>

@@ -1,0 +1,41 @@
+name: Build NDI Receiver (Windows)
+
+# Revival Studio Receiver: a small separate app that shows RS's NDI output on this computer's screens.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version number, e.g. 0.1.0"
+        required: true
+        default: "0.1.0"
+      upload_to:
+        description: "Add the installer to this release (e.g. v1.47.5); leave empty to keep it as a run artifact"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  receiver:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults: { run: { working-directory: receiver, shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install --no-audit --no-fund
+      - name: Checks (pretend NDI)
+        run: node test.js
+      - name: Version
+        run: npm version "${{ inputs.version }}" --no-git-tag-version --allow-same-version
+      - name: Build the installer
+        run: npx electron-builder --win --publish never
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: "false" }
+      - uses: actions/upload-artifact@v4
+        with: { name: Revival-Studio-Receiver, path: receiver/dist/*.exe }
+      - name: Add to the release
+        if: ${{ inputs.upload_to != '' }}
+        run: gh release upload "${{ inputs.upload_to }}" dist/*.exe --clobber
+        env: { GH_TOKEN: "${{ github.token }}" }

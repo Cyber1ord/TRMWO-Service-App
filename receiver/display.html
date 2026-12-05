@@ -1,0 +1,25 @@
+<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'"><title>Receiver</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none;font-family:system-ui,sans-serif}
+#g{display:grid;width:100vw;height:100vh;gap:2px;background:#111}.t{position:relative;background:#000;min-height:0;min-width:0}.t canvas{width:100%;height:100%;object-fit:contain;display:block}
+.t .m{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#9aa;font-size:2.2vmin;text-align:center;padding:2vmin;white-space:pre-line}.t .m.h{display:none}
+.t .n{position:absolute;left:6px;bottom:4px;color:#fff;background:#0008;font-size:1.6vmin;padding:1px 6px;border-radius:3px}</style>
+<div id="g"></div>
+<script>
+const id=new URLSearchParams(location.search).get("id");let cfg=null,ctxs=[],msgs=[],ac=null,gain=null,nextT=0;
+function build(c){cfg=c;const n=c.tiles.length,cols=n<=1?1:2,rows=n<=2?1:2;const g=document.getElementById("g");g.style.gridTemplateColumns="repeat("+(n===2?2:cols)+",1fr)";g.style.gridTemplateRows="repeat("+(n<=2?1:rows)+",1fr)";g.innerHTML="";ctxs=[];msgs=[];
+  c.tiles.forEach((t,i)=>{const d=document.createElement("div");d.className="t";const cv=document.createElement("canvas");const m=document.createElement("div");m.className="m";m.textContent=t.source?"Connecting to "+t.source.name+"…":"No source chosen";d.append(cv,m);
+    if(n>1&&t.source){const l=document.createElement("div");l.className="n";l.textContent=t.source.name;d.append(l);}g.append(d);ctxs.push(cv.getContext("2d"));msgs.push(m);});}
+async function audioSetup(){if(ac||!cfg||!cfg.audio)return;ac=new AudioContext({latencyHint:"interactive"});gain=ac.createGain();gain.connect(ac.destination);
+  if(cfg.audioDevice&&ac.setSinkId){try{await ac.setSinkId(cfg.audioDevice);}catch{}}}
+function playAudio(a){if(!cfg||!cfg.audio)return;if(!ac)audioSetup();if(!ac)return;
+  const ch=Math.min(a.ch,2),buf=ac.createBuffer(ch,a.ns,a.rate),d=a.data.byteOffset%4?a.data.slice():a.data,f=new Float32Array(d.buffer,d.byteOffset,a.ns*a.ch);
+  for(let c=0;c<ch;c++)buf.copyToChannel(f.subarray(c*a.ns,(c+1)*a.ns),c);const s=ac.createBufferSource();s.buffer=buf;s.connect(gain);
+  const t=ac.currentTime;if(nextT<t+.02||nextT>t+.4)nextT=t+.06;s.start(nextT);nextT+=a.ns/a.rate;}
+window.rcv.on("config",build);
+window.rcv.on("frame",(i,w,h,buf)=>{const c=ctxs[i];if(!c)return;const cv=c.canvas;if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}
+  c.putImageData(new ImageData(new Uint8ClampedArray(buf.buffer,buf.byteOffset,w*h*4),w,h),0,0);msgs[i]&&msgs[i].classList.add("h");});
+window.rcv.on("audio",(i,a)=>{if(i===0)playAudio(a);});
+window.rcv.on("state",(i,s)=>{const m=msgs[i];if(!m)return;if(s.state==="connected")return;m.classList.remove("h");m.textContent=s.state==="error"?(s.why||"NDI problem"):(s.why||"Connecting…");});
+window.rcv.invoke("display-ready",id);
+addEventListener("keydown",e=>{if(e.key==="Escape")window.rcv.invoke("display-close",id);});
+</script>
