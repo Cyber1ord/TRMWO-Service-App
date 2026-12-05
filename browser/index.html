@@ -353,6 +353,7 @@ html[data-theme="light"] .trline .tt{color:var(--fg)}html[data-theme="light"] .t
 .sfgr{font-size:12px;opacity:.7}.sfgr.act{color:#f2c14e;opacity:1}.muteall.mini{font-size:11px;padding:4px 9px;border-width:1px;border-radius:8px}.sfhint{font-size:11px;opacity:.55}
 .lvsearch{display:flex!important}
 .vc2{flex-direction:row!important;flex-wrap:wrap;align-items:center;gap:6px!important}.vc2 .inp{flex:1;min-width:0}.vc2 .lvres{flex:1 0 100%}
+.ndibtn.on{background:#2c6df0;border-color:#2c6df0;color:#fff}
 .vc3{flex-wrap:wrap!important;column-gap:5px!important;row-gap:4px!important}.vc4{flex-wrap:nowrap!important;column-gap:5px!important;min-width:0;align-items:center}
 /* the verse switches are icons (the words are in the hover text), so the row never needs a second line */
 .vc4 .ico{position:relative;gap:3px;padding:2px 6px;min-height:26px;cursor:pointer;color:var(--muted,#8b97ab);flex:0 0 auto}.vc4 .ico svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
@@ -1809,6 +1810,9 @@ Finish what God started in you</textarea></div>
       <div class="sub">Send out: other NDI programs on this network can pick these</div>
       <label class="check"><input type="checkbox" id="ndiOutPgm"> Program (picture and sound) as</label><input class="inp" id="ndiNamePgm" value="TRMWO Program" aria-label="NDI name for the program">
       <label class="check"><input type="checkbox" id="ndiOutPvw"> Preview (picture only) as</label><input class="inp" id="ndiNamePvw" value="TRMWO Preview" aria-label="NDI name for the preview">
+      <label class="check"><input type="checkbox" id="ndiOutStage"> Stage timer (picture only) as</label><input class="inp" id="ndiNameStage" value="TRMWO Timer" aria-label="NDI name for the stage timer">
+      <label class="check"><input type="checkbox" id="ndiOutProj"> Projector (picture only) as</label><input class="inp" id="ndiNameProj" value="TRMWO Projector" aria-label="NDI name for the projector">
+      <label class="check"><input type="checkbox" id="ndiOutStat"> Status board (picture only) as</label><input class="inp" id="ndiNameStat" value="TRMWO Status" aria-label="NDI name for the status board">
       <div class="line"><label class="field" style="flex:1"><span>Size</span><select class="inp" id="ndiSize"><option value="720">720p</option><option value="1080">1080p</option></select></label><label class="field" style="flex:1"><span>Frames per second</span><select class="inp" id="ndiFps"><option value="30">30</option><option value="25">25</option><option value="60">60</option></select></label></div>
       <div class="sub">Bring in: NDI sources on this network</div>
       <div class="line"><button class="btn" id="ndiFind" type="button">Find NDI sources</button></div>
@@ -6156,7 +6160,7 @@ const {opOut}=M_social;
 /* ---------- settings that persist and go into templates ---------- */
 const PERSIST=["ltName","ltTitle","tpLabel","tpText","tpProj","ptText","ptMode","ptProj","tkText",
   "stBg","stFg","stAccent","stAccFg","stOpacity","stFont","sbCustom","sbBg","sbFg","sbRef","sbOpacity",
-  "theme","projIdle","vzSize","lzSize","ndiSize","ndiFps","ndiNamePgm","ndiNamePvw","idleText","optProj","optBar","verseMode","lyMode","optAuto","optVerAuto","optPvwVerse","optBarHide","barHideSec","bbBlur","bbDim","txType","txDur","lang","afv",
+  "theme","projIdle","vzSize","lzSize","ndiSize","ndiFps","ndiNamePgm","ndiNamePvw","ndiNameStage","ndiNameProj","ndiNameStat","idleText","optProj","optBar","verseMode","lyMode","optAuto","optVerAuto","optPvwVerse","optBarHide","barHideSec","bbBlur","bbDim","txType","txDur","lang","afv",
   "rcFeed","clrClose","streamRes","streamAqSeamless","streamFps","streamQ","streamKbps","streamEnc","rcBak","saSil","saFrz","saBeep","saAutoLock","streamDms","dYtOn","dYtUrl","dFbOn","dFbUrl","dCuOn","dCuUrl","dYtQ","dFbQ","dCuQ","dNwOn","dNwMode","dNwPort","dNwHost","dNwQ","sgBk","lyLines","lyProj","rcEng","rcHFmt","rcHDir","rcFmt","rcVq","rcSame","rcName","tmWarn","tmAuto","tmRun","tmStageClock","tmStageMode","tmClockFmt","tmMsg","idleLogo"];
 const SECRETS=["dYtKey","dFbKey","dCuKey"];   // stream keys: this computer only, never in templates
 function readField(el){return el.type==="checkbox"?el.checked:el.value;}
@@ -6478,7 +6482,8 @@ function renderOpenSources(t){
   OUT_TAGS=new Set();
   for(const k of Object.keys(OUTS)){const w=outWin[k];if(!w||w.closed)continue;const src=outSrc(k);if(src==="pvw"&&ocfg(k).tag!==false)OUT_TAGS.add("pvw");if(!["pgm","proj","stage"].includes(src))srcCanvas(src,t);}
 }
-const outShows=src=>Object.keys(OUTS).some(k=>outWin[k]&&!outWin[k].closed&&outSrc(k)===src);
+const ndiHas=k=>{try{return !!NDI.out["scr:"+k];}catch{return false;}};
+const outShows=src=>Object.keys(OUTS).some(k=>outWin[k]&&!outWin[k].closed&&outSrc(k)===src)||ndiHas(src);   // an NDI send of a screen keeps it drawing too
 const outWin={};let screenList=[];
 function screenName(s,i){return `Screen ${i+1} · ${s.label||(s.isPrimary?"Main screen":"Screen")} · ${s.width}×${s.height}${s.app||(!("app" in s)&&s.isPrimary)?" (the app)":""}`;}
 // an output remembers its screen by the screen's own name and size (numbers change when screens are plugged in or out)
@@ -6995,8 +7000,13 @@ async function ndiCheck(){const b=$("#ndiBanner");if(!b)return;
   catch{b.textContent="Could not reach the app's helper to check NDI.";}}
 const engNdi=()=>{const E=window.TRMWO_ENG;return E&&E.on&&E.on()?E:null;};   // the native engine, when it is running
 function ndiOutStop(kind){if(kind==="pgm"&&window.TRMWO_ENG&&window.TRMWO_ENG.ndiOn&&window.TRMWO_ENG.ndiOn())window.TRMWO_ENG.ndiOut(false);const o=NDI.out[kind];if(!o)return;NDI.out[kind]=null;clearInterval(o.t);try{o.proc&&(o.proc.onaudioprocess=null,o.proc.disconnect());}catch{}try{o.ws.close();}catch{}}
+/* screens that can also go out on NDI by themselves (the timer for the preacher, the projector, the status board): key → its switch and name in the NDI tab */
+const SCRNDI={stage:{label:"Stage timer",chk:"#ndiOutStage",name:"#ndiNameStage",def:"TRMWO Timer",btn:"#btnOutStage"},proj:{label:"Projector",chk:"#ndiOutProj",name:"#ndiNameProj",def:"TRMWO Projector",btn:"#btnOutProjector"},stat:{label:"Status board",chk:"#ndiOutStat",name:"#ndiNameStat",def:"TRMWO Status",btn:"#btnOutStatus"}};
+function scrNdiToggle(key,on){const c=$(SCRNDI[key].chk);if(on===undefined)on=!NDI.out["scr:"+key];c.checked=on;if(on)ndiOutStart("scr:"+key);else ndiOutStop("scr:"+key);scrNdiMark();}
+function scrNdiMark(){for(const [k,v] of Object.entries(SCRNDI)){const on=!!NDI.out["scr:"+k];document.querySelectorAll('[data-ndiscr="'+k+'"]').forEach(b=>{b.classList.toggle("on",on);b.setAttribute("aria-pressed",on);b.title=on?"Sending “"+($(v.name).value||v.def)+"” on NDI. Click to stop.":"Send the "+v.label.toLowerCase()+" out on NDI as “"+($(v.name).value||v.def)+"”";});}}
 function ndiOutStart(kind){
-  ndiOutStop(kind);const isIn=kind.startsWith("in:"),ii=isIn?byId(+kind.slice(3)):null;if(isIn&&!ii)return;const chk=isIn?{checked:true}:$(kind==="pgm"?"#ndiOutPgm":"#ndiOutPvw"),name=(isIn?"TRMWO "+ii.name:($(kind==="pgm"?"#ndiNamePgm":"#ndiNamePvw").value||(kind==="pgm"?"TRMWO Program":"TRMWO Preview"))).trim();
+  ndiOutStop(kind);const isIn=kind.startsWith("in:"),ii=isIn?byId(+kind.slice(3)):null;if(isIn&&!ii)return;const SC=kind.startsWith("scr:")?SCRNDI[kind.slice(4)]:null;if(kind.startsWith("scr:")&&!SC)return;
+  const chk=isIn?{checked:true}:SC?$(SC.chk):$(kind==="pgm"?"#ndiOutPgm":"#ndiOutPvw"),name=(isIn?"TRMWO "+ii.name:SC?($(SC.name).value||SC.def):($(kind==="pgm"?"#ndiNamePgm":"#ndiNamePvw").value||(kind==="pgm"?"TRMWO Program":"TRMWO Preview"))).trim();
   const eng=kind==="pgm"?engNdi():null;
   if(eng){   // engine on: the engine sends its own program picture (at program size) and the mixer's program sound, not this page's canvas
     eng.ndiOut(true,name).then(r=>{const b=$("#ndiBanner");
@@ -7012,7 +7022,7 @@ function ndiOutStart(kind){
     if(m.type==="ready"){toast("NDI: sending “"+m.name+"”.",2600);
       /* the picture is shrunk on the graphics chip and copied out without making the drawing wait (VideoFrame), with the old way as the fallback */
       const gcv=document.createElement("canvas");gcv.width=w;gcv.height=h;const gx=gcv.getContext("2d",{alpha:false});
-      o.t=setInterval(()=>{if(ws.bufferedAmount>w*h*4*3||o.busy)return;const src=kind==="pgm"?pgm:srcCanvas(kind==="pvw"?"pvw":kind);
+      o.t=setInterval(()=>{if(ws.bufferedAmount>w*h*4*3||o.busy)return;const src=kind==="pgm"?pgm:srcCanvas(kind.startsWith("scr:")?kind.slice(4):kind==="pvw"?"pvw":kind);
         if(o.async!==false&&window.VideoFrame){o.busy=true;let f=null;
           try{gx.drawImage(src,0,0,w,h);f=new VideoFrame(gcv,{timestamp:Math.round(performance.now()*1000)});}catch{o.async=false;o.busy=false;try{f&&f.close();}catch{}return;}
           f.copyTo(buf.subarray(1),{format:"RGBA"}).then(()=>{if(ws.readyState===1)ws.send(buf);},()=>{o.async=false;}).finally(()=>{o.busy=false;try{f.close();}catch{}});return;}
@@ -7060,7 +7070,14 @@ async function sendOutMenu(inp,btn){
 function sendOutInputGone(id){try{ndiOutStop("in:"+id);}catch{}try{M_directout.inScrOff(id);}catch{}}
 $("#ndiOutPgm").onchange=e=>e.target.checked?ndiOutStart("pgm"):ndiOutStop("pgm");
 $("#ndiOutPvw").onchange=e=>e.target.checked?ndiOutStart("pvw"):ndiOutStop("pvw");
-["ndiSize","ndiFps","ndiNamePgm","ndiNamePvw"].forEach(id=>$("#"+id).addEventListener("change",()=>{for(const k of ["pgm","pvw"])if(NDI.out[k]||(k==="pgm"&&window.TRMWO_ENG&&window.TRMWO_ENG.ndiOn&&window.TRMWO_ENG.ndiOn()))ndiOutStart(k);}));
+for(const k of Object.keys(SCRNDI)){$(SCRNDI[k].chk).onchange=e=>{e.target.checked?ndiOutStart("scr:"+k):ndiOutStop("scr:"+k);scrNdiMark();};
+  $(SCRNDI[k].name).addEventListener("change",()=>{if(NDI.out["scr:"+k])ndiOutStart("scr:"+k);scrNdiMark();});
+  // an NDI button beside the screen's Open button (Outputs) and, for the timer, beside “Open timer screen”
+  const mk=()=>{const b=document.createElement("button");b.type="button";b.className="btn sm ndibtn";b.textContent="NDI";b.dataset.ndiscr=k;b.setAttribute("aria-pressed","false");b.onclick=()=>scrNdiToggle(k);return b;};
+  const o=$(SCRNDI[k].btn);if(o)o.after(mk());
+  if(k==="stage"){const so=$("#stgOpen");if(so)so.after(mk());}}
+scrNdiMark();
+["ndiSize","ndiFps","ndiNamePgm","ndiNamePvw"].forEach(id=>$("#"+id).addEventListener("change",()=>{for(const k of ["pgm","pvw",...Object.keys(SCRNDI).map(x=>"scr:"+x)])if(NDI.out[k]||(k==="pgm"&&window.TRMWO_ENG&&window.TRMWO_ENG.ndiOn&&window.TRMWO_ENG.ndiOn()))ndiOutStart(k);}));
 async function ndiFind(){const L=$("#ndiList");L.textContent="Looking for NDI sources…";
   try{const j=await (await fetch(helperHttp()+"/ndi/sources",{cache:"no-store"})).json();
     if(!j.ok){L.textContent=j.why||"NDI is not available.";return;}

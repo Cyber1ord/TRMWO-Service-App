@@ -48,6 +48,18 @@ exports.run = async (R, { startApp, wait }) => {
     await app.page.goto(app.page.url()); await wait(1500);
     kept = await app.D(() => [localStorage.getItem("smx:hlMoments"), localStorage.getItem("smx:trCur")]);
     R.ok("after the app was closed, the next start has them cleared", kept[0] === null && kept[1] === null, JSON.stringify(kept));
+    // the service timer (and the projector, status board) can go out on NDI too, without a screen window
+    const nd = k => app.D(k => { const b = [...document.querySelectorAll('[data-ndiscr="' + k + '"]')]; return b.map(x => x.className.includes("on") + ":" + (x.getAttribute("aria-pressed"))); }, k);
+    const before2 = await nd("stage");
+    R.ok("the timer has an NDI button next to Open timer screen and one under Outputs", before2.length === 2 && before2.every(x => x.startsWith("false")), JSON.stringify(before2));
+    await app.D(() => { document.getElementById("stgOpen").nextElementSibling.click(); }); await wait(2500);
+    const on2 = await nd("stage");
+    R.ok("pressing it starts the NDI send, both buttons light, and it keeps running", on2.every(x => x === "true:true") && (await app.D(() => document.getElementById("ndiOutStage").checked)), JSON.stringify(on2));
+    R.ok("no screen window is needed for the timer to keep drawing", await app.D(() => { const T = window.TRMWO_DEBUG; return !T || !T.outWinCount || T.outWinCount() === 0; }));
+    await app.D(() => { document.getElementById("stgOpen").nextElementSibling.click(); }); await wait(600);
+    R.ok("pressing it again stops it", (await nd("stage")).every(x => x === "false:false"));
+    await app.D(() => { const c = document.getElementById("ndiOutProj"); c.checked = true; c.dispatchEvent(new Event("change")); }); await wait(1500);
+    R.ok("the projector can be sent from the NDI tab, and its Outputs button lights", (await nd("proj")).every(x => x.startsWith("true")));
     R.ok("no script errors", app.errors.length === 0, app.errors.join(" | "));
   } finally { await app.close(); }
 };
