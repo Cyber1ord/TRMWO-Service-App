@@ -255,8 +255,20 @@ function pcStop(){
   if(PC.node){try{PC.node.port.onmessage=null;A&&A.pcBus&&A.pcBus.disconnect(PC.node);PC.node.disconnect();PC.mute.disconnect();}catch{}PC.node=null;PC.mute=null;}
   if(PC.added){PC.added=false;if(E.ready)cmd({cmd:"sound.remove",id:"pc"});}
 }
+// a live sound input that is the same device the engine captures itself (the stream mixer, or the microphone chosen in the app) is kept off the side bus
+const nm=t=>String(t||"").toLowerCase().replace(/\s*\(.*?\)\s*/g," ").replace(/[^a-z0-9]+/g," ").trim();
+function pcGates(){
+  const mix=$("#streamMixer"),mic=$("#micSel"),mo=mic&&mic.selectedOptions[0];
+  const mine=[mix&&mix.value&&!mix.value.startsWith("lavfi:")?mix.selectedOptions[0]&&mix.selectedOptions[0].textContent:"",mo&&mo.value&&mo.value!=="__ask"?mo.textContent:""].map(nm).filter(x=>x.length>2);
+  for(const inp of X.inputs?X.inputs():[]){
+    if(!inp.pcg||inp.type!=="audioin")continue;
+    const l=nm(inp.devLabel||inp.name),same=mine.some(m=>l&&(l.includes(m)||m.includes(l)));
+    const g=same?0:1;if(inp.pcg.gain.value!==g)inp.pcg.gain.value=g;
+  }
+}
 async function pcSync(){   // every half second: follows the tick box, and is set up again when the engine starts again
   if(!E.ready||!E.on)return;
+  try{pcGates();}catch{}
   if(!pcOn()){if(PC.node||PC.added)pcStop();return;}
   if(!PC.added){const r=await cmd({cmd:"sound.add",id:"pc",kind:"page",name:"RS media"});if(!r.ok)return;PC.added=true;}
   if(!PC.node)await pcStart();
@@ -376,7 +388,7 @@ function ui(){
   const d=document.createElement("div");d.className="field";d.id="engRow";
   d.innerHTML=`<span>Native engine (test)</span><label class="check"><input type="checkbox" id="engOn"> Cameras, sound, mixing the program, encoding and sending in the native engine (lighter and steadier; the stream carries on even if this window reloads)</label><div class="hint" id="engStatus"></div><div class="hint" id="engWarn" style="color:var(--bad)"></div>
     <label class="field" style="margin-top:6px"><span>Mark starts the recording</span><select class="inp" id="engMark"><option value="30">30 seconds before the click</option><option value="10">10 seconds before the click</option><option value="0">At the click</option></select></label><div class="hint" id="engMarkNote"></div>
-    <label class="check" style="margin-top:6px"><input type="checkbox" id="engPc"> Also send RS's own videos, songs and sound effects to the stream</label><div class="hint">Off by default. If this computer's sound already goes into the mixer by a cable, it will be heard twice. Leave this off then.</div>`;
+    <label class="check" style="margin-top:6px"><input type="checkbox" id="engPc"> Also put the sound of RS's cameras, videos, NDI, screens, songs, sound effects and extra sound inputs on the engine's master clock</label><div class="hint">Off by default. If this computer's own sound already goes into the mixer by a cable, it will be heard twice. Leave this off then.</div>`;
   after.parentNode.insertBefore(d,after.nextSibling);
   const cb=$("#engOn");cb.checked=E.on;cb.onchange=()=>{E.explicit=true;store.set("engineOn",cb.checked);if(cb.checked){toast("Native engine on: the cameras move to the engine. Their pictures here come from it.",5000);start();}else stop();};
   const mk=$("#engMark");mk.value=String(markSecs());mk.onchange=()=>{store.set("markPre",+mk.value);sendConfig();markNote();};
@@ -386,7 +398,7 @@ function ui(){
 }
 setTimeout(ui,1500);
 if(E.on)setTimeout(start,2500);
-const api={on:()=>E.on&&E.ready,ndiOut,ndiOn:()=>!!E.ndiWant,preroll:()=>E.on&&E.ready?E.preroll||0:0,markSecs,inputStatus:id=>{const m=E.map.get(id);if(!m||!m.native||!E.stats)return null;return (E.stats.inputs||[]).find(x=>x.id===m.eid)||null;},state:()=>({on:E.on,ready:E.ready,status:E.status,map:[...E.map].map(([id,m])=>({id,...m})),scene:E.scene,pageOn:E.pageOn,stats:E.stats,levels:E.levels,hello:E.hello}),
+const api={release:async id=>{const m=E.map.get(id);if(!m||!m.native||!m.eid)return;E.map.delete(id);PROXY.delete(m.eid);if(E.ready)await cmd({cmd:"input.remove",id:m.eid});},pcGates,on:()=>E.on&&E.ready,ndiOut,ndiOn:()=>!!E.ndiWant,preroll:()=>E.on&&E.ready?E.preroll||0:0,markSecs,inputStatus:id=>{const m=E.map.get(id);if(!m||!m.native||!E.stats)return null;return (E.stats.inputs||[]).find(x=>x.id===m.eid)||null;},state:()=>({on:E.on,ready:E.ready,status:E.status,map:[...E.map].map(([id,m])=>({id,...m})),scene:E.scene,pageOn:E.pageOn,stats:E.stats,levels:E.levels,hello:E.hello}),
   screenCanvas,screenTick,screenInfo:()=>[...SCRF].map(([k,f])=>({id:k,w:f.bm?f.bm.width:0,age:Math.round(performance.now()-f.t)})),cmd,start,stop,_overlays:overlays,_tick:tick,_sendLooks:()=>sendLooks(),_testMap:m=>{E.testMap=m;}};
 window.TRMWO_ENG=api;return api;
 };
