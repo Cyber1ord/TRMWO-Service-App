@@ -2,6 +2,10 @@ name: Build NDI Receiver (Windows)
 
 # Revival Studio Receiver: a small separate app that shows RS's NDI output on this computer's screens.
 on:
+  # a push that touches this file also starts it (a new workflow can only be started by hand once it is on the main branch)
+  push:
+    branches: [native-engine]
+    paths: [".github/workflows/build-receiver.yml"]
   workflow_dispatch:
     inputs:
       version:
@@ -29,13 +33,15 @@ jobs:
       - name: Checks (pretend NDI)
         run: node test.js
       - name: Version
-        run: npm version "${{ inputs.version }}" --no-git-tag-version --allow-same-version
+        run: npm version "${{ inputs.version || '0.1.0' }}" --no-git-tag-version --allow-same-version
       - name: Build the installer
         run: npx electron-builder --win --publish never
         env: { CSC_IDENTITY_AUTO_DISCOVERY: "false" }
       - uses: actions/upload-artifact@v4
         with: { name: Revival-Studio-Receiver, path: receiver/dist/*.exe }
-      - name: Add to the release
-        if: ${{ inputs.upload_to != '' }}
-        run: gh release upload "${{ inputs.upload_to }}" dist/*.exe --clobber
+      - name: Publish as its own pre-release
+        run: |
+          V="${{ inputs.version || '0.1.0' }}"
+          gh release delete "receiver-v$V" --yes --cleanup-tag --repo "${{ github.repository }}" 2>/dev/null || true
+          gh release create "receiver-v$V" dist/*.exe --prerelease --target "${{ github.sha }}" --title "Revival Studio Receiver $V" --notes "Test version of the NDI Receiver (Windows). Shows what Revival Studio sends on NDI, on this computer's screens; sources are found automatically or by IP address. If Windows protected your PC appears, click More info then Run anyway." --repo "${{ github.repository }}"
         env: { GH_TOKEN: "${{ github.token }}" }
