@@ -8,7 +8,7 @@ const big=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]).sort(
 const page=path.join(tmp,"page.js");fs.writeFileSync(page,big);
 const mods=fs.readdirSync(path.join(app,"js")).filter(f=>f.endsWith(".js")).map(f=>path.join(app,"js",f));
 // names that come from the other scripts in index.html (Bible engine, speech, face finder) and from the browser
-const OK=new Set("esc Bible BOOKS cleanVerse setLearned ALIAS_MAP detectRefs prLookList showDirectoryPicker toBookArray Index bookIndexByName findStories whereMentioned stem ARCH STOP terms wordsOf lcs phon NUMW editDist applyLearned Vosk faceapi".split(" "));
+const OK=new Set("rankAlts aiCheck esc Bible BOOKS cleanVerse setLearned ALIAS_MAP detectRefs prLookList showDirectoryPicker toBookArray Index bookIndexByName findStories whereMentioned stem ARCH STOP terms wordsOf lcs phon NUMW editDist applyLearned Vosk faceapi".split(" "));
 const files=[page,...mods];
 const prog=ts.createProgram(files,{allowJs:true,checkJs:true,noEmit:true,target:ts.ScriptTarget.ES2022,lib:["lib.es2022.d.ts","lib.dom.d.ts","lib.dom.iterable.d.ts"],types:[],skipLibCheck:true});
 let bad=0;

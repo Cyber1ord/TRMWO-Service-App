@@ -797,14 +797,15 @@ const server = http.createServer((req, res) => {
       let u; try { u = new URL(base.replace(/\/+$/, "") + (prov === "openai" ? (/\/v1$/.test(base.replace(/\/+$/, "")) ? "/chat/completions" : "/v1/chat/completions") : "/v1/messages")); } catch { return send(200, { ok: false, error: "The service address isn't valid." }); }
       if (u.protocol !== "https:" && !(u.protocol === "http:" && (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(u.hostname) || process.env.TRMWO_AI_URL))) return send(200, { ok: false, error: "The service address must start with https://" });
       const system = String(j.system || "").slice(0, 8000), prompt = String(j.prompt || "").slice(0, 1.2e6);
+      const maxTok = Math.max(0, Math.min(4096, Math.floor(+j.maxTokens || 0))), tmo = Math.max(2000, Math.min(150000, Math.floor(+j.timeoutMs || 150000)));   // a quick check (the Bible listener) asks for a short answer and a short wait
       const payload = prov === "openai"
-        ? { model, temperature: 0.3, messages: [{ role: "system", content: system }, { role: "user", content: prompt }] }
-        : { model, max_tokens: 4096, system, messages: [{ role: "user", content: prompt }] };
+        ? { model, temperature: 0.3, ...(maxTok ? { max_tokens: maxTok } : {}), messages: [{ role: "system", content: system }, { role: "user", content: prompt }] }
+        : { model, max_tokens: maxTok || 4096, system, messages: [{ role: "user", content: prompt }] };
       const data = Buffer.from(JSON.stringify(payload));
       const headers = { "content-type": "application/json", "content-length": data.length };
       if (prov === "openai") headers.authorization = "Bearer " + key; else { headers["x-api-key"] = key; headers["anthropic-version"] = "2023-06-01"; }
       const lib = u.protocol === "https:" ? https : http;
-      const rq = lib.request({ protocol: u.protocol, hostname: u.hostname, port: u.port || undefined, path: u.pathname + u.search, method: "POST", headers, timeout: 150000 }, rs => {
+      const rq = lib.request({ protocol: u.protocol, hostname: u.hostname, port: u.port || undefined, path: u.pathname + u.search, method: "POST", headers, timeout: tmo }, rs => {
         const ch = []; rs.on("data", c => ch.push(c));
         rs.on("end", () => {
           let r = null; try { r = JSON.parse(Buffer.concat(ch).toString("utf8")); } catch {}

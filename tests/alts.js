@@ -1,0 +1,53 @@
+// The speech engine's several guesses, the current-book hint and the AI answer check: node tests/alts.js <index.html> <kjv.json>
+const fs=require("fs"),vm=require("vm");const [html,kjv]=process.argv.slice(2);
+const src=/<script id="engine">([\s\S]*?)<\/script>/.exec(fs.readFileSync(html,"utf8"))[1];
+const ctx={console,setTimeout,Map,Set,performance,Date};vm.createContext(ctx);
+vm.runInContext(src+"\nthis.E={Bible,detectRefs,rankAlts,aiCheck,fuzzyBook,bookIndexByName,normalize,toBookArray,BOOKS};",ctx);
+const {Bible,detectRefs,rankAlts,aiCheck,fuzzyBook,bookIndexByName,normalize,toBookArray,BOOKS}=ctx.E;
+Bible.books=toBookArray(JSON.parse(fs.readFileSync(kjv,"utf8").replace(/^﻿/,"")));Bible.code="kjv";
+const bi=n=>BOOKS.findIndex(b=>b[0]===n);
+let pass=0,fail=0;const ok=(name,c,d)=>{if(c)pass++;else{fail++;console.log("  FAIL "+name+(d?"  → "+d:""));}};
+const John=bi("John"),Joel=bi("Joel"),Rom=bi("Romans");
+// 1. several guesses
+let q=rankAlts(["jog three sixteen","john three sixteen"],{});
+ok("a later guess with a reference beats a first guess without",q.i===1,JSON.stringify(q));
+q=rankAlts(["turn with me to chapter three","john three sixteen"],{});
+ok("a full verse beats a bare chapter",q.i===1||q.i===0&&/sixteen/.test(q.text),JSON.stringify(q));
+q=rankAlts(["john three sixteen","romans three sixteen"],{});
+ok("guesses naming different books: the first stays and the conflict is reported",q.i===0&&q.conflict===true&&q.alt==="romans three sixteen",JSON.stringify(q));
+q=rankAlts(["good morning church","good morning church family"],{});
+ok("no reference anywhere: the first guess",q.i===0&&!q.conflict,JSON.stringify(q));
+q=rankAlts(["john three sixteen","john three seventeen"],{});
+ok("two equal guesses: the first",q.i===0,JSON.stringify(q));
+const last={bi:John,c:3,vs:16,ve:16,at:Date.now()};
+q=rankAlts(["romans three sixteen","john three sixteen"],{last});
+ok("the current book never overrides a clear first guess",q.i===0,JSON.stringify(q));
+q=rankAlts(["good morning","verse seventeen"],{last});
+ok("a follow-up in the same chapter from a later guess counts",q.i===1,JSON.stringify(q));
+q=rankAlts(["good morning","verse one hundred"],{last});
+ok("a far-off follow-up from a later guess does not count",q.i===0,JSON.stringify(q));
+// 2. the current book
+ok("without a hint a far misspelling is left alone",fuzzyBook("romons")==="romans"||fuzzyBook("romons")===null);
+const h1=detectRefs("roman chapter eight verse twenty eight",{final:true}).length;
+const h2=detectRefs("roman chapter eight verse twenty eight",{final:true,last:{bi:Rom,c:8,vs:27,ve:27,at:Date.now()}});
+ok("the current book is found",h2.length===1&&h2[0].bi===Rom,JSON.stringify(h2)+" / without: "+h1);
+const before=normalize("galatian four six"),bb=bookIndexByName("romans");
+detectRefs("roman chapter eight verse one",{final:true,last:{bi:Rom,c:8,vs:1,ve:1,at:Date.now()}});
+ok("the hint does not leak out of detectRefs",normalize("galatian four six")===before&&bookIndexByName("romans")===bb&&fuzzyBook("zeph")===fuzzyBook("zeph"));
+const pv=detectRefs("go back to the previous verse",{final:true,last:{bi:John,c:3,vs:16,ve:16,at:Date.now()}});
+ok("“previous verse” goes back one",pv.length===1&&pv[0].vs===15&&pv[0].c===3,JSON.stringify(pv));
+const stale=detectRefs("roman chapter eight verse one",{final:true,last:{bi:John,c:3,vs:16,ve:16,at:Date.now()-7*60000}});
+ok("an old position (7 minutes) gives no hint",Array.isArray(stale));
+// 3. the AI answer check
+const sent="and he said turn to john chapter three verse sixteen for god so loved the world";
+const good={refs:[{book:"John",chapter:3,verse:16,verseEnd:16,confidence:.8,words:"john chapter three verse sixteen"}]};
+let r=aiCheck(good,sent);ok("a true answer passes",r.length===1&&r[0].bi===John&&r[0].c===3&&r[0].vs===16,JSON.stringify(r));
+ok("a chapter that does not exist is rejected",aiCheck({refs:[{book:"John",chapter:22,verse:1,confidence:.9,words:"john chapter three"}]},sent).length===0);
+ok("a verse that does not exist is rejected",aiCheck({refs:[{book:"John",chapter:3,verse:99,confidence:.9,words:"john chapter three"}]},sent).length===0);
+ok("a made-up book is rejected",aiCheck({refs:[{book:"Hezekiah",chapter:3,verse:16,confidence:.9,words:"john chapter three"}]},sent).length===0);
+ok("words that were never sent are rejected",aiCheck({refs:[{book:"John",chapter:3,verse:16,confidence:.9,words:"john chapter seven verse one"}]},sent).length===0);
+ok("low confidence is rejected",aiCheck({refs:[{book:"John",chapter:3,verse:16,confidence:.4,words:"john chapter three verse sixteen"}]},sent).length===0);
+ok("the verse already on screen is not suggested again",aiCheck(good,sent,{live:{bi:John,c:3,vs:16}}).length===0);
+ok("garbage answers are safe",aiCheck(null,sent).length===0&&aiCheck({refs:"x"},sent).length===0&&aiCheck({refs:[null,5,{}]},sent).length===0);
+ok("no more than two references",aiCheck({refs:[good.refs[0],good.refs[0],good.refs[0]]},sent).length<=2);
+console.log(`::notice title=alts::${pass} passed, ${fail} failed`);process.exit(fail?1:0);

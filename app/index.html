@@ -2102,6 +2102,7 @@ Finish what God started in you</textarea></div>
         </div>
         <div class="line" style="gap:10px;margin:0 0 6px;align-items:center;flex-wrap:wrap">
           <select class="inp" id="askLvl" aria-label="Ask me when unsure" title="When the listener hears something that sounds like a verse or a book but isn't sure, it asks you first (Alt+1, Alt+2, Alt+3 to pick, Alt+N for no)" style="width:auto;max-width:210px;height:26px;padding:0 6px;font-size:12px"><option value="often">Ask when unsure: often</option><option value="normal" selected>Ask when unsure: normal</option><option value="rarely">Ask when unsure: rarely</option><option value="off">Ask when unsure: off</option></select>
+          <select class="inp" id="aiVoice" aria-label="AI second opinion for unclear Bible moments" title="Optional. When the listener can't tell which verse was meant, a few seconds of the words just heard can be sent to the AI service you set up under Sermon notes. Off by default; nothing is sent until you agree." style="width:auto;max-width:230px;height:26px;padding:0 6px;font-size:12px"><option value="off" selected>AI second opinion: off</option><option value="button">AI second opinion: button only</option><option value="auto">AI second opinion: when unclear</option></select><button class="btn sm" id="aiAsk" type="button" hidden title="Send the last few seconds of words to the AI and ask which verse was meant">✨ Ask AI</button>
           <label class="check" style="font-size:12px" title="When a verse is retold in different words, suggest it in the Detected list with a score. It never puts a verse on screen by itself. Uses a small language model on this computer; nothing is sent anywhere."><input type="checkbox" id="mnOn"> Suggest verses by meaning</label><span class="tm" id="mnState"></span><button class="btn sm" id="mnGet" type="button" hidden>Download the language model</button>
         </div>
         <label class="check" style="font-size:12px;margin:4px 0" title="Say Control, then a command, for example: Control, switch to camera 2 · Control, now ministering · Control, topic · Control, ticker · Control, show offering · Control, announcements · Control, back to camera · Control, mute · Control, go live"><input type="checkbox" id="vcOn" checked> Voice commands: say “Control, …” (for example “Control, switch to camera 2”)</label>
@@ -2707,7 +2708,7 @@ Finish what God started in you</textarea></div>
     <div class="hint">When the listener keeps writing a wrong word (for example “jog chapter three” instead of “John chapter three”), teach it once here. It is used straight away, for references and quoted verses, and kept on this computer. When you pick the right verse by hand after a miss, the app also offers to learn the word by itself.</div>
     <div class="line"><input class="inp grow" id="teachH" placeholder="It hears… e.g. jog" aria-label="What the listener hears"><span>→</span><input class="inp grow" id="teachM" placeholder="It means… e.g. John" aria-label="What it should be"><select class="inp" id="teachFor" aria-label="Who these words are for" style="width:auto"><option value="">For everyone</option></select><button class="btn primary" id="teachAddB" type="button">Teach</button></div>
     <div class="keylist" id="teachList" style="grid-template-columns:1fr;max-height:40vh"></div>
-    <div class="line"><button class="btn sm" id="teachExport" type="button">Export…</button><button class="btn sm" id="teachImport" type="button">Import…</button><input type="file" id="teachFile" accept=".json" hidden><span class="spacer"></span><button class="btn primary" data-close>Done</button></div>
+    <div class="line"><button class="btn sm" id="teachExport" type="button">Export…</button><button class="btn sm" id="teachImport" type="button">Import…</button><button class="btn sm" id="sugForget" type="button" title="Verses you dismissed with ✕ may be suggested again">Forget dismissed suggestions</button><input type="file" id="teachFile" accept=".json" hidden><span class="spacer"></span><button class="btn primary" data-close>Done</button></div>
   </div>
 </dialog>
 
@@ -2835,9 +2836,14 @@ function normalize(text){
 // "chapter 5" or "53 verse 5", so ordinary speech is never changed
 const BOOK_FULL=BOOKS.map((b,bi)=>[b[0].toLowerCase().replace(/^[123] /,""),bi]).filter(([n])=>!/ /.test(n));
 const NOT_BOOK=new Set("this that next last same whole previous first second third chapter verse read reading said says from with turn open book the and".split(" "));
+// the book the preacher is already in (set only while detectRefs runs with a recent last reference): it wins a tie, and may be one letter further off
+let BOOK_HINT=null;
 function fuzzyBook(w){
-  if(w.length<4||NOT_BOOK.has(w)||ALIAS_MAP.has(w))return null;const k=phon(w);let best=null,bd=99;
-  for(const [n] of BOOK_FULL){const d=editDist(w,n);const ok=d<=Math.max(1,Math.floor(n.length/4))||(k.length>=2&&phon(n)===k&&d<=Math.ceil(n.length/2));if(ok&&d<bd){bd=d;best=n;}}
+  if(w.length<4||NOT_BOOK.has(w)||ALIAS_MAP.has(w))return null;const k=phon(w);let best=null,bd=99,bbi=-1;
+  for(const [n,bi] of BOOK_FULL){const d=editDist(w,n),cur=BOOK_HINT!=null&&bi===BOOK_HINT;
+    let lim=Math.max(1,Math.floor(n.length/4));if(cur&&n.length>=5&&w[0]===n[0])lim++;
+    const ok=d<=lim||(k.length>=2&&phon(n)===k&&d<=Math.ceil(n.length/2));
+    if(ok&&(d<bd||(d===bd&&cur&&bbi!==BOOK_HINT))){bd=d;best=n;bbi=bi;}}
   return best;
 }
 function fixBooks(t){
@@ -3529,6 +3535,10 @@ function resolveRef(bi,chStr,vsStr,veStr){
  *  opts.final: whether this is a final speech result (interim results ignore a match touching the end of the text,
  *  because "John 3 1…" is often still becoming "John 3 16").  opts.last: last reference, for "verse 17" style follow-ups. */
 function detectRefs(raw,opts={}){
+  const l=opts.last;BOOK_HINT=l&&Number.isInteger(l.bi)&&(!l.at||Date.now()-l.at<6e5)?l.bi:null;
+  try{return detectRefs0(raw,opts);}finally{BOOK_HINT=null;}
+}
+function detectRefs0(raw,opts){
   const t=normalize(raw);const out=[];const spans=[];
   const endOk=(end)=>opts.final||t.slice(end).trim().split(" ").filter(Boolean).length>=1;
   REF_RE.lastIndex=0;let m;
@@ -3558,6 +3568,9 @@ function detectRefs(raw,opts={}){
       if(!endOk(m.index+m[0].length))continue;
       const r=resolveRef(last.bi,String(last.c),m[1],m[2]);if(r)out.push({...r,kind:"context",at:m.index});
     }
+    if(opts.final&&/\b(?:the\s+)?previous\s+verse\b/.test(t)&&last.vs>1){
+      const r=resolveRef(last.bi,String(last.c),String(last.vs-1),null);if(r)out.push({...r,kind:"context",at:t.search(/previous\s+verse/)});
+    }
     if(opts.final&&/\b(?:the\s+)?next\s+verse\b/.test(t)&&last.vs){
       const r=resolveRef(last.bi,String(last.c),String((last.ve||last.vs)+1),null);if(r)out.push({...r,kind:"context",at:t.search(/next\s+verse/)});
     }
@@ -3565,7 +3578,54 @@ function detectRefs(raw,opts={}){
   out.sort((a,b)=>a.at-b.at);
   return out;
 }
-if(typeof module!=="undefined")module.exports={BOOKS,normalize,detectRefs,Bible,toBookArray,Index,terms,wordsToDigits,setLearned,applyLearned,findStories,whereMentioned,STORIES};
+/* ---- Which of the speech engine's guesses to trust ----
+ * Every guess is run through detectRefs. A later guess only replaces the first when it is clearly better WITHOUT counting where the preacher is
+ * (a full verse against a bare chapter, a reference against none); the current book only breaks near-ties. If the guesses name different books
+ * the first one stays and the conflict is reported (the AI second opinion treats it as an unclear moment). */
+function rankAlts(alts,opts={}){
+  const a=(alts||[]).map(x=>String(x||"").trim()).filter(Boolean);const last=opts.last||null;
+  if(a.length<2)return {i:0,text:a[0]||"",conflict:false};
+  const fresh=last&&Number.isInteger(last.bi)&&(!last.at||Date.now()-last.at<6e5);
+  const ev=a.map((t,i)=>{let refs=[];try{refs=detectRefs(applyLearned(t),{final:true,last}).filter(r=>{
+      if(i===0||r.kind!=="context")return true;   // a follow-up ("verse 5") from a later guess counts only when it is the next few verses of the same chapter
+      return !!(last&&r.bi===last.bi&&r.c===last.c&&r.vs>(last.ve||last.vs||0)&&r.vs<=(last.ve||last.vs||0)+5);});}catch{}
+    let top=0;for(const r of refs){const v=r.kind==="heard"&&r.vs?1:r.kind==="context"?.5:.6;if(v>top)top=v;}
+    const base=refs.length?top+Math.min(.05,.025*(refs.length-1))-.12*i:0;
+    let ctx=0;if(fresh&&refs.length){if(refs.some(r=>r.bi===last.bi))ctx+=.06;if(refs.some(r=>r.bi===last.bi&&r.c===last.c))ctx+=.04;}
+    return {i,refs,base,ctx,books:new Set(refs.map(r=>r.bi))};});
+  const e0=ev[0];let pick=0,conflict=false,alt=-1;
+  const cands=ev.slice(1).filter(e=>e.refs.length);
+  if(!e0.refs.length){if(cands.length){cands.sort((x,y)=>(y.base+y.ctx)-(x.base+x.ctx));pick=cands[0].i;}}
+  else{
+    const g0heard=e0.refs.some(r=>r.kind==="heard"&&r.vs);
+    const better=cands.filter(e=>e.base-e0.base>=.15);
+    if(g0heard){const other=cands.find(e=>[...e.books].some(b=>!e0.books.has(b)));if(other){conflict=true;alt=other.i;}}
+    const ok=better.filter(e=>!(g0heard&&[...e.books].some(b=>!e0.books.has(b))));
+    if(ok.length){ok.sort((x,y)=>(y.base+y.ctx)-(x.base+x.ctx));pick=ok[0].i;}
+  }
+  return {i:pick,text:a[pick],conflict,alt:alt>=0?a[alt]:""};
+}
+/* The AI's answer is only believed when it checks out against the real Bible: the book must be a real name, the chapter and verses must exist
+ * (when a full Bible is loaded), the quoted words must be words that were really sent, and it must be sure enough. */
+function aiCheck(j,sent,opts={}){
+  const out=[];const arr=j&&Array.isArray(j.refs)?j.refs.slice(0,2):[];
+  const words=x=>String(x||"").toLowerCase().replace(/[^a-z0-9' ]+/g," ").replace(/\s+/g," ").trim();
+  const hay=" "+words(sent)+" ";
+  for(const x of arr){
+    if(!x||typeof x!=="object")continue;
+    const bi=bookIndexByName(String(x.book||""));if(bi<0)continue;
+    const c=+x.chapter,v=+x.verse,ve=x.verseEnd==null?v:+x.verseEnd,conf=+x.confidence;
+    if(!(c>=1&&v>=1&&Number.isInteger(c)&&Number.isInteger(v)&&Number.isInteger(ve)))continue;
+    if(!(conf>=.6))continue;
+    const w=words(x.words);if(w.split(" ").length<2||!hay.includes(" "+w+" "))continue;
+    if(!Bible.loaded())continue;   // with only the sample text the chapter and verse numbers can't be checked
+    const r=resolveRef(bi,String(c),String(v),ve>v?String(ve):null);if(!r||r.vs==null)continue;
+    if(opts.live&&opts.live.bi===r.bi&&opts.live.c===r.c&&opts.live.vs===r.vs)continue;
+    out.push({bi:r.bi,c:r.c,vs:r.vs,ve:r.ve,score:Math.min(.85,conf)});
+  }
+  return out;
+}
+if(typeof module!=="undefined")module.exports={rankAlts,aiCheck,fuzzyBook,BOOKS,normalize,detectRefs,Bible,toBookArray,Index,terms,wordsToDigits,setLearned,applyLearned,findStories,whereMentioned,STORIES};
 </script>
 
 <!-- ================= App ================= -->
@@ -4937,7 +4997,7 @@ function showRef(ref,{silent=false,direct=false}={}){
   try{if(!silent&&listen.on&&ref.kind!=="heard"&&ref.kind!=="quote"&&ref.kind!=="context")teachSuggest(ref);if(S.pend&&S.pend.bi===ref.bi&&S.pend.c===ref.c&&S.pend.vs===ref.vs){S.pend=null;renderPend();}}catch{}
   const slides=makeSlides(ref);
   if(!slides.length){if(!silent)toast(Bible.loaded()||translation!==Bible.code?`That verse isn't in ${translation.toUpperCase()}.`:"That verse isn't in the sample. Download the Bible from the Bible tab.");return false;}
-  S.live={...ref};VH.q="";VH.key="";try{$("#hlQ").value="";}catch{}S.slides=slides;S.slide=0;S.changedAt=now();S.last={bi:ref.bi,c:ref.c,vs:ref.vs,ve:ref.ve};
+  S.live={...ref};VH.q="";VH.key="";try{$("#hlQ").value="";}catch{}S.slides=slides;S.slide=0;S.changedAt=now();S.last={bi:ref.bi,c:ref.c,vs:ref.vs,ve:ref.ve,at:Date.now()};
   try{trAdd("verse",Bible.label(ref.bi,ref.c,ref.vs,ref.ve)+" ("+String(translation).toUpperCase()+")");}catch{}
   renderLive();renderDetected();renderQueue();return true;
 }
@@ -7300,12 +7360,23 @@ const seen=new Map();
 const keyOf=r=>r.bi+":"+r.c+":"+r.vs+"-"+r.ve;
 /* ---------- the suggestion lane: every detector that is not sure votes here; one entry per verse, a few at a time, nothing goes on screen by itself ---------- */
 const SUGL={list:[],lastAt:0,wait:null,tm:0};
-const SG_WHY={meaning:"same meaning",near:"similar words",quote:"quoted",story:"story"};
+// “Not this one” (✕): a verse you dismissed is not suggested again for 3 hours, then only a little less keenly for 30 days. Never touches the automatic lane.
+let SUGNO=new Map(store.get("sugNo",[]));
+const sugKey=r=>r.bi+":"+r.c+":"+r.vs;
+function sugNoSave(){if(SUGNO.size>300)SUGNO=new Map([...SUGNO].slice(-200));store.set("sugNo",[...SUGNO]);}
+function sugVeto(it){const k=sugKey(it);SUGNO.set(k,{at:Date.now(),n:((SUGNO.get(k)||{}).n||0)+1});sugNoSave();}
+function sugForgive(r){if(SUGNO.delete(sugKey(r)))sugNoSave();}
+const SG_WHY={ai:"AI second opinion",meaning:"same meaning",near:"similar words",quote:"quoted",story:"story"};
 const sameV=(a,b)=>a.bi===b.bi&&a.c===b.c&&a.vs===b.vs;
 function sugDrop(r){const n=SUGL.list.length;SUGL.list=SUGL.list.filter(x=>!sameV(x,r));if(SUGL.wait&&sameV(SUGL.wait,r))SUGL.wait=null;if(SUGL.list.length!==n)renderSug();}
 function suggest(r){
   if(r.vs==null)return;if(S.live&&sameV(S.live,r))return;
   if(detected.some(d=>d.kind!=="story"&&d.kind!=="topic"&&sameV(d,r)&&Date.now()-(d.time||0)<600000))return;   // already called a moment ago
+  {const k=sugKey(r),v=SUGNO.get(k);
+    if(v){const age=Date.now()-v.at;
+      if(age>30*864e5){SUGNO.delete(k);sugNoSave();}
+      else if(age<3*36e5){if(!(r.score>=.95))return;}
+      else if(typeof r.score==="number")r={...r,score:r.score-.1*Math.min(3,v.n||1)};}}
   const ex=SUGL.list.find(x=>sameV(x,r));
   if(ex){   // a second detector points at the same verse: stronger together
     if(!ex.why.includes(r.kind)){ex.why.push(r.kind);if(typeof ex.score==="number"||typeof r.score==="number")ex.score=Math.min(.97,Math.max(ex.score||0,r.score||0)+.08);}
@@ -7319,7 +7390,7 @@ function suggest(r){
   sugAdd(it);
 }
 function sugAdd(it){if(S.live&&sameV(S.live,it))return;if(SUGL.list.some(x=>sameV(x,it)))return;SUGL.lastAt=now();it.time=Date.now();SUGL.list.unshift(it);{const un=SUGL.list.filter(x=>!x.pin).slice(0,3);SUGL.list=SUGL.list.filter(x=>x.pin||un.includes(x));}renderSug();}   // a pinned card is not counted in the 3, so a new one never pushes it out
-function sugTake(it){SUGL.list=SUGL.list.filter(x=>x!==it);const d={bi:it.bi,c:it.c,vs:it.vs,ve:it.ve,kind:it.why.includes("story")?"search":it.why[0],time:Date.now()};if(it.pin)d.pin=true;if(typeof it.score==="number")d.score=it.score;
+function sugTake(it){sugForgive(it);SUGL.list=SUGL.list.filter(x=>x!==it);const d={bi:it.bi,c:it.c,vs:it.vs,ve:it.ve,kind:it.why.includes("story")?"search":it.why[0],time:Date.now()};if(it.pin)d.pin=true;if(typeof it.score==="number")d.score=it.score;
   detected=detected.filter(x=>!(x.kind!=="story"&&x.kind!=="topic"&&sameV(x,d)));detected.unshift(d);detected=detected.slice(0,60);store.set("detected",detected);renderSug();renderDetected();showRef(d);}
 function renderSug(){
   const box=$("#sugBox"),list=$("#sugList");if(!box||!list)return;box.hidden=!SUGL.list.length;list.innerHTML="";
@@ -7327,13 +7398,13 @@ function renderSug(){
   for(const it of SUGL.list){
     const el=document.createElement("div");el.className="item";el.innerHTML='<div class="r"></div><div class="b"></div><div class="t"></div>';
     const rr=el.querySelector(".r");rr.textContent=Bible.label(it.bi,it.c,it.vs,it.ve)+" ";
-    const tg=document.createElement("span");tg.className="tag "+(it.why.includes("story")?"story":it.why[0]);tg.textContent=it.why.includes("story")?"Story":it.why.length>1?it.why.length+" signals":({meaning:"Meaning",near:"Similar",quote:"Quoted"}[it.why[0]]||it.why[0]);rr.appendChild(tg);
+    const tg=document.createElement("span");tg.className="tag "+(it.why.includes("story")?"story":it.why[0]);tg.textContent=it.why.includes("story")?"Story":it.why.length>1?it.why.length+" signals":({ai:"AI",meaning:"Meaning",near:"Similar",quote:"Quoted"}[it.why[0]]||it.why[0]);rr.appendChild(tg);
     if(typeof it.score==="number"){const pc=Math.round(it.score*100),cf=document.createElement("span");cf.className="conf "+(pc>=85?"hi":pc>=70?"mid":"lo");cf.textContent=pc+"%";cf.title="How sure the listener is";rr.appendChild(cf);}
     const why=document.createElement("span");why.className="why";why.textContent=it.title||(it.why.length>1?it.why.map(w=>SG_WHY[w]||w).join(" + "):"");if(why.textContent)rr.appendChild(why);
     el.querySelector(".t").textContent=Bible.get(it.bi,it.c,it.vs)??"";
     const b=el.querySelector(".b"),s=document.createElement("button");s.className="btn sm primary";s.type="button";s.textContent="Show";s.title="Put this verse on screen";s.onclick=()=>sugTake(it);
-    const q=document.createElement("button");q.className="btn sm";q.type="button";q.textContent="+ Queue";q.onclick=()=>{addQueue(it);SUGL.list=SUGL.list.filter(x=>x!==it);renderSug();};
-    const x=document.createElement("button");x.className="btn sm";x.type="button";x.textContent="✕";x.title="Not this one";x.setAttribute("aria-label","Dismiss this suggestion");x.onclick=()=>{SUGL.list=SUGL.list.filter(y=>y!==it);renderSug();};
+    const q=document.createElement("button");q.className="btn sm";q.type="button";q.textContent="+ Queue";q.onclick=()=>{sugForgive(it);addQueue(it);SUGL.list=SUGL.list.filter(x=>x!==it);renderSug();};
+    const x=document.createElement("button");x.className="btn sm";x.type="button";x.textContent="✕";x.title="Not this one";x.setAttribute("aria-label","Dismiss this suggestion");x.onclick=()=>{sugVeto(it);SUGL.list=SUGL.list.filter(y=>y!==it);renderSug();};
     const pn=document.createElement("button");pn.className="btn sm"+(it.pin?" red":"");pn.type="button";pn.textContent="📌";pn.title=it.pin?"Pinned: it stays until you remove it. Click to unpin.":"Pin: keep this suggestion until you remove it";pn.setAttribute("aria-label",it.pin?"Unpin this suggestion":"Pin this suggestion");pn.onclick=()=>{it.pin=!it.pin;it.time=Date.now();renderSug();};
     b.append(s,q,pn,x);
     if(!it.pin&&sugStay()){const bar=document.createElement("i");bar.className="sugbar";bar.style.animationDuration=sugStay()*1000+"ms";bar.style.animationDelay=-Math.min(sugStay()*1000,Math.max(0,Date.now()-it.time))+"ms";el.appendChild(bar);}   // thin line that runs out as the time passes (none when pinned)
@@ -7360,7 +7431,7 @@ function onRefs(refs,source,opts){
     sugDrop(r);
     detected.unshift(item);detected=detected.slice(0,60);store.set("detected",detected);
     try{trAdd("heard",Bible.label(r.bi,r.c,r.vs,r.ve)+(r.kind==="quote"?" (quoted)":r.kind==="meaning"?" (suggested by meaning)":""));}catch{}
-    if(r.kind!=="meaning")S.last={bi:r.bi,c:r.c,vs:r.vs,ve:r.ve};
+    if(r.kind!=="meaning")S.last={bi:r.bi,c:r.c,vs:r.vs,ve:r.ve,at:Date.now()};
     const auto=$("#optAuto").checked&&(r.kind==="heard"||r.kind==="context"||r.kind==="quote"||r.kind==="chapter")&&!(opts&&opts.skip&&opts.skip(r));
     if(auto){if(pvVerse())verseToPreview(item);else showRef(item,{silent:true});}
   }
@@ -7538,6 +7609,7 @@ function askBook(text){
       const book=BOOKS[bi][0],refs=detectRefs(w.slice(i,i+6).join(" ").replace(h,book.toLowerCase()),{final:true}).filter(r=>r.bi===bi);
       if(refs.length){const r=refs[0];cands.push({bi,c:r.c,vs:r.vs||1,ve:r.ve||r.vs||1,kind:"near",score:Math.max(.5,.95-d*.25),book});}}
     if(!cands.length)continue;
+    try{aiUnclear("book");}catch{}
     askShow({type:"book",heard:h,book:cands[0].book,cands});return;
   }
 }
@@ -7589,6 +7661,55 @@ function askYes(i){
   toast(Bible.label(x.bi,x.c,x.vs,x.ve)+" is on "+(pvVerse()?"Preview":"screen")+"."+(learned.length?" Learned "+learned.slice(0,3).join(", ")+(preacherNow()?" for "+preacherName():"")+".":""),3500);
 }
 function askNo(){const c=ASK.cur;if(!c)return;ASK.no.set(askKey(c),Date.now());if(ASK.no.size>300)ASK.no=new Map([...ASK.no].slice(-200));store.set("askNo",[...ASK.no]);askClose();}
+
+/* AI second opinion (optional, off by default). Only when the listener can't tell which verse was meant. The last few seconds of words go to the AI
+ * service set up under Sermon notes, after the church has agreed once. It never runs on the speech path: the call is made in the background, and
+ * its answer is only believed after aiCheck() has proved it against the real Bible. It can only add a suggestion, never put a verse on screen. */
+const AIV={buf:[],busy:false,last:0,hour:[],fails:0,pause:0,sentAt:0,seq:0};
+const aiVoice=$("#aiVoice"),aiAskB=$("#aiAsk");
+aiVoice.value=store.get("aiVoice","off");
+function aiVoiceUi(){aiAskB.hidden=aiVoice.value==="off";}
+aiVoice.onchange=()=>{
+  if(aiVoice.value!=="off"&&!store.get("vaiOk",false)){
+    const a=aiCfg();
+    if(!a.key){toast("Add your AI key under Sermon notes → AI settings first.",5000);aiVoice.value="off";}
+    else if(!confirm("“AI second opinion” sends the last few seconds of words the listener heard over the internet to "+(a.provider==="openai"?"your OpenAI-compatible service":"Anthropic (Claude)")+", only when it can't tell which verse was meant (or when you press the button). Nothing else is sent. The AI can only suggest a verse; you decide whether to show it.\n\nAllow this?"))aiVoice.value="off";
+    else store.set("vaiOk",true);
+  }
+  store.set("aiVoice",aiVoice.value);aiVoiceUi();};
+aiVoiceUi();
+function aiCfg(){const provider=store.get("snProv","claude")==="openai"?"openai":"claude";return {provider,key:store.get("snKey",""),model:store.get("snModel","")||(provider==="openai"?"gpt-4o-mini":"claude-sonnet-5-5"),base:store.get("snBase","")};}
+function aiFeed(text){const t=Date.now();AIV.buf.push({t,text});AIV.buf=AIV.buf.filter(x=>t-x.t<20000).slice(-12);
+  if(aiVoice.value==="auto"&&/\b(turn to|chapter|verse|the bible says|it is written|scripture says|book of)\b/i.test(text)){
+    const t0=t;setTimeout(()=>{if(!(S.last&&S.last.at>=t0))aiUnclear("cue");},3000);}}
+function aiRecent(){const t=Date.now();const w=AIV.buf.filter(x=>t-x.t<20000).map(x=>x.text).join(" ").split(/\s+/).filter(Boolean);return w.slice(-80).join(" ");}
+const AI_SYS="You help a church screen operator. You get the last few seconds of words from a sermon, written by a speech recogniser, so some words may be wrong. If the speaker names or clearly reads a specific Bible verse, say which. Never guess from the general topic. Reply with JSON only: {\"refs\":[{\"book\":\"John\",\"chapter\":3,\"verse\":16,\"verseEnd\":16,\"confidence\":0.0-1.0,\"words\":\"the exact words from the text that show it\"}]}. At most 2 references. If nothing clear, reply {\"refs\":[]}.";
+async function aiUnclear(reason){
+  const mode=aiVoice.value;if(mode==="off"||(mode==="button"&&reason!=="button")||!store.get("vaiOk",false))return;
+  const nowT=Date.now();
+  if(AIV.busy||nowT<AIV.pause||!navigator.onLine)return;
+  if(reason!=="button"){if(nowT-AIV.last<45000)return;if(S.last&&S.last.at&&nowT-S.last.at<8000)return;}
+  AIV.hour=AIV.hour.filter(x=>nowT-x<36e5);if(AIV.hour.length>=40){if(reason==="button")toast("AI second opinion: the hourly limit is reached.",3000);return;}
+  const a=aiCfg();if(!a.key){if(reason==="button")toast("Add your AI key under Sermon notes → AI settings first.",4000);return;}
+  const text=aiRecent();if(text.split(" ").length<3){if(reason==="button")toast("Nothing heard yet.",2000);return;}
+  AIV.busy=true;AIV.last=nowT;AIV.hour.push(nowT);const my=++AIV.seq;AIV.sentAt=nowT;
+  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),8000);let r=null;
+  try{for(const base of ["",helperHttp()]){try{const x=await fetch(base+"/ai-notes",{method:"POST",signal:ac.signal,headers:{"content-type":"application/json","x-trmwo":"ai"},
+      body:JSON.stringify({provider:a.provider,key:a.key,model:a.model,base:a.base,system:AI_SYS,prompt:"Words heard:\n"+text,maxTokens:300,timeoutMs:8000})});if(x.ok){r=await x.json();break;}}catch{}}}
+  finally{clearTimeout(tm);AIV.busy=false;}
+  if(!r||!r.ok){AIV.fails++;if(r&&/refused the key/.test(r.error||"")){toast("The AI service refused the key, so the AI second opinion is switched off.",6000);aiVoice.value="off";store.set("aiVoice","off");aiVoiceUi();}
+    else if(AIV.fails>=2){AIV.pause=Date.now()+6e5;AIV.fails=0;}
+    if(reason==="button")toast("The AI didn't answer in time.",3000);return;}
+  AIV.fails=0;
+  if(my!==AIV.seq||Date.now()-AIV.sentAt>30000)return;   // stale
+  let j=null;try{let t=String(r.text||"").trim().replace(/^```(?:json)?\s*/i,"").replace(/```\s*$/,"");j=JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1));}catch{}
+  if(S.last&&S.last.at&&S.last.at>AIV.sentAt&&reason!=="button")return;   // the listener found a reference itself meanwhile
+  const ok=aiCheck(j,text,{live:S.live});
+  for(const o of ok)suggest({bi:o.bi,c:o.c,vs:o.vs,ve:o.ve,kind:"ai",score:o.score});
+  if(reason==="button")toast(ok.length?"AI suggests "+ok.map(o=>Bible.label(o.bi,o.c,o.vs,o.ve)).join(", ")+" (see Suggestions).":"The AI found no clear verse in the last few seconds.",3500);
+}
+aiAskB.onclick=()=>aiUnclear("button");
+$("#sugForget").onclick=()=>{SUGNO.clear();sugNoSave();toast("Dismissed suggestions forgotten.",2000);};
 document.addEventListener("keydown",e=>{if(!ASK.cur||!e.altKey||e.ctrlKey||e.metaKey)return;const k=e.key.toLowerCase();
   if(/^[1-3]$/.test(k)){e.preventDefault();e.stopPropagation();askYes(+k-1);}else if(k==="n"){e.preventDefault();e.stopPropagation();askNo();}},true);
 /* Speech engines:
@@ -7610,7 +7731,7 @@ const engineMode=()=>!SR&&lEngine.value==="online"?"offline":lEngine.value;   //
 function onSpeech(text,final){
   if(M_voicecleanup.feed(text,final))return;   // a voice cleanup test is counting words
   text=applyLearned((text||"").trim());if(text)LM.words=now();   // an empty result (a pause, a timeout) is not "hearing words"
-  if(final){if(text){listen.finals.push(text);trAdd("speech",text);handleText(text,true);try{M_meaning.feed(text);}catch{}}listen.interim="";}
+  if(final){if(text){aiFeed(text);listen.finals.push(text);trAdd("speech",text);handleText(text,true);try{M_meaning.feed(text);}catch{}}listen.interim="";}
   else{listen.interim=text;if(text)handleText(text,false);}
   if(listen.finals.length>200)listen.finals=listen.finals.slice(-100);
   renderTranscript();
@@ -7620,6 +7741,7 @@ const M_verswitch=window.TRMWO_verswitch({$:(...a)=>$(...a),toast:(...a)=>toast(
 function onHelperSpeech(text,final){
   text=applyLearned((text||"").trim());if(!text)return;LM.words=now();
   if(M_voicecleanup.feed(text,final))return;   // a voice cleanup test is counting words
+  if(final)aiFeed(text);
   const sw=M_verswitch.hear(text);   // “in the NIV”: switch the version first, so a verse said in the same breath shows in it
   const refs=detectRefs(text,{final,last:S.last});if(refs.length){if(sw)sw.then(()=>onRefs(refs));else onRefs(refs);return;}
   if(final){listen.onTail=(listen.onTail+" "+text).split(" ").slice(-40).join(" ");quoteCheck(text,listen.onTail);try{M_meaning.feed(text);}catch{}}
@@ -7707,14 +7829,14 @@ async function startEngines(){
 // the speech engine gives a few guesses for each sentence: when its first guess has no Bible reference but
 // another guess does ("john 3 16" behind "join three sixteen"), use that one
 function bestAlt(r){const a0=(r[0]&&r[0].transcript||"").trim();if(!r.isFinal||r.length<2)return a0;
-  try{if(detectRefs(applyLearned(a0),{final:true,last:S.last}).length)return a0;
-    for(let k=1;k<r.length;k++){const t=(r[k].transcript||"").trim();if(t&&detectRefs(applyLearned(t),{final:true}).length)return t;}}catch{}
+  try{const alts=[];for(let k=0;k<r.length;k++)alts.push((r[k].transcript||"").trim());return pickAlts(alts);}catch{}
   return a0;}
+// which guess of the speech engine to use (and, when the guesses disagree about the book, tell the AI second opinion)
+function pickAlts(alts){const q=rankAlts(alts,{last:S.last});try{if(q.conflict)aiUnclear("conflict");}catch{}return q.text;}
 // The desktop app can't use Google's or Microsoft's speech service itself (only real Chrome and Edge can), so a small
 // Chrome / Edge window started by the helper listens and passes the words on
 const IS_DESKTOP=/Electron/.test(navigator.userAgent);
-function bestAltList(alts){const a=(alts||[]).map(x=>String(x||"").trim()).filter(Boolean);if(a.length<2)return a[0]||"";
-  try{if(detectRefs(applyLearned(a[0]),{final:true,last:S.last}).length)return a[0];for(const t of a.slice(1))if(detectRefs(applyLearned(t),{final:true}).length)return t;}catch{}return a[0];}
+function bestAltList(alts){const a=(alts||[]).map(x=>String(x||"").trim()).filter(Boolean);if(a.length<2)return a[0]||"";try{return pickAlts(a);}catch{}return a[0];}
 function startBridge(helper,tries=0){
   const base=helperHttp();let es=null,dead=false;
   const br={bridge:true,_helper:helper,abort(){dead=true;try{es&&es.close();}catch{}fetch(base+"/speech/stop",{method:"POST",headers:{"x-trmwo":"speech"}}).catch(()=>{});},stop(){this.abort();}};
@@ -8714,7 +8836,7 @@ const M_autopilot=window.TRMWO_autopilot({$,store,toast:(...a)=>toast(...a),audi
   lastDetected:()=>{const d=detected[0];if(!d||d.kind==="story"||d.kind==="topic"||d.bi==null)return null;return {label:Bible.label(d.bi,d.c,d.vs,d.ve),time:d.time||0,score:d.score};},
   verseShown:lab=>!!S.live&&Bible.label(S.live.bi,S.live.c,S.live.vs,S.live.ve)===lab,cutTo:id=>cutTo(id),busy:()=>!!(window.TRMWO_streamPress&&window.TRMWO_streamPress())});
 $("#btnAp").onclick=()=>M_autopilot.open();
-window.TRMWO_DEBUG={packs:M_packs,statGather,destList:()=>M_streaming.destList(),engine:M_engine,fxSet:(...a)=>fxSet(...a),autopilot:M_autopilot,nmNow:()=>({on:!!OV.lt.on,id:NM.drawId,ptr:NM.ptr,ptrName:(NMS.list[NM.ptr]||{}).name}),setMinisters:l=>{NMS.list=l;NM.ptr=0;nmSave();nmRenderList();},features:M_features,startListening:()=>startListening(),listening:()=>listen.on,get PF(){return PF;},get PERF(){return PERF;},slideDraw:(c,W,H,k,e)=>prFrame(c,W,H,k,PRS.cfg[k],e==null?4:e,1,true),slideKinds:()=>PR_KINDS.map(x=>x[0]),slideCfg:k=>PRS.cfg[k],verseDraw:(c,w,h)=>drawScripture(c,w,h,0),themeNow:()=>S.theme,drawBase:t=>drawProgramBase(t),tx,frameSet:(...a)=>frameSet(...a),gradeSet:(...a)=>gradeSet(...a),drawOverlays:(c,W,H)=>liveLooks(()=>drawOverlays(c,W,H,now())),M_tracking,M_guide,M_resume,showRef:(...a)=>showRef(...a),get S(){return S;},get OV(){return OV;},goLive:(...a)=>goLive(...a),endLive:(...a)=>endLive(...a),get live(){return live;},SUGL,suggest,sugAdd,renderSug,renderDetected,get detected(){return detected;},M_meaning,Index,M_designer,M_beat,LY,get songs(){return songs;},loadSong,gotoLyric,lyListen,toggleOv,onSpeech,handleText,get LM(){return LM;},OFF,M_voicecleanup,M_pnotes,M_sermonnotes,M_transcript,M_verswitch,onHelperSpeech,detectRefs,get translation(){return translation;},setVersion,renderVerSel,PV,PVSH,pvTake,pvLabel,get ovPvwMode(){return ovPvwMode;},get LTX(){return LTX;},gfxRt,get gfx(){return gfx;},KEYL,PSHOW,S,OV,keyLayer,presetToggle,gfxToggle,showRef,takePend,drawPreviewOverlays,pvx,pvw,pgm,CLN,recSource,qpApply,qpFill,VH,hlGo,DUCK,duckSet,STG,get live(){return live;},get SND(){return SND;},SA,saWatch,healthWatch,saLock,bkNow,bkCollect,bkRestore,saCfg,LP,lpApply,lpWatch,lpDetect,PERF,SYS,ECO,rec,get audio(){return audio;},addFrameInput,FRM,pcAttach,pcLeave,addInput,cutTo,setPreview,get programId(){return programId;},get previewId(){return previewId;},get inputs(){return inputs;},quoteAdd,showQuote,get quotes(){return QT.list();},drawStatus,AGC,whFeed,WHS,WHSET,drawVerseSbs,drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
+window.TRMWO_DEBUG={useFull:async c=>{const t=await (await fetch(c==="kjv"?"https://cdn.jsdelivr.net/gh/thiagobodruk/bible@master/json/en_kjv.json":"data/"+c+".json")).text();useBooks(c,toBookArray(JSON.parse(t.replace(/^\uFEFF/,""))),{show:false});},rankAlts,bestAltList:(...a)=>bestAltList(...a),aiCheck,aiUnclear:(...a)=>aiUnclear(...a),AIV,sugVeto,get SUGNO(){return SUGNO;},packs:M_packs,statGather,destList:()=>M_streaming.destList(),engine:M_engine,fxSet:(...a)=>fxSet(...a),autopilot:M_autopilot,nmNow:()=>({on:!!OV.lt.on,id:NM.drawId,ptr:NM.ptr,ptrName:(NMS.list[NM.ptr]||{}).name}),setMinisters:l=>{NMS.list=l;NM.ptr=0;nmSave();nmRenderList();},features:M_features,startListening:()=>startListening(),listening:()=>listen.on,get PF(){return PF;},get PERF(){return PERF;},slideDraw:(c,W,H,k,e)=>prFrame(c,W,H,k,PRS.cfg[k],e==null?4:e,1,true),slideKinds:()=>PR_KINDS.map(x=>x[0]),slideCfg:k=>PRS.cfg[k],verseDraw:(c,w,h)=>drawScripture(c,w,h,0),themeNow:()=>S.theme,drawBase:t=>drawProgramBase(t),tx,frameSet:(...a)=>frameSet(...a),gradeSet:(...a)=>gradeSet(...a),drawOverlays:(c,W,H)=>liveLooks(()=>drawOverlays(c,W,H,now())),M_tracking,M_guide,M_resume,showRef:(...a)=>showRef(...a),get S(){return S;},get OV(){return OV;},goLive:(...a)=>goLive(...a),endLive:(...a)=>endLive(...a),get live(){return live;},SUGL,suggest,sugAdd,renderSug,renderDetected,get detected(){return detected;},M_meaning,Index,M_designer,M_beat,LY,get songs(){return songs;},loadSong,gotoLyric,lyListen,toggleOv,onSpeech,handleText,get LM(){return LM;},OFF,M_voicecleanup,M_pnotes,M_sermonnotes,M_transcript,M_verswitch,onHelperSpeech,detectRefs,get translation(){return translation;},setVersion,renderVerSel,PV,PVSH,pvTake,pvLabel,get ovPvwMode(){return ovPvwMode;},get LTX(){return LTX;},gfxRt,get gfx(){return gfx;},KEYL,PSHOW,S,OV,keyLayer,presetToggle,gfxToggle,showRef,takePend,drawPreviewOverlays,pvx,pvw,pgm,CLN,recSource,qpApply,qpFill,VH,hlGo,DUCK,duckSet,STG,get live(){return live;},get SND(){return SND;},SA,saWatch,healthWatch,saLock,bkNow,bkCollect,bkRestore,saCfg,LP,lpApply,lpWatch,lpDetect,PERF,SYS,ECO,rec,get audio(){return audio;},addFrameInput,FRM,pcAttach,pcLeave,addInput,cutTo,setPreview,get programId(){return programId;},get previewId(){return previewId;},get inputs(){return inputs;},quoteAdd,showQuote,get quotes(){return QT.list();},drawStatus,AGC,whFeed,WHS,WHSET,drawVerseSbs,drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
 let templates=store.get("templates",{});
 const M_templates=window.TRMWO_templates({bkNow:(...a)=>bkNow(...a),PERSIST,FCFG,OVS_DEF,store,OV,NM,TM,idb,KEYL,BUILTINS,$:(...a)=>$(...a),readField:(...a)=>readField(...a),
   nmHide:(...a)=>nmHide(...a),nmPanel:(...a)=>nmPanel(...a),writeField:(...a)=>writeField(...a),renderQueue:(...a)=>renderQueue(...a),
