@@ -3933,7 +3933,7 @@ function sndTick0(){if(!audio.ctx)return;
   const ms=SND.buf.reduce((a,b)=>a+b,0)/SND.buf.length;SND.lufs=ms>1e-9?-.691+10*Math.log10(ms):-70;
   SND.sbuf.push(anMs(SND.aL)+anMs(SND.aR));if(SND.sbuf.length>10)SND.sbuf.shift();   // 1 s average ("slow")
   { const m=SND.sbuf.reduce((a,b)=>a+b,0)/SND.sbuf.length;SND.spl=m>1e-10?10*Math.log10(m):null;
-    const sp=$("#sfSpl");if(sp){const off=store.get("splOff",null),has=typeof off==="number";setTxt(sp,SND.spl==null?(has?"-- dB SPL(A)":"-- dBFS(A)"):has?(SND.spl+off).toFixed(1)+" dB SPL(A)":SND.spl.toFixed(1)+" dBFS(A)");} }
+    const sp=$("#sfSpl");if(sp){const off=store.get("splOff",null),has=typeof off==="number";setTxt(sp,SND.spl==null?(has?"-- dB SPL(A)":"-- dBFS(A)"):has?(SND.spl+off).toFixed(1)+" dB SPL(A)":SND.spl.toFixed(1)+" dBFS(A)");SND.splV=SND.spl==null?null:SND.spl+(has?off:0);SND.splCal=has;} }
   const l=[];strips.forEach((st,key)=>{if(st.an){const o=audio.ctx&&st.an;const b=new Float32Array(st.an.fftSize);st.an.getFloatTimeDomainData(b);let m=0;for(let i=0;i<b.length;i++){const a=Math.abs(b[i]);if(a>m)m=a;}const d=dbOf(m),prev=(SND.strips.find(x=>x.key===key)||{}).pk??-100;l.push({key,name:st.name||key,db:d,pk:Math.max(d,prev-1.2)});}});
   SND.strips=l;
   const lu=$("#sfLufs");if(lu){setTxt(lu,SND.lufs<=-69?"-- LUFS":SND.lufs.toFixed(1)+" LUFS");const cn="sflufs "+(SND.lufs<=-69?"":SND.lufs>-12?"hot":SND.lufs>=-17?"ok":"low");if(lu.className!==cn)lu.className=cn;}
@@ -6417,7 +6417,7 @@ setInterval(()=>{
     `The computer is struggling: ${fps} of ${target} frames a second. Close other programs, use a lower stream resolution or 30 fps, or turn off inputs you don't need.`;
 },1000);
 
-const M_sysmon=window.TRMWO_sysmon({dests:()=>{try{return M_streaming.destList();}catch{return [];}},PERF,PF,ECO,$:(...a)=>$(...a),helperHttp:(...a)=>helperHttp(...a),streamKbps:(...a)=>streamKbps(...a),
+const M_sysmon=window.TRMWO_sysmon({SND,dests:()=>{try{return M_streaming.destList();}catch{return [];}},PERF,PF,ECO,$:(...a)=>$(...a),helperHttp:(...a)=>helperHttp(...a),streamKbps:(...a)=>streamKbps(...a),
   gpuInfo:(...a)=>gpuInfo(...a),setTxt:(...a)=>setTxt(...a),toast:(...a)=>toast(...a),ecoSet:(...a)=>ecoSet(...a),ecoApply:(...a)=>ecoApply(...a),
   targetFps:()=>targetFps});
 const {SYS,gb,hm}=M_sysmon;

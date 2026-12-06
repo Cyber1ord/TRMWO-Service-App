@@ -28,6 +28,7 @@ function drawStatus(ctx,W,H,t){
   const G="#2fbf71",A="#f2c14e",R="#ff5a4f",D="#8b97a8",C=lv=>lv==="bad"?R:lv==="warn"?A:G;
   tx("TRMWO",40,62,34,"#f2c14e",800);tx("SYSTEM STATUS",200,62,26,"#cbd5e1",600);
   tx(new Date().toLocaleTimeString([],{hour12:false}),1880,62,38,"#fff",600,"right",M);
+  {const sp=SND.splV,cal=!!SND.splCal;tx("SPL",1040,62,22,D,700,"right");tx(sp==null?"-- dB":sp.toFixed(1)+(cal?" dB(A)":" dBFS(A)"),1060,62,38,sp==null||!cal?D:sp>=100?R:sp>=90?A:G,700,"left",M);if(!cal)tx("not set",1060+(sp==null?150:260),62,18,A,600);}   // SPL: green under 90, amber 90-100, red over 100; grey until set from a real meter
   // tiles
   const cols=4,tw=330,th=170,gx=16,x0=40,y0=100;
   const tiles=[

@@ -19,6 +19,10 @@ exports.run = async (R, { startApp, wait, toneWav }) => {
     await wait(2500);
     const t1 = await txt(), v1 = parseFloat(t1);
     R.ok("after Set 85 it reads dB SPL(A) near 85 (within 1 dB)", /dB SPL\(A\)/.test(t1) && Math.abs(v1 - 85) < 1, t1);
+    await app.D(() => document.getElementById("sysPill").click()); await wait(2500);
+    const sysTxt = await app.D(() => document.getElementById("sysList").innerText);
+    R.ok("the System monitor panel shows the SPL row (85.0 dB SPL)", /Sound level \(SPL[\s\S]*85\.\d dB SPL/.test(sysTxt), (sysTxt.match(/Sound level[^\n]*\n[^\n]*/) || [""])[0]);
+    await app.D(() => { const d = document.getElementById("dlgSys"); if (d && d.open) d.close(); });
     await app.D(() => { document.getElementById("splCal").value = ""; document.getElementById("splSet").click(); }); await wait(1500);
     R.ok("Set with nothing typed goes back to dBFS", /dBFS\(A\)/.test(await txt()), await txt());
   } finally { await app.close(); try { fs.rmSync(dir, { recursive: true, force: true }); } catch {} }
