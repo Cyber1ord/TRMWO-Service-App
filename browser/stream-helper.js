@@ -1325,7 +1325,11 @@ function startEncoder(s) {
     if (code !== 0 && streamPlan(s.o).aac !== "aac" && Date.now() - s.encT0 < 15000) { aacMf.set(streamPlan(s.o).bin, false); log("This computer's own AAC encoder didn't work here, so the standard AAC encoder is used instead"); }
     if (s.stopping || s.ended) { finishSession(s); return; }
     // the encoder stopped by itself: it restarts with the app's next data
-    if (code !== 0) log("The encoder stopped (" + (s.encTail.filter(l => /error|invalid|failed/i.test(l)).slice(-2).join(" · ") || "code " + code) + "); starting it again");
+    // an encoder that fails within 5 s is not started again at once for every picture the app sends (that spawned hundreds a second and froze this
+    // program, so the app restarted itself): wait 0, 0, then 0.5 s, 1 s, 2 s ... up to 10 s between tries; the log says why, with ffmpeg's own words
+    s.encFails = code !== 0 && Date.now() - s.encT0 < 5000 ? (s.encFails || 0) + 1 : 0;
+    s.encWait = Date.now() + (s.encFails > 2 ? Math.min(10000, 250 * 2 ** (s.encFails - 2)) : 0);
+    if (code !== 0 && (s.encFails <= 3 || (s.encFails & (s.encFails - 1)) === 0)) log("The encoder stopped (" + (s.encTail.slice(-6).join(" · ") || "code " + code) + ")" + (s.encFails > 2 ? "; failed " + s.encFails + " times in a row, waiting before the next try" : "; starting it again"));
     s.restartHeader = true;
   });
   return ff;
@@ -1592,7 +1596,7 @@ function sessionData(s, data) {
   s.lastData = Date.now(); if (!s.vid0) s.vid0 = s.lastData;
   if (VID_DUMP) try { fs.appendFileSync(VID_DUMP, data); } catch {}
   if (s.needHeader) { s.header = data; s.needHeader = false; }
-  if (!s.enc) { if (!startEncoder(s)) return; if (data !== s.header && s.header) s.enc.stdin.write(s.header); }
+  if (!s.enc) { if (s.encWait > Date.now() || !startEncoder(s)) return; if (data !== s.header && s.header) s.enc.stdin.write(s.header); }
   else if (s.restartHeader) { s.restartHeader = false; }
   // how fast the picture comes in (bytes a second, smoothed): tells how many seconds of picture are waiting for the encoder (pressTick).
   // (A queued write is normal at 1080p and is no sign of falling behind: the old warning here fired all the time.)
