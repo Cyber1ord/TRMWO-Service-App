@@ -4,6 +4,7 @@
 #include "ControlServer.h"
 #include "NdiOut.h"
 #include "NdiIn.h"
+#include <QDir>
 #include <QImage>
 #include <QPainter>
 #include <QHostAddress>
@@ -85,7 +86,7 @@ MainWindow::MainWindow() {
     if (!ndi_ || !ndi_->on()) return;
     QImage img(1280, 720, QImage::Format_ARGB32);
     QPainter p(&img);
-    paintStage(p, img.size(), timer_, look_, &video_);
+    paintStage(p, img.size(), timer_, look_, nullptr);   // the timer only: no video, so RS never gets its own program back
     p.end();
     ndi_->send(img);
   });
@@ -742,6 +743,21 @@ QJsonObject MainWindow::handleApi(const QString& method, const QString& path, co
     applyVideo();
     saveState();
     return stateJson();
+  }
+  if (path == "/api/stagemode") {
+    mode_->setCurrentIndex(std::max(0, std::min(2, body["mode"].toInt(0))));
+    return stateJson();
+  }
+  if (path == "/api/snapshot") {   // draws the stage picture to a file (for checking how it looks)
+    QImage img(1920, 1080, QImage::Format_RGB32);
+    QPainter p(&img);
+    paintStage(p, img.size(), timer_, look_, &video_);
+    p.end();
+    const QString f = QDir::tempPath() + "/revival-studio-timer-stage.png";
+    img.save(f);
+    QJsonObject o = stateJson();
+    o["file"] = f;
+    return o;
   }
   if (path == "/api/ndi") {
     ndiChk_->setChecked(body["on"].toBool(false));   // goes through the switch

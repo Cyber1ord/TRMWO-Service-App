@@ -77,7 +77,23 @@ jobs:
           if ($pre.Headers["Access-Control-Allow-Origin"] -ne "*") { Write-Error "no CORS header"; exit 1 }
           $r = Invoke-RestMethod -Method Post -Uri "$u/ndi" -Body '{"on":true}' -ContentType "application/json"
           Write-Host "NDI: $($r.ndi) / $($r.ndiInfo)"
-          # NDI in: the Timer receives its own NDI output (both ways in one test)
+          function Snap($name) {
+            $r = Invoke-RestMethod -Method Post -Uri "$u/snapshot" -Body '{}' -ContentType "application/json"
+            Copy-Item $r.file "$PWD/$name"
+          }
+          # how the stage screen looks, in each state
+          Invoke-RestMethod -Method Post -Uri "$u/video" -Body '{"mode":0}' -ContentType "application/json" | Out-Null
+          Invoke-RestMethod -Method Post -Uri "$u/cmd" -Body '{"cmd":"sync","index":1,"remainMs":900000,"running":false}' -ContentType "application/json" | Out-Null
+          Snap "stage-1-normal.png"
+          Invoke-RestMethod -Method Post -Uri "$u/cmd" -Body '{"cmd":"sync","index":1,"remainMs":75000,"running":false}' -ContentType "application/json" | Out-Null
+          Snap "stage-2-warning.png"
+          Invoke-RestMethod -Method Post -Uri "$u/cmd" -Body '{"cmd":"sync","index":1,"remainMs":-45000,"running":false}' -ContentType "application/json" | Out-Null
+          Snap "stage-3-over.png"
+          Invoke-RestMethod -Method Post -Uri "$u/cmd" -Body '{"cmd":"sync","index":1,"remainMs":900000,"running":false}' -ContentType "application/json" | Out-Null
+          Invoke-RestMethod -Method Post -Uri "$u/stagemode" -Body '{"mode":2}' -ContentType "application/json" | Out-Null
+          Snap "stage-4-both.png"
+          Invoke-RestMethod -Method Post -Uri "$u/stagemode" -Body '{"mode":0}' -ContentType "application/json" | Out-Null
+          # NDI in: the Timer receives its own NDI output (send and receive in one test)
           $r = Invoke-RestMethod -Method Post -Uri "$u/video" -Body '{"mode":2}' -ContentType "application/json"
           $src = $null
           for ($i = 0; $i -lt 20 -and -not $src; $i++) { Start-Sleep -Milliseconds 700; $r = Invoke-RestMethod -Uri "$u/state"; $src = $r.video.sources | Where-Object { $_ -like "*Revival Studio Timer*" } | Select-Object -First 1 }
@@ -87,6 +103,11 @@ jobs:
             for ($i = 0; $i -lt 15; $i++) { Start-Sleep -Milliseconds 700; $r = Invoke-RestMethod -Uri "$u/state"; if ($r.video.gotPicture) { break } }
           }
           Write-Host "NDI receive: state=$($r.video.state) gotPicture=$($r.video.gotPicture)"
+          if (-not $r.video.gotPicture) { Write-Error "NDI receive got no picture"; exit 1 }
+          Snap "stage-6-video-left.png"
+          Invoke-RestMethod -Method Post -Uri "$u/video" -Body (@{mode=1; source=$src} | ConvertTo-Json) -ContentType "application/json" | Out-Null
+          Start-Sleep -Milliseconds 1500
+          Snap "stage-5-video-behind.png"
           Start-Sleep -Milliseconds 800
           Shot "timer-link.png"
           $null = $p.CloseMainWindow()
@@ -101,4 +122,4 @@ jobs:
         run: |
           Compress-Archive -Path dist/RevivalStudioTimer -DestinationPath RevivalStudioTimer-windows.zip
           gh release delete timer-latest --yes --cleanup-tag 2>$null
-          gh release create timer-latest RevivalStudioTimer-windows.zip timer-screenshot.png timer-loading.png timer-closing.png timer-link.png --prerelease --target ${{ github.sha }} --title "Revival Studio Timer (latest build)" --notes "Windows build of the standalone timer. Unzip and run RevivalStudioTimer.exe."
+          gh release create timer-latest RevivalStudioTimer-windows.zip timer-screenshot.png timer-loading.png timer-closing.png timer-link.png stage-1-normal.png stage-2-warning.png stage-3-over.png stage-4-both.png stage-5-video-behind.png stage-6-video-left.png --prerelease --target ${{ github.sha }} --title "Revival Studio Timer (latest build)" --notes "Windows build of the standalone timer. Unzip and run RevivalStudioTimer.exe."
