@@ -3,6 +3,8 @@ on:
   push:
     branches: [timer-app]
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: windows-latest
@@ -25,7 +27,11 @@ jobs:
           New-Item -ItemType Directory -Path dist/TRMWOTimer | Out-Null
           Copy-Item build/TRMWOTimer.exe dist/TRMWOTimer/
           windeployqt --release --no-translations dist/TRMWOTimer/TRMWOTimer.exe
-      - uses: actions/upload-artifact@v4
-        with:
-          name: TRMWOTimer-windows
-          path: dist/TRMWOTimer
+      - name: Zip and publish as a pre-release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Compress-Archive -Path dist/TRMWOTimer -DestinationPath TRMWOTimer-windows.zip
+          gh release delete timer-latest --yes --cleanup-tag 2>$null
+          gh release create timer-latest TRMWOTimer-windows.zip --prerelease --target ${{ github.sha }} --title "TRMWO Timer (latest build)" --notes "Windows build of the standalone timer. Unzip and run TRMWOTimer.exe."
