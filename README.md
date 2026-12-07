@@ -1,4 +1,4 @@
-# TRMWO Timer
+# Revival Studio Timer
 
 Standalone service timer for church services, taken out of Revival Studio (RS). C++17 + Qt 6.
 

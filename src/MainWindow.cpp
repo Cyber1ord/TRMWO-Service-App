@@ -1,8 +1,10 @@
 #include "MainWindow.h"
 #include "StageWindow.h"
+#include "ScreenCard.h"
 
 #include <algorithm>
 #include <utility>
+#include <QCoreApplication>
 #include <QCheckBox>
 #include <QCloseEvent>
 #include <QComboBox>
@@ -49,7 +51,7 @@ static const char* kDark =
     "QGroupBox::title{subcontrol-origin:margin;left:10px;color:#9fb0c8;}";
 
 MainWindow::MainWindow() {
-  setWindowTitle("TRMWO Timer");
+  setWindowTitle("Revival Studio Timer");
   {
     const QRect a = QGuiApplication::primaryScreen()->availableGeometry();
     resize(std::min(1100, a.width() - 40), std::min(720, a.height() - 80));
@@ -223,7 +225,11 @@ void MainWindow::buildUi() {
   screen_ = new QComboBox;
   stageBtn_ = new QPushButton("Open stage screen");
   stageBtn_->setObjectName("go");
+  auto* idBtn = new QPushButton("Identify screens");
+  connect(idBtn, &QPushButton::clicked, this, &MainWindow::onIdentify);
+  connect(screen_, qOverload<int>(&QComboBox::currentIndexChanged), this, [this] { savedScreen_ = screen_->currentData().toString(); saveState(); });
   sl->addWidget(screen_, 1);
+  sl->addWidget(idBtn);
   sl->addWidget(stageBtn_);
   right->addWidget(stBox);
   auto* keys = new QLabel("Keys: Space start/pause, N next, P previous (on this window and on the stage screen). Esc closes the stage screen.");
@@ -280,18 +286,37 @@ void MainWindow::buildUi() {
 }
 
 void MainWindow::populateScreens() {
-  const int keep = screen_->currentIndex();
+  QString keep = savedScreen_;
+  if (screen_->currentIndex() >= 0) keep = screen_->currentData().toString();
+  screen_->blockSignals(true);
   screen_->clear();
   const auto screens = QGuiApplication::screens();
   for (int i = 0; i < screens.size(); ++i) {
     QScreen* s = screens[i];
-    QString label = QString("Screen %1: %2x%3").arg(i + 1).arg(s->geometry().width()).arg(s->geometry().height());
+    QString nm = (s->manufacturer() + " " + s->model()).trimmed();
+    if (nm.isEmpty()) nm = s->name();
+    QString label = QString("Screen %1: %2 %3x%4").arg(i + 1).arg(nm).arg(s->geometry().width()).arg(s->geometry().height());
     if (s == QGuiApplication::primaryScreen()) label += " (main)";
-    screen_->addItem(label, i);
+    screen_->addItem(label, s->name());
   }
-  // pick the second screen when there is one: that is usually the stage monitor
-  if (keep >= 0 && keep < screen_->count()) screen_->setCurrentIndex(keep);
-  else if (screen_->count() > 1) screen_->setCurrentIndex(1);
+  int at = screen_->findData(keep);
+  if (at < 0) at = screen_->count() > 1 ? 1 : 0;   // the second screen is usually the stage monitor
+  screen_->setCurrentIndex(at);
+  screen_->blockSignals(false);
+}
+
+void MainWindow::onIdentify() {
+  const auto screens = QGuiApplication::screens();
+  for (int i = 0; i < screens.size(); ++i) {
+    auto* l = new QLabel(QString::number(i + 1), nullptr, Qt::Window | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint | Qt::Tool);
+    l->setAttribute(Qt::WA_DeleteOnClose);
+    l->setAlignment(Qt::AlignCenter);
+    l->setStyleSheet("background:#0a1428;color:#f2b134;font-size:220px;font-weight:800;border:6px solid #f2b134;");
+    const QRect g = screens[i]->geometry();
+    l->setGeometry(g.x() + g.width() / 2 - 160, g.y() + g.height() / 2 - 160, 320, 320);
+    l->show();
+    QTimer::singleShot(3000, l, &QLabel::close);
+  }
 }
 
 void MainWindow::onToggleStage() {
@@ -306,8 +331,9 @@ void MainWindow::onToggleStage() {
   connect(stage_, &StageWindow::prevSection, this, &MainWindow::onPrev);
   connect(stage_, &StageWindow::closedByUser, this, [this] { stageBtn_->setText("Open stage screen"); });
   const auto screens = QGuiApplication::screens();
-  const int i = screen_->currentIndex();
-  stage_->showOnScreen(i >= 0 && i < screens.size() ? screens[i] : QGuiApplication::primaryScreen());
+  QScreen* target = QGuiApplication::primaryScreen();
+  for (QScreen* s : screens) if (s->name() == screen_->currentData().toString()) target = s;
+  stage_->showOnScreen(target);
   stageBtn_->setText("Close stage screen");
 }
 
@@ -503,6 +529,7 @@ void MainWindow::saveState() {
   lk["font"] = look_.font; lk["size"] = look_.sizePct; lk["bold"] = look_.bold;
   lk["bg"] = look_.bg.name(); lk["normal"] = look_.normal.name(); lk["warn"] = look_.warn.name(); lk["over"] = look_.over.name();
   o["look"] = lk;
+  o["screen"] = savedScreen_;
   o["idx"] = timer_.idx;
   o["remainMs"] = (double)timer_.remainMs;
   o["running"] = timer_.running;
@@ -515,6 +542,7 @@ void MainWindow::loadState() {
   QFile f(dataFile());
   if (f.open(QIODevice::ReadOnly)) {
     const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
+    savedScreen_ = o["screen"].toString();
     const QJsonObject lk = o["look"].toObject();
     if (!lk.isEmpty()) {
       look_.font = lk["font"].toString(look_.font);
@@ -562,5 +590,12 @@ void MainWindow::loadState() {
 void MainWindow::closeEvent(QCloseEvent* e) {
   saveState();
   if (stage_) stage_->close();
-  QMainWindow::closeEvent(e);
+  if (closing_) { QMainWindow::closeEvent(e); return; }
+  // the closing screen, then the app ends
+  closing_ = true;
+  e->ignore();
+  hide();
+  auto* card = new ScreenCard(ScreenCard::Closing);
+  card->show();
+  QTimer::singleShot(3200, qApp, &QCoreApplication::quit);
 }

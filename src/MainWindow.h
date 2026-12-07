@@ -42,6 +42,7 @@ class MainWindow : public QMainWindow {
   void onSettingsChanged();
   void onToggleStage();
   void onCustomAdjust(int sign);
+  void onIdentify();
   void onLookChanged();
   void populateScreens();
 
@@ -63,6 +64,8 @@ class MainWindow : public QMainWindow {
   QTimer* tick_ = nullptr;
   qint64 lastSave_ = 0;
   bool building_ = true;
+  bool closing_ = false;
+  QString savedScreen_;
 
   QLabel *section_ = nullptr, *time_ = nullptr, *next_ = nullptr, *total_ = nullptr;
   QPushButton *start_ = nullptr, *stageBtn_ = nullptr;
