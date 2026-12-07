@@ -64,9 +64,16 @@ void StageWindow::keyPressEvent(QKeyEvent* e) {
 
 void StageWindow::paintEvent(QPaintEvent*) {
   QPainter p(this);
+  paintStage(p, size(), *t_, *look_);
+}
+
+// One painter for the stage window and for the picture sent out over NDI.
+void paintStage(QPainter& p, QSize size, const ServiceTimer& tm, const Look& lk) {
+  const ServiceTimer* t_ = &tm;
+  const Look* look_ = &lk;
   p.setRenderHint(QPainter::TextAntialiasing, true);
-  const int W = width(), H = height();
-  p.fillRect(rect(), look_->bg);
+  const int W = size.width(), H = size.height();
+  p.fillRect(QRect(0, 0, W, H), look_->bg);
 
   const auto st = t_->state();
   QColor col = look_->normal;

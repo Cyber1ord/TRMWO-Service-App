@@ -10,6 +10,12 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: Cyber1ord/trmwo-service-app
+          ref: native-engine
+          path: rs
+          sparse-checkout: native/ndi/win-x64
       - uses: jurplel/install-qt-action@v4
         with:
           version: '6.7.*'
@@ -27,6 +33,9 @@ jobs:
           New-Item -ItemType Directory -Path dist/RevivalStudioTimer | Out-Null
           Copy-Item build/RevivalStudioTimer.exe dist/RevivalStudioTimer/
           windeployqt --release --no-translations dist/RevivalStudioTimer/RevivalStudioTimer.exe
+      - name: Add the NDI runtime
+        shell: pwsh
+        run: Copy-Item rs/native/ndi/win-x64/Processing.NDI.Lib.x64.dll dist/RevivalStudioTimer/
       - name: Add the Visual C++ runtime
         shell: pwsh
         run: |
@@ -66,7 +75,9 @@ jobs:
           if ($r.message -ne "Please wrap up" -or $r.sections[1].name -ne "Worship" -or $r.remainMs -lt 1500000) { Write-Error "state wrong: $($r | ConvertTo-Json -Depth 4)"; exit 1 }
           $pre = Invoke-WebRequest -Method Options -Uri "$u/cmd" -UseBasicParsing
           if ($pre.Headers["Access-Control-Allow-Origin"] -ne "*") { Write-Error "no CORS header"; exit 1 }
-          Start-Sleep -Milliseconds 500
+          $r = Invoke-RestMethod -Method Post -Uri "$u/ndi" -Body '{"on":true}' -ContentType "application/json"
+          Write-Host "NDI: $($r.ndi) / $($r.ndiInfo)"
+          Start-Sleep -Milliseconds 800
           Shot "timer-link.png"
           $null = $p.CloseMainWindow()
           Start-Sleep -Milliseconds 1800

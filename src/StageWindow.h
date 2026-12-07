@@ -1,9 +1,14 @@
 #pragma once
+#include <QSize>
 #include <QWidget>
 #include "Look.h"
 #include "timer_core.hpp"
 
 class QScreen;
+class QPainter;
+
+// Draws the whole stage picture (countdown, clock, section, message) at any size.
+void paintStage(QPainter& p, QSize size, const trmwo::ServiceTimer& tm, const Look& lk);
 
 // The screen for the preacher: the countdown, the time of day, the section name and a message. Full screen on the monitor you choose.
 class StageWindow : public QWidget {

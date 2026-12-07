@@ -2,6 +2,9 @@
 #include "StageWindow.h"
 #include "ScreenCard.h"
 #include "ControlServer.h"
+#include "NdiOut.h"
+#include <QImage>
+#include <QPainter>
 #include <QHostAddress>
 #include <QNetworkInterface>
 
@@ -69,6 +72,18 @@ MainWindow::MainWindow() {
   populateScreens();
   server_ = new ControlServer([this](const QString& m, const QString& p, const QJsonObject& b, int& st) { return handleApi(m, p, b, st); }, this);
   applyLink();
+  ndi_ = new NdiOut;
+  ndiTick_ = new QTimer(this);
+  ndiTick_->setInterval(66);   // 15 pictures a second
+  connect(ndiTick_, &QTimer::timeout, this, [this] {
+    if (!ndi_ || !ndi_->on()) return;
+    QImage img(1280, 720, QImage::Format_ARGB32);
+    QPainter p(&img);
+    paintStage(p, img.size(), timer_, look_);
+    p.end();
+    ndi_->send(img);
+  });
+  applyNdi();
   connect(qApp, &QGuiApplication::screenAdded, this, &MainWindow::populateScreens);
   connect(qApp, &QGuiApplication::screenRemoved, this, &MainWindow::populateScreens);
   tick_ = new QTimer(this);
@@ -77,7 +92,7 @@ MainWindow::MainWindow() {
   tick_->start();
 }
 
-MainWindow::~MainWindow() = default;
+MainWindow::~MainWindow() { delete ndi_; }
 
 int64_t MainWindow::now() const { return clock_.elapsed(); }
 
@@ -214,6 +229,18 @@ void MainWindow::buildUi() {
   right->addWidget(linkBox);
   connect(linkChk_, &QCheckBox::toggled, this, [this] { if (!building_) { linkOn_ = linkChk_->isChecked(); applyLink(); saveState(); } });
   connect(linkPortBox_, qOverload<int>(&QSpinBox::valueChanged), this, [this] { if (!building_) { linkPort_ = linkPortBox_->value(); applyLink(); saveState(); } });
+
+  auto* ndiBox = new QGroupBox("NDI output (the stage picture as an NDI source)");
+  auto* nl = new QFormLayout(ndiBox);
+  ndiChk_ = new QCheckBox("Send the stage picture out over NDI");
+  ndiNameBox_ = new QLineEdit("Revival Studio Timer");
+  ndiInfo_ = new QLabel; ndiInfo_->setWordWrap(true); ndiInfo_->setStyleSheet("color:#9fb0c8;");
+  nl->addRow(ndiChk_);
+  nl->addRow("NDI name", ndiNameBox_);
+  nl->addRow(ndiInfo_);
+  right->addWidget(ndiBox);
+  connect(ndiChk_, &QCheckBox::toggled, this, [this] { if (!building_) { ndiOn_ = ndiChk_->isChecked(); applyNdi(); saveState(); } });
+  connect(ndiNameBox_, &QLineEdit::editingFinished, this, [this] { if (!building_) { ndiName_ = ndiNameBox_->text().trimmed(); if (ndiName_.isEmpty()) ndiName_ = "Revival Studio Timer"; applyNdi(); saveState(); } });
 
   auto* lookBox = new QGroupBox("Look of the stage screen");
   auto* ll = new QFormLayout(lookBox);
@@ -548,6 +575,8 @@ void MainWindow::saveState() {
   o["look"] = lk;
   o["screen"] = savedScreen_;
   o["linkOn"] = linkOn_;
+  o["ndiOn"] = ndiOn_;
+  o["ndiName"] = ndiName_;
   o["linkPort"] = linkPort_;
   o["idx"] = timer_.idx;
   o["remainMs"] = (double)timer_.remainMs;
@@ -563,6 +592,8 @@ void MainWindow::loadState() {
     const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
     savedScreen_ = o["screen"].toString();
     linkOn_ = o["linkOn"].toBool(true);
+    ndiOn_ = o["ndiOn"].toBool(false);
+    ndiName_ = o["ndiName"].toString("Revival Studio Timer");
     linkPort_ = std::max(1024, std::min(65535, o["linkPort"].toInt(8765)));
     const QJsonObject lk = o["look"].toObject();
     if (!lk.isEmpty()) {
@@ -594,6 +625,8 @@ void MainWindow::loadState() {
                      QDateTime::currentMSecsSinceEpoch(), now());
     }
   }
+  ndiChk_->setChecked(ndiOn_);
+  ndiNameBox_->setText(ndiName_);
   linkChk_->setChecked(linkOn_);
   linkPortBox_->setValue(linkPort_);
   font_->setCurrentFont(QFont(look_.font));
@@ -649,6 +682,8 @@ QJsonObject MainWindow::stateJson() const {
   o["state"] = st == TimerState::Over ? "over" : st == TimerState::Warn ? "warn" : st == TimerState::Run ? "run" : st == TimerState::Ready ? "ready" : "idle";
   o["message"] = QString::fromStdString(timer_.settings.message);
   o["text"] = QString::fromStdString(ServiceTimer::fmt(timer_.remainMs));
+  o["ndi"] = ndiOn_ ? (ndi_ && ndi_->on() ? "sending" : "failed") : "off";
+  o["ndiInfo"] = ndiInfo_ ? ndiInfo_->text() : QString();
   return o;
 }
 
@@ -669,6 +704,10 @@ QJsonObject MainWindow::handleApi(const QString& method, const QString& path, co
     }
     timer_.applyOrder(ns, now());
     saveState(); refreshAll();
+    return stateJson();
+  }
+  if (path == "/api/ndi") {
+    ndiChk_->setChecked(body["on"].toBool(false));   // goes through the switch
     return stateJson();
   }
   if (path == "/api/message") {
@@ -696,4 +735,12 @@ QJsonObject MainWindow::handleApi(const QString& method, const QString& path, co
     return stateJson();
   }
   return fail(404, "not found");
+}
+
+void MainWindow::applyNdi() {
+  if (!ndi_) return;
+  if (!ndiOn_) { ndi_->stop(); ndiTick_->stop(); ndiInfo_->setText("NDI output is off."); return; }
+  if (!ndi_->start(ndiName_)) { ndiTick_->stop(); ndiInfo_->setText(ndi_->why()); return; }
+  ndiTick_->start();
+  ndiInfo_->setText(QString("Sending \"%1\" (1280x720). In Revival Studio: Add input, then NDI, then pick it. NDI(R) is a registered trademark of Vizrt Group.").arg(ndiName_));
 }

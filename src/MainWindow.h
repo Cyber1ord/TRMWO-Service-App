@@ -18,6 +18,7 @@ class QTableWidgetItem;
 class QTimer;
 class StageWindow;
 class ControlServer;
+class NdiOut;
 
 class MainWindow : public QMainWindow {
   Q_OBJECT
@@ -46,6 +47,7 @@ class MainWindow : public QMainWindow {
   void onCustomAdjust(int sign);
   void onIdentify();
   void applyLink();
+  void applyNdi();
   void onLookChanged();
   void populateScreens();
 
@@ -72,6 +74,13 @@ class MainWindow : public QMainWindow {
   bool linkOn_ = true;
   int linkPort_ = 8765;
   ControlServer* server_ = nullptr;
+  NdiOut* ndi_ = nullptr;
+  bool ndiOn_ = false;
+  QString ndiName_ = "Revival Studio Timer";
+  QCheckBox* ndiChk_ = nullptr;
+  QLineEdit* ndiNameBox_ = nullptr;
+  QLabel* ndiInfo_ = nullptr;
+  QTimer* ndiTick_ = nullptr;
   QCheckBox* linkChk_ = nullptr;
   QSpinBox* linkPortBox_ = nullptr;
   QLabel* linkInfo_ = nullptr;
