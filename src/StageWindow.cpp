@@ -31,7 +31,7 @@ static void drawFit(QPainter& p, const QRect& r, const QString& s, const QColor&
   p.drawText(r, int(al | Qt::AlignVCenter | Qt::TextSingleLine), s);
 }
 
-StageWindow::StageWindow(ServiceTimer* timer, const Look* look, QWidget* parent) : QWidget(parent, Qt::Window | Qt::FramelessWindowHint), t_(timer), look_(look) {
+StageWindow::StageWindow(ServiceTimer* timer, const Look* look, const StageVideo* video, QWidget* parent) : QWidget(parent, Qt::Window | Qt::FramelessWindowHint), t_(timer), look_(look), video_(video) {
   setWindowTitle("Stage timer");
   setFocusPolicy(Qt::StrongFocus);
 }
@@ -64,16 +64,29 @@ void StageWindow::keyPressEvent(QKeyEvent* e) {
 
 void StageWindow::paintEvent(QPaintEvent*) {
   QPainter p(this);
-  paintStage(p, size(), *t_, *look_);
+  paintStage(p, size(), *t_, *look_, video_);
 }
 
 // One painter for the stage window and for the picture sent out over NDI.
-void paintStage(QPainter& p, QSize size, const ServiceTimer& tm, const Look& lk) {
+void paintStage(QPainter& p, QSize size, const ServiceTimer& tm, const Look& lk, const StageVideo* vid) {
   const ServiceTimer* t_ = &tm;
   const Look* look_ = &lk;
   p.setRenderHint(QPainter::TextAntialiasing, true);
-  const int W = size.width(), H = size.height();
-  p.fillRect(QRect(0, 0, W, H), look_->bg);
+  const int W0 = size.width(), H = size.height();
+  int W = W0;
+  p.fillRect(QRect(0, 0, W0, H), look_->bg);
+  const bool hasVideo = vid && vid->mode > 0 && !vid->img.isNull();
+  if (hasVideo) {   // a picture from NDI (for example the Revival Studio program)
+    p.save();
+    p.setRenderHint(QPainter::SmoothPixmapTransform, true);
+    const QRect area = vid->mode == 2 ? QRect(0, 0, W0 / 2, H) : QRect(0, 0, W0, H);
+    p.setClipRect(area);
+    if (vid->mode == 1) p.setOpacity(0.35);
+    const QSize sz = vid->img.size().scaled(area.size(), vid->mode == 1 ? Qt::KeepAspectRatioByExpanding : Qt::KeepAspectRatio);
+    p.drawImage(QRect(area.x() + (area.width() - sz.width()) / 2, area.y() + (area.height() - sz.height()) / 2, sz.width(), sz.height()), vid->img);
+    p.restore();
+    if (vid->mode == 2) { p.translate(W0 / 2, 0); W = W0 / 2; }
+  }
 
   const auto st = t_->state();
   QColor col = look_->normal;

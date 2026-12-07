@@ -4,6 +4,7 @@
 #include <QPointer>
 #include <QJsonObject>
 #include "Look.h"
+#include "StageWindow.h"
 #include "timer_core.hpp"
 
 class QCheckBox;
@@ -19,6 +20,7 @@ class QTimer;
 class StageWindow;
 class ControlServer;
 class NdiOut;
+class NdiIn;
 
 class MainWindow : public QMainWindow {
   Q_OBJECT
@@ -75,6 +77,15 @@ class MainWindow : public QMainWindow {
   int linkPort_ = 8765;
   ControlServer* server_ = nullptr;
   NdiOut* ndi_ = nullptr;
+  NdiIn* ndiIn_ = nullptr;
+  StageVideo video_;
+  QString ndiInName_;
+  QComboBox* vidSrc_ = nullptr;
+  QComboBox* vidMode_ = nullptr;
+  QLabel* vidInfo_ = nullptr;
+  QTimer* vidTick_ = nullptr;
+  void applyVideo();
+  void refreshSources();
   bool ndiOn_ = false;
   QString ndiName_ = "Revival Studio Timer";
   QCheckBox* ndiChk_ = nullptr;

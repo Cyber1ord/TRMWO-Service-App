@@ -3,6 +3,7 @@
 #include "ScreenCard.h"
 #include "ControlServer.h"
 #include "NdiOut.h"
+#include "NdiIn.h"
 #include <QImage>
 #include <QPainter>
 #include <QHostAddress>
@@ -73,13 +74,18 @@ MainWindow::MainWindow() {
   server_ = new ControlServer([this](const QString& m, const QString& p, const QJsonObject& b, int& st) { return handleApi(m, p, b, st); }, this);
   applyLink();
   ndi_ = new NdiOut;
+  ndiIn_ = new NdiIn;
+  vidTick_ = new QTimer(this);
+  vidTick_->setInterval(1000);
+  connect(vidTick_, &QTimer::timeout, this, &MainWindow::refreshSources);
+  applyVideo();
   ndiTick_ = new QTimer(this);
   ndiTick_->setInterval(66);   // 15 pictures a second
   connect(ndiTick_, &QTimer::timeout, this, [this] {
     if (!ndi_ || !ndi_->on()) return;
     QImage img(1280, 720, QImage::Format_ARGB32);
     QPainter p(&img);
-    paintStage(p, img.size(), timer_, look_);
+    paintStage(p, img.size(), timer_, look_, &video_);
     p.end();
     ndi_->send(img);
   });
@@ -92,7 +98,7 @@ MainWindow::MainWindow() {
   tick_->start();
 }
 
-MainWindow::~MainWindow() { delete ndi_; }
+MainWindow::~MainWindow() { delete ndi_; delete ndiIn_; }
 
 int64_t MainWindow::now() const { return clock_.elapsed(); }
 
@@ -242,6 +248,19 @@ void MainWindow::buildUi() {
   connect(ndiChk_, &QCheckBox::toggled, this, [this] { if (!building_) { ndiOn_ = ndiChk_->isChecked(); applyNdi(); saveState(); } });
   connect(ndiNameBox_, &QLineEdit::editingFinished, this, [this] { if (!building_) { ndiName_ = ndiNameBox_->text().trimmed(); if (ndiName_.isEmpty()) ndiName_ = "Revival Studio Timer"; applyNdi(); saveState(); } });
 
+  auto* vidBox = new QGroupBox("Video from NDI on the stage screen");
+  auto* vl = new QFormLayout(vidBox);
+  vidMode_ = new QComboBox;
+  vidMode_->addItems({"Off", "Behind the timer (dimmed)", "Left half, timer on the right"});
+  vidSrc_ = new QComboBox;
+  vidInfo_ = new QLabel; vidInfo_->setWordWrap(true); vidInfo_->setStyleSheet("color:#9fb0c8;");
+  vl->addRow("Show video", vidMode_);
+  vl->addRow("NDI source", vidSrc_);
+  vl->addRow(vidInfo_);
+  right->addWidget(vidBox);
+  connect(vidMode_, qOverload<int>(&QComboBox::currentIndexChanged), this, [this] { if (!building_) { video_.mode = vidMode_->currentIndex(); applyVideo(); saveState(); } });
+  connect(vidSrc_, qOverload<int>(&QComboBox::activated), this, [this] { ndiInName_ = vidSrc_->currentData().toString(); applyVideo(); saveState(); });
+
   auto* lookBox = new QGroupBox("Look of the stage screen");
   auto* ll = new QFormLayout(lookBox);
   font_ = new QFontComboBox;
@@ -368,7 +387,7 @@ void MainWindow::onToggleStage() {
     stage_->close();
     return;
   }
-  stage_ = new StageWindow(&timer_, &look_);
+  stage_ = new StageWindow(&timer_, &look_, &video_);
   stage_->setAttribute(Qt::WA_DeleteOnClose);
   connect(stage_, &StageWindow::togglePlay, this, &MainWindow::onStartPause);
   connect(stage_, &StageWindow::nextSection, this, &MainWindow::onNext);
@@ -504,6 +523,7 @@ void MainWindow::onSettingsChanged() {
 
 void MainWindow::onTick() {
   timer_.tick(now());
+  if (video_.mode > 0 && ndiIn_) video_.img = ndiIn_->frame();
   refreshReadout();
   if (stage_) stage_->update();
   const qint64 w = QDateTime::currentMSecsSinceEpoch();
@@ -576,6 +596,8 @@ void MainWindow::saveState() {
   o["screen"] = savedScreen_;
   o["linkOn"] = linkOn_;
   o["ndiOn"] = ndiOn_;
+  o["vidMode"] = video_.mode;
+  o["vidSrc"] = ndiInName_;
   o["ndiName"] = ndiName_;
   o["linkPort"] = linkPort_;
   o["idx"] = timer_.idx;
@@ -593,6 +615,8 @@ void MainWindow::loadState() {
     savedScreen_ = o["screen"].toString();
     linkOn_ = o["linkOn"].toBool(true);
     ndiOn_ = o["ndiOn"].toBool(false);
+    video_.mode = std::max(0, std::min(2, o["vidMode"].toInt(0)));
+    ndiInName_ = o["vidSrc"].toString();
     ndiName_ = o["ndiName"].toString("Revival Studio Timer");
     linkPort_ = std::max(1024, std::min(65535, o["linkPort"].toInt(8765)));
     const QJsonObject lk = o["look"].toObject();
@@ -625,6 +649,7 @@ void MainWindow::loadState() {
                      QDateTime::currentMSecsSinceEpoch(), now());
     }
   }
+  vidMode_->setCurrentIndex(video_.mode);
   ndiChk_->setChecked(ndiOn_);
   ndiNameBox_->setText(ndiName_);
   linkChk_->setChecked(linkOn_);
@@ -684,6 +709,11 @@ QJsonObject MainWindow::stateJson() const {
   o["text"] = QString::fromStdString(ServiceTimer::fmt(timer_.remainMs));
   o["ndi"] = ndiOn_ ? (ndi_ && ndi_->on() ? "sending" : "failed") : "off";
   o["ndiInfo"] = ndiInfo_ ? ndiInfo_->text() : QString();
+  {
+    QJsonArray src;
+    if (ndiIn_) for (const QString& n : ndiIn_->sources()) src.append(n);
+    o["video"] = QJsonObject{{"mode", video_.mode}, {"source", ndiInName_}, {"state", ndiIn_ ? ndiIn_->state() : QString()}, {"sources", src}, {"gotPicture", !video_.img.isNull()}};
+  }
   return o;
 }
 
@@ -704,6 +734,13 @@ QJsonObject MainWindow::handleApi(const QString& method, const QString& path, co
     }
     timer_.applyOrder(ns, now());
     saveState(); refreshAll();
+    return stateJson();
+  }
+  if (path == "/api/video") {
+    ndiInName_ = body["source"].toString(ndiInName_);
+    vidMode_->setCurrentIndex(std::max(0, std::min(2, body["mode"].toInt(video_.mode))));   // goes through the box
+    applyVideo();
+    saveState();
     return stateJson();
   }
   if (path == "/api/ndi") {
@@ -743,4 +780,33 @@ void MainWindow::applyNdi() {
   if (!ndi_->start(ndiName_)) { ndiTick_->stop(); ndiInfo_->setText(ndi_->why()); return; }
   ndiTick_->start();
   ndiInfo_->setText(QString("Sending \"%1\" (1280x720). In Revival Studio: Add input, then NDI, then pick it. NDI(R) is a registered trademark of Vizrt Group.").arg(ndiName_));
+}
+
+void MainWindow::applyVideo() {
+  if (!ndiIn_) return;
+  if (video_.mode == 0) {
+    ndiIn_->stop(); vidTick_->stop(); video_.img = QImage();
+    vidInfo_->setText("Off. Pick a layout to show an NDI video, for example the Revival Studio program, on the stage screen.");
+    return;
+  }
+  if (!ndiIn_->start()) { vidInfo_->setText(ndiIn_->why()); return; }
+  ndiIn_->choose(ndiInName_);
+  vidTick_->start();
+  refreshSources();
+}
+
+void MainWindow::refreshSources() {
+  if (!ndiIn_ || video_.mode == 0) return;
+  const QStringList names = ndiIn_->sources();
+  QStringList have;
+  for (int i = 0; i < vidSrc_->count(); ++i) have << vidSrc_->itemData(i).toString();
+  if (have != names) {
+    vidSrc_->blockSignals(true);
+    vidSrc_->clear();
+    for (const QString& n : names) vidSrc_->addItem(n, n);
+    const int at = vidSrc_->findData(ndiInName_);
+    vidSrc_->setCurrentIndex(at);   // -1 shows nothing until one is picked
+    vidSrc_->blockSignals(false);
+  }
+  vidInfo_->setText(QString("%1 source(s) found. %2").arg(names.size()).arg(ndiInName_.isEmpty() ? "Pick one above." : "Status: " + ndiIn_->state()));
 }
