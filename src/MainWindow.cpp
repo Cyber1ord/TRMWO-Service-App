@@ -50,7 +50,11 @@ static const char* kDark =
 
 MainWindow::MainWindow() {
   setWindowTitle("TRMWO Timer");
-  resize(1100, 720);
+  {
+    const QRect a = QGuiApplication::primaryScreen()->availableGeometry();
+    resize(std::min(1100, a.width() - 40), std::min(720, a.height() - 80));
+    move(a.x() + 20, a.y() + 20);
+  }
   setStyleSheet(kDark);
   clock_.start();
   buildUi();
@@ -115,7 +119,7 @@ void MainWindow::buildUi() {
   total_->setStyleSheet("color:#9fb0c8;");
   ol->addWidget(total_);
   left->addWidget(orderBox, 1);
-  root->addLayout(left, 5);
+  root->addLayout(left, 3);
 
   // ---- right: the running timer, settings, stage window ----
   auto* right = new QVBoxLayout;
@@ -233,7 +237,7 @@ void MainWindow::buildUi() {
   scroll->setWidgetResizable(true);
   scroll->setFrameShape(QFrame::NoFrame);
   scroll->setWidget(rightBox);
-  root->addWidget(scroll, 4);
+  root->addWidget(scroll, 5);
   setCentralWidget(central);
 
   // ---- connections ----
