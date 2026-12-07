@@ -1,0 +1,119 @@
+#include "StageWindow.h"
+#include <QCloseEvent>
+#include <QDateTime>
+#include <QFont>
+#include <QFontMetrics>
+#include <QKeyEvent>
+#include <QPainter>
+#include <QScreen>
+#include <QWindow>
+
+using namespace trmwo;
+
+// Draws text as large as it can be and still fit in the rectangle.
+static void drawFit(QPainter& p, const QRect& r, const QString& s, const QColor& c, bool bold, Qt::Alignment al, const QString& family, int pct = 100) {
+  if (s.isEmpty() || r.width() < 4 || r.height() < 4) return;
+  QFont f;
+  f.setFamily(family);
+  f.setBold(bold);
+  int lo = 6, hi = qMax(7, r.height()), best = 6;
+  while (lo <= hi) {
+    const int mid = (lo + hi) / 2;
+    f.setPixelSize(mid);
+    const QFontMetrics fm(f);
+    if (fm.horizontalAdvance(s) <= r.width() && fm.height() <= r.height()) { best = mid; lo = mid + 1; }
+    else hi = mid - 1;
+  }
+  best = qMax(6, best * qBound(20, pct, 100) / 100);
+  f.setPixelSize(best);
+  p.setFont(f);
+  p.setPen(c);
+  p.drawText(r, int(al | Qt::AlignVCenter | Qt::TextSingleLine), s);
+}
+
+StageWindow::StageWindow(ServiceTimer* timer, const Look* look, QWidget* parent) : QWidget(parent, Qt::Window | Qt::FramelessWindowHint), t_(timer), look_(look) {
+  setWindowTitle("Stage timer");
+  setFocusPolicy(Qt::StrongFocus);
+}
+
+void StageWindow::showOnScreen(QScreen* screen) {
+  if (screen) {
+    winId();
+    if (windowHandle()) windowHandle()->setScreen(screen);
+    setGeometry(screen->geometry());
+  }
+  showFullScreen();
+  raise();
+  activateWindow();
+}
+
+void StageWindow::closeEvent(QCloseEvent* e) {
+  emit closedByUser();
+  QWidget::closeEvent(e);
+}
+
+void StageWindow::keyPressEvent(QKeyEvent* e) {
+  switch (e->key()) {
+    case Qt::Key_Escape: close(); break;
+    case Qt::Key_Space: emit togglePlay(); break;
+    case Qt::Key_N: case Qt::Key_Right: emit nextSection(); break;
+    case Qt::Key_P: case Qt::Key_Left: emit prevSection(); break;
+    default: QWidget::keyPressEvent(e);
+  }
+}
+
+void StageWindow::paintEvent(QPaintEvent*) {
+  QPainter p(this);
+  p.setRenderHint(QPainter::TextAntialiasing, true);
+  const int W = width(), H = height();
+  p.fillRect(rect(), look_->bg);
+
+  const auto st = t_->state();
+  QColor col = look_->normal;
+  if (st == TimerState::Over) col = look_->over;
+  else if (st == TimerState::Warn) col = look_->warn;
+  const QString fam = look_->font;
+  const bool bd = look_->bold;
+  const int pct = look_->sizePct;
+  const QColor dim("#9fb0c8"), amber("#f2b030");
+
+  const QTime now = QTime::currentTime();
+  const QString clock = QString::fromStdString(ServiceTimer::clockText(now.hour(), now.minute(), now.second(), t_->settings.clockFmt));
+  const QString count = t_->current() ? QString::fromStdString(ServiceTimer::fmt(t_->remainMs)) : QStringLiteral("--:--");
+  const int mx = int(W * 0.04);
+  const auto mode = t_->settings.stageMode;
+
+  // top line: the section name (and the corner clock beside the countdown)
+  const bool corner = mode == StageMode::Countdown && t_->settings.stageClock;
+  QString name = QStringLiteral("No sections");
+  if (const Section* c = t_->current()) name = QString::number(t_->idx + 1) + ". " + QString::fromStdString(c->name);
+  drawFit(p, QRect(mx, int(H * 0.04), int(W * (corner ? 0.62 : 0.92)), int(H * 0.11)), name, dim, true, Qt::AlignLeft, fam);
+  if (corner) drawFit(p, QRect(int(W * 0.68), int(H * 0.04), int(W * 0.28), int(H * 0.09)), clock, dim, true, Qt::AlignRight, fam);
+
+  // the big numbers
+  if (mode == StageMode::Clock) {
+    drawFit(p, QRect(mx, int(H * 0.2), W - 2 * mx, int(H * 0.56)), clock, look_->normal, bd, Qt::AlignHCenter, fam, pct);
+  } else if (mode == StageMode::Both) {
+    drawFit(p, QRect(mx, int(H * 0.16), W - 2 * mx, int(H * 0.30)), clock, look_->normal, bd, Qt::AlignHCenter, fam, pct);
+    drawFit(p, QRect(mx, int(H * 0.47), W - 2 * mx, int(H * 0.30)), count, col, bd, Qt::AlignHCenter, fam, pct);
+  } else {
+    drawFit(p, QRect(mx, int(H * 0.17), W - 2 * mx, int(H * 0.56)), count, col, bd, Qt::AlignHCenter, fam, pct);
+  }
+
+  // what is next
+  QString nx;
+  if (!t_->current()) nx = QString();
+  else if (const Section* n = t_->next()) nx = "Next: " + QString::fromStdString(n->name) + " (" + QString::number(n->mins) + " min)";
+  else nx = QStringLiteral("Last section");
+  drawFit(p, QRect(mx, int(H * 0.77), W - 2 * mx, int(H * 0.07)), nx, dim, false, Qt::AlignHCenter, fam);
+
+  // the message for the preacher
+  const QString msg = QString::fromStdString(t_->settings.message).trimmed();
+  if (!msg.isEmpty()) {
+    const QRect bar(mx, int(H * 0.86), W - 2 * mx, int(H * 0.11));
+    p.setPen(Qt::NoPen);
+    p.setBrush(amber);
+    p.drawRoundedRect(bar, H * 0.02, H * 0.02);
+    drawFit(p, bar.adjusted(int(H * 0.02), int(H * 0.012), -int(H * 0.02), -int(H * 0.012)), msg, QColor("#1a1200"), true, Qt::AlignHCenter, fam);
+  }
+}

@@ -1,0 +1,31 @@
+name: Timer (Windows)
+on:
+  push:
+    branches: [timer-app]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.7.*'
+          arch: win64_msvc2019_64
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_GUI=ON
+      - name: Build
+        run: cmake --build build
+      - name: Core tests
+        run: ctest --test-dir build --output-on-failure
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path dist/TRMWOTimer | Out-Null
+          Copy-Item build/TRMWOTimer.exe dist/TRMWOTimer/
+          windeployqt --release --no-translations dist/TRMWOTimer/TRMWOTimer.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TRMWOTimer-windows
+          path: dist/TRMWOTimer

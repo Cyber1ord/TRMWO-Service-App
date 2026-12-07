@@ -1,0 +1,20 @@
+cmake_minimum_required(VERSION 3.21)
+project(TRMWOTimer VERSION 1.0.0 LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+option(BUILD_GUI "Build the Qt window (needs Qt 6)" ON)
+
+add_library(timer_core STATIC src/timer_core.cpp)
+target_include_directories(timer_core PUBLIC src)
+
+enable_testing()
+add_executable(core_tests tests/core_tests.cpp)
+target_link_libraries(core_tests PRIVATE timer_core)
+add_test(NAME core_tests COMMAND core_tests)
+
+if(BUILD_GUI)
+  find_package(Qt6 REQUIRED COMPONENTS Widgets)
+  set(CMAKE_AUTOMOC ON)
+  add_executable(TRMWOTimer WIN32 src/main.cpp src/MainWindow.cpp src/MainWindow.h src/StageWindow.cpp src/StageWindow.h)
+  target_link_libraries(TRMWOTimer PRIVATE timer_core Qt6::Widgets)
+endif()

@@ -1,0 +1,555 @@
+#include "MainWindow.h"
+#include "StageWindow.h"
+
+#include <algorithm>
+#include <utility>
+#include <QCheckBox>
+#include <QCloseEvent>
+#include <QComboBox>
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
+#include <QColorDialog>
+#include <QFontComboBox>
+#include <QFormLayout>
+#include <QGridLayout>
+#include <QGroupBox>
+#include <QGuiApplication>
+#include <QHBoxLayout>
+#include <QHeaderView>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QKeySequence>
+#include <QLabel>
+#include <QLineEdit>
+#include <QPushButton>
+#include <QScreen>
+#include <QShortcut>
+#include <QSpinBox>
+#include <QStyle>
+#include <QStandardPaths>
+#include <QTableWidget>
+#include <QTimer>
+#include <QVBoxLayout>
+#include <QWidget>
+
+using namespace trmwo;
+
+static const char* kDark =
+    "QWidget{background:#0e1319;color:#e7ebf1;font-size:14px;}"
+    "QPushButton{background:#1b2431;border:1px solid #3c4c66;border-radius:7px;padding:7px 12px;}"
+    "QPushButton:hover{background:#243146;}"
+    "QPushButton#go{background:#2fa35d;border-color:#2fa35d;color:#06210f;font-weight:700;}"
+    "QPushButton#stop{background:#f2b134;border-color:#f2b134;color:#1a1200;font-weight:700;}"
+    "QLineEdit,QSpinBox,QComboBox,QTableWidget{background:#0a0d12;border:1px solid #3c4c66;border-radius:6px;padding:4px;selection-background-color:#2a5bd7;}"
+    "QHeaderView::section{background:#141a22;color:#9fb0c8;border:0;padding:4px;}"
+    "QGroupBox{border:1px solid #2a3547;border-radius:8px;margin-top:10px;padding-top:12px;}"
+    "QGroupBox::title{subcontrol-origin:margin;left:10px;color:#9fb0c8;}";
+
+MainWindow::MainWindow() {
+  setWindowTitle("TRMWO Timer");
+  resize(1100, 720);
+  setStyleSheet(kDark);
+  clock_.start();
+  buildUi();
+  loadState();
+  building_ = false;
+  refreshAll();
+  populateScreens();
+  connect(qApp, &QGuiApplication::screenAdded, this, &MainWindow::populateScreens);
+  connect(qApp, &QGuiApplication::screenRemoved, this, &MainWindow::populateScreens);
+  tick_ = new QTimer(this);
+  tick_->setInterval(100);
+  connect(tick_, &QTimer::timeout, this, &MainWindow::onTick);
+  tick_->start();
+}
+
+MainWindow::~MainWindow() = default;
+
+int64_t MainWindow::now() const { return clock_.elapsed(); }
+
+QString MainWindow::dataFile() const {
+  const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+  QDir().mkpath(dir);
+  return dir + "/timer.json";
+}
+
+void MainWindow::buildUi() {
+  auto* central = new QWidget;
+  auto* root = new QHBoxLayout(central);
+
+  // ---- left: the order of service ----
+  auto* left = new QVBoxLayout;
+  auto* orderBox = new QGroupBox("Order of service");
+  auto* ol = new QVBoxLayout(orderBox);
+  table_ = new QTableWidget(0, 2);
+  table_->setHorizontalHeaderLabels({"Section", "Minutes"});
+  table_->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
+  table_->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
+  table_->setSelectionBehavior(QAbstractItemView::SelectRows);
+  table_->setSelectionMode(QAbstractItemView::SingleSelection);
+  table_->verticalHeader()->setDefaultSectionSize(30);
+  ol->addWidget(table_);
+  auto* rowBtns = new QHBoxLayout;
+  auto* go = new QPushButton("Go to this part");
+  auto* up = new QPushButton("Up");
+  auto* dn = new QPushButton("Down");
+  auto* rm = new QPushButton("Remove");
+  for (auto* b : {go, up, dn, rm}) rowBtns->addWidget(b);
+  ol->addLayout(rowBtns);
+  auto* addRow = new QHBoxLayout;
+  newName_ = new QLineEdit;
+  newName_->setPlaceholderText("New section, e.g. Testimony");
+  newMins_ = new QSpinBox;
+  newMins_->setRange(1, 600);
+  newMins_->setValue(5);
+  newMins_->setSuffix(" min");
+  auto* add = new QPushButton("Add");
+  addRow->addWidget(newName_, 1);
+  addRow->addWidget(newMins_);
+  addRow->addWidget(add);
+  ol->addLayout(addRow);
+  total_ = new QLabel;
+  total_->setStyleSheet("color:#9fb0c8;");
+  ol->addWidget(total_);
+  left->addWidget(orderBox, 1);
+  root->addLayout(left, 5);
+
+  // ---- right: the running timer, settings, stage window ----
+  auto* right = new QVBoxLayout;
+  auto* runBox = new QGroupBox("Timer");
+  auto* rl = new QVBoxLayout(runBox);
+  section_ = new QLabel;
+  section_->setStyleSheet("font-size:20px;font-weight:700;color:#f2b134;");
+  time_ = new QLabel;
+  time_->setAlignment(Qt::AlignCenter);
+  time_->setMinimumHeight(120);
+  next_ = new QLabel;
+  next_->setStyleSheet("color:#9fb0c8;");
+  rl->addWidget(section_);
+  rl->addWidget(time_);
+  rl->addWidget(next_);
+  auto* b1 = new QHBoxLayout;
+  start_ = new QPushButton("Start");
+  start_->setMinimumHeight(44);
+  auto* prev = new QPushButton("Previous");
+  auto* nxt = new QPushButton("Next");
+  auto* restart = new QPushButton("Restart part");
+  b1->addWidget(start_, 2);
+  b1->addWidget(prev);
+  b1->addWidget(nxt);
+  b1->addWidget(restart);
+  rl->addLayout(b1);
+  auto* b2 = new QHBoxLayout;
+  auto* m5 = new QPushButton("-5 min");
+  auto* m1 = new QPushButton("-1 min");
+  auto* p1 = new QPushButton("+1 min");
+  auto* p5 = new QPushButton("+5 min");
+  for (auto* b : {m5, m1, p1, p5}) b2->addWidget(b);
+  rl->addLayout(b2);
+  auto* b2b = new QHBoxLayout;
+  adjMin_ = new QSpinBox; adjMin_->setRange(0, 600); adjMin_->setSuffix(" min");
+  adjSec_ = new QSpinBox; adjSec_->setRange(0, 59); adjSec_->setSuffix(" sec");
+  auto* subBtn = new QPushButton("Subtract");
+  auto* addBtn = new QPushButton("Add");
+  b2b->addWidget(new QLabel("Any amount:"));
+  b2b->addWidget(adjMin_); b2b->addWidget(adjSec_); b2b->addWidget(subBtn); b2b->addWidget(addBtn);
+  rl->addLayout(b2b);
+  connect(subBtn, &QPushButton::clicked, this, [this] { onCustomAdjust(-1); });
+  connect(addBtn, &QPushButton::clicked, this, [this] { onCustomAdjust(1); });
+  auto* b3 = new QHBoxLayout;
+  setTime_ = new QLineEdit;
+  setTime_->setPlaceholderText("Time left: 12 or 12:30");
+  auto* setBtn = new QPushButton("Set time left");
+  b3->addWidget(setTime_, 1);
+  b3->addWidget(setBtn);
+  rl->addLayout(b3);
+  right->addWidget(runBox);
+
+  auto* setBox = new QGroupBox("Settings");
+  auto* fl = new QFormLayout(setBox);
+  warn_ = new QSpinBox;
+  warn_->setRange(0, 60);
+  warn_->setSuffix(" min left (colour changes)");
+  auto_ = new QCheckBox("Start the next section by itself when time is up");
+  mode_ = new QComboBox;
+  mode_->addItems({"Countdown", "Current time only", "Current time and countdown"});
+  fmt_ = new QComboBox;
+  fmt_->addItem("1:45 PM (hours and minutes)", "12");
+  fmt_->addItem("1:45:30 PM (with seconds)", "12s");
+  fmt_->addItem("13:45 (24-hour)", "24");
+  fmt_->addItem("13:45:30 (24-hour, with seconds)", "24s");
+  corner_ = new QCheckBox("With the countdown, also show the time of day in the corner");
+  message_ = new QLineEdit;
+  message_->setPlaceholderText("e.g. Please wrap up");
+  fl->addRow("Warn at", warn_);
+  fl->addRow(auto_);
+  fl->addRow("Stage screen shows", mode_);
+  fl->addRow("Time format", fmt_);
+  fl->addRow(corner_);
+  fl->addRow("Message for the preacher", message_);
+  right->addWidget(setBox);
+
+  auto* lookBox = new QGroupBox("Look of the stage screen");
+  auto* ll = new QFormLayout(lookBox);
+  font_ = new QFontComboBox;
+  bold_ = new QCheckBox("Bold numbers");
+  size_ = new QSpinBox; size_->setRange(20, 100); size_->setSuffix(" % of the biggest that fits");
+  bgBtn_ = new QPushButton; normBtn_ = new QPushButton; warnBtn_ = new QPushButton; overBtn_ = new QPushButton;
+  ll->addRow("Font", font_);
+  ll->addRow("Text size", size_);
+  ll->addRow(bold_);
+  ll->addRow("Background colour", bgBtn_);
+  ll->addRow("Normal text colour", normBtn_);
+  ll->addRow("Warning colour (from the warn time)", warnBtn_);
+  ll->addRow("Over-time colour", overBtn_);
+  right->addWidget(lookBox);
+  connect(font_, &QFontComboBox::currentFontChanged, this, &MainWindow::onLookChanged);
+  connect(size_, qOverload<int>(&QSpinBox::valueChanged), this, &MainWindow::onLookChanged);
+  connect(bold_, &QCheckBox::toggled, this, &MainWindow::onLookChanged);
+  connect(bgBtn_, &QPushButton::clicked, this, [this] { pickColour(bgBtn_, &Look::bg); });
+  connect(normBtn_, &QPushButton::clicked, this, [this] { pickColour(normBtn_, &Look::normal); });
+  connect(warnBtn_, &QPushButton::clicked, this, [this] { pickColour(warnBtn_, &Look::warn); });
+  connect(overBtn_, &QPushButton::clicked, this, [this] { pickColour(overBtn_, &Look::over); });
+
+  auto* stBox = new QGroupBox("Stage screen (for the preacher)");
+  auto* sl = new QHBoxLayout(stBox);
+  screen_ = new QComboBox;
+  stageBtn_ = new QPushButton("Open stage screen");
+  stageBtn_->setObjectName("go");
+  sl->addWidget(screen_, 1);
+  sl->addWidget(stageBtn_);
+  right->addWidget(stBox);
+  auto* keys = new QLabel("Keys: Space start/pause, N next, P previous (on this window and on the stage screen). Esc closes the stage screen.");
+  keys->setWordWrap(true);
+  keys->setStyleSheet("color:#9fb0c8;font-size:12px;");
+  right->addWidget(keys);
+  right->addStretch(1);
+  root->addLayout(right, 4);
+  setCentralWidget(central);
+
+  // ---- connections ----
+  connect(start_, &QPushButton::clicked, this, &MainWindow::onStartPause);
+  connect(nxt, &QPushButton::clicked, this, &MainWindow::onNext);
+  connect(prev, &QPushButton::clicked, this, &MainWindow::onPrev);
+  connect(restart, &QPushButton::clicked, this, &MainWindow::onRestart);
+  connect(m5, &QPushButton::clicked, this, [this] { onAdjust(-5); });
+  connect(m1, &QPushButton::clicked, this, [this] { onAdjust(-1); });
+  connect(p1, &QPushButton::clicked, this, [this] { onAdjust(1); });
+  connect(p5, &QPushButton::clicked, this, [this] { onAdjust(5); });
+  connect(setBtn, &QPushButton::clicked, this, &MainWindow::onSetTime);
+  connect(setTime_, &QLineEdit::returnPressed, this, &MainWindow::onSetTime);
+  connect(add, &QPushButton::clicked, this, &MainWindow::onAddSection);
+  connect(newName_, &QLineEdit::returnPressed, this, &MainWindow::onAddSection);
+  connect(rm, &QPushButton::clicked, this, &MainWindow::onRemoveSection);
+  connect(up, &QPushButton::clicked, this, [this] { onMoveSection(-1); });
+  connect(dn, &QPushButton::clicked, this, [this] { onMoveSection(1); });
+  connect(go, &QPushButton::clicked, this, &MainWindow::onGoSection);
+  connect(table_, &QTableWidget::itemChanged, this, &MainWindow::onTableEdited);
+  connect(warn_, qOverload<int>(&QSpinBox::valueChanged), this, &MainWindow::onSettingsChanged);
+  connect(auto_, &QCheckBox::toggled, this, &MainWindow::onSettingsChanged);
+  connect(corner_, &QCheckBox::toggled, this, &MainWindow::onSettingsChanged);
+  connect(mode_, qOverload<int>(&QComboBox::currentIndexChanged), this, &MainWindow::onSettingsChanged);
+  connect(fmt_, qOverload<int>(&QComboBox::currentIndexChanged), this, &MainWindow::onSettingsChanged);
+  connect(message_, &QLineEdit::textChanged, this, &MainWindow::onSettingsChanged);
+  connect(stageBtn_, &QPushButton::clicked, this, &MainWindow::onToggleStage);
+
+  // keys on this window (ignored while typing in a box)
+  auto* sp = new QShortcut(QKeySequence(Qt::Key_Space), this);
+  sp->setContext(Qt::WindowShortcut);
+  connect(sp, &QShortcut::activated, this, [this] {
+    if (qobject_cast<QLineEdit*>(focusWidget()) || qobject_cast<QSpinBox*>(focusWidget()) || qobject_cast<QTableWidget*>(focusWidget())) return;
+    onStartPause();
+  });
+  auto* nk = new QShortcut(QKeySequence(Qt::Key_N), this);
+  connect(nk, &QShortcut::activated, this, [this] { if (!qobject_cast<QLineEdit*>(focusWidget())) onNext(); });
+  auto* pk = new QShortcut(QKeySequence(Qt::Key_P), this);
+  connect(pk, &QShortcut::activated, this, [this] { if (!qobject_cast<QLineEdit*>(focusWidget())) onPrev(); });
+}
+
+void MainWindow::populateScreens() {
+  const int keep = screen_->currentIndex();
+  screen_->clear();
+  const auto screens = QGuiApplication::screens();
+  for (int i = 0; i < screens.size(); ++i) {
+    QScreen* s = screens[i];
+    QString label = QString("Screen %1: %2x%3").arg(i + 1).arg(s->geometry().width()).arg(s->geometry().height());
+    if (s == QGuiApplication::primaryScreen()) label += " (main)";
+    screen_->addItem(label, i);
+  }
+  // pick the second screen when there is one: that is usually the stage monitor
+  if (keep >= 0 && keep < screen_->count()) screen_->setCurrentIndex(keep);
+  else if (screen_->count() > 1) screen_->setCurrentIndex(1);
+}
+
+void MainWindow::onToggleStage() {
+  if (stage_) {
+    stage_->close();
+    return;
+  }
+  stage_ = new StageWindow(&timer_, &look_);
+  stage_->setAttribute(Qt::WA_DeleteOnClose);
+  connect(stage_, &StageWindow::togglePlay, this, &MainWindow::onStartPause);
+  connect(stage_, &StageWindow::nextSection, this, &MainWindow::onNext);
+  connect(stage_, &StageWindow::prevSection, this, &MainWindow::onPrev);
+  connect(stage_, &StageWindow::closedByUser, this, [this] { stageBtn_->setText("Open stage screen"); });
+  const auto screens = QGuiApplication::screens();
+  const int i = screen_->currentIndex();
+  stage_->showOnScreen(i >= 0 && i < screens.size() ? screens[i] : QGuiApplication::primaryScreen());
+  stageBtn_->setText("Close stage screen");
+}
+
+// ---- actions ----
+void MainWindow::onStartPause() { timer_.play(now()); saveState(); refreshAll(); }
+void MainWindow::onNext() { timer_.go(timer_.idx + 1, timer_.running, now()); saveState(); refreshAll(); }
+void MainWindow::onPrev() { timer_.go(timer_.idx - 1, timer_.running, now()); saveState(); refreshAll(); }
+void MainWindow::onRestart() { timer_.go(timer_.idx, false, now()); saveState(); refreshAll(); }
+void MainWindow::onAdjust(int minutes) { timer_.adjust((int64_t)minutes * 60000); saveState(); refreshAll(); }
+
+void MainWindow::onCustomAdjust(int sign) {
+  const int64_t ms = ((int64_t)adjMin_->value() * 60 + adjSec_->value()) * 1000;
+  if (ms == 0) return;
+  timer_.adjust(sign * ms);
+  saveState();
+  refreshAll();
+}
+
+void MainWindow::paintSwatch(QPushButton* b, const QColor& c) {
+  b->setText(c.name().toUpper());
+  const QString fg = c.lightness() > 140 ? "#000" : "#fff";
+  b->setStyleSheet(QString("background:%1;color:%2;border:1px solid #888;").arg(c.name(), fg));
+}
+
+void MainWindow::pickColour(QPushButton* b, QColor Look::*field) {
+  const QColor c = QColorDialog::getColor(look_.*field, this, "Choose a colour");
+  if (!c.isValid()) return;
+  look_.*field = c;
+  paintSwatch(b, c);
+  onLookChanged();
+}
+
+void MainWindow::onLookChanged() {
+  if (building_) return;
+  look_.font = font_->currentFont().family();
+  look_.sizePct = size_->value();
+  look_.bold = bold_->isChecked();
+  saveState();
+  refreshReadout();
+  if (stage_) stage_->update();
+}
+
+void MainWindow::onSetTime() {
+  if (timer_.setFrom(setTime_->text().toStdString(), now())) {
+    setTime_->clear();
+    saveState();
+    refreshAll();
+  } else {
+    setTime_->setStyleSheet("border:1px solid #ff5a5a;");
+    QTimer::singleShot(1500, this, [this] { setTime_->setStyleSheet(""); });
+    setTime_->setToolTip("Type the time left as minutes, or minutes:seconds, e.g. 12 or 12:30.");
+  }
+}
+
+void MainWindow::onGoSection() {
+  const int r = table_->currentRow();
+  if (r >= 0) { timer_.go(r, false, now()); saveState(); refreshAll(); }
+}
+
+void MainWindow::onAddSection() {
+  QString n = newName_->text().trimmed();
+  if (n.isEmpty()) return;
+  timer_.sections.push_back({ServiceTimer::addId(), n.toStdString(), newMins_->value()});
+  newName_->clear();
+  if (timer_.sections.size() == 1) timer_.go(0, false, now());
+  saveState();
+  refreshAll();
+}
+
+void MainWindow::onRemoveSection() {
+  const int r = table_->currentRow();
+  if (r < 0 || r >= (int)timer_.sections.size()) return;
+  timer_.sections.erase(timer_.sections.begin() + r);
+  if (timer_.sections.empty()) { timer_.idx = 0; timer_.remainMs = 0; timer_.running = false; }
+  else if (r < timer_.idx) timer_.idx--;
+  else if (r == timer_.idx) timer_.go(std::min(r, (int)timer_.sections.size() - 1), false, now());
+  saveState();
+  refreshAll();
+}
+
+void MainWindow::onMoveSection(int dir) {
+  const int r = table_->currentRow(), to = r + dir;
+  if (r < 0 || to < 0 || to >= (int)timer_.sections.size()) return;
+  std::swap(timer_.sections[r], timer_.sections[to]);
+  if (timer_.idx == r) timer_.idx = to;
+  else if (timer_.idx == to) timer_.idx = r;
+  saveState();
+  refreshAll();
+  table_->selectRow(to);
+}
+
+void MainWindow::onTableEdited(QTableWidgetItem* item) {
+  if (building_ || !item) return;
+  const int r = item->row();
+  if (r < 0 || r >= (int)timer_.sections.size()) return;
+  auto& s = timer_.sections[r];
+  if (item->column() == 0) {
+    s.name = item->text().trimmed().toStdString();
+  } else {
+    bool ok = false;
+    int m = item->text().toInt(&ok);
+    if (!ok) m = s.mins;
+    m = std::max(1, std::min(600, m));
+    const int old = s.mins;
+    s.mins = m;
+    if (r == timer_.idx && !timer_.running && timer_.remainMs == (int64_t)old * 60000) timer_.remainMs = (int64_t)m * 60000;   // not started yet: use the new length
+  }
+  saveState();
+  refreshAll();
+}
+
+void MainWindow::onSettingsChanged() {
+  if (building_) return;
+  auto& s = timer_.settings;
+  s.warnMin = warn_->value();
+  s.autoNext = auto_->isChecked();
+  s.stageClock = corner_->isChecked();
+  s.stageMode = mode_->currentIndex() == 1 ? StageMode::Clock : mode_->currentIndex() == 2 ? StageMode::Both : StageMode::Countdown;
+  s.clockFmt = fmt_->currentData().toString().toStdString();
+  s.message = message_->text().toStdString();
+  saveState();
+  refreshReadout();
+}
+
+void MainWindow::onTick() {
+  timer_.tick(now());
+  refreshReadout();
+  if (stage_) stage_->update();
+  const qint64 w = QDateTime::currentMSecsSinceEpoch();
+  if (timer_.running && w - lastSave_ > 5000) saveState();   // so a restart can pick a running timer up again
+}
+
+// ---- showing it ----
+void MainWindow::refreshAll() {
+  refreshTable();
+  refreshReadout();
+}
+
+void MainWindow::refreshTable() {
+  building_ = true;
+  const int keep = table_->currentRow();
+  table_->setRowCount((int)timer_.sections.size());
+  int total = 0;
+  for (int i = 0; i < (int)timer_.sections.size(); ++i) {
+    const auto& s = timer_.sections[i];
+    auto* a = new QTableWidgetItem(QString::fromStdString(s.name));
+    auto* b = new QTableWidgetItem(QString::number(s.mins));
+    b->setTextAlignment(Qt::AlignCenter);
+    if (i == timer_.idx) {
+      for (auto* it : {a, b}) { it->setBackground(QColor("#1d3a6b")); it->setForeground(QColor("#ffffff")); }
+      a->setText(QString::fromUtf8("▶ ") + a->text());
+    }
+    table_->setItem(i, 0, a);
+    table_->setItem(i, 1, b);
+    total += s.mins;
+  }
+  if (keep >= 0 && keep < table_->rowCount()) table_->selectRow(keep);
+  total_->setText(QString("%1 sections, %2 min in all (%3 h %4 min)").arg(timer_.sections.size()).arg(total).arg(total / 60).arg(total % 60));
+  building_ = false;
+}
+
+void MainWindow::refreshReadout() {
+  const Section* c = timer_.current();
+  const auto st = timer_.state();
+  const QString colour = (st == TimerState::Over ? look_.over : st == TimerState::Warn ? look_.warn : look_.normal).name();
+  time_->setText(c ? QString::fromStdString(ServiceTimer::fmt(timer_.remainMs)) : QStringLiteral("--:--"));
+  time_->setStyleSheet(QString("font-size:92px;font-weight:%1;font-family:'%2';color:%3;background:%4;border-radius:10px;").arg(look_.bold ? 800 : 400).arg(look_.font, colour, look_.bg.name()));
+  section_->setText(c ? QString("%1. %2").arg(timer_.idx + 1).arg(QString::fromStdString(c->name)) : QStringLiteral("No sections"));
+  const Section* n = timer_.next();
+  next_->setText(!c ? QStringLiteral("Add the order of service on the left") : n ? QString("Next: %1 (%2 min)").arg(QString::fromStdString(n->name)).arg(n->mins) : QStringLiteral("Last section"));
+  const bool started = c && timer_.remainMs != (int64_t)c->mins * 60000;
+  start_->setText(timer_.running ? "Pause" : started ? "Resume" : "Start");
+  start_->setObjectName(timer_.running ? "stop" : "go");
+  start_->style()->unpolish(start_);
+  start_->style()->polish(start_);
+}
+
+// ---- keeping it ----
+void MainWindow::saveState() {
+  lastSave_ = QDateTime::currentMSecsSinceEpoch();
+  QJsonObject o;
+  QJsonArray arr;
+  for (const auto& s : timer_.sections) arr.append(QJsonObject{{"id", QString::fromStdString(s.id)}, {"name", QString::fromStdString(s.name)}, {"mins", s.mins}});
+  o["sections"] = arr;
+  const auto& st = timer_.settings;
+  o["warnMin"] = st.warnMin;
+  o["autoNext"] = st.autoNext;
+  o["stageMode"] = st.stageMode == StageMode::Clock ? "clock" : st.stageMode == StageMode::Both ? "both" : "countdown";
+  o["clockFmt"] = QString::fromStdString(st.clockFmt);
+  o["stageClock"] = st.stageClock;
+  o["message"] = QString::fromStdString(st.message);
+  QJsonObject lk;
+  lk["font"] = look_.font; lk["size"] = look_.sizePct; lk["bold"] = look_.bold;
+  lk["bg"] = look_.bg.name(); lk["normal"] = look_.normal.name(); lk["warn"] = look_.warn.name(); lk["over"] = look_.over.name();
+  o["look"] = lk;
+  o["idx"] = timer_.idx;
+  o["remainMs"] = (double)timer_.remainMs;
+  o["running"] = timer_.running;
+  o["savedAt"] = (double)lastSave_;
+  QFile f(dataFile());
+  if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)) f.write(QJsonDocument(o).toJson(QJsonDocument::Compact));
+}
+
+void MainWindow::loadState() {
+  QFile f(dataFile());
+  if (f.open(QIODevice::ReadOnly)) {
+    const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
+    const QJsonObject lk = o["look"].toObject();
+    if (!lk.isEmpty()) {
+      look_.font = lk["font"].toString(look_.font);
+      look_.sizePct = std::max(20, std::min(100, lk["size"].toInt(100)));
+      look_.bold = lk["bold"].toBool(true);
+      for (auto [key, f] : {std::pair<const char*, QColor Look::*>{"bg", &Look::bg}, {"normal", &Look::normal}, {"warn", &Look::warn}, {"over", &Look::over}}) {
+        const QColor c(lk[key].toString());
+        if (c.isValid()) look_.*f = c;
+      }
+    }
+    const QJsonArray arr = o["sections"].toArray();
+    if (!arr.isEmpty()) {
+      timer_.sections.clear();
+      for (const auto& v : arr) {
+        const QJsonObject s = v.toObject();
+        QString id = s["id"].toString();
+        timer_.sections.push_back({id.isEmpty() ? ServiceTimer::addId() : id.toStdString(), s["name"].toString().toStdString(), std::max(1, std::min(600, s["mins"].toInt(5)))});
+      }
+      auto& st = timer_.settings;
+      st.warnMin = o["warnMin"].toInt(2);
+      st.autoNext = o["autoNext"].toBool(false);
+      const QString sm = o["stageMode"].toString();
+      st.stageMode = sm == "clock" ? StageMode::Clock : sm == "both" ? StageMode::Both : StageMode::Countdown;
+      st.clockFmt = o["clockFmt"].toString("12").toStdString();
+      st.stageClock = o["stageClock"].toBool(true);
+      st.message = o["message"].toString().toStdString();
+      timer_.restore(o["idx"].toInt(0), (int64_t)o["remainMs"].toDouble(0), o["running"].toBool(false), (int64_t)o["savedAt"].toDouble(0),
+                     QDateTime::currentMSecsSinceEpoch(), now());
+    }
+  }
+  font_->setCurrentFont(QFont(look_.font));
+  size_->setValue(look_.sizePct);
+  bold_->setChecked(look_.bold);
+  paintSwatch(bgBtn_, look_.bg); paintSwatch(normBtn_, look_.normal); paintSwatch(warnBtn_, look_.warn); paintSwatch(overBtn_, look_.over);
+  const auto& st = timer_.settings;
+  warn_->setValue(st.warnMin);
+  auto_->setChecked(st.autoNext);
+  corner_->setChecked(st.stageClock);
+  mode_->setCurrentIndex(st.stageMode == StageMode::Clock ? 1 : st.stageMode == StageMode::Both ? 2 : 0);
+  const int fi = fmt_->findData(QString::fromStdString(st.clockFmt));
+  fmt_->setCurrentIndex(fi < 0 ? 0 : fi);
+  message_->setText(QString::fromStdString(st.message));
+}
+
+void MainWindow::closeEvent(QCloseEvent* e) {
+  saveState();
+  if (stage_) stage_->close();
+  QMainWindow::closeEvent(e);
+}

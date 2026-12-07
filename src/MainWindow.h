@@ -1,0 +1,79 @@
+#pragma once
+#include <QElapsedTimer>
+#include <QMainWindow>
+#include <QPointer>
+#include "Look.h"
+#include "timer_core.hpp"
+
+class QCheckBox;
+class QFontComboBox;
+class QComboBox;
+class QLabel;
+class QLineEdit;
+class QPushButton;
+class QSpinBox;
+class QTableWidget;
+class QTableWidgetItem;
+class QTimer;
+class StageWindow;
+
+class MainWindow : public QMainWindow {
+  Q_OBJECT
+ public:
+  MainWindow();
+  ~MainWindow() override;
+
+ protected:
+  void closeEvent(QCloseEvent*) override;
+
+ private slots:
+  void onTick();
+  void onStartPause();
+  void onNext();
+  void onPrev();
+  void onRestart();
+  void onAdjust(int minutes);
+  void onSetTime();
+  void onAddSection();
+  void onRemoveSection();
+  void onMoveSection(int dir);
+  void onGoSection();
+  void onTableEdited(QTableWidgetItem* item);
+  void onSettingsChanged();
+  void onToggleStage();
+  void onCustomAdjust(int sign);
+  void onLookChanged();
+  void pickColour(QPushButton* b, QColor Look::*field);
+  void populateScreens();
+
+ private:
+  void buildUi();
+  void refreshAll();
+  void refreshTable();
+  void refreshReadout();
+  void loadState();
+  void saveState();
+  QString dataFile() const;
+  int64_t now() const;
+
+  void paintSwatch(QPushButton* b, const QColor& c);
+  trmwo::ServiceTimer timer_;
+  Look look_;
+  QElapsedTimer clock_;
+  QTimer* tick_ = nullptr;
+  qint64 lastSave_ = 0;
+  bool building_ = true;
+
+  QLabel *section_ = nullptr, *time_ = nullptr, *next_ = nullptr, *total_ = nullptr;
+  QPushButton *start_ = nullptr, *stageBtn_ = nullptr;
+  QTableWidget* table_ = nullptr;
+  QLineEdit *newName_ = nullptr, *setTime_ = nullptr, *message_ = nullptr;
+  QSpinBox *newMins_ = nullptr, *warn_ = nullptr;
+  QCheckBox *auto_ = nullptr, *corner_ = nullptr;
+  QSpinBox *adjMin_ = nullptr, *adjSec_ = nullptr, *size_ = nullptr;
+  QFontComboBox* font_ = nullptr;
+  QCheckBox* bold_ = nullptr;
+  QPushButton *bgBtn_ = nullptr, *normBtn_ = nullptr, *warnBtn_ = nullptr, *overBtn_ = nullptr;
+  QComboBox *mode_ = nullptr, *fmt_ = nullptr, *screen_ = nullptr;
+  QPointer<StageWindow> stage_;
+};
