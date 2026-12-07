@@ -58,6 +58,10 @@ jobs:
           if ($r.idx -ne 1 -or -not $r.running) { Write-Error "go/run failed"; exit 1 }
           $r = Invoke-RestMethod -Method Post -Uri "$u/message" -Body '{"text":"Please wrap up"}' -ContentType "application/json"
           $r = Invoke-RestMethod -Method Post -Uri "$u/cmd" -Body '{"cmd":"adjust","ms":60000}' -ContentType "application/json"
+          $r = Invoke-RestMethod -Method Post -Uri "$u/cmd" -Body '{"cmd":"sync","index":2,"remainMs":600000,"running":false}' -ContentType "application/json"
+          if ($r.idx -ne 2 -or $r.running -or [math]::Abs($r.remainMs - 600000) -gt 50) { Write-Error "sync failed: $($r | ConvertTo-Json)"; exit 1 }
+          $r = Invoke-RestMethod -Method Post -Uri "$u/cmd" -Body '{"cmd":"go","index":1,"run":true}' -ContentType "application/json"
+          $r = Invoke-RestMethod -Method Post -Uri "$u/cmd" -Body '{"cmd":"adjust","ms":60000}' -ContentType "application/json"
           $r = Invoke-RestMethod -Uri "$u/state"
           if ($r.message -ne "Please wrap up" -or $r.sections[1].name -ne "Worship" -or $r.remainMs -lt 1500000) { Write-Error "state wrong: $($r | ConvertTo-Json -Depth 4)"; exit 1 }
           $pre = Invoke-WebRequest -Method Options -Uri "$u/cmd" -UseBasicParsing

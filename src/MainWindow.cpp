@@ -684,6 +684,12 @@ QJsonObject MainWindow::handleApi(const QString& method, const QString& path, co
     else if (c == "prev") onPrev();
     else if (c == "restart") onRestart();
     else if (c == "go") { timer_.go(body["index"].toInt(timer_.idx), body["run"].toBool(false), now()); saveState(); refreshAll(); }
+    else if (c == "sync") {   // RS sends exactly where it is: part, time left, running
+      timer_.go(body["index"].toInt(timer_.idx), body["running"].toBool(false), now());
+      timer_.remainMs = (int64_t)body["remainMs"].toDouble((double)timer_.remainMs);
+      timer_.autoFired = timer_.remainMs <= 0;
+      saveState(); refreshAll();
+    }
     else if (c == "adjust") { timer_.adjust((int64_t)body["ms"].toDouble(0)); saveState(); refreshAll(); }
     else if (c == "set") { if (!timer_.setFrom(body["text"].toString().toStdString(), now())) return fail(400, "bad time"); saveState(); refreshAll(); }
     else return fail(400, "unknown command");
