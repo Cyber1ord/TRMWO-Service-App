@@ -43,10 +43,10 @@ class MainWindow : public QMainWindow {
   void onToggleStage();
   void onCustomAdjust(int sign);
   void onLookChanged();
-  void pickColour(QPushButton* b, QColor Look::*field);
   void populateScreens();
 
  private:
+  void pickColour(QPushButton* b, QColor Look::*field);
   void buildUi();
   void refreshAll();
   void refreshTable();
