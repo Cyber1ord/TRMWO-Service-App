@@ -100,3 +100,19 @@ std::string ServiceTimer::clockText(int hour, int minute, int second, const std:
 }
 
 }  // namespace trmwo
+
+namespace trmwo {
+void ServiceTimer::applyOrder(const std::vector<Section>& ns, int64_t now) {
+  const Section* cur = current();
+  const std::string curId = cur ? cur->id : "";
+  const int oldMins = cur ? cur->mins : 0;
+  const bool untouched = cur && remainMs == (int64_t)oldMins * 60000 && !running;
+  sections = ns;
+  if (sections.empty()) { idx = 0; remainMs = 0; running = false; return; }
+  int found = -1;
+  for (int i = 0; i < (int)sections.size(); ++i) if (!curId.empty() && sections[i].id == curId) { found = i; break; }
+  if (found < 0) { go(0, false, now); return; }
+  idx = found;
+  if (untouched) remainMs = (int64_t)sections[found].mins * 60000;   // not started yet: take the new length
+}
+}  // namespace trmwo

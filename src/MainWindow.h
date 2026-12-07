@@ -2,6 +2,7 @@
 #include <QElapsedTimer>
 #include <QMainWindow>
 #include <QPointer>
+#include <QJsonObject>
 #include "Look.h"
 #include "timer_core.hpp"
 
@@ -16,6 +17,7 @@ class QTableWidget;
 class QTableWidgetItem;
 class QTimer;
 class StageWindow;
+class ControlServer;
 
 class MainWindow : public QMainWindow {
   Q_OBJECT
@@ -43,6 +45,7 @@ class MainWindow : public QMainWindow {
   void onToggleStage();
   void onCustomAdjust(int sign);
   void onIdentify();
+  void applyLink();
   void onLookChanged();
   void populateScreens();
 
@@ -66,6 +69,14 @@ class MainWindow : public QMainWindow {
   bool building_ = true;
   bool closing_ = false;
   QString savedScreen_;
+  bool linkOn_ = true;
+  int linkPort_ = 8765;
+  ControlServer* server_ = nullptr;
+  QCheckBox* linkChk_ = nullptr;
+  QSpinBox* linkPortBox_ = nullptr;
+  QLabel* linkInfo_ = nullptr;
+  QJsonObject stateJson() const;
+  QJsonObject handleApi(const QString& method, const QString& path, const QJsonObject& body, int& status);
 
   QLabel *section_ = nullptr, *time_ = nullptr, *next_ = nullptr, *total_ = nullptr;
   QPushButton *start_ = nullptr, *stageBtn_ = nullptr;

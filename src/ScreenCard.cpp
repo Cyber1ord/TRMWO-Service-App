@@ -67,8 +67,8 @@ void ScreenCard::paintEvent(QPaintEvent*) {
   } else {
     p.setOpacity(rise(0));
     const int lh = int(118 * k), lw = lh * logo_.width() / logo_.height();
-    p.drawPixmap(QRect((W - lw) / 2, int(H * 0.03), lw, lh), logo_);
-    int y = int(H * 0.03) + lh + int(6 * k);
+    p.drawPixmap(QRect((W - lw) / 2, int(H * 0.08), lw, lh), logo_);
+    int y = int(H * 0.08) + lh + int(6 * k);
     auto line = [&](double delay, const QString& s, int px, bool bold, bool italic, const QString& fam, const QColor& c, double spacing, int gap) {
       QFont f(fam, 1); f.setPixelSize(int(px * k)); f.setBold(bold); f.setItalic(italic); f.setLetterSpacing(QFont::AbsoluteSpacing, spacing * k);
       p.setOpacity(rise(delay));

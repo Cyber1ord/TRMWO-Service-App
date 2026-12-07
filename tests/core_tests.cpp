@@ -85,6 +85,16 @@ int main() {
   ServiceTimer e; e.sections.clear(); e.idx = 0; OK(e.state() == TimerState::Idle && e.current() == nullptr, "no sections: idle");
   e.play(0); OK(!e.running, "nothing to start");
 
+  // an order sent from RS
+  ServiceTimer o; o.go(1, true, 0);
+  o.applyOrder({{o.sections[0].id, "Prayer", 3}, {o.sections[1].id, "Worship", 30}, {"x9", "Offering", 8}}, 10);
+  OK(o.idx == 1 && o.running && o.sections.size() == 3, "new order: the running part is kept by its id");
+  o.applyOrder({{"n1", "Only", 4}}, 20);
+  OK(o.idx == 0 && !o.running && o.remainMs == 4 * 60000, "running part removed: back to the first part, paused");
+  ServiceTimer o2; o2.applyOrder({{o2.sections[0].id, "Prayer", 9}}, 0);
+  OK(o2.idx == 0 && o2.remainMs == 9 * 60000, "untouched part takes its new length");
+  o2.applyOrder({}, 0); OK(o2.current() == nullptr && !o2.running, "empty order is allowed");
+
   std::printf("%d passed, %d failed\n", passes, fails);
   return fails ? 1 : 0;
 }

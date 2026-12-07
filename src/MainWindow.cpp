@@ -1,6 +1,9 @@
 #include "MainWindow.h"
 #include "StageWindow.h"
 #include "ScreenCard.h"
+#include "ControlServer.h"
+#include <QHostAddress>
+#include <QNetworkInterface>
 
 #include <algorithm>
 #include <utility>
@@ -64,6 +67,8 @@ MainWindow::MainWindow() {
   building_ = false;
   refreshAll();
   populateScreens();
+  server_ = new ControlServer([this](const QString& m, const QString& p, const QJsonObject& b, int& st) { return handleApi(m, p, b, st); }, this);
+  applyLink();
   connect(qApp, &QGuiApplication::screenAdded, this, &MainWindow::populateScreens);
   connect(qApp, &QGuiApplication::screenRemoved, this, &MainWindow::populateScreens);
   tick_ = new QTimer(this);
@@ -197,6 +202,18 @@ void MainWindow::buildUi() {
   fl->addRow(corner_);
   fl->addRow("Message for the preacher", message_);
   right->addWidget(setBox);
+
+  auto* linkBox = new QGroupBox("Link with Revival Studio");
+  auto* kl = new QFormLayout(linkBox);
+  linkChk_ = new QCheckBox("Let Revival Studio send the order of service, controls and message");
+  linkPortBox_ = new QSpinBox; linkPortBox_->setRange(1024, 65535); linkPortBox_->setValue(8765);
+  linkInfo_ = new QLabel; linkInfo_->setWordWrap(true); linkInfo_->setStyleSheet("color:#9fb0c8;");
+  kl->addRow(linkChk_);
+  kl->addRow("Port", linkPortBox_);
+  kl->addRow(linkInfo_);
+  right->addWidget(linkBox);
+  connect(linkChk_, &QCheckBox::toggled, this, [this] { if (!building_) { linkOn_ = linkChk_->isChecked(); applyLink(); saveState(); } });
+  connect(linkPortBox_, qOverload<int>(&QSpinBox::valueChanged), this, [this] { if (!building_) { linkPort_ = linkPortBox_->value(); applyLink(); saveState(); } });
 
   auto* lookBox = new QGroupBox("Look of the stage screen");
   auto* ll = new QFormLayout(lookBox);
@@ -530,6 +547,8 @@ void MainWindow::saveState() {
   lk["bg"] = look_.bg.name(); lk["normal"] = look_.normal.name(); lk["warn"] = look_.warn.name(); lk["over"] = look_.over.name();
   o["look"] = lk;
   o["screen"] = savedScreen_;
+  o["linkOn"] = linkOn_;
+  o["linkPort"] = linkPort_;
   o["idx"] = timer_.idx;
   o["remainMs"] = (double)timer_.remainMs;
   o["running"] = timer_.running;
@@ -543,6 +562,8 @@ void MainWindow::loadState() {
   if (f.open(QIODevice::ReadOnly)) {
     const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
     savedScreen_ = o["screen"].toString();
+    linkOn_ = o["linkOn"].toBool(true);
+    linkPort_ = std::max(1024, std::min(65535, o["linkPort"].toInt(8765)));
     const QJsonObject lk = o["look"].toObject();
     if (!lk.isEmpty()) {
       look_.font = lk["font"].toString(look_.font);
@@ -573,6 +594,8 @@ void MainWindow::loadState() {
                      QDateTime::currentMSecsSinceEpoch(), now());
     }
   }
+  linkChk_->setChecked(linkOn_);
+  linkPortBox_->setValue(linkPort_);
   font_->setCurrentFont(QFont(look_.font));
   size_->setValue(look_.sizePct);
   bold_->setChecked(look_.bold);
@@ -598,4 +621,73 @@ void MainWindow::closeEvent(QCloseEvent* e) {
   auto* card = new ScreenCard(ScreenCard::Closing);
   card->show();
   QTimer::singleShot(3200, qApp, &QCoreApplication::quit);
+}
+
+// ---- the link with Revival Studio ----
+void MainWindow::applyLink() {
+  if (!server_) return;
+  if (!linkOn_) { server_->stop(); linkInfo_->setText("The link is off."); return; }
+  if (!server_->listen((quint16)linkPort_)) { linkInfo_->setText("The port is busy. Pick another port, or close the other program using it."); return; }
+  QStringList ips;
+  for (const QHostAddress& a : QNetworkInterface::allAddresses())
+    if (a.protocol() == QAbstractSocket::IPv4Protocol && !a.isLoopback()) ips << QString("http://%1:%2").arg(a.toString()).arg(linkPort_);
+  linkInfo_->setText(QString("Type this address in Revival Studio (on this PC: http://127.0.0.1:%1). On another PC use one of: %2. Revival Studio sends, this Timer follows. Windows may ask once to allow the network.")
+                         .arg(linkPort_).arg(ips.join("   ")));
+}
+
+QJsonObject MainWindow::stateJson() const {
+  QJsonObject o;
+  QJsonArray arr;
+  for (const auto& s : timer_.sections) arr.append(QJsonObject{{"id", QString::fromStdString(s.id)}, {"name", QString::fromStdString(s.name)}, {"mins", s.mins}});
+  o["ok"] = true;
+  o["app"] = "Revival Studio Timer";
+  o["sections"] = arr;
+  o["idx"] = timer_.idx;
+  o["remainMs"] = (double)timer_.remainMs;
+  o["running"] = timer_.running;
+  const auto st = timer_.state();
+  o["state"] = st == TimerState::Over ? "over" : st == TimerState::Warn ? "warn" : st == TimerState::Run ? "run" : st == TimerState::Ready ? "ready" : "idle";
+  o["message"] = QString::fromStdString(timer_.settings.message);
+  o["text"] = QString::fromStdString(ServiceTimer::fmt(timer_.remainMs));
+  return o;
+}
+
+QJsonObject MainWindow::handleApi(const QString& method, const QString& path, const QJsonObject& body, int& status) {
+  auto fail = [&](int code, const QString& why) { status = code; return QJsonObject{{"ok", false}, {"error", why}}; };
+  if (method == "GET" && path == "/api/state") return stateJson();
+  if (method != "POST") return fail(404, "not found");
+  if (path == "/api/order") {
+    const QJsonValue v = body["sections"];
+    if (!v.isArray()) return fail(400, "sections must be a list");
+    std::vector<Section> ns;
+    for (const auto& x : v.toArray()) {
+      const QJsonObject s = x.toObject();
+      const QString nm = s["name"].toString().trimmed();
+      if (nm.isEmpty()) continue;
+      QString id = s["id"].toString();
+      ns.push_back({id.isEmpty() ? ServiceTimer::addId() : id.toStdString(), nm.toStdString(), std::max(1, std::min(600, s["mins"].toInt(5)))});
+    }
+    timer_.applyOrder(ns, now());
+    saveState(); refreshAll();
+    return stateJson();
+  }
+  if (path == "/api/message") {
+    message_->setText(body["text"].toString());   // saves and redraws through the box
+    return stateJson();
+  }
+  if (path == "/api/cmd") {
+    const QString c = body["cmd"].toString();
+    if (c == "start") { if (!timer_.running) onStartPause(); }
+    else if (c == "pause") { if (timer_.running) onStartPause(); }
+    else if (c == "toggle") onStartPause();
+    else if (c == "next") onNext();
+    else if (c == "prev") onPrev();
+    else if (c == "restart") onRestart();
+    else if (c == "go") { timer_.go(body["index"].toInt(timer_.idx), body["run"].toBool(false), now()); saveState(); refreshAll(); }
+    else if (c == "adjust") { timer_.adjust((int64_t)body["ms"].toDouble(0)); saveState(); refreshAll(); }
+    else if (c == "set") { if (!timer_.setFrom(body["text"].toString().toStdString(), now())) return fail(400, "bad time"); saveState(); refreshAll(); }
+    else return fail(400, "unknown command");
+    return stateJson();
+  }
+  return fail(404, "not found");
 }

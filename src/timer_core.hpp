@@ -35,6 +35,7 @@ class ServiceTimer {
 
   const Section* current() const;
   const Section* next() const;                      // the section after the current one, or null
+  void applyOrder(const std::vector<Section>& ns, int64_t now);   // replace the order of service (from RS); keeps the running part when its id survives
   void go(int i, bool run, int64_t now);            // jump to a section, with the full time, running or not
   void play(int64_t now);                           // start / pause
   void tick(int64_t now);                           // call often (4 to 10 times a second)

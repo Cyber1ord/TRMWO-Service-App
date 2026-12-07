@@ -49,6 +49,21 @@ jobs:
           Start-Sleep 6
           if ($p.HasExited) { Write-Error "App exited at start: code $($p.ExitCode)"; exit 1 }
           Shot "timer-screenshot.png"
+          # the link with Revival Studio, tested for real
+          $u = "http://127.0.0.1:8765/api"
+          $j = @{ sections = @(@{id="a1";name="Welcome";mins=3}, @{id="a2";name="Worship";mins=25}, @{id="a3";name="Word";mins=40}) } | ConvertTo-Json -Depth 5
+          $r = Invoke-RestMethod -Method Post -Uri "$u/order" -Body $j -ContentType "application/json"
+          if ($r.sections.Count -ne 3) { Write-Error "order not applied"; exit 1 }
+          $r = Invoke-RestMethod -Method Post -Uri "$u/cmd" -Body '{"cmd":"go","index":1,"run":true}' -ContentType "application/json"
+          if ($r.idx -ne 1 -or -not $r.running) { Write-Error "go/run failed"; exit 1 }
+          $r = Invoke-RestMethod -Method Post -Uri "$u/message" -Body '{"text":"Please wrap up"}' -ContentType "application/json"
+          $r = Invoke-RestMethod -Method Post -Uri "$u/cmd" -Body '{"cmd":"adjust","ms":60000}' -ContentType "application/json"
+          $r = Invoke-RestMethod -Uri "$u/state"
+          if ($r.message -ne "Please wrap up" -or $r.sections[1].name -ne "Worship" -or $r.remainMs -lt 1500000) { Write-Error "state wrong: $($r | ConvertTo-Json -Depth 4)"; exit 1 }
+          $pre = Invoke-WebRequest -Method Options -Uri "$u/cmd" -UseBasicParsing
+          if ($pre.Headers["Access-Control-Allow-Origin"] -ne "*") { Write-Error "no CORS header"; exit 1 }
+          Start-Sleep -Milliseconds 500
+          Shot "timer-link.png"
           $null = $p.CloseMainWindow()
           Start-Sleep -Milliseconds 1800
           Shot "timer-closing.png"
@@ -61,4 +76,4 @@ jobs:
         run: |
           Compress-Archive -Path dist/RevivalStudioTimer -DestinationPath RevivalStudioTimer-windows.zip
           gh release delete timer-latest --yes --cleanup-tag 2>$null
-          gh release create timer-latest RevivalStudioTimer-windows.zip timer-screenshot.png timer-loading.png timer-closing.png --prerelease --target ${{ github.sha }} --title "Revival Studio Timer (latest build)" --notes "Windows build of the standalone timer. Unzip and run RevivalStudioTimer.exe."
+          gh release create timer-latest RevivalStudioTimer-windows.zip timer-screenshot.png timer-loading.png timer-closing.png timer-link.png --prerelease --target ${{ github.sha }} --title "Revival Studio Timer (latest build)" --notes "Windows build of the standalone timer. Unzip and run RevivalStudioTimer.exe."
