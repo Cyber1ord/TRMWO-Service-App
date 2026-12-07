@@ -84,7 +84,7 @@ void ScreenCard::paintEvent(QPaintEvent*) {
     line(0.65, "rooda43@gmail.com", 15, false, false, "Consolas", QColor("#9fc3ff"), 0, 8);
     line(0.8, "CONTRIBUTOR", 12, false, false, "Segoe UI", dim, 2.6, 0);
     line(0.9, "Bawo Raphael Omagbemi", 24, true, false, "Segoe UI", QColor("#e8edf5"), 0, 0);
-    line(1.0, "brainwalksconcept@gmail.com", 15, false, false, "Consolas", QColor("#9fc3ff"), 4);
+    line(1.0, "brainwalksconcept@gmail.com", 15, false, false, "Consolas", QColor("#9fc3ff"), 0, 4);
     line(1.1, "for The Revivalists Media", 15, true, false, "Segoe UI", QColor("#f2c14e"), 0.9, 0);
   }
 }
