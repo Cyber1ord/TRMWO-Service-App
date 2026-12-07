@@ -40,11 +40,14 @@ function templates(){
       E("win",3,5,62,76,{shape:"round",border:true}),
       E("ann",67,5,30,76,{sec:8,pan:true,items:[{title:"Welcome",text:"We are glad you are here."},{title:"Midweek service",text:"Wednesday 6 PM"}]}),
       E("tick",0,87,100,13,{items:["Welcome to church","Invite someone for next Sunday"],speed:50,label:"NOTICE"})]}},
+    flyers:{n:"Flyers beside the camera",fr:{bg:{type:"grad",c1:"#06142e",c2:"#1a3f8f"},font:"clean",text:"#ffffff",accent:"#7fd1ff",els:[
+      E("win",3,5,34,90,{shape:"round",border:true}),
+      E("ann",40,5,57,90,{sec:12,pan:false,fly:true,fit:"contain",items:[]})]}},
     blank:{n:"Blank (just the window)",fr:{bg:{type:"color",c1:"#000000"},font:"clean",text:"#ffffff",accent:"#e11d48",els:[E("win",0,0,100,100,{shape:"rect",border:false})]}}
   };
 }
 function newFrame(kind){const T=templates()[kind]||templates().blank;return JSON.parse(JSON.stringify(T.fr));}
-const KINDS={offer:"Offering frame",announce:"Announcement frame",blank:"Blank frame"};
+const KINDS={offer:"Offering frame",announce:"Announcement frame",flyers:"Flyer frame",blank:"Blank frame"};
 /* ---- drawing ---- */
 function fam(fr){return (FONTS[fr.font]||FONTS.clean)[1];}
 function rr(ctx,x,y,w,h,r){r=Math.max(0,Math.min(r,w/2,h/2));ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
@@ -111,8 +114,12 @@ function drawEl(ctx,fr,e,W,H,t,o){
     const bh=y+pad+ih-ty,f=fit(ctx,e.text,iw,bh,bh*.8,500,F,1.2);ctx.font=`500 ${f.s}px ${F}`;ctx.fillStyle=ink;f.L.forEach((l,i)=>ctx.fillText(l,x+w/2,ty+i*f.s*1.2));
   }else if(e.t==="ann"){
     if(e.pan)panel(ctx,fr,x,y,w,h,k);
-    const it=(e.items||[]).filter(i=>i&&(i.title||i.text));
-    if(it.length){const T=turn(it.length,e.sec||8,t),a=it[T.i],ix=x+pad,iw=w-2*pad,ih=h-2*pad;ctx.save();ctx.globalAlpha*=T.a;ctx.textAlign="left";let ty=y+pad;
+    const it=(e.items||[]).filter(i=>i&&(i.title||i.text||i.img));
+    if(it.length&&e.fly){   // flyer mode: each announcement is its picture, filling the panel; they take turns
+      const T=turn(it.length,e.sec||12,t),a=it[T.i],im=a.img?getImg(a.img):null;
+      if(im){const s=(e.fit==="cover"?Math.max:Math.min)(w/im.naturalWidth,h/im.naturalHeight),dw=im.naturalWidth*s,dh=im.naturalHeight*s;ctx.save();ctx.globalAlpha*=T.a;ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();ctx.drawImage(im,x+(w-dw)/2,y+(h-dh)/2,dw,dh);ctx.restore();}
+      if(it.length>1){ctx.save();ctx.fillStyle=X.hexA(ac,.9);for(let i=0;i<it.length;i++){ctx.globalAlpha=i===T.i?1:.35;ctx.beginPath();ctx.arc(x+w/2+(i-(it.length-1)/2)*16*k,y+h-10*k,4*k,0,7);ctx.fill();}ctx.restore();}
+    }else if(it.length){const T=turn(it.length,e.sec||8,t),a=it[T.i],ix=x+pad,iw=w-2*pad,ih=h-2*pad;ctx.save();ctx.globalAlpha*=T.a;ctx.textAlign="left";let ty=y+pad;
       const im=a.img?getImg(a.img):null;if(im){const ph=ih*.38,s=Math.min(iw/im.naturalWidth,ph/im.naturalHeight);const dw=im.naturalWidth*s,dh=im.naturalHeight*s;ctx.drawImage(im,ix+(iw-dw)/2,ty,dw,dh);ty+=ph*1.05;}
       if(a.title){const th=ih*.2,f=fit(ctx,a.title,iw,th,th*.9,800,F,1.1);ctx.font=`800 ${f.s}px ${F}`;ctx.fillStyle=ac;f.L.forEach((l,i)=>ctx.fillText(l,ix,ty+i*f.s*1.1));ty+=f.L.length*f.s*1.15;}
       const bh=y+pad+ih-ty,f=fit(ctx,a.text,iw,Math.max(10,bh),bh*.4,500,F,1.25);ctx.font=`500 ${f.s}px ${F}`;ctx.fillStyle=ink;f.L.forEach((l,i)=>ctx.fillText(l,ix,ty+i*f.s*1.25));ctx.restore();
@@ -205,7 +212,10 @@ function fields(){
       if(e.list.length<3){const b=el("button",{type:"button",className:"btn sm",textContent:"Add an account"});b.onclick=()=>{e.list.push({bank:"",name:"",num:""});re();};box.append(b);}break;}
     case "other":box.append(TXT("Heading",e,"title",on),TXT("Lines, one per way to give",e,"lines",on,"Mobile money: 0800 000 0000",4),CHK("Box behind",e,"pan",on));break;
     case "msg":box.append(TXT("Heading",e,"head",on),TXT("Message",e,"text",on,"",3),CHK("Box behind",e,"pan",on));break;
-    case "ann":{box.append(NUM("Seconds each",e,"sec",3,60,1,on),CHK("Box behind",e,"pan",on));e.items=e.items||[];
+    case "ann":{box.append(NUM("Seconds each",e,"sec",3,60,1,on),CHK("Box behind",e,"pan",on),CHK("Flyer mode (the picture fills the panel)",e,"fly",()=>{on();re();}));e.items=e.items||[];
+      if(e.fly){box.append(SEL("Show the flyer",e,"fit",[["contain","Whole flyer"],["cover","Fill the panel"]],on,"contain"));
+        const mf=el("input",{type:"file",accept:"image/*",multiple:true});mf.hidden=true;const mb=el("button",{type:"button",className:"btn sm",textContent:"Add flyers… (pick several)"});mb.onclick=()=>mf.click();
+        mf.onchange=async()=>{for(const f of mf.files){try{e.items.push({title:"",text:"",img:await putImg(f)});}catch(er){X.toast("Couldn't save that flyer: "+(er&&er.message||"storage is full"),4500);}}mf.value="";re();};box.append(mb,mf);}
       e.items.forEach((a,i)=>{const row=el("div");row.style.cssText="flex-basis:100%;display:flex;gap:6px;align-items:flex-end;flex-wrap:wrap;border-top:1px dashed var(--line,#2a303a);padding-top:6px";row.append(TXT("Title",a,"title",on),TXT("Details",a,"text",on,"",2));
         row.append(fileBtn(a.img?"Photo ✓":"Photo",async f=>{if(a.img){try{X.idb().del(a.img);}catch{}IMG.delete(a.img);}a.img=await putImg(f);re();},a.img?()=>{try{X.idb().del(a.img);}catch{}IMG.delete(a.img);a.img="";re();}:null));
         const x=el("button",{type:"button",className:"btn sm",textContent:"✕",title:"Remove this announcement"});x.onclick=()=>{if(a.img){try{X.idb().del(a.img);}catch{}}e.items.splice(i,1);re();};row.append(x);box.append(row);});

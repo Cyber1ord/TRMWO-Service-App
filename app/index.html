@@ -2017,7 +2017,7 @@ Finish what God started in you</textarea></div>
             <button class="btn sm" id="addBlack" data-builtin="black">Black</button>
             <button class="btn sm" id="addStatus" data-builtin="status">System status board</button>
             <span class="popsep" id="addSlideSep">Slides</span><div class="addslides" id="addSlides"></div>
-            <span class="popsep">Camera frame (your own design around the live picture)</span><div class="addslides" id="addFrames"><button class="btn sm" type="button" data-frame="offer">Offering frame</button><button class="btn sm" type="button" data-frame="announce">Announcement frame</button><button class="btn sm" type="button" data-frame="blank">Blank frame</button></div>
+            <span class="popsep">Camera frame (your own design around the live picture)</span><div class="addslides" id="addFrames"><button class="btn sm" type="button" data-frame="offer">Offering frame</button><button class="btn sm" type="button" data-frame="announce">Announcement frame</button><button class="btn sm" type="button" data-frame="flyers">Flyer frame</button><button class="btn sm" type="button" data-frame="blank">Blank frame</button></div>
           </div>
         </div>
       </div>
@@ -5025,20 +5025,33 @@ function rebuildLive(){
   S.slides=sl.length?sl:[{label:Bible.label(S.live.bi,S.live.c,S.live.vs,S.live.ve),text:"",missing:true}];
   S.slide=Math.min(S.slide,S.slides.length-1);S.changedAt=now();renderLive();
 }
+/* a verse or chapter that is not in the Bible: a pop-up that goes away by itself after 5 seconds (or sooner with Dismiss, or when a real verse is called) */
+function refNotice(ref,show=true){
+  let n=document.getElementById("noRefNote");
+  if(!show){if(n)n.remove();return;}
+  let msg="";try{const nc=Bible.chapters(ref.bi),nm=Bible.label(ref.bi,ref.c,ref.vs,ref.ve);
+    if(nc&&ref.c>nc)msg=`Chapter ${ref.c} doesn't exist. ${Bible.label(ref.bi,1).split(" ").slice(0,-1).join(" ")||"This book"} has ${nc} chapters.`;
+    else{const nv=Bible.verses(ref.bi,ref.c);msg=nv?`${nm} doesn't exist. ${Bible.label(ref.bi,ref.c).replace(/:.*$/,"")} has ${nv} verses.`:`${nm} isn't in ${String(translation).toUpperCase()}.`;}}catch{msg="That verse or chapter isn't in the Bible.";}
+  if(!n){n=document.createElement("div");n.id="noRefNote";n.setAttribute("role","alert");
+    n.style.cssText="position:fixed;top:78px;left:50%;transform:translateX(-50%);z-index:99999;max-width:min(640px,92vw);background:#7a1620;color:#fff;border:2px solid #ff6b78;border-radius:12px;padding:12px 16px;box-shadow:0 8px 30px #000a;display:flex;gap:14px;align-items:center;font:600 15px/1.35 system-ui,sans-serif";
+    n.innerHTML='<span style="font-size:22px">⚠</span><span class="nrMsg" style="flex:1"></span><button type="button" class="nrX" style="background:#fff;color:#7a1620;border:0;border-radius:8px;padding:6px 12px;font-weight:700;cursor:pointer">Dismiss</button>';
+    n.querySelector(".nrX").onclick=()=>n.remove();document.body.append(n);}
+  n.querySelector(".nrMsg").textContent=msg;clearTimeout(n._t);n._t=setTimeout(()=>n.remove(),5000);
+}
 function showRef(ref,{silent=false,direct=false}={}){
   if(!ref.vs)ref={...ref,vs:1,ve:1};
   // Preview first is on: a verse goes to the Preview screen, not the program (direct:true is for Take and for stepping a verse already on air)
   if(!direct&&pvOn()){verseToPreview(ref);return !!S.pend;}
   try{if(!silent&&listen.on&&ref.kind!=="heard"&&ref.kind!=="quote"&&ref.kind!=="context")teachSuggest(ref);if(S.pend&&S.pend.bi===ref.bi&&S.pend.c===ref.c&&S.pend.vs===ref.vs){S.pend=null;renderPend();}}catch{}
   const slides=makeSlides(ref);
-  if(!slides.length){if(!silent)toast(Bible.loaded()||translation!==Bible.code?`That verse isn't in ${translation.toUpperCase()}.`:"That verse isn't in the sample. Download the Bible from the Bible tab.");return false;}
-  S.live={...ref};VH.q="";VH.key="";try{$("#hlQ").value="";}catch{}S.slides=slides;S.slide=0;S.changedAt=now();S.last={bi:ref.bi,c:ref.c,vs:ref.vs,ve:ref.ve,at:Date.now()};
+  if(!slides.length){if(!silent||ref.kind==="heard")refNotice(ref);if(!silent)toast(Bible.loaded()||translation!==Bible.code?`That verse isn't in ${translation.toUpperCase()}.`:"That verse isn't in the sample. Download the Bible from the Bible tab.");return false;}
+  refNotice(ref,false);S.live={...ref};VH.q="";VH.key="";try{$("#hlQ").value="";}catch{}S.slides=slides;S.slide=0;S.changedAt=now();S.last={bi:ref.bi,c:ref.c,vs:ref.vs,ve:ref.ve,at:Date.now()};
   try{trAdd("verse",Bible.label(ref.bi,ref.c,ref.vs,ref.ve)+" ("+String(translation).toUpperCase()+")");}catch{}
   renderLive();renderDetected();renderQueue();return true;
 }
 /* a heard verse waiting on the Preview screen until it is confirmed */
 function verseToPreview(r){
-  if(!makeSlides({...r,vs:r.vs||1,ve:r.ve||r.vs||1}).length)return;
+  if(!makeSlides({...r,vs:r.vs||1,ve:r.ve||r.vs||1}).length){refNotice(r);return;}
   S.pend={...r,vs:r.vs||1,ve:r.ve||r.vs||1,at:now()};renderPend();
 }
 function takePend(){const r=S.pend;if(!r)return;S.pend=null;showRef(r,{direct:true});renderPend();}
@@ -5122,7 +5135,26 @@ function bgMotion(ctx,w,h,th){
 /* ---- your own background (picture or looping video) for the full-screen Bible and Lyrics ---- */
 const BGF={bible:null,lyrics:null};
 const BGCFG={bible:{dim:45},lyrics:{dim:45},...store.get("bgi",{})};
-function bgTheme(th,kind){const f=BGF[kind];return f&&f.el?{...th,fg:"#ffffff",ref:"#f2c45a",bar:"rgba(0,0,0,.72)"}:th;}   // light words on a picture
+/* the look of verses and lyrics, set apart for the full screen and for side by side: As now / Colour / Picture / Motion, and a shared frame and split for side by side */
+const BGL={bible:{kind:"auto",colour:"#08142b",blur:false,full:true,sbs:true},lyrics:{kind:"auto",colour:"#1b0d2e",blur:false,full:true,sbs:true,same:false},...store.get("bgl",{})};
+const SBS={split:40,gap:0,frame:false,fcol:"#f2b134",fw:6,...store.get("sbsLook",{})};
+let BGLAY="full";   // which layout is being drawn: "full" or "sbs"
+function bgLook(kind){let c=BGL[kind];if(!c)return null;if(kind==="lyrics"&&c.same)c=BGL.bible;if(!c||c.kind==="auto"||!c[BGLAY])return null;return c;}
+const LIGHTW=th=>({...th,fg:"#ffffff",ref:"#f2c45a",bar:"rgba(0,0,0,.72)"});
+function bgTheme(th,kind){
+  const L=bgLook(kind);
+  if(L){if(L.kind==="colour"){const c=bgRgb(L.colour),lum=(c[0]*299+c[1]*587+c[2]*114)/1000;return lum>150?{...th,fg:"#101418",ref:"#8a5a00",bar:"rgba(255,255,255,.82)"}:LIGHTW(th);}
+    if(L.kind==="picture"){const f=BGF[kind==="lyrics"&&BGL.lyrics.same?"bible":kind];return f&&f.el?LIGHTW(th):th;}
+    return th;}
+  const f=BGF[kind];return f&&f.el?LIGHTW(th):th;}   // light words on a picture
+function bgLookDraw(ctx,w,h,th,kind,L){
+  if(L.kind==="colour"){ctx.fillStyle=L.colour;ctx.fillRect(0,0,w,h);return;}
+  if(L.kind==="picture"){const fk=kind==="lyrics"&&BGL.lyrics.same?"bible":kind,f=BGF[fk];
+    if(f&&f.el){const el=f.el,iw=f.type==="video"?el.videoWidth:el.naturalWidth,ih=f.type==="video"?el.videoHeight:el.naturalHeight;
+      if(iw&&ih){const sc=Math.max(w/iw,h/ih);ctx.save();ctx.fillStyle="#000";ctx.fillRect(0,0,w,h);if(L.blur)ctx.filter="blur("+(10*w/1920).toFixed(1)+"px)";try{ctx.drawImage(el,(w-iw*sc)/2,(h-ih*sc)/2,iw*sc,ih*sc);}catch{}ctx.restore();}
+      ctx.fillStyle="rgba(0,0,0,"+((BGCFG[fk].dim||0)/100)+")";ctx.fillRect(0,0,w,h);return;}}
+  const g=ctx.createLinearGradient(0,0,w*.4,h);g.addColorStop(0,th.bg[0]);g.addColorStop(1,th.bg[1]);ctx.fillStyle=g;ctx.fillRect(0,0,w,h);if(L.kind==="motion"&&BGM.style!=="none")bgMotion(ctx,w,h,th);
+}
 function bgFileDraw(ctx,w,h,kind){
   const f=BGF[kind];if(!f||!f.el)return;const el=f.el,iw=f.type==="video"?el.videoWidth:el.naturalWidth,ih=f.type==="video"?el.videoHeight:el.naturalHeight;if(!iw||!ih)return;
   const s=Math.max(w/iw,h/ih);try{ctx.drawImage(el,(w-iw*s)/2,(h-ih*s)/2,iw*s,ih*s);}catch{}
@@ -5159,7 +5191,7 @@ function bgCam(ctx,w,h){
   try{if(cb)BAL.cheapBlur(ctx,el,0,0,iw,ih,(w-iw*s2)/2,(h-ih*s2)/2,iw*s2,ih*s2,px);else ctx.drawImage(el,(w-iw*s2)/2,(h-ih*s2)/2,iw*s2,ih*s2);}catch{}
   ctx.restore();ctx.fillStyle="rgba(0,0,0,"+((+$("#bbDim").value||0)/100)+")";ctx.fillRect(0,0,w,h);return true;
 }
-function bg(ctx,w,h,th,kind){const g=ctx.createLinearGradient(0,0,w*.4,h);g.addColorStop(0,th.bg[0]);g.addColorStop(1,th.bg[1]);ctx.fillStyle=g;ctx.fillRect(0,0,w,h);if(th.img&&th.img.naturalWidth){const iw=th.img.naturalWidth,ih=th.img.naturalHeight,sc=Math.max(w/iw,h/ih);try{ctx.drawImage(th.img,(w-iw*sc)/2,(h-ih*sc)/2,iw*sc,ih*sc);}catch{}if(th.dim){ctx.fillStyle="rgba(0,0,0,"+th.dim/100+")";ctx.fillRect(0,0,w,h);}}if(kind==="bible"&&bgCam(ctx,w,h))return;if(kind)bgFileDraw(ctx,w,h,kind);if(BGM.style!=="none")bgMotion(ctx,w,h,th);}
+function bg(ctx,w,h,th,kind){const LK=kind&&bgLook(kind);if(LK){bgLookDraw(ctx,w,h,th,kind,LK);return;}const g=ctx.createLinearGradient(0,0,w*.4,h);g.addColorStop(0,th.bg[0]);g.addColorStop(1,th.bg[1]);ctx.fillStyle=g;ctx.fillRect(0,0,w,h);if(th.img&&th.img.naturalWidth){const iw=th.img.naturalWidth,ih=th.img.naturalHeight,sc=Math.max(w/iw,h/ih);try{ctx.drawImage(th.img,(w-iw*sc)/2,(h-ih*sc)/2,iw*sc,ih*sc);}catch{}if(th.dim){ctx.fillStyle="rgba(0,0,0,"+th.dim/100+")";ctx.fillRect(0,0,w,h);}}if(kind==="bible"&&bgCam(ctx,w,h))return;if(kind)bgFileDraw(ctx,w,h,kind);if(BGM.style!=="none")bgMotion(ctx,w,h,th);}
 /* background motion controls (Bible drawer, and a copy in the Lyrics drawer) */
 {const mk=(sel)=>{sel.innerHTML=Object.entries(BGM_STYLES).map(([k,v])=>`<option value="${k}">${v}</option>`).join("");};
   const sync=()=>{for(const sel of document.querySelectorAll(".bgmSel"))sel.value=BGM.style;$("#bgmAmt").value=BGM.amt;$("#bgmSpd").value=BGM.spd;$("#bgmAmtV").textContent=BGM.amt+"%";$("#bgmSpdV").textContent=BGM.spd+"%";};
@@ -5188,6 +5220,74 @@ function bg(ctx,w,h,th,kind){const g=ctx.createLinearGradient(0,0,w*.4,h);g.addC
     const syncDim=()=>{for(const s2 of ["","2","3"]){const x=$("#bg"+cap+"Dim"+s2),y=$("#bg"+cap+"DimV"+s2);if(x){x.value=BGCFG[kind].dim;y.textContent=BGCFG[kind].dim+"%";}}};
     d.oninput=()=>{BGCFG[kind].dim=+d.value;store.set("bgi",BGCFG);syncDim();fitCache.clear();};syncDim();}
   setTimeout(()=>{bgFileLoad("bible");bgFileLoad("lyrics");},0);}
+
+/* ---- Look of verses and lyrics: Colour / Picture / Motion for the full screen and side by side, plus the side-by-side split, space and frame ---- */
+{const el=(t,o={},kids=[])=>{const e=document.createElement(t);Object.assign(e,o);if(o.style)e.style.cssText=o.style;for(const k of kids)e.append(k);return e;};
+  const SW=[["Church blue","#08142b"],["Black","#000000"],["Deep green","#0c2a1c"],["Burgundy","#3a0f1a"],["Purple","#1b0d2e"],["Charcoal","#20242b"],["White","#ffffff"]];
+  const FSW=[["Gold","#f2b134"],["White","#ffffff"],["Red","#d9363e"],["Sky blue","#4aa3ff"],["Green","#2fbf71"],["Purple","#8a5cf5"]];
+  const boxes=[];
+  const saveL=()=>{store.set("bgl",BGL);fitCache.clear();};const saveS=()=>{store.set("sbsLook",SBS);fitCache.clear();};
+  const camSide=()=>{const v=$("#verseMode")?.value,l=$("#lyMode")?.value;return (v==="sbsr"||l==="sbsr")?"right":"left";};
+  function build(startTab){
+    const box=el("div",{className:"lookbox",style:"border:1px solid var(--line,#2a303a);border-radius:10px;padding:10px;margin:8px 0;display:flex;flex-direction:column;gap:8px"});
+    const st={tab:startTab};
+    const pill=(txt,on,fn,sty)=>{const b=el("button",{type:"button",className:"btn sm"+(on?" primary":""),textContent:txt,style:sty||""});b.setAttribute("aria-pressed",String(!!on));b.onclick=fn;return b;};
+    const sw=(arr,cur,fn)=>{const r=el("div",{style:"display:flex;gap:6px;flex-wrap:wrap;align-items:center"});
+      for(const [n,h] of arr){const b=el("button",{type:"button",title:n,style:"width:30px;height:30px;border-radius:7px;background:"+h+";border:3px solid "+(cur.toLowerCase()===h?"#fff":"#3c4c66")+";cursor:pointer"});b.setAttribute("aria-label",n);b.onclick=()=>fn(h);r.append(b);}
+      const ci=el("input",{type:"color",value:cur,title:"Any colour",style:"width:40px;height:30px;padding:2px"});ci.oninput=()=>fn(ci.value);r.append(ci);return r;};
+    const rng=(lab,min,max,step,val,unit,fn)=>{const o=el("output",{textContent:val+unit,style:"width:46px;text-align:right"});const i=el("input",{type:"range",min,max,step,value:val,style:"flex:1"});i.oninput=()=>{o.textContent=i.value+unit;fn(+i.value);};return el("label",{style:"display:flex;align-items:center;gap:10px;font-size:13px"},[el("span",{textContent:lab,style:"min-width:92px"}),i,o]);};
+    function render(){
+      box.replaceChildren();
+      box.append(el("div",{textContent:"Look of verses and lyrics",style:"font-weight:700;font-size:13px"}));
+      box.append(el("div",{style:"display:flex;gap:6px"},[pill("Bible verses",st.tab==="bible",()=>{st.tab="bible";renderAll();}),pill("Lyrics",st.tab==="lyrics",()=>{st.tab="lyrics";renderAll();})]));
+      const kind=st.tab,C=BGL[kind],same=kind==="lyrics"&&C.same,E=same?BGL.bible:C;
+      if(kind==="lyrics"){const lab=el("label",{className:"check"});const cb=el("input",{type:"checkbox",checked:!!C.same});cb.onchange=()=>{C.same=cb.checked;saveL();renderAll();};lab.append(cb," Same background as the Bible");box.append(lab);}
+      const body=el("div",{style:"display:flex;flex-direction:column;gap:8px;"+(same?"opacity:.4;pointer-events:none":"")});
+      body.append(el("div",{style:"display:flex;gap:6px;flex-wrap:wrap"},[["auto","As now"],["colour","Colour"],["picture","Picture"],["motion","Motion"]].map(([k,l])=>pill(l,E.kind===k,()=>{E.kind=k;saveL();renderAll();}))));
+      if(E.kind==="auto")body.append(el("div",{className:"hint",textContent:"Nothing changes: the theme, the picture and the motion you set before."}));
+      if(E.kind==="colour")body.append(sw(SW,E.colour,h=>{E.colour=h;saveL();renderAll();}));
+      if(E.kind==="motion"){const s=el("select",{className:"inp",style:"width:auto"});s.innerHTML=Object.entries(BGM_STYLES).map(([k,v])=>`<option value="${k}">${v}</option>`).join("");s.value=BGM.style;s.onchange=()=>{BGM.style=s.value;store.set("bgm",BGM);document.querySelectorAll(".bgmSel").forEach(x=>x.value=BGM.style);fitCache.clear();renderAll();};body.append(el("div",{className:"hint",textContent:"The theme colours with the moving background you choose (same setting as Background motion)."}),s);}
+      if(E.kind==="picture"){const fk=kind==="lyrics"&&C.same?"bible":kind,f=BGF[fk],fi=el("input",{type:"file",accept:"image/*,video/mp4,video/webm",hidden:true});
+        fi.onchange=async()=>{await bgFileSet(fk,fi.files[0]);fi.value="";renderAll();};
+        const ch=el("button",{type:"button",className:"btn sm",textContent:f?"Change…":"Choose a picture or video…"});ch.onclick=()=>fi.click();
+        const row=el("div",{style:"display:flex;gap:8px;align-items:center;flex-wrap:wrap"},[ch,fi]);
+        if(f){const rm=el("button",{type:"button",className:"btn sm",textContent:"Remove"});rm.onclick=async()=>{await bgFileClear(fk);renderAll();};row.append(rm,el("small",{textContent:f.name||"",style:"opacity:.7"}));}
+        body.append(row,rng("Darken",0,90,5,BGCFG[fk].dim||0,"%",v=>{BGCFG[fk].dim=v;store.set("bgi",BGCFG);fitCache.clear();}));
+        const lb=el("label",{className:"check"});const bc=el("input",{type:"checkbox",checked:!!E.blur});bc.onchange=()=>{E.blur=bc.checked;saveL();};lb.append(bc," Soften the picture (blur) so the words stand out");body.append(lb);
+        if(!f)body.append(el("div",{className:"hint",textContent:"No picture yet, so the theme background shows."}));}
+      const use=(key,lab)=>{const l=el("label",{className:"check"});const c=el("input",{type:"checkbox",checked:!!E[key]});c.onchange=()=>{E[key]=c.checked;saveL();};l.append(c," "+lab);return l;};
+      if(E.kind!=="auto")body.append(el("div",{className:"sub",textContent:"Use this background on",style:"border:0;padding:0"}),el("div",{style:"display:flex;gap:14px"},[use("full","Full screen"),use("sbs","Side by side")]));
+      box.append(body);
+      // side by side: split, space, frame, camera side (shared by verses and lyrics)
+      box.append(el("div",{className:"sub",textContent:"Side by side (verses and lyrics)",style:"border:0;padding:0;margin-top:4px"}));
+      box.append(el("div",{style:"display:flex;gap:6px;align-items:center"},[el("span",{textContent:"Camera on",style:"font-size:13px;min-width:92px"}),
+        pill("Left",camSide()==="left",()=>setSide("sbs")),pill("Right",camSide()==="right",()=>setSide("sbsr"))]));
+      // small preview: drag the bar to resize the camera
+      const pv=el("div",{style:"position:relative;width:100%;max-width:360px;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:#05080f;border:1px solid #2a3547;touch-action:none"});
+      const right=camSide()==="right",sp=SBS.split,gp=SBS.gap,fr=SBS.frame?Math.max(1,Math.round(SBS.fw/6))+"px solid "+SBS.fcol:"0";
+      const cam=el("div",{textContent:"Camera",style:`position:absolute;top:0;bottom:0;${right?"right":"left"}:0;width:${sp}%;box-sizing:border-box;border:${fr};background:linear-gradient(#3a4a7a,#1b2440);color:#cfd8ea;font-size:11px;display:flex;align-items:center;justify-content:center`});
+      const vs=el("div",{textContent:"Verse",style:`position:absolute;top:0;bottom:0;${right?"left":"right"}:0;width:${100-sp-gp}%;box-sizing:border-box;border:${fr};background:#0b1d44;color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center`});
+      const hd=el("div",{title:"Drag left or right to resize the camera. Double-click to reset.",style:`position:absolute;top:0;bottom:0;left:${right?100-sp:sp}%;width:22px;margin-left:-11px;cursor:col-resize;display:flex;align-items:center;justify-content:center;z-index:2`},[el("i",{style:"display:block;width:6px;height:40px;border-radius:3px;background:#f2b134"})]);
+      let drag=false;const mv=e=>{if(!drag)return;const r=pv.getBoundingClientRect();let q=Math.round((e.clientX-r.left)/r.width*100);if(camSide()==="right")q=100-q;SBS.split=Math.max(20,Math.min(50,q));saveS();render2();};
+      hd.onpointerdown=e=>{drag=true;hd.setPointerCapture(e.pointerId);};pv.onpointermove=mv;pv.onpointerup=()=>{drag=false;};hd.ondblclick=()=>{SBS.split=40;saveS();renderAll();};
+      pv.append(cam,vs,hd);box.append(pv);
+      box.append(rng("Camera width",20,50,1,SBS.split,"%",v=>{SBS.split=v;saveS();}));
+      box.append(rng("Space between",0,12,1,SBS.gap,"%",v=>{SBS.gap=v;saveS();}));
+      const fl=el("label",{className:"check"});const fc=el("input",{type:"checkbox",checked:!!SBS.frame});fc.onchange=()=>{SBS.frame=fc.checked;saveS();renderAll();};fl.append(fc," Frame (border line)");box.append(fl);
+      if(SBS.frame){box.append(sw(FSW,SBS.fcol,h=>{SBS.fcol=h;saveS();renderAll();}),rng("Thickness",1,24,1,SBS.fw,"px",v=>{SBS.fw=v;saveS();}));}
+    }
+    function render2(){renderAll();}
+    box._render=render;box._st=st;boxes.push(box);render();return box;
+  }
+  function renderAll(){for(const b of boxes)if(b.isConnected)b._render();}
+  function setSide(mode){for(const id of ["verseMode","lyMode"]){const s=$("#"+id);if(s&&(s.value==="sbs"||s.value==="sbsr")){s.value=mode;s.dispatchEvent(new Event("change",{bubbles:true}));}}
+    if($("#verseMode")&&!["sbs","sbsr"].includes($("#verseMode").value)&&$("#lyMode")&&!["sbs","sbsr"].includes($("#lyMode").value))toast("Camera side is used when verses or lyrics are set to Side by side.",3500);
+    renderAll();}
+  for(const id of ["verseMode","lyMode"]){const s=$("#"+id);if(s)s.addEventListener("change",()=>setTimeout(renderAll,0));}
+  const host=$("#bgmStyle")&&$("#bgmStyle").closest(".field");if(host)host.parentNode.insertBefore(build("bible"),host.previousElementSibling&&host.previousElementSibling.querySelector&&host.previousElementSibling.querySelector("#bgBibleBtn")?host.previousElementSibling:host);
+  const ly=document.querySelector("#lyPane");if(ly)ly.insertBefore(build("lyrics"),ly.firstChild);
+  window.TRMWO_LOOK={BGL,SBS,renderAll,bgLook,setLay:v=>{BGLAY=v;}};
+}
 
 function centerText(ctx,text,font,w,h,cy,maxH,maxS,minS,lh,color,alpha=1){
   const f=fit(ctx,text,font,w*.84,maxH,maxS,minS,lh);ctx.font=font.replace("{s}",f.size);ctx.fillStyle=color;ctx.globalAlpha=alpha;
@@ -6086,6 +6186,9 @@ function drawVerseSbs(ctx,w,h,t){
   ctx.textAlign="right";ctx.fillText(sl.quote?sl.label:sl.label+" ("+String(translation).toUpperCase()+")",w-padX,top+blockH+refS*1.5+rise);
   ctx.textAlign="left";ctx.globalAlpha=1;
 }
+function sbsFrame(ctx,W,H,q,cx,cw,vx,vw){   // the coloured border around the camera and the verse (side by side)
+  if(!SBS.frame||!SBS.fw)return;const lw=Math.max(1,SBS.fw*W/1920);ctx.save();ctx.globalAlpha=q;ctx.strokeStyle=SBS.fcol;ctx.lineWidth=lw;
+  ctx.strokeRect(cx+lw/2,lw/2,cw-lw,H-lw);ctx.strokeRect(vx+lw/2,lw/2,vw-lw,H-lw);ctx.restore();}
 function drawVerseFrame(ctx,W,H,t,a){
   const L=OV.vf.last;if(!L)return;const keep={live:S.live,slides:S.slides,slide:S.slide,changedAt:S.changedAt};
   if(!S.live)Object.assign(S,L);                 // fading out after Clear: keep showing the last verse
@@ -6096,9 +6199,10 @@ function drawVerseFrame(ctx,W,H,t,a){
       if(!vfTmp)vfTmp=document.createElement("canvas");if(vfTmp.width!==W||vfTmp.height!==H){vfTmp.width=W;vfTmp.height=H;}
       vfTmp.getContext("2d").drawImage(ctx.canvas,0,0);       // the camera picture as it is now
       // the camera keeps one third of the screen (full height, the middle of its picture); the verse takes the other two thirds
-      const right=mode==="sbsr",camT=Math.round(W*.42),vw=W-camT,cw=W-(W-camT)*q,cx=right?(W-cw):0;
+      const right=mode==="sbsr",camT=Math.round(W*SBS.split/100),gp=Math.round(W*SBS.gap/100),vw=W-camT-gp,cw=W-(W-camT)*q,cx=right?(W-cw):0;
       ctx.save();ctx.fillStyle="#000";ctx.fillRect(0,0,W,H);ctx.drawImage(vfTmp,(W-cw)/2,0,cw,H,cx,0,cw,H);
-      const vx=right?-vw*(1-q):camT+vw*(1-q);ctx.globalAlpha=q;ctx.beginPath();ctx.rect(vx,0,vw,H);ctx.clip();ctx.translate(vx,0);drawVerseSbs(ctx,vw,H,t);ctx.restore();
+      const vx=right?-vw*(1-q):camT+gp+vw*(1-q);ctx.save();ctx.globalAlpha=q;ctx.beginPath();ctx.rect(vx,0,vw,H);ctx.clip();ctx.translate(vx,0);BGLAY="sbs";try{drawVerseSbs(ctx,vw,H,t);}finally{BGLAY="full";}ctx.restore();
+      sbsFrame(ctx,W,H,q,cx,cw,vx,vw);ctx.restore();
     }
   }finally{if(!keep.live)Object.assign(S,keep);}
 }
@@ -6132,9 +6236,10 @@ function drawLyricsFrame(ctx,W,H,a,mode){
   if(mode==="full"){ctx.save();ctx.globalAlpha=q;drawLyricsSlide(ctx,W,H);ctx.restore();return;}
   if(!lfTmp)lfTmp=document.createElement("canvas");if(lfTmp.width!==W||lfTmp.height!==H){lfTmp.width=W;lfTmp.height=H;}
   lfTmp.getContext("2d").drawImage(ctx.canvas,0,0);
-  const right=mode==="sbsr",camT=Math.round(W/3),vw=W-camT,cw=W-(W-camT)*q,cx=right?(W-cw):0;
+  const right=mode==="sbsr",camT=Math.round(W*SBS.split/100),gp=Math.round(W*SBS.gap/100),vw=W-camT-gp,cw=W-(W-camT)*q,cx=right?(W-cw):0;
   ctx.save();ctx.fillStyle="#000";ctx.fillRect(0,0,W,H);ctx.drawImage(lfTmp,(W-cw)/2,0,cw,H,cx,0,cw,H);
-  const vx=right?-vw*(1-q):camT+vw*(1-q);ctx.globalAlpha=q;ctx.beginPath();ctx.rect(vx,0,vw,H);ctx.clip();ctx.translate(vx,0);drawLyricsSlide(ctx,vw,H);ctx.restore();
+  const vx=right?-vw*(1-q):camT+gp+vw*(1-q);ctx.save();ctx.globalAlpha=q;ctx.beginPath();ctx.rect(vx,0,vw,H);ctx.clip();ctx.translate(vx,0);BGLAY="sbs";try{drawLyricsSlide(ctx,vw,H);}finally{BGLAY="full";}ctx.restore();
+  sbsFrame(ctx,W,H,q,cx,cw,vx,vw);ctx.restore();
 }
 let projSig="",projUntil=0,projMirror=false,fontsVer=0;
 const M_superadmin=window.TRMWO_superadmin({store,$,toast});
