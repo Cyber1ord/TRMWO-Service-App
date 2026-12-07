@@ -1599,6 +1599,14 @@ Finish what God started in you</textarea></div>
       <label class="check"><input type="checkbox" id="tmStageClock" checked> With the countdown, also show the time of day in the corner</label>
       <div class="field"><span>Message on the stage timer (for the preacher)</span><input id="tmMsg" placeholder="e.g. Please wrap up"></div>
       <div class="line"><button class="btn sm" id="tmResetAll">Back to the first section</button></div>
+      <div id="tlBox">
+        <div class="sub">Revival Studio Timer (separate app)</div>
+        <div class="hint">Send the order of service, the running timer and the message to the Revival Studio Timer app on this or another computer. RS sends, the Timer follows.</div>
+        <div class="line wrap"><label class="field" style="flex:1;min-width:220px"><span>Timer address (shown in the Timer app)</span><input class="inp" id="tlUrl" value="http://127.0.0.1:8765" spellcheck="false"></label>
+          <button class="btn sm" type="button" id="tlTest">Test</button><button class="btn sm primary" type="button" id="tlSend">Send now</button></div>
+        <label class="check"><input type="checkbox" id="tlOn"> Keep the Timer app in step with this timer (order, Start, Pause, Next, time and message)</label>
+        <div class="hint" id="tlStat" role="status"></div>
+      </div>
     </div>
   </section>
 
@@ -6280,7 +6288,7 @@ const {opOut}=M_social;
 const PERSIST=["ltName","ltTitle","tpLabel","tpText","tpProj","ptText","ptMode","ptProj","tkText",
   "stBg","stFg","stAccent","stAccFg","stOpacity","stFont","sbCustom","sbBg","sbFg","sbRef","sbOpacity",
   "theme","projIdle","vzSize","lzSize","ndiSize","ndiFps","ndiNamePgm","ndiNamePvw","ndiNameStage","ndiNameProj","ndiNameStat","idleText","optProj","optBar","verseMode","lyMode","optAuto","optVerAuto","optPvwVerse","optBarHide","barHideSec","bbBlur","bbDim","txType","txDur","lang","afv",
-  "rcFeed","clrClose","streamRes","streamAqSeamless","streamFps","streamQ","streamKbps","streamEnc","rcBak","saSil","saFrz","saBeep","saAutoLock","streamDms","dYtOn","dYtUrl","dFbOn","dFbUrl","dCuOn","dCuUrl","dYtQ","dFbQ","dCuQ","dNwOn","dNwMode","dNwPort","dNwHost","dNwQ","sgBk","lyLines","lyProj","rcEng","rcHFmt","rcHDir","rcFmt","rcVq","rcSame","rcName","tmWarn","tmAuto","tmRun","tmStageClock","tmStageMode","tmClockFmt","tmMsg","idleLogo"];
+  "rcFeed","clrClose","streamRes","streamAqSeamless","streamFps","streamQ","streamKbps","streamEnc","rcBak","saSil","saFrz","saBeep","saAutoLock","streamDms","dYtOn","dYtUrl","dFbOn","dFbUrl","dCuOn","dCuUrl","dYtQ","dFbQ","dCuQ","dNwOn","dNwMode","dNwPort","dNwHost","dNwQ","sgBk","lyLines","lyProj","rcEng","rcHFmt","rcHDir","rcFmt","rcVq","rcSame","rcName","tmWarn","tmAuto","tmRun","tmStageClock","tmStageMode","tmClockFmt","tmMsg","tlUrl","tlOn","idleLogo"];
 const SECRETS=["dYtKey","dFbKey","dCuKey"];   // stream keys: this computer only, never in templates
 function readField(el){return el.type==="checkbox"?el.checked:el.value;}
 function writeField(el,v){if(!el)return;if(el.type==="checkbox")el.checked=!!v;else el.value=v;el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));}
@@ -8666,11 +8674,36 @@ const TM={idx:0,remain:0,running:false,last:0,autoFired:false};
   else TM.remain=(tmSections[0]?.mins||0)*60000;
 }
 const tmCur=()=>tmSections[TM.idx]||null;
-function tmSave(){store.set("tmSections",tmSections);}
-function tmPersist(){store.set("tmState",{idx:TM.idx,remain:TM.remain,running:TM.running,at:Date.now()});}
+function tmSave(){store.set("tmSections",tmSections);tlSync();}
+function tmPersist(){store.set("tmState",{idx:TM.idx,remain:TM.remain,running:TM.running,at:Date.now()});tlSync();}
 function tmFmt(ms){const over=ms<0;let s=Math.floor(Math.abs(ms)/1000+(over?0:.999));const h=s/3600|0,m=(s/60|0)%60,sec=s%60;
   const body=(h?h+":"+String(m).padStart(2,"0"):String(m).padStart(2,"0"))+":"+String(sec).padStart(2,"0");return (over?"+":"")+body;}
 function tmState(){if(!tmCur())return "idle";if(TM.remain<0)return "over";if(TM.remain<=(+$("#tmWarn").value||0)*60000)return "warn";return TM.running?"run":"ready";}
+/* ---- link with the Revival Studio Timer app (a separate program): RS sends, the Timer follows ---- */
+let tlT=0,tlSent="";
+const tlBase=()=>($("#tlUrl")?.value||"").trim().replace(/\/+$/,"");
+async function tlPost(path,obj){
+  const r=await fetch(tlBase()+"/api/"+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(obj),signal:AbortSignal.timeout(2500)});
+  if(!r.ok)throw new Error("HTTP "+r.status);return r.json();
+}
+function tlStat(t,bad){const e=$("#tlStat");if(e){e.textContent=t;e.style.color=bad?"#ff8a8a":"";}}
+async function tlPush(force){
+  const sec=tmSections.map(({id,name,mins})=>({id,name,mins})),key=JSON.stringify(sec);
+  if(force||key!==tlSent){await tlPost("order",{sections:sec});tlSent=key;}
+  await tlPost("cmd",{cmd:"sync",index:TM.idx,remainMs:Math.round(TM.remain),running:!!TM.running});
+  await tlPost("message",{text:$("#tmMsg")?.value||""});
+}
+function tlSync(){
+  if(!$("#tlOn")||!$("#tlOn").checked)return;
+  clearTimeout(tlT);tlT=setTimeout(()=>tlPush(false).then(()=>tlStat("Timer app is in step."),e=>tlStat("Can't reach the Timer app ("+e.message+"). Is it open, and is the address right?",true)),200);
+}
+document.addEventListener("DOMContentLoaded",()=>{
+  $("#tlOn")?.addEventListener("change",()=>{if($("#tlOn").checked){tlSent="";tlSync();}else tlStat("");});
+  $("#tlUrl")?.addEventListener("change",()=>{tlSent="";tlSync();});
+  $("#tmMsg")?.addEventListener("input",()=>tlSync());
+  $("#tlTest")?.addEventListener("click",async()=>{try{const r=await (await fetch(tlBase()+"/api/state",{signal:AbortSignal.timeout(2500)})).json();tlStat("Connected to "+(r.app||"the Timer app")+": "+(r.sections?.length||0)+" sections.");}catch(e){tlStat("Can't reach the Timer app ("+e.message+").",true);}});
+  $("#tlSend")?.addEventListener("click",()=>tlPush(true).then(()=>tlStat("Sent."),e=>tlStat("Can't reach the Timer app ("+e.message+").",true)));
+});
 function tmTick(){
   if(!TM.running)return;const n=now();TM.remain-=n-TM.last;TM.last=n;
   if(TM.remain<=0&&!TM.autoFired&&$("#tmAuto").checked&&TM.idx<tmSections.length-1){TM.autoFired=true;tmGo(TM.idx+1,true);}
@@ -9104,7 +9137,7 @@ initPersist();ovButtons();tmRender();renderTmList();
   window._lyTab=pick;
 }
 groupTabs('[data-drawer="audio"] .pb',[["Mixer",[0,1,2,3,4,5,6,7]],["Headphones",[8,9,10]],["Sound overlays",[11,12,13,14]]],{style:"pills",key:"audio"});
-groupTabs('[data-drawer="timer"] .pb',[["Order of service",[0,1,2,3]],["Stage screen settings",[4,5,6,7,8,9]]],{style:"pills",key:"timer"});
+groupTabs('[data-drawer="timer"] .pb',[["Order of service",[0,1,2,3]],["Stage screen settings",[4,5,6,7,8,9]],["Timer app",[11]]],{style:"pills",key:"timer"});
 groupTabs('[data-ovp="minister"]',[["People",[0,1,2]],["Style",[3,4,5,6]],["Text &amp; position",[7,8,9,10,11]],["Colour &amp; animation",[12,13,14]]],{style:"pills",key:"nm"});
 { // Stream → Destinations: one service at a time; "+ Add server" adds another RTMP server
   const sd=$('[data-drawer="stream"] [data-ovp="sdest"]'),kids=[...sd.children],at=f=>kids.findIndex(f);
