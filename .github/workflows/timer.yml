@@ -27,6 +27,24 @@ jobs:
           New-Item -ItemType Directory -Path dist/TRMWOTimer | Out-Null
           Copy-Item build/TRMWOTimer.exe dist/TRMWOTimer/
           windeployqt --release --no-translations dist/TRMWOTimer/TRMWOTimer.exe
+      - name: Add the Visual C++ runtime
+        shell: pwsh
+        run: |
+          $d = Get-ChildItem -Path "$env:VCToolsRedistDir" -Recurse -Filter vcruntime140.dll | Where-Object { $_.FullName -match 'x64' } | Select-Object -First 1
+          $dir = $d.DirectoryName
+          foreach ($f in 'vcruntime140.dll','vcruntime140_1.dll','msvcp140.dll') { Copy-Item (Join-Path $dir $f) dist/TRMWOTimer/ -ErrorAction SilentlyContinue }
+      - name: Launch check and screenshot
+        shell: pwsh
+        run: |
+          $p = Start-Process dist/TRMWOTimer/TRMWOTimer.exe -PassThru
+          Start-Sleep 6
+          if ($p.HasExited) { Write-Error "App exited at start: code $($p.ExitCode)"; exit 1 }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save("$PWD/timer-screenshot.png")
+          Stop-Process $p -Force
       - name: Zip and publish as a pre-release
         shell: pwsh
         env:
@@ -34,4 +52,4 @@ jobs:
         run: |
           Compress-Archive -Path dist/TRMWOTimer -DestinationPath TRMWOTimer-windows.zip
           gh release delete timer-latest --yes --cleanup-tag 2>$null
-          gh release create timer-latest TRMWOTimer-windows.zip --prerelease --target ${{ github.sha }} --title "TRMWO Timer (latest build)" --notes "Windows build of the standalone timer. Unzip and run TRMWOTimer.exe."
+          gh release create timer-latest TRMWOTimer-windows.zip timer-screenshot.png --prerelease --target ${{ github.sha }} --title "TRMWO Timer (latest build)" --notes "Windows build of the standalone timer. Unzip and run TRMWOTimer.exe."

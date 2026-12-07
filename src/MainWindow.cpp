@@ -25,6 +25,7 @@
 #include <QLineEdit>
 #include <QPushButton>
 #include <QScreen>
+#include <QScrollArea>
 #include <QShortcut>
 #include <QSpinBox>
 #include <QStyle>
@@ -226,7 +227,13 @@ void MainWindow::buildUi() {
   keys->setStyleSheet("color:#9fb0c8;font-size:12px;");
   right->addWidget(keys);
   right->addStretch(1);
-  root->addLayout(right, 4);
+  auto* rightBox = new QWidget;
+  rightBox->setLayout(right);
+  auto* scroll = new QScrollArea;
+  scroll->setWidgetResizable(true);
+  scroll->setFrameShape(QFrame::NoFrame);
+  scroll->setWidget(rightBox);
+  root->addWidget(scroll, 4);
   setCentralWidget(central);
 
   // ---- connections ----
