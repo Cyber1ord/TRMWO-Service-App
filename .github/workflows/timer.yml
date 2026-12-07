@@ -33,18 +33,27 @@ jobs:
           $d = Get-ChildItem -Path "$env:VCToolsRedistDir" -Recurse -Filter vcruntime140.dll | Where-Object { $_.FullName -match 'x64' } | Select-Object -First 1
           $dir = $d.DirectoryName
           foreach ($f in 'vcruntime140.dll','vcruntime140_1.dll','msvcp140.dll') { Copy-Item (Join-Path $dir $f) dist/RevivalStudioTimer/ -ErrorAction SilentlyContinue }
-      - name: Launch check and screenshot
+      - name: Launch check and screenshots
         shell: pwsh
         run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          function Shot($name) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("$PWD/$name")
+          }
           $p = Start-Process dist/RevivalStudioTimer/RevivalStudioTimer.exe -PassThru
+          Start-Sleep -Milliseconds 1500
+          Shot "timer-loading.png"
           Start-Sleep 6
           if ($p.HasExited) { Write-Error "App exited at start: code $($p.ExitCode)"; exit 1 }
-          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
-          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
-          $bmp.Save("$PWD/timer-screenshot.png")
-          Stop-Process $p -Force
+          Shot "timer-screenshot.png"
+          $null = $p.CloseMainWindow()
+          Start-Sleep -Milliseconds 1800
+          Shot "timer-closing.png"
+          $p.WaitForExit(8000) | Out-Null
+          if (-not $p.HasExited) { Stop-Process $p -Force; Write-Error "App did not exit after the closing screen"; exit 1 }
       - name: Zip and publish as a pre-release
         shell: pwsh
         env:
@@ -52,4 +61,4 @@ jobs:
         run: |
           Compress-Archive -Path dist/RevivalStudioTimer -DestinationPath RevivalStudioTimer-windows.zip
           gh release delete timer-latest --yes --cleanup-tag 2>$null
-          gh release create timer-latest RevivalStudioTimer-windows.zip timer-screenshot.png --prerelease --target ${{ github.sha }} --title "Revival Studio Timer (latest build)" --notes "Windows build of the standalone timer. Unzip and run RevivalStudioTimer.exe."
+          gh release create timer-latest RevivalStudioTimer-windows.zip timer-screenshot.png timer-loading.png timer-closing.png --prerelease --target ${{ github.sha }} --title "Revival Studio Timer (latest build)" --notes "Windows build of the standalone timer. Unzip and run RevivalStudioTimer.exe."
