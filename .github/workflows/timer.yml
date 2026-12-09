@@ -52,6 +52,18 @@ jobs:
             [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
             $bmp.Save("$PWD/$name")
           }
+          # a fresh install: the link and NDI must be OFF until the person turns them on
+          $p0 = Start-Process dist/RevivalStudioTimer/RevivalStudioTimer.exe -PassThru
+          Start-Sleep 7
+          $listening = $false
+          try { Invoke-RestMethod -Uri "http://127.0.0.1:8765/api/state" -TimeoutSec 3 | Out-Null; $listening = $true } catch {}
+          Stop-Process $p0 -Force
+          if ($listening) { Write-Error "The link is on in a fresh install: it must be off by default"; exit 1 }
+          Write-Host "Default check OK: link is off in a fresh install"
+          # the test below needs the link, so switch it on the way the app saves it
+          $cfgDir = Join-Path $env:APPDATA "TRMWO/Revival Studio Timer"
+          New-Item -ItemType Directory -Force -Path $cfgDir | Out-Null
+          '{"cfgVer":2,"linkOn":true,"ndiOn":false}' | Set-Content -Path (Join-Path $cfgDir "timer.json") -Encoding ascii
           $p = Start-Process dist/RevivalStudioTimer/RevivalStudioTimer.exe -PassThru
           Start-Sleep -Milliseconds 1500
           Shot "timer-loading.png"
@@ -110,16 +122,51 @@ jobs:
           Snap "stage-5-video-behind.png"
           Start-Sleep -Milliseconds 800
           Shot "timer-link.png"
+          # settings window, each tab
+          foreach ($t in 0,1,2) { Invoke-RestMethod -Method Post -Uri "$u/ui" -Body (@{tab=$t} | ConvertTo-Json) -ContentType "application/json" | Out-Null; Start-Sleep -Milliseconds 900; Shot "timer-settings-$t.png" }
+          Invoke-RestMethod -Method Post -Uri "$u/ui" -Body '{}' -ContentType "application/json" | Out-Null
+          # responsiveness with the link, NDI out and NDI video all on: 100 calls, none may be slow
+          $max = 0
+          for ($i = 0; $i -lt 100; $i++) { $t0 = Get-Date; Invoke-RestMethod -Uri "$u/state" | Out-Null; $ms = ((Get-Date) - $t0).TotalMilliseconds; if ($ms -gt $max) { $max = $ms }; Start-Sleep -Milliseconds 30 }
+          Write-Host "Slowest of 100 state calls: $([math]::Round($max)) ms"
+          if ($max -gt 400) { Write-Error "The app was slow to answer ($([math]::Round($max)) ms)"; exit 1 }
           $null = $p.CloseMainWindow()
           Start-Sleep -Milliseconds 1800
           Shot "timer-closing.png"
           $p.WaitForExit(8000) | Out-Null
           if (-not $p.HasExited) { Stop-Process $p -Force; Write-Error "App did not exit after the closing screen"; exit 1 }
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; }
+          if (-not (Test-Path $iscc)) { $iscc = "C:\Users\runneradmin\AppData\Local\Programs\Inno Setup 6\ISCC.exe" }
+          & $iscc installer/timer.iss
+          if ($LASTEXITCODE -ne 0) { Write-Error "Inno Setup failed"; exit 1 }
+          if (-not (Test-Path out/RevivalStudioTimer-Setup.exe)) { Write-Error "no installer produced"; exit 1 }
+      - name: Test the installer (install, run, uninstall)
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP "RST"
+          $i = Start-Process out/RevivalStudioTimer-Setup.exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/DIR=$dir" -PassThru -Wait
+          if ($i.ExitCode -ne 0) { Write-Error "Installer exit code $($i.ExitCode)"; exit 1 }
+          if (-not (Test-Path "$dir/RevivalStudioTimer.exe") -or -not (Test-Path "$dir/Qt6Widgets.dll") -or -not (Test-Path "$dir/Processing.NDI.Lib.x64.dll")) { Write-Error "installed files missing"; exit 1 }
+          $p = Start-Process "$dir/RevivalStudioTimer.exe" -PassThru
+          Start-Sleep 8
+          if ($p.HasExited) { Write-Error "Installed app exited: $($p.ExitCode)"; exit 1 }
+          $r = Invoke-RestMethod -Uri "http://127.0.0.1:8765/api/state" -TimeoutSec 5
+          Write-Host "Installed app answers: $($r.sections.Count) sections"
+          Stop-Process $p -Force
+          $u = Start-Process "$dir/unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES" -PassThru -Wait
+          Start-Sleep 2
+          if (Test-Path "$dir/RevivalStudioTimer.exe") { Write-Error "uninstall left the program behind"; exit 1 }
+          Write-Host "Install, run and uninstall all worked"
       - name: Zip and publish as a pre-release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           Compress-Archive -Path dist/RevivalStudioTimer -DestinationPath RevivalStudioTimer-windows.zip
+          Copy-Item out/RevivalStudioTimer-Setup.exe .
           gh release delete timer-latest --yes --cleanup-tag 2>$null
-          gh release create timer-latest RevivalStudioTimer-windows.zip timer-screenshot.png timer-loading.png timer-closing.png timer-link.png stage-1-normal.png stage-2-warning.png stage-3-over.png stage-4-both.png stage-5-video-behind.png stage-6-video-left.png --prerelease --target ${{ github.sha }} --title "Revival Studio Timer (latest build)" --notes "Windows build of the standalone timer. Unzip and run RevivalStudioTimer.exe."
+          gh release create timer-latest RevivalStudioTimer-Setup.exe RevivalStudioTimer-windows.zip timer-settings-0.png timer-settings-1.png timer-settings-2.png timer-screenshot.png timer-loading.png timer-closing.png timer-link.png stage-1-normal.png stage-2-warning.png stage-3-over.png stage-4-both.png stage-5-video-behind.png stage-6-video-left.png --prerelease --target ${{ github.sha }} --title "Revival Studio Timer (latest build)" --notes "Windows build of the standalone timer. Download and run RevivalStudioTimer-Setup.exe (Windows may say protected your PC: click More info, then Run anyway). The zip is a portable copy: unzip and run RevivalStudioTimer.exe."

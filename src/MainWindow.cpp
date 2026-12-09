@@ -5,6 +5,14 @@
 #include "NdiOut.h"
 #include "NdiIn.h"
 #include <QDir>
+#include <QDialog>
+#include <QMessageBox>
+#include <QAction>
+#include <QMenuBar>
+#include <QMenu>
+#include <QStatusBar>
+#include <QTabWidget>
+#include <QButtonGroup>
 #include <QImage>
 #include <QPainter>
 #include <QHostAddress>
@@ -42,6 +50,7 @@
 #include <QStandardPaths>
 #include <QTableWidget>
 #include <QTimer>
+#include <QTime>
 #include <QVBoxLayout>
 #include <QWidget>
 
@@ -81,7 +90,7 @@ MainWindow::MainWindow() {
   connect(vidTick_, &QTimer::timeout, this, &MainWindow::refreshSources);
   applyVideo();
   ndiTick_ = new QTimer(this);
-  ndiTick_->setInterval(66);   // 15 pictures a second
+  ndiTick_->setInterval(250);   // a new picture 4 times a second; the sender thread repeats it at 15 a second
   connect(ndiTick_, &QTimer::timeout, this, [this] {
     if (!ndi_ || !ndi_->on()) return;
     QImage img(1280, 720, QImage::Format_ARGB32);
@@ -125,13 +134,17 @@ void MainWindow::buildUi() {
   table_->setSelectionMode(QAbstractItemView::SingleSelection);
   table_->verticalHeader()->setDefaultSectionSize(30);
   ol->addWidget(table_);
-  auto* rowBtns = new QHBoxLayout;
   auto* go = new QPushButton("Go to this part");
+  ol->addWidget(go);
+  orderEdit_ = new QWidget;   // shown by Service > Edit order
+  auto* oe = new QVBoxLayout(orderEdit_);
+  oe->setContentsMargins(0, 0, 0, 0);
+  auto* rowBtns = new QHBoxLayout;
   auto* up = new QPushButton("Up");
   auto* dn = new QPushButton("Down");
   auto* rm = new QPushButton("Remove");
-  for (auto* b : {go, up, dn, rm}) rowBtns->addWidget(b);
-  ol->addLayout(rowBtns);
+  for (auto* b : {up, dn, rm}) rowBtns->addWidget(b);
+  oe->addLayout(rowBtns);
   auto* addRow = new QHBoxLayout;
   newName_ = new QLineEdit;
   newName_->setPlaceholderText("New section, e.g. Testimony");
@@ -143,7 +156,9 @@ void MainWindow::buildUi() {
   addRow->addWidget(newName_, 1);
   addRow->addWidget(newMins_);
   addRow->addWidget(add);
-  ol->addLayout(addRow);
+  oe->addLayout(addRow);
+  orderEdit_->hide();
+  ol->addWidget(orderEdit_);
   total_ = new QLabel;
   total_->setStyleSheet("color:#9fb0c8;");
   ol->addWidget(total_);
@@ -199,14 +214,43 @@ void MainWindow::buildUi() {
   b3->addWidget(setTime_, 1);
   b3->addWidget(setBtn);
   rl->addLayout(b3);
+  message_ = new QLineEdit;
+  message_->setPlaceholderText("Message to the preacher, e.g. Please wrap up");
+  auto* clrMsg = new QPushButton("Clear message");
+  connect(clrMsg, &QPushButton::clicked, this, [this] { message_->clear(); });
+  auto* b4 = new QHBoxLayout;
+  b4->addWidget(message_, 1);
+  b4->addWidget(clrMsg);
+  rl->addLayout(b4);
   right->addWidget(runBox);
 
-  auto* setBox = new QGroupBox("Settings");
-  auto* fl = new QFormLayout(setBox);
+  // ---- output screen: one button per connected screen ----
+  auto* outBox = new QGroupBox("Output screen (the stage screen for the preacher)");
+  scrLay_ = new QHBoxLayout(outBox);
+  screen_ = new QComboBox(outBox);   // keeps the list and the choice; the buttons mirror it
+  screen_->hide();
+  stageBtn_ = new QPushButton("Show stage screen");
+  stageBtn_->setObjectName("go");
+  stageBtn_->setMinimumHeight(40);
+  auto* idBtn = new QPushButton("Identify");
+  idBtn->setMinimumHeight(40);
+  connect(idBtn, &QPushButton::clicked, this, &MainWindow::onIdentify);
+  connect(screen_, qOverload<int>(&QComboBox::currentIndexChanged), this, [this] { savedScreen_ = screen_->currentData().toString(); saveState(); });
+  scrLay_->addStretch(1);
+  scrLay_->addWidget(idBtn);
+  scrLay_->addWidget(stageBtn_);
+  right->addWidget(outBox);
+
+  auto* ruleBox = new QGroupBox("Timer rules");
+  auto* fl = new QFormLayout(ruleBox);
   warn_ = new QSpinBox;
   warn_->setRange(0, 60);
   warn_->setSuffix(" min left (colour changes)");
   auto_ = new QCheckBox("Start the next section by itself when time is up");
+  fl->addRow("Warn at", warn_);
+  fl->addRow(auto_);
+  auto* stageSetBox = new QGroupBox("What the stage screen shows");
+  auto* fl2 = new QFormLayout(stageSetBox);
   mode_ = new QComboBox;
   mode_->addItems({"Countdown", "Current time only", "Current time and countdown"});
   fmt_ = new QComboBox;
@@ -215,15 +259,9 @@ void MainWindow::buildUi() {
   fmt_->addItem("13:45 (24-hour)", "24");
   fmt_->addItem("13:45:30 (24-hour, with seconds)", "24s");
   corner_ = new QCheckBox("With the countdown, also show the time of day in the corner");
-  message_ = new QLineEdit;
-  message_->setPlaceholderText("e.g. Please wrap up");
-  fl->addRow("Warn at", warn_);
-  fl->addRow(auto_);
-  fl->addRow("Stage screen shows", mode_);
-  fl->addRow("Time format", fmt_);
-  fl->addRow(corner_);
-  fl->addRow("Message for the preacher", message_);
-  right->addWidget(setBox);
+  fl2->addRow("Stage screen shows", mode_);
+  fl2->addRow("Time format", fmt_);
+  fl2->addRow(corner_);
 
   auto* linkBox = new QGroupBox("Link with Revival Studio");
   auto* kl = new QFormLayout(linkBox);
@@ -233,7 +271,6 @@ void MainWindow::buildUi() {
   kl->addRow(linkChk_);
   kl->addRow("Port", linkPortBox_);
   kl->addRow(linkInfo_);
-  right->addWidget(linkBox);
   connect(linkChk_, &QCheckBox::toggled, this, [this] { if (!building_) { linkOn_ = linkChk_->isChecked(); applyLink(); saveState(); } });
   connect(linkPortBox_, qOverload<int>(&QSpinBox::valueChanged), this, [this] { if (!building_) { linkPort_ = linkPortBox_->value(); applyLink(); saveState(); } });
 
@@ -245,7 +282,6 @@ void MainWindow::buildUi() {
   nl->addRow(ndiChk_);
   nl->addRow("NDI name", ndiNameBox_);
   nl->addRow(ndiInfo_);
-  right->addWidget(ndiBox);
   connect(ndiChk_, &QCheckBox::toggled, this, [this] { if (!building_) { ndiOn_ = ndiChk_->isChecked(); applyNdi(); saveState(); } });
   connect(ndiNameBox_, &QLineEdit::editingFinished, this, [this] { if (!building_) { ndiName_ = ndiNameBox_->text().trimmed(); if (ndiName_.isEmpty()) ndiName_ = "Revival Studio Timer"; applyNdi(); saveState(); } });
 
@@ -258,7 +294,6 @@ void MainWindow::buildUi() {
   vl->addRow("Show video", vidMode_);
   vl->addRow("NDI source", vidSrc_);
   vl->addRow(vidInfo_);
-  right->addWidget(vidBox);
   connect(vidMode_, qOverload<int>(&QComboBox::currentIndexChanged), this, [this] { if (!building_) { video_.mode = vidMode_->currentIndex(); applyVideo(); saveState(); } });
   connect(vidSrc_, qOverload<int>(&QComboBox::activated), this, [this] { ndiInName_ = vidSrc_->currentData().toString(); applyVideo(); saveState(); });
 
@@ -275,7 +310,6 @@ void MainWindow::buildUi() {
   ll->addRow("Normal text colour", normBtn_);
   ll->addRow("Warning colour (from the warn time)", warnBtn_);
   ll->addRow("Over-time colour", overBtn_);
-  right->addWidget(lookBox);
   connect(font_, &QFontComboBox::currentFontChanged, this, &MainWindow::onLookChanged);
   connect(size_, qOverload<int>(&QSpinBox::valueChanged), this, &MainWindow::onLookChanged);
   connect(bold_, &QCheckBox::toggled, this, &MainWindow::onLookChanged);
@@ -284,22 +318,31 @@ void MainWindow::buildUi() {
   connect(warnBtn_, &QPushButton::clicked, this, [this] { pickColour(warnBtn_, &Look::warn); });
   connect(overBtn_, &QPushButton::clicked, this, [this] { pickColour(overBtn_, &Look::over); });
 
-  auto* stBox = new QGroupBox("Stage screen (for the preacher)");
-  auto* sl = new QHBoxLayout(stBox);
-  screen_ = new QComboBox;
-  stageBtn_ = new QPushButton("Open stage screen");
-  stageBtn_->setObjectName("go");
-  auto* idBtn = new QPushButton("Identify screens");
-  connect(idBtn, &QPushButton::clicked, this, &MainWindow::onIdentify);
-  connect(screen_, qOverload<int>(&QComboBox::currentIndexChanged), this, [this] { savedScreen_ = screen_->currentData().toString(); saveState(); });
-  sl->addWidget(screen_, 1);
-  sl->addWidget(idBtn);
-  sl->addWidget(stageBtn_);
-  right->addWidget(stBox);
   auto* keys = new QLabel("Keys: Space start/pause, N next, P previous (on this window and on the stage screen). Esc closes the stage screen.");
   keys->setWordWrap(true);
   keys->setStyleSheet("color:#9fb0c8;font-size:12px;");
   right->addWidget(keys);
+
+  // ---- Settings window (built once, shown from the menus) ----
+  dlg_ = new QDialog(this);
+  dlg_->setWindowTitle("Settings - Revival Studio Timer");
+  dlg_->resize(640, 560);
+  auto* dl = new QVBoxLayout(dlg_);
+  tabs_ = new QTabWidget;
+  auto page = [this](std::initializer_list<QWidget*> ws, const QString& title) {
+    auto* w = new QWidget; auto* v = new QVBoxLayout(w);
+    for (auto* x : ws) v->addWidget(x);
+    v->addStretch(1);
+    auto* sc = new QScrollArea; sc->setWidgetResizable(true); sc->setFrameShape(QFrame::NoFrame); sc->setWidget(w);
+    tabs_->addTab(sc, title);
+  };
+  page({ruleBox, stageSetBox}, "Timer and stage");
+  page({lookBox}, "Look");
+  page({linkBox, ndiBox, vidBox}, "Connections");
+  dl->addWidget(tabs_);
+  auto* closeBtn = new QPushButton("Close");
+  connect(closeBtn, &QPushButton::clicked, dlg_, &QDialog::hide);
+  dl->addWidget(closeBtn, 0, Qt::AlignRight);
   right->addStretch(1);
   auto* rightBox = new QWidget;
   rightBox->setLayout(right);
@@ -335,6 +378,9 @@ void MainWindow::buildUi() {
   connect(fmt_, qOverload<int>(&QComboBox::currentIndexChanged), this, &MainWindow::onSettingsChanged);
   connect(message_, &QLineEdit::textChanged, this, &MainWindow::onSettingsChanged);
   connect(stageBtn_, &QPushButton::clicked, this, &MainWindow::onToggleStage);
+  buildMenus();
+  stStage_ = new QLabel; stLink_ = new QLabel; stNdi_ = new QLabel;
+  for (auto* l : {stStage_, stLink_, stNdi_}) { l->setTextFormat(Qt::RichText); statusBar()->addWidget(l); l->setContentsMargins(8, 0, 14, 0); }
 
   // keys on this window (ignored while typing in a box)
   auto* sp = new QShortcut(QKeySequence(Qt::Key_Space), this);
@@ -367,6 +413,81 @@ void MainWindow::populateScreens() {
   if (at < 0) at = screen_->count() > 1 ? 1 : 0;   // the second screen is usually the stage monitor
   screen_->setCurrentIndex(at);
   screen_->blockSignals(false);
+  savedScreen_ = screen_->currentData().toString();
+  rebuildScreenButtons();
+  if (stage_) moveStage();   // the screen it was on was unplugged, or the list changed: put it on the chosen screen
+}
+
+void MainWindow::rebuildScreenButtons() {
+  if (!scrLay_) return;
+  for (auto* b : scrBtns_) { scrLay_->removeWidget(b); b->deleteLater(); }
+  scrBtns_.clear();
+  const auto screens = QGuiApplication::screens();
+  for (int i = 0; i < screen_->count() && i < screens.size(); ++i) {
+    QScreen* sc = screens[i];
+    auto* b = new QPushButton(QString("Screen %1\n%2x%3%4").arg(i + 1).arg(sc->geometry().width()).arg(sc->geometry().height()).arg(sc == QGuiApplication::primaryScreen() ? " (main)" : ""));
+    b->setCheckable(true);
+    b->setChecked(i == screen_->currentIndex());
+    b->setMinimumHeight(48);
+    b->setStyleSheet("QPushButton:checked{background:#2a6df4;border-color:#2a6df4;color:white;font-weight:600;}");
+    connect(b, &QPushButton::clicked, this, [this, i] {
+      screen_->setCurrentIndex(i);   // saves the choice
+      for (int k = 0; k < scrBtns_.size(); ++k) scrBtns_[k]->setChecked(k == i);
+      if (stage_) moveStage();       // already showing: move it there now
+    });
+    scrLay_->insertWidget(i, b);
+    scrBtns_ << b;
+  }
+}
+
+void MainWindow::moveStage() {
+  if (!stage_) return;
+  QScreen* target = QGuiApplication::primaryScreen();
+  for (QScreen* sc : QGuiApplication::screens()) if (sc->name() == screen_->currentData().toString()) target = sc;
+  stage_->showOnScreen(target);
+}
+
+void MainWindow::showSettings(int tab) {
+  tabs_->setCurrentIndex(tab);
+  dlg_->show();
+  dlg_->raise();
+  dlg_->activateWindow();
+}
+
+void MainWindow::buildMenus() {
+  auto* svc = menuBar()->addMenu("Service");
+  auto* edit = svc->addAction("Edit order of service");
+  edit->setCheckable(true);
+  connect(edit, &QAction::toggled, this, [this](bool on) { orderEdit_->setVisible(on); });
+  svc->addAction("Restart this part", this, &MainWindow::onRestart);
+  svc->addSeparator();
+  svc->addAction("Quit", this, &QWidget::close);
+  auto* sm = menuBar()->addMenu("Stage screen");
+  sm->addAction("Show or hide the stage screen", this, &MainWindow::onToggleStage);
+  sm->addAction("Identify screens", this, &MainWindow::onIdentify);
+  sm->addAction("What the stage screen shows...", this, [this] { showSettings(0); });
+  auto* cm = menuBar()->addMenu("Connections");
+  cm->addAction("Link with Revival Studio, NDI...", this, [this] { showSettings(2); });
+  auto* lm = menuBar()->addMenu("Look");
+  lm->addAction("Font, size and colours...", this, [this] { showSettings(1); });
+  auto* hm = menuBar()->addMenu("Help");
+  hm->addAction("Keys and about", this, [this] {
+    QMessageBox::information(this, "Revival Studio Timer",
+      "Keys: Space start or pause, N next, P previous (also on the stage screen). Esc closes the stage screen.\n\n"
+      "Revival Studio Timer\nfor The Revivalists Media\nAdeyemo Raphael and Bawo Raphael Omagbemi\n\nNDI(R) is a registered trademark of Vizrt Group.");
+  });
+}
+
+void MainWindow::updateStatus() {
+  auto dot = [](bool on) { return QString("<span style='color:%1'>&#9679;</span> ").arg(on ? "#3ddc84" : "#5b6477"); };
+  QString st = "Stage screen: not showing";
+  if (stage_) st = "Stage screen: " + screen_->currentText().section(':', 0, 0) + " - live";
+  const bool linkUp = linkOn_ && server_ && server_->listening();
+  const QString lk = !linkOn_ ? "Revival Studio link: off" : linkUp ? QString("Revival Studio link: on (port %1)").arg(linkPort_) : "Revival Studio link: port busy";
+  const bool nd = ndiOn_ && ndi_ && ndi_->on();
+  const QString nt = !ndiOn_ ? "NDI output: off" : nd ? "NDI output: sending" : "NDI output: failed";
+  const struct { QLabel* l; QString t; } rows[] = {{stStage_, dot(!stage_.isNull()) + st}, {stLink_, dot(linkUp) + lk}, {stNdi_, dot(nd) + nt}};
+  for (const auto& r : rows) if (r.l->text() != r.t) r.l->setText(r.t);
 }
 
 void MainWindow::onIdentify() {
@@ -393,12 +514,9 @@ void MainWindow::onToggleStage() {
   connect(stage_, &StageWindow::togglePlay, this, &MainWindow::onStartPause);
   connect(stage_, &StageWindow::nextSection, this, &MainWindow::onNext);
   connect(stage_, &StageWindow::prevSection, this, &MainWindow::onPrev);
-  connect(stage_, &StageWindow::closedByUser, this, [this] { stageBtn_->setText("Open stage screen"); });
-  const auto screens = QGuiApplication::screens();
-  QScreen* target = QGuiApplication::primaryScreen();
-  for (QScreen* s : screens) if (s->name() == screen_->currentData().toString()) target = s;
-  stage_->showOnScreen(target);
-  stageBtn_->setText("Close stage screen");
+  connect(stage_, &StageWindow::closedByUser, this, [this] { stageBtn_->setText("Show stage screen"); stageSig_.clear(); });
+  moveStage();
+  stageBtn_->setText("Hide stage screen");
 }
 
 // ---- actions ----
@@ -518,6 +636,7 @@ void MainWindow::onSettingsChanged() {
   s.stageMode = mode_->currentIndex() == 1 ? StageMode::Clock : mode_->currentIndex() == 2 ? StageMode::Both : StageMode::Countdown;
   s.clockFmt = fmt_->currentData().toString().toStdString();
   s.message = message_->text().toStdString();
+  stageSig_.clear();   // redraw the stage screen now
   saveState();
   refreshReadout();
 }
@@ -526,13 +645,18 @@ void MainWindow::onTick() {
   timer_.tick(now());
   if (video_.mode > 0 && ndiIn_) video_.img = ndiIn_->frame();
   refreshReadout();
-  if (stage_) stage_->update();
+  if (stage_) {   // repaint only when something shows differently (or every picture when NDI video is on)
+    const QString sig = QString::number(timer_.remainMs / 1000) + "|" + QString::number(timer_.idx) + "|" + QString::number(QTime::currentTime().second()) + "|" + QString::number((int)timer_.state());
+    if (video_.mode > 0 || sig != stageSig_) { stageSig_ = sig; stage_->update(); }
+  }
+  updateStatus();
   const qint64 w = QDateTime::currentMSecsSinceEpoch();
   if (timer_.running && w - lastSave_ > 5000) saveState();   // so a restart can pick a running timer up again
 }
 
 // ---- showing it ----
 void MainWindow::refreshAll() {
+  stageSig_.clear();
   refreshTable();
   refreshReadout();
 }
@@ -564,16 +688,23 @@ void MainWindow::refreshReadout() {
   const Section* c = timer_.current();
   const auto st = timer_.state();
   const QString colour = (st == TimerState::Over ? look_.over : st == TimerState::Warn ? look_.warn : look_.normal).name();
-  time_->setText(c ? QString::fromStdString(ServiceTimer::fmt(timer_.remainMs)) : QStringLiteral("--:--"));
-  time_->setStyleSheet(QString("font-size:92px;font-weight:%1;font-family:'%2';color:%3;background:%4;border-radius:10px;").arg(look_.bold ? 800 : 400).arg(look_.font, colour, look_.bg.name()));
-  section_->setText(c ? QString("%1. %2").arg(timer_.idx + 1).arg(QString::fromStdString(c->name)) : QStringLiteral("No sections"));
+  const QString txt = c ? QString::fromStdString(ServiceTimer::fmt(timer_.remainMs)) : QStringLiteral("--:--");
+  if (txt != lastReadout_) { lastReadout_ = txt; time_->setText(txt); }
+  const QString sty = QString("font-size:92px;font-weight:%1;font-family:'%2';color:%3;background:%4;border-radius:10px;").arg(look_.bold ? 800 : 400).arg(look_.font, colour, look_.bg.name());
+  if (sty != lastStyle_) { lastStyle_ = sty; time_->setStyleSheet(sty); }   // restyling is slow: only when something really changed
+  const QString secTxt = c ? QString("%1. %2").arg(timer_.idx + 1).arg(QString::fromStdString(c->name)) : QStringLiteral("No sections");
+  if (section_->text() != secTxt) section_->setText(secTxt);
   const Section* n = timer_.next();
-  next_->setText(!c ? QStringLiteral("Add the order of service on the left") : n ? QString("Next: %1 (%2 min)").arg(QString::fromStdString(n->name)).arg(n->mins) : QStringLiteral("Last section"));
+  const QString nxTxt = (!c ? QStringLiteral("Add the order of service on the left") : n ? QString("Next: %1 (%2 min)").arg(QString::fromStdString(n->name)).arg(n->mins) : QStringLiteral("Last section"));
+  if (next_->text() != nxTxt) next_->setText(nxTxt);
   const bool started = c && timer_.remainMs != (int64_t)c->mins * 60000;
-  start_->setText(timer_.running ? "Pause" : started ? "Resume" : "Start");
-  start_->setObjectName(timer_.running ? "stop" : "go");
-  start_->style()->unpolish(start_);
-  start_->style()->polish(start_);
+  const QString stTxt = timer_.running ? "Pause" : started ? "Resume" : "Start";
+  if (start_->text() != stTxt) {
+    start_->setText(stTxt);
+    start_->setObjectName(timer_.running ? "stop" : "go");
+    start_->style()->unpolish(start_);
+    start_->style()->polish(start_);
+  }
 }
 
 // ---- keeping it ----
@@ -595,6 +726,7 @@ void MainWindow::saveState() {
   lk["bg"] = look_.bg.name(); lk["normal"] = look_.normal.name(); lk["warn"] = look_.warn.name(); lk["over"] = look_.over.name();
   o["look"] = lk;
   o["screen"] = savedScreen_;
+  o["cfgVer"] = 2;
   o["linkOn"] = linkOn_;
   o["ndiOn"] = ndiOn_;
   o["vidMode"] = video_.mode;
@@ -614,8 +746,10 @@ void MainWindow::loadState() {
   if (f.open(QIODevice::ReadOnly)) {
     const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
     savedScreen_ = o["screen"].toString();
-    linkOn_ = o["linkOn"].toBool(true);
+    cfgVer_ = o["cfgVer"].toInt(0);
+    linkOn_ = o["linkOn"].toBool(false);
     ndiOn_ = o["ndiOn"].toBool(false);
+    if (cfgVer_ < 2) { linkOn_ = false; ndiOn_ = false; cfgVer_ = 2; }   // one-time: link and NDI start off for everyone
     video_.mode = std::max(0, std::min(2, o["vidMode"].toInt(0)));
     ndiInName_ = o["vidSrc"].toString();
     ndiName_ = o["ndiName"].toString("Revival Studio Timer");
@@ -746,6 +880,11 @@ QJsonObject MainWindow::handleApi(const QString& method, const QString& path, co
   }
   if (path == "/api/stagemode") {
     mode_->setCurrentIndex(std::max(0, std::min(2, body["mode"].toInt(0))));
+    return stateJson();
+  }
+  if (path == "/api/ui") {   // opens (or closes) the Settings window on a tab, for checking how it looks
+    const int tab = body["tab"].toInt(-1);
+    if (tab >= 0) showSettings(std::min(tab, 2)); else dlg_->hide();
     return stateJson();
   }
   if (path == "/api/snapshot") {   // draws the stage picture to a file (for checking how it looks)

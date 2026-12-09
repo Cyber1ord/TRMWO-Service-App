@@ -10,6 +10,10 @@
 class QCheckBox;
 class QFontComboBox;
 class QComboBox;
+class QDialog;
+class QTabWidget;
+class QWidget;
+class QHBoxLayout;
 class QLabel;
 class QLineEdit;
 class QPushButton;
@@ -52,10 +56,15 @@ class MainWindow : public QMainWindow {
   void applyNdi();
   void onLookChanged();
   void populateScreens();
+  void showSettings(int tab);
 
  private:
   void pickColour(QPushButton* b, QColor Look::*field);
   void buildUi();
+  void buildMenus();
+  void rebuildScreenButtons();
+  void moveStage();
+  void updateStatus();
   void refreshAll();
   void refreshTable();
   void refreshReadout();
@@ -73,7 +82,7 @@ class MainWindow : public QMainWindow {
   bool building_ = true;
   bool closing_ = false;
   QString savedScreen_;
-  bool linkOn_ = true;
+  bool linkOn_ = false;   // off until the person turns it on (Connections)
   int linkPort_ = 8765;
   ControlServer* server_ = nullptr;
   NdiOut* ndi_ = nullptr;
@@ -110,4 +119,12 @@ class MainWindow : public QMainWindow {
   QPushButton *bgBtn_ = nullptr, *normBtn_ = nullptr, *warnBtn_ = nullptr, *overBtn_ = nullptr;
   QComboBox *mode_ = nullptr, *fmt_ = nullptr, *screen_ = nullptr;
   QPointer<StageWindow> stage_;
+  QDialog* dlg_ = nullptr;
+  QTabWidget* tabs_ = nullptr;
+  QWidget* orderEdit_ = nullptr;
+  QHBoxLayout* scrLay_ = nullptr;
+  QList<QPushButton*> scrBtns_;
+  QLabel *stStage_ = nullptr, *stLink_ = nullptr, *stNdi_ = nullptr;
+  QString stageSig_, lastReadout_, lastStyle_;
+  int cfgVer_ = 0;
 };

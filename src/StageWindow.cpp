@@ -3,6 +3,7 @@
 #include <QDateTime>
 #include <QFont>
 #include <QFontMetrics>
+#include <QGuiApplication>
 #include <QKeyEvent>
 #include <QPainter>
 #include <QScreen>
@@ -37,12 +38,13 @@ StageWindow::StageWindow(ServiceTimer* timer, const Look* look, const StageVideo
 }
 
 void StageWindow::showOnScreen(QScreen* screen) {
-  if (screen) {
-    winId();
-    if (windowHandle()) windowHandle()->setScreen(screen);
-    setGeometry(screen->geometry());
-  }
-  showFullScreen();
+  if (!screen) screen = QGuiApplication::primaryScreen();
+  winId();
+  if (windowHandle()) windowHandle()->setScreen(screen);
+  if (isFullScreen()) showNormal();
+  setGeometry(screen->geometry());   // a plain frameless window the size of that screen: lands on the chosen monitor even with mixed DPI
+  show();
+  setGeometry(screen->geometry());
   raise();
   activateWindow();
 }
@@ -78,7 +80,7 @@ void paintStage(QPainter& p, QSize size, const ServiceTimer& tm, const Look& lk,
   const bool hasVideo = vid && vid->mode > 0 && !vid->img.isNull();
   if (hasVideo) {   // a picture from NDI (for example the Revival Studio program)
     p.save();
-    p.setRenderHint(QPainter::SmoothPixmapTransform, true);
+    p.setRenderHint(QPainter::SmoothPixmapTransform, false);   // fast scaling: a big NDI picture must not slow the window
     const QRect area = vid->mode == 2 ? QRect(0, 0, W0 / 2, H) : QRect(0, 0, W0, H);
     p.setClipRect(area);
     if (vid->mode == 1) p.setOpacity(0.35);
