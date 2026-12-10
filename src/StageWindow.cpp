@@ -104,7 +104,7 @@ void paintStage(QPainter& p, QSize size, const ServiceTimer& tm, const Look& lk,
   const QString fam = look_->font;
   const bool bd = look_->bold;
   const int pct = look_->sizePct;
-  const QColor dim("#9fb0c8"), amber("#f2b030");
+  const QColor dim = red ? QColor("#ffe6e6") : QColor("#9fb0c8"), amber("#f2b030");   // light text on the red flash
 
   const QTime now = QTime::currentTime();
   const QString clock = QString::fromStdString(ServiceTimer::clockText(now.hour(), now.minute(), now.second(), t_->settings.clockFmt));
