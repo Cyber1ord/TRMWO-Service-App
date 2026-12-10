@@ -1547,30 +1547,42 @@ function mixerInputs() {
     });
   });
 }
-function mixerArgs(dev) {
+/* Windows sound devices differ in what they accept: some refuse the small buffer, some need the rate and channels named. They are tried in turn; the one that works is remembered. */
+const WINMIX = process.platform === "win32" || process.env.TRMWO_TEST_WIN_MIX === "1";   // (the test can ask for the Windows ways on Linux)
+const MIXV = new Map();   // device -> index of the way that opened it
+const WIN_MIX = [["-audio_buffer_size", "20"], [], ["-sample_rate", "48000", "-channels", "2"], ["-audio_buffer_size", "50", "-sample_rate", "48000", "-channels", "2"], ["-sample_rate", "44100", "-channels", "2"]];
+function mixerArgs(dev, v = 0) {
   if (TEST_MIXER && dev.startsWith("lavfi:")) return ["-re", "-f", "lavfi", "-i", dev.slice(6)];
-  if (process.platform === "win32") return ["-f", "dshow", "-audio_buffer_size", "20", "-i", "audio=" + dev];
+  if (WINMIX) return ["-f", "dshow", ...WIN_MIX[Math.min(v, WIN_MIX.length - 1)], "-i", "audio=" + dev];
   if (process.platform === "darwin") return ["-f", "avfoundation", "-i", ":" + dev];
   return ["-f", "pulse", "-i", dev];
 }
+const mixerTries = () => WINMIX ? WIN_MIX.length : 1;
 function mixerStart(s, dev, failed) {
   const M = s.mixer = { tick: 0, dev, buf: new Float32Array(48000 * 2 * 4), n: 0, pos: 0, step: 1, I: 0, out: 0, t0: 0, ok: false, dead: false, ppm: 0, ms: 0 };
-  let ff;
-  try { ff = spawn(FFMPEG, ["-hide_banner", "-loglevel", "error", ...inQueue(FFMPEG, 512), ...mixerArgs(dev), "-ac", "2", "-ar", "48000", "-f", "f32le", "pipe:1"], { stdio: ["ignore", "pipe", "pipe"], ...NOWIN }); }
-  catch (e) { M.dead = true; failed(e.message); return; }
-  M.ff = ff; try { os.setPriority(ff.pid, os.constants.priority.PRIORITY_HIGH); } catch {}
-  let err = ""; ff.stderr.on("data", d => { err = (err + d).slice(-400); });
-  let rest = Buffer.alloc(0);
-  ff.stdout.on("data", d => {
-    if (s.ended || M.dead) return;
-    if (!M.ok) { M.ok = true; log(`Sound straight from the mixer: ${dev}`); }
-    let b = rest.length ? Buffer.concat([rest, d]) : d; const usable = b.length - (b.length % 8); rest = Buffer.from(b.subarray(usable)); b = b.subarray(0, usable);
-    if (b.length) mixerFeed(s, M, new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)));
-  });
-  ff.on("close", () => { if (s.ended || M.stopped) return; M.dead = true;
-    const why = (err.trim().split(/\r?\n/).pop() || "it stopped").slice(0, 160);
-    log(`The mixer sound stopped (${why}); the app's own sound is used instead`); failed(why); });
-  ff.on("error", () => {});
+  const open = v => {
+    let ff;
+    try { ff = spawn(FFMPEG, ["-hide_banner", "-loglevel", "error", ...inQueue(FFMPEG, 512), ...mixerArgs(dev, v), "-ac", "2", "-ar", "48000", "-f", "f32le", "pipe:1"], { stdio: ["ignore", "pipe", "pipe"], ...NOWIN }); }
+    catch (e) { M.dead = true; failed(e.message); return; }
+    M.ff = ff; try { os.setPriority(ff.pid, os.constants.priority.PRIORITY_HIGH); } catch {}
+    let err = ""; ff.stderr.on("data", d => { err = (err + d).slice(-600); });
+    let rest = Buffer.alloc(0);
+    ff.stdout.on("data", d => {
+      if (s.ended || M.dead || M.ff !== ff) return;
+      if (!M.ok) { M.ok = true; MIXV.set(dev, v); log(`Sound straight from the mixer: ${dev}${v ? ` (way ${v + 1})` : ""}`); }
+      let b = rest.length ? Buffer.concat([rest, d]) : d; const usable = b.length - (b.length % 8); rest = Buffer.from(b.subarray(usable)); b = b.subarray(0, usable);
+      if (b.length) mixerFeed(s, M, new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)));
+    });
+    ff.on("close", () => {
+      if (s.ended || M.stopped || M.ff !== ff) return;
+      const lines = err.trim().split(/\r?\n/).filter(Boolean), why = lines.slice(-3).join(" · ").slice(0, 300) || "it stopped";
+      if (!M.ok && v + 1 < mixerTries()) { log(`Mixer sound: way ${v + 1} did not open (${why}); trying way ${v + 2}`); open(v + 1); return; }   // never produced sound: another way of opening the device
+      M.dead = true;
+      log(`The mixer sound stopped (${why}); the app's own sound is used instead`); failed(why);
+    });
+    ff.on("error", () => {});
+  };
+  open(MIXV.has(dev) ? MIXV.get(dev) : 0);
 }
 // incoming frames -> the locked output (a fractional step through the input, straight line between samples)
 function mixerFeed(s, M, f) {
