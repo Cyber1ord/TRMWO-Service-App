@@ -98,6 +98,13 @@ jobs:
           New-Item -ItemType Directory -Force electron/build | Out-Null
           Copy-Item installer/icon.ico electron/build/icon.ico
 
+      - name: The shipped ffmpeg must start the helper's runs (Windows)
+        if: steps.want.outputs.go == '1' && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          node scripts/check-ffmpeg-flags.js electron/app/ffmpeg/ffmpeg.exe
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error title=ffmpeg check failed::the bundled ffmpeg can't start the helper's stream or mixer sound"; exit 1 }
+
       - name: Prepare the app files (Mac, ${{ matrix.arch }})
         if: steps.want.outputs.go == '1' && runner.os == 'macOS'
         env:

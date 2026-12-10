@@ -70,6 +70,16 @@ function ptzVisca(c, pan, tilt, zoom) {
       d.send(Buffer.concat([h, Buffer.from(m)]), +c.port || 52381, c.host, e => { if (e) { d.close(); return rej(e); } if (++n === msgs.length) setTimeout(() => { d.close(); res(); }, 60); }); } });
 }
 const _cp = require("child_process");
+/* The newer ffmpeg (8.x) treats -thread_queue_size as a muxer option: on an INPUT it stops with "Option thread_queue_size ... cannot be applied to
+ * input url pipe:0", so no stream, recording or mixer sound could start. The option is only used when this ffmpeg takes it on an input
+ * (checked once per program with a tiny test run), so older and newer ffmpeg both work. */
+const TQ = new Map();   // ffmpeg program -> true / false once checked
+function probeQueue(bin) {   // asynchronous, so the app never waits for it (the first Go live may come before the answer: the option is then simply left out)
+  if (!bin || TQ.has(bin)) return;
+  TQ.set(bin, false);
+  try { _cp.execFile(bin, ["-hide_banner", "-loglevel", "error", "-thread_queue_size", "8", "-f", "lavfi", "-i", "anullsrc=d=0.05", "-t", "0.05", "-f", "null", "-"], { timeout: 8000, windowsHide: true }, e => { TQ.set(bin, !e); }); } catch {}
+}
+function inQueue(bin, n) { probeQueue(bin); return TQ.get(bin) ? ["-thread_queue_size", String(n)] : []; }
 const KIDS = new Set();   // every program the helper starts (ffmpeg, whisper, the speech window...) so none is left behind
 const spawn = (...a) => { const c = _cp.spawn(...a); KIDS.add(c); c.once("exit", () => KIDS.delete(c)); return c; };
 const execFile = _cp.execFile;
@@ -350,6 +360,7 @@ const FF_FILTERS = new Map();
 function probeFilters(bin) { if (!bin || FF_FILTERS.has(bin)) return; FF_FILTERS.set(bin, ""); try { require("child_process").execFile(bin, ["-hide_banner", "-filters"], { timeout: 8000, windowsHide: true }, (e, out) => { if (!e && out) FF_FILTERS.set(bin, out); }); } catch {} }
 const hasFilter = (bin, name) => new RegExp("\\s" + name + "\\s").test(FF_FILTERS.get(bin) || "");
 probeFilters(FFMPEG); probeFilters(FFMPEG_LGPL);
+probeQueue(FFMPEG); probeQueue(FFMPEG_LGPL);   // which input options this ffmpeg takes (see inQueue)
 const LGPL = { available: !!FFMPEG_LGPL, openh264: false, videotoolbox: process.platform === "darwin" };
 if (FFMPEG_LGPL) { try { const out = require("child_process").execFileSync(FFMPEG_LGPL, ["-hide_banner", "-encoders"], { encoding: "utf8", timeout: 8000, windowsHide: true }); LGPL.openh264 = /libopenh264/.test(out); LGPL.videotoolbox = /h264_videotoolbox/.test(out); } catch { LGPL.available = false; } }
 
@@ -997,9 +1008,9 @@ function buildArgs(o, audioPort) {
   const P = streamPlan(o);
   const v = P.copy ? ["-c:v", "copy"] : encArgs(P.encoder, P.vb, P.fps, P.h, o);
   const args = ["-hide_banner", "-loglevel", "info", "-stats_period", "1",
-    "-fflags", "+genpts", "-flags", "low_delay", "-thread_queue_size", "1024", "-i", "pipe:0",
+    "-fflags", "+genpts", "-flags", "low_delay", ...inQueue(P.bin, 1024), "-i", "pipe:0",
     // Direct sound route: the page sends raw sound (no Opus step) on its own line; it is encoded to AAC once, here
-    ...(P.direct && audioPort ? ["-thread_queue_size", "1024", "-f", "f32le", "-ar", String(+o.directRate || 48000), "-ac", "2", "-itsoffset", String(Math.max(-0.5, Math.min(0.5, (+o.directMs || 0) / 1000))), "-i", "tcp://127.0.0.1:" + audioPort] : []),
+    ...(P.direct && audioPort ? [...inQueue(P.bin, 1024), "-f", "f32le", "-ar", String(+o.directRate || 48000), "-ac", "2", "-itsoffset", String(Math.max(-0.5, Math.min(0.5, (+o.directMs || 0) / 1000))), "-i", "tcp://127.0.0.1:" + audioPort] : []),
     "-map", "0:v:0", "-map", P.direct && audioPort ? "1:a:0" : "0:a:0?", ...v,
     // a safety limiter just under full scale (-1 dB): sound below that is not touched, but a too-hot peak can't clip into distortion
     // (YouTube plays it as it comes; Facebook quietly tames loud peaks, which is why a hot mix can sound fine there and harsh on YouTube)
@@ -1545,7 +1556,7 @@ function mixerArgs(dev) {
 function mixerStart(s, dev, failed) {
   const M = s.mixer = { tick: 0, dev, buf: new Float32Array(48000 * 2 * 4), n: 0, pos: 0, step: 1, I: 0, out: 0, t0: 0, ok: false, dead: false, ppm: 0, ms: 0 };
   let ff;
-  try { ff = spawn(FFMPEG, ["-hide_banner", "-loglevel", "error", "-thread_queue_size", "512", ...mixerArgs(dev), "-ac", "2", "-ar", "48000", "-f", "f32le", "pipe:1"], { stdio: ["ignore", "pipe", "pipe"], ...NOWIN }); }
+  try { ff = spawn(FFMPEG, ["-hide_banner", "-loglevel", "error", ...inQueue(FFMPEG, 512), ...mixerArgs(dev), "-ac", "2", "-ar", "48000", "-f", "f32le", "pipe:1"], { stdio: ["ignore", "pipe", "pipe"], ...NOWIN }); }
   catch (e) { M.dead = true; failed(e.message); return; }
   M.ff = ff; try { os.setPriority(ff.pid, os.constants.priority.PRIORITY_HIGH); } catch {}
   let err = ""; ff.stderr.on("data", d => { err = (err + d).slice(-400); });
@@ -1848,7 +1859,7 @@ function defaultRecDir() { const base = path.join(os.homedir(), process.platform
 function recArgs(o, out) {
   const pr = REC_PRESETS[o.preset] || REC_PRESETS["mkv-h264"], fps = [24, 25, 30, 50, 60].includes(+o.fps) ? +o.fps : 30;
   const kb = Math.max(1000, Math.min(80000, +o.videoKbps || 8000)), ak = Math.max(64, Math.min(320, Math.round((+o.audioBps || 192000) / 1000)));
-  const args = ["-hide_banner", "-loglevel", "info", "-stats_period", "2", "-fflags", "+genpts", "-thread_queue_size", "1024", "-i", "pipe:0"];
+  const args = ["-hide_banner", "-loglevel", "info", "-stats_period", "2", "-fflags", "+genpts", ...inQueue(FFMPEG, 1024), "-i", "pipe:0"];
   if (pr.v) {
     args.push("-map", "0:v:0", "-map", "0:a:0?");
     const rate = ["-b:v", kb + "k", "-maxrate", Math.round(kb * 1.3) + "k", "-bufsize", kb * 2 + "k", "-r", String(fps), "-g", String(fps * 2)];
@@ -3241,8 +3252,10 @@ function speedTest() {
     }, 600);
   });
 }
+// a stream key is never written to the log (ffmpeg's own error text can contain the whole address): rtmp(s)://host/app/KEY → rtmp(s)://host/app/****
+const maskKeys = t => String(t).replace(/\b(rtmps?:\/\/[^\s\/]+\/[^\s\/]+\/)[^\s"'<>]+/gi, "$1****");
 function log(m) {
-  const line = new Date().toLocaleString() + "  " + m;
+  const line = new Date().toLocaleString() + "  " + maskKeys(m);
   if (logFile) { try { fs.appendFileSync(logFile, line + os.EOL); } catch {} } else console.log(line);
 }
 // a stray error is written to the log and the app carries on (no pop-up for every one; streams and recordings keep running)

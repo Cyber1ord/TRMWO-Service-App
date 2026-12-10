@@ -13,6 +13,7 @@
 window.TRMWO_engine=function(X){
 const $=X.$,store=X.store,toast=(...a)=>X.toast(...a);
 // off by default: it is switched on under Stream settings → Advanced; a copy without it (or a computer where it can't start) quietly uses the page
+if(!store.get("engOff1473",false)){store.set("engOff1473",true);store.set("engineOn",null);}   // 1.47.13: the engine starts switched off once for everyone (it is still there under Stream settings → Advanced)
 const E={on:store.get("engineOn",false)===true,explicit:store.get("engineOn",null)!=null,ws:null,ready:false,hello:null,rid:0,wait:new Map(),map:new Map(),scene:"",txSent:false,
   stats:null,levels:null,status:"",pageOn:false,lastMsg:0};
 const isWin=/Win/.test(navigator.platform),isMac=/Mac/.test(navigator.platform);

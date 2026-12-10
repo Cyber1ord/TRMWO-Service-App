@@ -123,7 +123,10 @@ if ($env:GITHUB_TOKEN) { $gh["Authorization"] = "Bearer $env:GITHUB_TOKEN" }
 $rel = $null; $asset = $null
 function VerOf($name) { $v = $name -replace '^ffmpeg-n([\d.]+)-.*$', '$1'; if ($v -notmatch '\.') { $v += ".0" }; try { [version]$v } catch { [version]"0.0" } }
 function PickAsset($r) {
-  # prefer the newest stable release build; fall back to the daily build
+  # pinned to the 7.1 series (steady options; ffmpeg 8 changed how -thread_queue_size works and stopped the streaming of 1.47.12); the helper also copes with 8 now
+  $a = $r.assets | Where-Object { $_.name -match '^ffmpeg-n7\.1-latest-win64-gpl-7\.1\.zip$' } | Select-Object -First 1
+  if ($a) { return $a }
+  # otherwise the newest stable release build; fall back to the daily build
   $a = $r.assets | Where-Object { $_.name -match '^ffmpeg-n[\d.]+-latest-win64-gpl-[\d.]+\.zip$' } | Sort-Object { VerOf $_.name } -Descending | Select-Object -First 1
   if (-not $a) { $a = $r.assets | Where-Object { $_.name -eq "ffmpeg-master-latest-win64-gpl.zip" } | Select-Object -First 1 }
   if (-not $a) { $a = $r.assets | Where-Object { $_.name -match 'win64-gpl(-[\d.]+)?\.zip$' -and $_.name -notmatch 'shared' } | Select-Object -First 1 }
@@ -168,7 +171,7 @@ if ($ffLicense) { Copy-Item $ffLicense.FullName (Join-Path $App "ffmpeg\LICENSE.
 # second, optional engine: the LGPL build of ffmpeg from the same BtbN release (no GPL parts; OpenH264 + graphics-card encoders)
 try {
   $lg = $null
-  foreach ($r in $cands) { if ($r.assets) { $lg = $r.assets | Where-Object { $_.name -match '^ffmpeg-n[\d.]+-latest-win64-lgpl-[\d.]+\.zip$' } | Sort-Object { VerOf $_.name } -Descending | Select-Object -First 1; if (-not $lg) { $lg = $r.assets | Where-Object { $_.name -eq "ffmpeg-master-latest-win64-lgpl.zip" } | Select-Object -First 1 }; if ($lg) { $lgRel = $r; break } } }
+  foreach ($r in $cands) { if ($r.assets) { $lg = $r.assets | Where-Object { $_.name -match '^ffmpeg-n7\.1-latest-win64-lgpl-7\.1\.zip$' } | Select-Object -First 1; if (-not $lg) { $lg = $r.assets | Where-Object { $_.name -match '^ffmpeg-n[\d.]+-latest-win64-lgpl-[\d.]+\.zip$' } | Sort-Object { VerOf $_.name } -Descending | Select-Object -First 1 }; if (-not $lg) { $lg = $r.assets | Where-Object { $_.name -eq "ffmpeg-master-latest-win64-lgpl.zip" } | Select-Object -First 1 }; if ($lg) { $lgRel = $r; break } } }
   if ($lg) {
     Write-Host "    LGPL engine: $($lg.name)"
     $lgZip = Join-Path $Cache $lg.name; Get-File $lg.browser_download_url $lgZip
