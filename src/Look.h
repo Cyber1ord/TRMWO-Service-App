@@ -1,5 +1,6 @@
 #pragma once
 #include <QColor>
+#include <QDateTime>
 #include <QString>
 
 // How the timer looks: set in the control window, used by the stage screen and the preview.
@@ -10,5 +11,9 @@ struct Look {
   QColor bg{"#05080f"};
   QColor normal{"#ffffff"};
   QColor warn{"#f2b030"};
-  QColor over{"#ff5a5a"};
+  QColor over{"#d40000"};   // background when the time is up
+  bool flash = true;        // flash the over-time background
 };
+
+// True in the "red" half of the flash: half a second red, half a second normal, from the wall clock.
+inline bool flashRed(const Look& lk, bool overTime) { return overTime && lk.flash && (QDateTime::currentMSecsSinceEpoch() / 500) % 2 == 0; }

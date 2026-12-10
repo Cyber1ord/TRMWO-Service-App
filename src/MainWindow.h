@@ -114,6 +114,8 @@ class MainWindow : public QMainWindow {
   QSpinBox *newMins_ = nullptr, *warn_ = nullptr;
   QCheckBox *auto_ = nullptr, *corner_ = nullptr;
   QSpinBox *adjMin_ = nullptr, *adjSec_ = nullptr, *size_ = nullptr;
+  QLabel* szVal_ = nullptr;
+  QCheckBox* flash_ = nullptr;
   QFontComboBox* font_ = nullptr;
   QCheckBox* bold_ = nullptr;
   QPushButton *bgBtn_ = nullptr, *normBtn_ = nullptr, *warnBtn_ = nullptr, *overBtn_ = nullptr;

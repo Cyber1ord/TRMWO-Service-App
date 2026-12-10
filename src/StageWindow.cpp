@@ -25,11 +25,16 @@ static void drawFit(QPainter& p, const QRect& r, const QString& s, const QColor&
     if (fm.horizontalAdvance(s) <= r.width() && fm.height() <= r.height()) { best = mid; lo = mid + 1; }
     else hi = mid - 1;
   }
-  best = qMax(6, best * qBound(20, pct, 100) / 100);
+  best = qMax(6, best * qBound(20, pct, 200) / 100);
   f.setPixelSize(best);
   p.setFont(f);
   p.setPen(c);
-  p.drawText(r, int(al | Qt::AlignVCenter | Qt::TextSingleLine), s);
+  QRect rr = r;   // above 100 % the text is bigger than its box: grow the box around its centre so it stays centred
+  const QFontMetrics fm(f);
+  const int ow = fm.horizontalAdvance(s) - r.width(), oh = fm.height() - r.height();
+  if (ow > 0) rr.adjust(-ow / 2 - 2, 0, ow / 2 + 2, 0);
+  if (oh > 0) rr.adjust(0, -oh / 2 - 2, 0, oh / 2 + 2);
+  p.drawText(rr, int(al | Qt::AlignVCenter | Qt::TextSingleLine), s);
 }
 
 StageWindow::StageWindow(ServiceTimer* timer, const Look* look, const StageVideo* video, QWidget* parent) : QWidget(parent, Qt::Window | Qt::FramelessWindowHint), t_(timer), look_(look), video_(video) {
@@ -76,7 +81,9 @@ void paintStage(QPainter& p, QSize size, const ServiceTimer& tm, const Look& lk,
   p.setRenderHint(QPainter::TextAntialiasing, true);
   const int W0 = size.width(), H = size.height();
   int W = W0;
-  p.fillRect(QRect(0, 0, W0, H), look_->bg);
+  const bool overNow = tm.state() == TimerState::Over;
+  const bool red = flashRed(lk, overNow);
+  p.fillRect(QRect(0, 0, W0, H), red ? look_->over : look_->bg);
   const bool hasVideo = vid && vid->mode > 0 && !vid->img.isNull();
   if (hasVideo) {   // a picture from NDI (for example the Revival Studio program)
     p.save();
@@ -92,7 +99,7 @@ void paintStage(QPainter& p, QSize size, const ServiceTimer& tm, const Look& lk,
 
   const auto st = t_->state();
   QColor col = look_->normal;
-  if (st == TimerState::Over) col = look_->over;
+  if (st == TimerState::Over) col = look_->flash ? QColor("#ffffff") : look_->over;   // white on the red flash
   else if (st == TimerState::Warn) col = look_->warn;
   const QString fam = look_->font;
   const bool bd = look_->bold;

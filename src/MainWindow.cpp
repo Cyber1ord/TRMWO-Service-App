@@ -179,6 +179,17 @@ void MainWindow::buildUi() {
   rl->addWidget(section_);
   rl->addWidget(time_);
   rl->addWidget(next_);
+  auto* szRow = new QHBoxLayout;   // the stage text size, one click at a time
+  auto* szL = new QLabel("Stage text size");
+  szL->setStyleSheet("color:#9fb0c8;");
+  auto* szMinus = new QPushButton("A -"); auto* szPlus = new QPushButton("A +");
+  szMinus->setToolTip("Smaller timer text on the stage screen"); szPlus->setToolTip("Bigger timer text on the stage screen");
+  szVal_ = new QLabel; szVal_->setMinimumWidth(48); szVal_->setAlignment(Qt::AlignCenter);
+  for (auto* b : {szMinus, szPlus}) b->setFixedWidth(56);
+  szRow->addWidget(szL); szRow->addStretch(1); szRow->addWidget(szMinus); szRow->addWidget(szVal_); szRow->addWidget(szPlus);
+  rl->addLayout(szRow);
+  connect(szMinus, &QPushButton::clicked, this, [this] { size_->setValue(size_->value() - 10); });
+  connect(szPlus, &QPushButton::clicked, this, [this] { size_->setValue(size_->value() + 10); });
   auto* b1 = new QHBoxLayout;
   start_ = new QPushButton("Start");
   start_->setMinimumHeight(44);
@@ -301,18 +312,21 @@ void MainWindow::buildUi() {
   auto* ll = new QFormLayout(lookBox);
   font_ = new QFontComboBox;
   bold_ = new QCheckBox("Bold numbers");
-  size_ = new QSpinBox; size_->setRange(20, 100); size_->setSuffix(" % of the biggest that fits");
+  size_ = new QSpinBox; size_->setRange(20, 200); size_->setSuffix(" % (100 = the biggest that fits; more is larger)");
+  flash_ = new QCheckBox("Flash red with white text when the time is up");
   bgBtn_ = new QPushButton; normBtn_ = new QPushButton; warnBtn_ = new QPushButton; overBtn_ = new QPushButton;
   ll->addRow("Font", font_);
   ll->addRow("Text size", size_);
   ll->addRow(bold_);
+  ll->addRow(flash_);
   ll->addRow("Background colour", bgBtn_);
   ll->addRow("Normal text colour", normBtn_);
   ll->addRow("Warning colour (from the warn time)", warnBtn_);
-  ll->addRow("Over-time colour", overBtn_);
+  ll->addRow("Over-time (flashing) background", overBtn_);
   connect(font_, &QFontComboBox::currentFontChanged, this, &MainWindow::onLookChanged);
   connect(size_, qOverload<int>(&QSpinBox::valueChanged), this, &MainWindow::onLookChanged);
   connect(bold_, &QCheckBox::toggled, this, &MainWindow::onLookChanged);
+  connect(flash_, &QCheckBox::toggled, this, &MainWindow::onLookChanged);
   connect(bgBtn_, &QPushButton::clicked, this, [this] { pickColour(bgBtn_, &Look::bg); });
   connect(normBtn_, &QPushButton::clicked, this, [this] { pickColour(normBtn_, &Look::normal); });
   connect(warnBtn_, &QPushButton::clicked, this, [this] { pickColour(warnBtn_, &Look::warn); });
@@ -552,7 +566,10 @@ void MainWindow::onLookChanged() {
   if (building_) return;
   look_.font = font_->currentFont().family();
   look_.sizePct = size_->value();
+  if (szVal_) szVal_->setText(QString::number(look_.sizePct) + " %");
   look_.bold = bold_->isChecked();
+  look_.flash = flash_->isChecked();
+  stageSig_.clear();
   saveState();
   refreshReadout();
   if (stage_) stage_->update();
@@ -646,7 +663,7 @@ void MainWindow::onTick() {
   if (video_.mode > 0 && ndiIn_) video_.img = ndiIn_->frame();
   refreshReadout();
   if (stage_) {   // repaint only when something shows differently (or every picture when NDI video is on)
-    const QString sig = QString::number(timer_.remainMs / 1000) + "|" + QString::number(timer_.idx) + "|" + QString::number(QTime::currentTime().second()) + "|" + QString::number((int)timer_.state());
+    const QString sig = QString::number(timer_.remainMs / 1000) + "|" + QString::number(timer_.idx) + "|" + QString::number(QTime::currentTime().second()) + "|" + QString::number((int)timer_.state()) + "|" + QString::number(flashRed(look_, timer_.state() == TimerState::Over));
     if (video_.mode > 0 || sig != stageSig_) { stageSig_ = sig; stage_->update(); }
   }
   updateStatus();
@@ -687,10 +704,11 @@ void MainWindow::refreshTable() {
 void MainWindow::refreshReadout() {
   const Section* c = timer_.current();
   const auto st = timer_.state();
-  const QString colour = (st == TimerState::Over ? look_.over : st == TimerState::Warn ? look_.warn : look_.normal).name();
+  const bool over = st == TimerState::Over, red = flashRed(look_, over);
+  const QString colour = (over ? (look_.flash ? QColor("#ffffff") : look_.over) : st == TimerState::Warn ? look_.warn : look_.normal).name();
   const QString txt = c ? QString::fromStdString(ServiceTimer::fmt(timer_.remainMs)) : QStringLiteral("--:--");
   if (txt != lastReadout_) { lastReadout_ = txt; time_->setText(txt); }
-  const QString sty = QString("font-size:92px;font-weight:%1;font-family:'%2';color:%3;background:%4;border-radius:10px;").arg(look_.bold ? 800 : 400).arg(look_.font, colour, look_.bg.name());
+  const QString sty = QString("font-size:92px;font-weight:%1;font-family:'%2';color:%3;background:%4;border-radius:10px;").arg(look_.bold ? 800 : 400).arg(look_.font, colour, (red ? look_.over : look_.bg).name());
   if (sty != lastStyle_) { lastStyle_ = sty; time_->setStyleSheet(sty); }   // restyling is slow: only when something really changed
   const QString secTxt = c ? QString("%1. %2").arg(timer_.idx + 1).arg(QString::fromStdString(c->name)) : QStringLiteral("No sections");
   if (section_->text() != secTxt) section_->setText(secTxt);
@@ -722,11 +740,11 @@ void MainWindow::saveState() {
   o["stageClock"] = st.stageClock;
   o["message"] = QString::fromStdString(st.message);
   QJsonObject lk;
-  lk["font"] = look_.font; lk["size"] = look_.sizePct; lk["bold"] = look_.bold;
+  lk["font"] = look_.font; lk["size"] = look_.sizePct; lk["bold"] = look_.bold; lk["flash"] = look_.flash;
   lk["bg"] = look_.bg.name(); lk["normal"] = look_.normal.name(); lk["warn"] = look_.warn.name(); lk["over"] = look_.over.name();
   o["look"] = lk;
   o["screen"] = savedScreen_;
-  o["cfgVer"] = 2;
+  o["cfgVer"] = 3;
   o["linkOn"] = linkOn_;
   o["ndiOn"] = ndiOn_;
   o["vidMode"] = video_.mode;
@@ -757,13 +775,15 @@ void MainWindow::loadState() {
     const QJsonObject lk = o["look"].toObject();
     if (!lk.isEmpty()) {
       look_.font = lk["font"].toString(look_.font);
-      look_.sizePct = std::max(20, std::min(100, lk["size"].toInt(100)));
+      look_.sizePct = std::max(20, std::min(200, lk["size"].toInt(100)));
       look_.bold = lk["bold"].toBool(true);
+      look_.flash = lk["flash"].toBool(true);
       for (auto [key, f] : {std::pair<const char*, QColor Look::*>{"bg", &Look::bg}, {"normal", &Look::normal}, {"warn", &Look::warn}, {"over", &Look::over}}) {
         const QColor c(lk[key].toString());
         if (c.isValid()) look_.*f = c;
       }
     }
+    if (cfgVer_ < 3) { if (look_.over == QColor("#ff5a5a")) look_.over = QColor("#d40000"); cfgVer_ = 3; }   // one-time: a proper red for the flashing background
     const QJsonArray arr = o["sections"].toArray();
     if (!arr.isEmpty()) {
       timer_.sections.clear();
@@ -791,7 +811,9 @@ void MainWindow::loadState() {
   linkPortBox_->setValue(linkPort_);
   font_->setCurrentFont(QFont(look_.font));
   size_->setValue(look_.sizePct);
+  if (szVal_) szVal_->setText(QString::number(look_.sizePct) + " %");
   bold_->setChecked(look_.bold);
+  flash_->setChecked(look_.flash);
   paintSwatch(bgBtn_, look_.bg); paintSwatch(normBtn_, look_.normal); paintSwatch(warnBtn_, look_.warn); paintSwatch(overBtn_, look_.over);
   const auto& st = timer_.settings;
   warn_->setValue(st.warnMin);
