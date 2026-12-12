@@ -1530,7 +1530,7 @@ Finish what God started in you</textarea></div>
   <section data-drawer="audio" hidden>
     <div class="pb">
       <canvas id="vuBig" class="vubig" width="800" height="96" aria-label="Program audio level"></canvas>
-      <div class="sfrow" id="sfRow"><button type="button" class="muteall" aria-pressed="false" title="Mute everything that goes to the stream, the recording and the screens"><span class="mt">MUTE ALL</span></button><span class="sflufs" id="sfLufs" title="Loudness of the program. For streaming aim for -14 to -16 LUFS.">-- LUFS</span><span class="sflufs" id="sfSpl" title="How loud the program mix is, A-weighted, 1-second average. Until you set it with a real meter it shows dBFS (level against digital full scale), not true dB SPL.">-- dBFS(A)</span><input type="number" id="splCal" class="sm" style="width:64px" min="30" max="140" step="0.1" placeholder="real dB" title="Type what a real sound meter (or phone meter app) reads in the room right now, then press Set. RS remembers the difference."><button type="button" class="btn sm" id="splSet" title="Set the SPL meter from the number to the left. With nothing typed, it goes back to dBFS.">Set</button><span class="sfgr" id="sfGr">Limiter idle</span><button type="button" class="btn sm agcbtn" id="agcBtn" aria-pressed="false" title="Auto gain: keeps the final mix at your target level">Auto gain</button><button type="button" class="btn sm agcbtn" id="duckBtn" aria-pressed="false" title="Music ducking: when someone speaks into the microphone, the sounds and background music go quieter by themselves, then come back">Duck music</button><select id="duckAmt" class="sm" title="How much the music is lowered while someone speaks" hidden><option value="8">Gentle −8 dB</option><option value="12">Medium −12 dB</option><option value="18">Strong −18 dB</option></select><span class="sfhint">Streaming target −14 to −16 LUFS · limiter ceiling −1 dB</span></div>
+      <div class="sfrow" id="sfRow"><button type="button" class="muteall" aria-pressed="false" title="Mute everything that goes to the stream, the recording and the screens"><span class="mt">MUTE ALL</span></button><span class="sflufs" id="sfLufs" title="Loudness of the program. For streaming aim for -14 to -16 LUFS.">-- LUFS</span><span class="sfgr" id="sfGr">Limiter idle</span><button type="button" class="btn sm agcbtn" id="agcBtn" aria-pressed="false" title="Auto gain: keeps the final mix at your target level">Auto gain</button><button type="button" class="btn sm agcbtn" id="duckBtn" aria-pressed="false" title="Music ducking: when someone speaks into the microphone, the sounds and background music go quieter by themselves, then come back">Duck music</button><select id="duckAmt" class="sm" title="How much the music is lowered while someone speaks" hidden><option value="8">Gentle −8 dB</option><option value="12">Medium −12 dB</option><option value="18">Strong −18 dB</option></select><span class="sfhint">Streaming target −14 to −16 LUFS · limiter ceiling −1 dB</span></div>
       <div class="sub">Mixer</div>
       <div class="line"><button type="button" class="btn sm" id="scBtn" title="Listens to every input for about 20 seconds and tells you which one is dropping out or crackling">Sound check (20 s)</button><span class="hint" id="scNote">Finds which input is crackling or dropping out.</span></div>
       <pre class="hint" id="scOut" hidden style="white-space:pre-wrap;margin:6px 0 10px;font-family:inherit"></pre>
@@ -3911,22 +3911,12 @@ function pureSet(on,quiet){ensureAudio();audio.pure=!!on;store.set("pure",!!on);
 $("#mxAdv").checked=store.get("mxAdv",false);$("#mixList").classList.toggle("adv",$("#mxAdv").checked);
 $("#mxAdv").addEventListener("change",e=>{store.set("mxAdv",e.target.checked);$("#mixList").classList.toggle("adv",e.target.checked);});
 /* ---------- sound safety + levels shared by the mixer, the status board and easy mode ---------- */
-/*A-WEIGHT*/function aWeight(fs){   // A-weighting as 3 two-pole sections (bilinear transform), trimmed to 0 dB at 1 kHz
-  const w=f=>2*fs*Math.tan(Math.PI*f/fs),w1=w(20.598997),w2=w(107.65265),w3=w(737.86223),w4=w(12194.217),k=2*fs;
-  const sec=(b,a)=>{const [b2,b1,b0]=b,[a2,a1,a0]=a,A0=a2*k*k+a1*k+a0;   // s -> k(1-z^-1)/(1+z^-1)
-    return {b:[(b2*k*k+b1*k+b0)/A0,(-2*b2*k*k+2*b0)/A0,(b2*k*k-b1*k+b0)/A0],a:[1,(-2*a2*k*k+2*a0)/A0,(a2*k*k-a1*k+a0)/A0]};};
-  const S=[sec([1,0,0],[1,2*w1,w1*w1]),sec([0,1,0],[1,w2+w3,w2*w3]),sec([0,1,0],[1,2*w4,w4*w4])];
-  const mag=f=>{const t=2*Math.PI*f/fs;let m=1;for(const x of S){const re=(c)=>c[0]+c[1]*Math.cos(t)+c[2]*Math.cos(2*t),im=(c)=>-(c[1]*Math.sin(t)+c[2]*Math.sin(2*t));m*=Math.hypot(re(x.b),im(x.b))/Math.hypot(re(x.a),im(x.a));}return m;};
-  return {S,mag,trim:1/mag(1000)};}
-const SND={lufs:-70,spl:null,sbuf:[],aL:null,aR:null,gr:0,L:-90,R:-90,pkL:-90,pkR:-90,strips:[],buf:[],kL:null,kR:null,t:0};
+const SND={lufs:-70,gr:0,L:-90,R:-90,pkL:-90,pkR:-90,strips:[],buf:[],kL:null,kR:null,t:0};
 function sndInit(){const c=audio.ctx;if(SND.kL)return;
   const hs=c.createBiquadFilter();hs.type="highshelf";hs.frequency.value=1500;hs.gain.value=4;
   const hp=c.createBiquadFilter();hp.type="highpass";hp.frequency.value=38;hp.Q.value=.5;
   const sp=c.createChannelSplitter(2);audio.mOut.connect(hs);hs.connect(hp);hp.connect(sp);
   SND.kL=c.createAnalyser();SND.kR=c.createAnalyser();SND.kL.fftSize=SND.kR.fftSize=2048;sp.connect(SND.kL,0);sp.connect(SND.kR,1);
-  const aw=aWeight(c.sampleRate),sp2=c.createChannelSplitter(2),tg=c.createGain();tg.gain.value=aw.trim;   // dB(A) for the SPL meter
-  let prev=audio.mOut;for(const x of aw.S){const n=c.createIIRFilter(x.b,x.a);prev.connect(n);prev=n;}prev.connect(tg);tg.connect(sp2);
-  SND.aL=c.createAnalyser();SND.aR=c.createAnalyser();SND.aL.fftSize=SND.aR.fftSize=2048;sp2.connect(SND.aL,0);sp2.connect(SND.aR,1);
   SND.fb=new Float32Array(2048);
   SND.t=setInterval(sndTick,100);}
 const dbOf=v=>v>1e-5?20*Math.log10(v):-100;
@@ -3939,9 +3929,6 @@ function sndTick0(){if(!audio.ctx)return;
   SND.gr=audio.sLim?audio.sLim.reduction:0;
   SND.buf.push(anMs(SND.kL)+anMs(SND.kR));if(SND.buf.length>30)SND.buf.shift();   // about 3 s (short-term)
   const ms=SND.buf.reduce((a,b)=>a+b,0)/SND.buf.length;SND.lufs=ms>1e-9?-.691+10*Math.log10(ms):-70;
-  SND.sbuf.push(anMs(SND.aL)+anMs(SND.aR));if(SND.sbuf.length>10)SND.sbuf.shift();   // 1 s average ("slow")
-  { const m=SND.sbuf.reduce((a,b)=>a+b,0)/SND.sbuf.length;SND.spl=m>1e-10?10*Math.log10(m):null;
-    const sp=$("#sfSpl");if(sp){const off=store.get("splOff",null),has=typeof off==="number";setTxt(sp,SND.spl==null?(has?"-- dB SPL(A)":"-- dBFS(A)"):has?(SND.spl+off).toFixed(1)+" dB SPL(A)":SND.spl.toFixed(1)+" dBFS(A)");SND.splV=SND.spl==null?null:SND.spl+(has?off:0);SND.splCal=has;} }
   const l=[];strips.forEach((st,key)=>{if(st.an){const o=audio.ctx&&st.an;const b=new Float32Array(st.an.fftSize);st.an.getFloatTimeDomainData(b);let m=0;for(let i=0;i<b.length;i++){const a=Math.abs(b[i]);if(a>m)m=a;}const d=dbOf(m),prev=(SND.strips.find(x=>x.key===key)||{}).pk??-100;l.push({key,name:st.name||key,db:d,pk:Math.max(d,prev-1.2)});}});
   SND.strips=l;
   const lu=$("#sfLufs");if(lu){setTxt(lu,SND.lufs<=-69?"-- LUFS":SND.lufs.toFixed(1)+" LUFS");const cn="sflufs "+(SND.lufs<=-69?"":SND.lufs>-12?"hot":SND.lufs>=-17?"ok":"low");if(lu.className!==cn)lu.className=cn;}
@@ -4012,7 +3999,6 @@ function agcOpen(){let p=$("#agcPop");
     p.querySelector("#agcS").onchange=e=>{AGC.speed=e.target.value;agcSave();};}
   p.hidden=!p.hidden;if(!p.hidden){agcUi();const r=$("#agcBtn").getBoundingClientRect();p.style.left=Math.max(8,Math.min(innerWidth-p.offsetWidth-8,r.left))+"px";p.style.top=Math.min(innerHeight-p.offsetHeight-8,r.bottom+6)+"px";}}
 $("#agcBtn").onclick=agcOpen;
-$("#splSet").onclick=()=>{const i=$("#splCal"),v=parseFloat(i.value);if(!isFinite(v)||SND.spl==null){store.set("splOff",null);i.value="";toast(SND.spl==null&&isFinite(v)?"No sound to measure yet. Play sound, then press Set.":"SPL meter back to dBFS");return;}store.set("splOff",Math.round((v-SND.spl)*10)/10);i.value="";toast("SPL meter set. It now reads real dB SPL while the sound path stays as it is.");};
 document.addEventListener("pointerdown",e=>{const p=$("#agcPop");if(p&&!p.hidden&&!e.target.closest("#agcPop,#agcBtn"))p.hidden=true;});
 setInterval(()=>{const p=$("#agcPop");if(p&&!p.hidden)agcUi();},500);
 if(AGC.on){const b=$("#agcBtn");if(b){b.setAttribute("aria-pressed","true");b.classList.add("on");b.textContent="Auto gain: on";}}

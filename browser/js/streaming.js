@@ -133,10 +133,11 @@ function renderStats(){
   const txt=`On air to ${on.map(d=>d.name+(dState(d.id)==="live"?"":" ("+dState(d.id)+")")).join(" + ")||"no destination"} · ${pgm.height}p · ${s.fps??PERF.fps} fps · upload ${s.out?aqRate(s.out):(live.kbps||"…")+" kbps"} · speed ${s.speed}x · ${String(s.time).split(".")[0]}`;
   const mx=live.native?`\nSound: in the native engine${live.mixStat?` · lock ${Math.abs(live.mixStat.ms)<40?"holding":"correcting"} (${live.mixStat.ms>0?"+":""}${live.mixStat.ms} ms, ${live.mixStat.ppm>0?"+":""}${live.mixStat.ppm} ppm${live.mixStat.covers?", "+live.mixStat.covers+" short dropout"+(live.mixStat.covers>1?"s":"")+" covered":""})${live.mixStat.live?"":" · NO SOUND INPUT"}`:" · starting"}`:live.mixer?`\nSound: straight from the mixer (${(live.mixStat&&live.mixStat.name)||mixerDev()})${live.mixStat?` · lock ${Math.abs(live.mixStat.ms)<40?"holding":"correcting"} (${live.mixStat.ms>0?"+":""}${live.mixStat.ms} ms, ${live.mixStat.ppm>0?"+":""}${live.mixStat.ppm} ppm)`:" · starting"}`:"";
   const lk=live.native||live.mixer?mx:live.direct&&live.lock&&live.lock.t0?`\nSound lock: ${Math.abs(live.lock.ms)<40?"holding":"correcting"} (${live.lock.ms>0?"+":""}${live.lock.ms} ms, correcting ${live.lock.ppm>0?"+":""}${live.lock.ppm} ppm${live.lock.fixes?", "+live.lock.fixes+" jump"+(live.lock.fixes>1?"s":"")+" repaired":""}${live.covers?", "+live.covers+" short dropout"+(live.covers>1?"s":"")+" covered":""})`:"";
+  const mfl=live.mixFail?`\n⚠ The mixer sound is not available (${live.mixFail}). The app\'s own sound is on the stream and may distort. RS keeps trying the mixer.`:"";
   const aql=Object.entries(live.aq||{}).map(([id,a])=>`\nAutomatic quality: ${destName(id)} lowered to ${a.h}p · ${aqRate(a.kbps)} (your setting ${a.fullH}p · ${aqRate(a.fullKbps)} returns by itself)`).join("");
   const pr=live.press?`\nPictures: ${live.press.fps} a second for now, so the sound stays clean (the computer is behind; full rate returns by itself)`:"";
   if(live.warn&&live.warnAt&&now()-live.warnAt>120000&&!live.press)live.warn="";   // an old warning goes away after 2 calm minutes
-  $("#streamStats").textContent=txt+(live.info?"\nVideo: "+live.info:"")+aql+pr+lk+(live.warn?"\n⚠ "+live.warn:"");$("#livePill").title=txt;
+  $("#streamStats").textContent=txt+(live.info?"\nVideo: "+live.info:"")+aql+pr+lk+mfl+(live.warn?"\n⚠ "+live.warn:"");$("#livePill").title=txt;
 }
 /* ---------- automatic quality: the helper lowers a destination when the internet can't carry it, and puts it back by itself ---------- */
 const aqRate=k=>k>=1000?(k/1000).toFixed(1).replace(/\.0$/,"")+" Mbps":k+" kbps";
@@ -189,7 +190,7 @@ function goLive0(only){
   let ws;try{ws=liveSocket();}catch{failLive("The stream helper address isn't valid. It is usually ws://localhost:8090.");return;}
   const timer=setTimeout(()=>{if(live.state==="connecting")failLive("Can't reach the stream helper. Start it on this computer (see the setup guide), then press Go live again.");},6000);
   live.timer=timer;live.mime=pickStreamMime();
-  live.direct=routeDirect();live.mixer=!!mixerDev()&&live.direct;live.mixStat=null;
+  live.direct=routeDirect();live.mixer=!!mixerDev()&&live.direct;live.mixStat=null;live.mixFail=null;
   live.native=!!(window.TRMWO_ENG&&window.TRMWO_ENG.on());   // the native engine has the cameras and the sound: it streams by itself
   ws.onopen=()=>ws.send(JSON.stringify({type:"start",native:live.native,mixer:live.mixer?mixerDev():"",encoder:effEnc(),hwFallback:effEnc()==="auto"&&live.hw==="",engine:"auto",inputH264:live.mime.h264&&canKeyframe(),autoQuality:true,seamlessAq:!!($("#streamAqSeamless")&&$("#streamAqSeamless").checked),outputs:d.map(destOut),audioProtect:true,audioKbps:192,direct:live.direct,aacEncoder:"auto",directMs:+$("#streamDms").value||0,directRate:audio.ctx?audio.ctx.sampleRate:48000,audioCh:2,videoKbps:streamKbps(),fps:+$("#streamFps").value||30,width:pgm.width,height:pgm.height}));
 }
@@ -227,8 +228,10 @@ function liveMsg(m){
   else if(m.type==="log"){if(m.level==="warn"){live.warn=m.message;live.warnAt=now();}else{if(m.cause&&live.warn)live.warn="";if(m.cause)toast(m.message,4000);}renderStats();}
   else if(m.type==="pressure"){live.press=m.level?m:null;SF.cap=m.level?m.fps:0;renderStats();}   // the computer is behind: fewer pictures a second, the sound untouched
   else if(m.type==="mixer"){live.mixStat=m;}
-  else if(m.type==="mixer-failed"){live.mixer=false;live.mixStat=null;toast("The mixer input couldn't be used ("+m.message+"). The app's own sound is on the stream instead.",8000,"warn");X.logEv&&X.logEv("Mixer sound failed: "+m.message);
+  else if(m.type==="mixer-failed"){live.mixer=false;live.mixStat=null;live.mixFail=String(m.message||"").slice(0,160);renderStats();
+    toast("The mixer sound could not be opened ("+m.message+"). The app's own sound is on the stream instead, and it may sound distorted. RS keeps trying the mixer and switches back by itself. Close any other program that uses the mixer (a control panel, a recorder, OBS).",20000,"warn");X.logEv&&X.logEv("Mixer sound failed: "+m.message);
     pcmStart().catch(e=>failLive("No sound route could start: "+e.message));}
+  else if(m.type==="mixer-restored"){live.mixer=true;live.mixFail=null;renderStats();toast("The mixer sound opened. The stream now has the mixer's own sound again.",8000);X.logEv&&X.logEv("Mixer sound back: "+(m.name||""));}
   else if(m.type==="info"){live.info=m.message;live.enc=m.enc||"";renderStats();encWarn(m);}
   else if(m.type==="error"){clearTimeout(live.timer);if(live.resuming){live.resuming=false;}failLive(m.message);}
   else if(m.type==="ended"){if(live.state==="ending"||!m.message)endedLive(live.resuming?"The stream had already ended.":"");else failLive("The stream stopped: "+m.message);}
