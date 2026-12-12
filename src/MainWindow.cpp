@@ -179,11 +179,30 @@ void MainWindow::buildUi() {
   rl->addWidget(section_);
   rl->addWidget(time_);
   rl->addWidget(next_);
+  auto* shRow = new QHBoxLayout;   // what the stage screen shows: the timer, the time of day, or both (also in Settings > Stage)
+  auto* shL = new QLabel("Stage screen shows");
+  shL->setStyleSheet("color:#9fb0c8;");
+  shRow->addWidget(shL); shRow->addStretch(1);
+  const char* shNames[3] = {"Timer", "Current time", "Both"};
+  for (int i = 0; i < 3; ++i) {
+    modeBtn_[i] = new QPushButton(shNames[i]); modeBtn_[i]->setCheckable(true); modeBtn_[i]->setMinimumWidth(92);
+    shRow->addWidget(modeBtn_[i]);
+    connect(modeBtn_[i], &QPushButton::clicked, this, [this, i] { mode_->setCurrentIndex(i); syncDashboard(); });
+  }
+  rl->addLayout(shRow);
+  auto* fmRow = new QHBoxLayout;   // how the time of day is written
+  auto* fmL = new QLabel("Clock shows");
+  fmL->setStyleSheet("color:#9fb0c8;");
+  fmtDash_ = new QComboBox;
+  fmtDash_->addItem("1:45 PM", "12"); fmtDash_->addItem("1:45:30 PM", "12s"); fmtDash_->addItem("13:45", "24"); fmtDash_->addItem("13:45:30", "24s");
+  fmRow->addWidget(fmL); fmRow->addStretch(1); fmRow->addWidget(fmtDash_);
+  rl->addLayout(fmRow);
+  connect(fmtDash_, qOverload<int>(&QComboBox::currentIndexChanged), this, [this](int i) { fmt_->setCurrentIndex(i); });
   auto* szRow = new QHBoxLayout;   // the stage text size, one click at a time
   auto* szL = new QLabel("Stage text size");
   szL->setStyleSheet("color:#9fb0c8;");
   auto* szMinus = new QPushButton("A -"); auto* szPlus = new QPushButton("A +");
-  szMinus->setToolTip("Smaller timer text on the stage screen"); szPlus->setToolTip("Bigger timer text on the stage screen");
+  szMinus->setToolTip("Smaller timer text on the stage screen"); szPlus->setToolTip("Bigger timer text on the stage screen. The text always fits by itself; A+ makes it larger when it leaves room, and stops at the edge of the screen.");
   szVal_ = new QLabel; szVal_->setMinimumWidth(48); szVal_->setAlignment(Qt::AlignCenter);
   for (auto* b : {szMinus, szPlus}) b->setFixedWidth(56);
   szRow->addWidget(szL); szRow->addStretch(1); szRow->addWidget(szMinus); szRow->addWidget(szVal_); szRow->addWidget(szPlus);
@@ -218,13 +237,39 @@ void MainWindow::buildUi() {
   rl->addLayout(b2b);
   connect(subBtn, &QPushButton::clicked, this, [this] { onCustomAdjust(-1); });
   connect(addBtn, &QPushButton::clicked, this, [this] { onCustomAdjust(1); });
-  auto* b3 = new QHBoxLayout;
-  setTime_ = new QLineEdit;
-  setTime_->setPlaceholderText("Time left: 12 or 12:30");
+  auto* setBox = new QGroupBox("Set the timer");
+  auto* sg = new QGridLayout(setBox);
+  auto mk = [](int lo, int hi, const QString& suf) { auto* b = new QSpinBox; b->setRange(lo, hi); b->setSuffix(suf); b->setAlignment(Qt::AlignRight); return b; };
+  hrSet_ = mk(0, 99, " hr"); mnSet_ = mk(0, 999, " min"); scSet_ = mk(0, 999, " sec");
+  mnSet_->setValue(10);
+  hrSet_->setToolTip("Leave at 0 when it is under an hour");
   auto* setBtn = new QPushButton("Set time left");
-  b3->addWidget(setTime_, 1);
-  b3->addWidget(setBtn);
-  rl->addLayout(b3);
+  sg->addWidget(new QLabel("Time left"), 0, 0);
+  sg->addWidget(hrSet_, 0, 1); sg->addWidget(mnSet_, 0, 2); sg->addWidget(scSet_, 0, 3); sg->addWidget(setBtn, 0, 4);
+  eHr_ = mk(1, 12, ""); eMn_ = mk(0, 59, ""); eSc_ = mk(0, 59, "");
+  eAp_ = new QComboBox; eAp_->addItems({"AM", "PM", "24-hour"});
+  { const QTime t = QTime::currentTime().addSecs(1800); eHr_->setValue(t.hour() % 12 == 0 ? 12 : t.hour() % 12); eMn_->setValue(t.minute() / 5 * 5); eAp_->setCurrentIndex(t.hour() >= 12 ? 1 : 0); }
+  eAp_->setProperty("prev", eAp_->currentIndex());
+  connect(eAp_, qOverload<int>(&QComboBox::currentIndexChanged), this, [this](int i) {   // the same time of day is kept when the mode changes
+    const int pv = eAp_->property("prev").toInt(), v = eHr_->value();
+    const int h24 = pv == 2 ? v : pv == 0 ? v % 12 : v % 12 + 12;   // what was typed, as 0-23
+    QSignalBlocker blk(eAp_);
+    if (i == 2) { eHr_->setRange(0, 23); eHr_->setValue(h24); }
+    else {
+      eHr_->setRange(1, 12);
+      eAp_->setCurrentIndex(pv == 2 ? (h24 >= 12 ? 1 : 0) : i);   // from 24-hour: AM or PM follows the hour
+      eHr_->setValue(h24 % 12 == 0 ? 12 : h24 % 12);
+    }
+    eAp_->setProperty("prev", eAp_->currentIndex());
+  });
+  auto* endBtn = new QPushButton("Count down to");
+  endBtn->setToolTip("The timer counts down to this time of day, for example 1:45 PM. A time that has passed means tomorrow.");
+  sg->addWidget(new QLabel("Ends at"), 1, 0);
+  sg->addWidget(eHr_, 1, 1); sg->addWidget(eMn_, 1, 2); sg->addWidget(eSc_, 1, 3); sg->addWidget(eAp_, 1, 4);
+  sg->addWidget(endBtn, 2, 1, 1, 4);
+  rl->addWidget(setBox);
+  connect(setBtn, &QPushButton::clicked, this, &MainWindow::onSetHms);
+  connect(endBtn, &QPushButton::clicked, this, &MainWindow::onSetEndsAt);
   message_ = new QLineEdit;
   message_->setPlaceholderText("Message to the preacher, e.g. Please wrap up");
   auto* clrMsg = new QPushButton("Clear message");
@@ -312,7 +357,7 @@ void MainWindow::buildUi() {
   auto* ll = new QFormLayout(lookBox);
   font_ = new QFontComboBox;
   bold_ = new QCheckBox("Bold numbers");
-  size_ = new QSpinBox; size_->setRange(20, 200); size_->setSuffix(" % (100 = the biggest that fits; more is larger)");
+  size_ = new QSpinBox; size_->setRange(20, 300); size_->setSuffix(" % (100 = fits the box by itself; more grows into the room, up to the screen edge)");
   flash_ = new QCheckBox("Flash red with white text when the time is up");
   bgBtn_ = new QPushButton; normBtn_ = new QPushButton; warnBtn_ = new QPushButton; overBtn_ = new QPushButton;
   ll->addRow("Font", font_);
@@ -376,8 +421,6 @@ void MainWindow::buildUi() {
   connect(m1, &QPushButton::clicked, this, [this] { onAdjust(-1); });
   connect(p1, &QPushButton::clicked, this, [this] { onAdjust(1); });
   connect(p5, &QPushButton::clicked, this, [this] { onAdjust(5); });
-  connect(setBtn, &QPushButton::clicked, this, &MainWindow::onSetTime);
-  connect(setTime_, &QLineEdit::returnPressed, this, &MainWindow::onSetTime);
   connect(add, &QPushButton::clicked, this, &MainWindow::onAddSection);
   connect(newName_, &QLineEdit::returnPressed, this, &MainWindow::onAddSection);
   connect(rm, &QPushButton::clicked, this, &MainWindow::onRemoveSection);
@@ -575,16 +618,31 @@ void MainWindow::onLookChanged() {
   if (stage_) stage_->update();
 }
 
-void MainWindow::onSetTime() {
-  if (timer_.setFrom(setTime_->text().toStdString(), now())) {
-    setTime_->clear();
-    saveState();
-    refreshAll();
-  } else {
-    setTime_->setStyleSheet("border:1px solid #ff5a5a;");
-    QTimer::singleShot(1500, this, [this] { setTime_->setStyleSheet(""); });
-    setTime_->setToolTip("Type the time left as minutes, or minutes:seconds, e.g. 12 or 12:30.");
+void MainWindow::onSetHms() {
+  if (!timer_.setHms(hrSet_->value(), mnSet_->value(), scSet_->value(), now())) {
+    for (auto* b : {hrSet_, mnSet_, scSet_}) b->setStyleSheet("border:1px solid #ff5a5a;");
+    QTimer::singleShot(1500, this, [this] { for (auto* b : {hrSet_, mnSet_, scSet_}) b->setStyleSheet(""); });
+    return;
   }
+  saveState();
+  refreshAll();
+}
+
+void MainWindow::onSetEndsAt() {
+  int h = eHr_->value();
+  if (eAp_->currentIndex() == 0) h = h % 12;          // 12 AM is 0
+  else if (eAp_->currentIndex() == 1) h = h % 12 + 12;   // 12 PM is 12
+  const QTime t = QTime::currentTime();
+  const int64_t todayMs = ((int64_t)t.hour() * 3600 + t.minute() * 60 + t.second()) * 1000 + t.msec();
+  if (!timer_.setEndsAt(h, eMn_->value(), eSc_->value(), todayMs, now())) return;
+  saveState();
+  refreshAll();
+}
+
+void MainWindow::syncDashboard() {   // the dashboard buttons show what the settings say
+  const int m = mode_ ? mode_->currentIndex() : 0;
+  for (int i = 0; i < 3; ++i) if (modeBtn_[i]) { QSignalBlocker b(modeBtn_[i]); modeBtn_[i]->setChecked(i == m); }
+  if (fmtDash_ && fmt_) { QSignalBlocker b(fmtDash_); fmtDash_->setCurrentIndex(fmt_->currentIndex()); }
 }
 
 void MainWindow::onGoSection() {
@@ -653,6 +711,7 @@ void MainWindow::onSettingsChanged() {
   s.stageMode = mode_->currentIndex() == 1 ? StageMode::Clock : mode_->currentIndex() == 2 ? StageMode::Both : StageMode::Countdown;
   s.clockFmt = fmt_->currentData().toString().toStdString();
   s.message = message_->text().toStdString();
+  syncDashboard();
   stageSig_.clear();   // redraw the stage screen now
   saveState();
   refreshReadout();
@@ -706,9 +765,9 @@ void MainWindow::refreshReadout() {
   const auto st = timer_.state();
   const bool over = st == TimerState::Over, red = flashRed(look_, over);
   const QString colour = (over ? (look_.flash ? QColor("#ffffff") : look_.over) : st == TimerState::Warn ? look_.warn : look_.normal).name();
-  const QString txt = c ? QString::fromStdString(ServiceTimer::fmt(timer_.remainMs)) : QStringLiteral("--:--");
+  const QString txt = c ? QString::fromStdString(ServiceTimer::shown(timer_.remainMs)) : QStringLiteral("--:--");
   if (txt != lastReadout_) { lastReadout_ = txt; time_->setText(txt); }
-  const QString sty = QString("font-size:92px;font-weight:%1;font-family:'%2';color:%3;background:%4;border-radius:10px;").arg(look_.bold ? 800 : 400).arg(look_.font, colour, (red ? look_.over : look_.bg).name());
+  const QString sty = QString("font-size:%5px;font-weight:%1;font-family:'%2';color:%3;background:%4;border-radius:10px;").arg(look_.bold ? 800 : 400).arg(look_.font, colour, (red ? look_.over : look_.bg).name()).arg(timer_.remainMs < 0 ? 56 : 92);   // TIME UP is twice as wide as 05:00: smaller so it fits
   if (sty != lastStyle_) { lastStyle_ = sty; time_->setStyleSheet(sty); }   // restyling is slow: only when something really changed
   const QString secTxt = c ? QString("%1. %2").arg(timer_.idx + 1).arg(QString::fromStdString(c->name)) : QStringLiteral("No sections");
   if (section_->text() != secTxt) section_->setText(secTxt);
@@ -823,6 +882,7 @@ void MainWindow::loadState() {
   const int fi = fmt_->findData(QString::fromStdString(st.clockFmt));
   fmt_->setCurrentIndex(fi < 0 ? 0 : fi);
   message_->setText(QString::fromStdString(st.message));
+  syncDashboard();
 }
 
 void MainWindow::closeEvent(QCloseEvent* e) {
@@ -864,6 +924,7 @@ QJsonObject MainWindow::stateJson() const {
   o["state"] = st == TimerState::Over ? "over" : st == TimerState::Warn ? "warn" : st == TimerState::Run ? "run" : st == TimerState::Ready ? "ready" : "idle";
   o["message"] = QString::fromStdString(timer_.settings.message);
   o["text"] = QString::fromStdString(ServiceTimer::fmt(timer_.remainMs));
+  o["display"] = QString::fromStdString(ServiceTimer::shown(timer_.remainMs));   // what the screens show (TIME UP when over)
   o["ndi"] = ndiOn_ ? (ndi_ && ndi_->on() ? "sending" : "failed") : "off";
   o["ndiInfo"] = ndiInfo_ ? ndiInfo_->text() : QString();
   {

@@ -21,6 +21,22 @@ int main() {
   EQ(ServiceTimer::fmt(-1000), "+00:01", "one second over");
   EQ(ServiceTimer::fmt(-125000), "+02:05", "two minutes over");
   EQ(ServiceTimer::fmt(-3661000), "+1:01:01", "over an hour over");
+  EQ(ServiceTimer::shown(1000), "00:01", "shown: counting down");
+  EQ(ServiceTimer::shown(0), "00:00", "shown: zero");
+  EQ(ServiceTimer::shown(-1), "TIME UP", "shown: over means TIME UP, not +00:00");
+  EQ(ServiceTimer::shown(-125000), "TIME UP", "shown: stays TIME UP, never counts up");
+  {
+    ServiceTimer h;
+    OK(h.setHms(0, 12, 30, 0) && h.remainMs == 750000, "hms: 12 min 30 s");
+    OK(h.setHms(1, 5, 0, 0) && h.remainMs == 3900000, "hms: 1 h 5 min");
+    OK(!h.setHms(0, 0, 0, 0), "hms: zero is refused");
+    OK(h.setHms(0, 0, 90, 0) && h.remainMs == 90000, "hms: 90 s");
+    const int64_t at1pm = 13LL * 3600000;   // it is 1:00 pm
+    OK(h.setEndsAt(13, 45, 0, at1pm, 0) && h.remainMs == 45 * 60000, "ends at 1:45 pm from 1:00 pm = 45 min");
+    OK(h.setEndsAt(13, 0, 0, at1pm, 0) && h.remainMs == 86400000, "ends at the same time = tomorrow");
+    OK(h.setEndsAt(9, 30, 15, at1pm, 0) && h.remainMs == (20LL * 3600 + 30 * 60 + 15) * 1000, "a time already past means tomorrow");
+    OK(!h.setEndsAt(24, 0, 0, 0, 0) && !h.setEndsAt(1, 60, 0, 0, 0), "ends at: bad times are refused");
+  }
   // time of day
   EQ(ServiceTimer::clockText(13, 45, 30, "12"), "1:45 PM", "12-hour");
   EQ(ServiceTimer::clockText(13, 45, 30, "12s"), "1:45:30 PM", "12-hour with seconds");

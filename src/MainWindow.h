@@ -42,7 +42,9 @@ class MainWindow : public QMainWindow {
   void onPrev();
   void onRestart();
   void onAdjust(int minutes);
-  void onSetTime();
+  void onSetHms();
+  void onSetEndsAt();
+  void syncDashboard();   // the dashboard buttons follow the settings (also when they are changed in Settings or over the API)
   void onAddSection();
   void onRemoveSection();
   void onMoveSection(int dir);
@@ -110,7 +112,10 @@ class MainWindow : public QMainWindow {
   QLabel *section_ = nullptr, *time_ = nullptr, *next_ = nullptr, *total_ = nullptr;
   QPushButton *start_ = nullptr, *stageBtn_ = nullptr;
   QTableWidget* table_ = nullptr;
-  QLineEdit *newName_ = nullptr, *setTime_ = nullptr, *message_ = nullptr;
+  QLineEdit *newName_ = nullptr, *message_ = nullptr;
+  QSpinBox *hrSet_ = nullptr, *mnSet_ = nullptr, *scSet_ = nullptr, *eHr_ = nullptr, *eMn_ = nullptr, *eSc_ = nullptr;
+  QComboBox *eAp_ = nullptr, *fmtDash_ = nullptr;
+  QPushButton* modeBtn_[3] = {nullptr, nullptr, nullptr};
   QSpinBox *newMins_ = nullptr, *warn_ = nullptr;
   QCheckBox *auto_ = nullptr, *corner_ = nullptr;
   QSpinBox *adjMin_ = nullptr, *adjSec_ = nullptr, *size_ = nullptr;

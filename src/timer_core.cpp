@@ -66,6 +66,24 @@ bool ServiceTimer::setFrom(const std::string& text, int64_t now) {
   return true;
 }
 
+bool ServiceTimer::setHms(int h, int m, int s, int64_t now) {
+  if (h < 0 || m < 0 || s < 0 || h > 99 || m > 999 || s > 999) return false;
+  const int64_t ms = ((int64_t)h * 3600 + (int64_t)m * 60 + s) * 1000;
+  if (ms <= 0) return false;
+  remainMs = ms; autoFired = false; lastMs = now;
+  return true;
+}
+
+bool ServiceTimer::setEndsAt(int h, int m, int s, int64_t todayMs, int64_t now) {
+  if (h < 0 || h > 23 || m < 0 || m > 59 || s < 0 || s > 59) return false;
+  int64_t d = ((int64_t)h * 3600 + m * 60 + s) * 1000 - todayMs;
+  if (d <= 0) d += 86400000;
+  remainMs = d; autoFired = false; lastMs = now;
+  return true;
+}
+
+std::string ServiceTimer::shown(int64_t ms) { return ms < 0 ? "TIME UP" : fmt(ms); }
+
 TimerState ServiceTimer::state() const {
   if (!current()) return TimerState::Idle;
   if (remainMs < 0) return TimerState::Over;

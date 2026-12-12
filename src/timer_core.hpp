@@ -41,12 +41,16 @@ class ServiceTimer {
   void tick(int64_t now);                           // call often (4 to 10 times a second)
   void adjust(int64_t deltaMs);                     // add or take away time
   bool setFrom(const std::string& text, int64_t now);   // "12" = 12 min, "12:30" = 12 min 30 s, "1:12:30" = 1 h 12 min 30 s
+  bool setHms(int hours, int minutes, int seconds, int64_t now);   // time left from hours / minutes / seconds (hours may be 0)
+  // "Ends at": count down to a time of day (24-hour clock). todayMs = milliseconds since midnight now. A time already past means tomorrow.
+  bool setEndsAt(int hour24, int minute, int second, int64_t todayMs, int64_t now);
   TimerState state() const;
 
   // after a restart: the saved index and time left; a timer that was running keeps counting through the time the app was closed
   void restore(int savedIdx, int64_t savedRemainMs, bool wasRunning, int64_t savedAtWallMs, int64_t wallNowMs, int64_t now);
 
   static std::string addId();                       // a new unique-enough section id
+  static std::string shown(int64_t ms);             // what the screens show: the countdown, or TIME UP once it is over (never counts up)
   static std::string fmt(int64_t ms);               // 05:00, 1:05:00, +00:12 when over time
   static std::string clockText(int hour, int minute, int second, const std::string& fmt);
 };
