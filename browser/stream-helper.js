@@ -630,8 +630,9 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive", "access-control-allow-origin": acao(req) });
     res.write("retry: 2000\n\n"); SPEECH.clients.add(res); clearTimeout(SPEECH.idle);
     if (SPEECH.state) res.write("data: " + JSON.stringify({ state: SPEECH.state }) + "\n\n");
+    { const last = parseInt(req.headers["last-event-id"] || new URL(req.url, "http://x").searchParams.get("last") || "", 10); if (last >= 0) speechReplay(res, last); }
     const ka = setInterval(() => { try { res.write(": k\n\n"); } catch {} }, 15000);
-    req.on("close", () => { clearInterval(ka); SPEECH.clients.delete(res); if (!SPEECH.clients.size) SPEECH.idle = setTimeout(speechStop, 20000); });
+    req.on("close", () => { clearInterval(ka); SPEECH.clients.delete(res); if (!SPEECH.clients.size) SPEECH.idle = setTimeout(() => speechStop("the app stopped listening"), 20000); });
     return;
   }
   if (p === "/speech/start" || p === "/speech/stop" || p === "/speech/push") {   // only these are commands: /speech/vosk.js and the model files below must be served as plain files
@@ -639,12 +640,17 @@ const server = http.createServer((req, res) => {
     if (req.method === "OPTIONS") return send(204, {});
     if (p === "/speech/push") {
       let b = ""; req.on("data", c => { b += c; if (b.length > 2e5) req.destroy(); });
-      req.on("end", () => { let m = null; try { m = JSON.parse(b); } catch {} if (m) { if (m.state) SPEECH.state = m.state; speechSend(m); } send(200, { ok: true }); });
+      req.on("end", () => { let m = null; try { m = JSON.parse(b); } catch {} if (m) {
+          if (m.state === "note") log(String(m.note || "").replace(/[^\w ,.:()\-\u2019']/g, "").slice(0, 160));
+          else if (m.state === "beat") SPEECH.beat = Date.now();
+          else if (m.state === "ended") { SPEECH.ends++; SPEECH.beat = Date.now(); }
+          else { if (m.state === "error") { const k = String(m.error || "?").replace(/[^\w-]/g, "").slice(0, 30); SPEECH.errs[k] = (SPEECH.errs[k] || 0) + 1; } if (m.state) SPEECH.state = m.state; speechSend(m); }
+        } send(200, { ok: true }); });
       return;
     }
     if (req.headers["x-trmwo"] !== "speech") return send(403, { error: "forbidden" });
     if (p === "/speech/start") { const lang = String(new URL(req.url, "http://x").searchParams.get("lang") || "en-US").replace(/[^A-Za-z\-]/g, "").slice(0, 12); const r = speechStart(lang); return send(r.ok ? 200 : 500, r); }
-    if (p === "/speech/stop") { speechStop(); return send(200, { ok: true }); }
+    if (p === "/speech/stop") { speechStop(String(new URL(req.url, "http://x").searchParams.get("why") || "").replace(/[^\w ,.\-]/g, "").slice(0, 60)); return send(200, { ok: true }); }
     return send(404, { error: "unknown" });
   }
   // free Bible versions from the Free Use Bible API (bible.helloao.org), fetched for the app when the browser can't reach it directly
@@ -3531,12 +3537,18 @@ function whisperTranscribeOnce(wav, prompt, beam) {
 }
 process.on("exit", () => { try { WH.proc && WH.proc.kill(); } catch {} });
 /* ---------------- online speech bridge (desktop app) ---------------- */
-const SPEECH = { proc: null, lang: "", clients: new Set(), state: "", idle: null };
-function speechSend(m) { const d = "data: " + JSON.stringify(m) + "\n\n"; for (const c of SPEECH.clients) { try { c.write(d); } catch {} } }
-function speechStop() { const p = SPEECH.proc; SPEECH.proc = null; SPEECH.state = ""; if (p) { try { p.kill(); } catch {} log("Online speech window closed"); } }
+const SPEECH = { proc: null, lang: "", clients: new Set(), state: "", idle: null, seq: 0, buf: [], beat: 0, since: 0, ends: 0, errs: {}, restarts: 0 };
+/* every word message gets a number and is kept for 15 s, so a listener whose connection blinked gets what it missed (Last-Event-ID or ?last=) */
+function speechSend(m) {
+  if (m && m.state === "beat") return;
+  if (m && m.text != null) { m.id = ++SPEECH.seq; SPEECH.buf.push({ id: m.id, t: Date.now(), m }); while (SPEECH.buf.length && Date.now() - SPEECH.buf[0].t > 15000) SPEECH.buf.shift(); }
+  const d = (m && m.id ? "id: " + m.id + "\n" : "") + "data: " + JSON.stringify(m) + "\n\n"; for (const c of SPEECH.clients) { try { c.write(d); } catch {} }
+}
+function speechReplay(res, last) { for (const e of SPEECH.buf) if (e.id > last && e.m.final) { try { res.write("id: " + e.id + "\ndata: " + JSON.stringify(e.m) + "\n\n"); } catch {} } }
+function speechStop(why) { const p = SPEECH.proc; SPEECH.proc = null; SPEECH.state = ""; if (p) { try { p.kill(); } catch {} log("Online speech window closed" + (why ? " (" + why + ")" : "")); } }
 function speechStart(lang) {
   if (SPEECH.proc && SPEECH.lang === lang && SPEECH.proc.exitCode == null) return { ok: true, running: true };
-  speechStop();
+  speechStop("restarting it");
   const exe = findBrowser();
   if (!exe) return { ok: false, error: process.platform === "darwin" ? "Google Chrome isn't installed. Install it (google.com/chrome) to use online speech in the desktop app." : "Microsoft Edge or Google Chrome wasn't found on this computer." };
   const profile = path.join(DATA_DIR, "SpeechBrowser");
@@ -3548,13 +3560,27 @@ function speechStart(lang) {
     "--disable-features=Translate,msEdgeTranslate,CalculateNativeWinOcclusion,IntensiveWakeUpThrottling"];
   if (process.env.TRMWO_BROWSER_ARGS) args.push(...process.env.TRMWO_BROWSER_ARGS.split(" ").filter(Boolean));
   let p; try { p = spawn(exe, args, { stdio: "ignore", ...NOWIN }); } catch (e) { return { ok: false, error: e.message }; }
-  SPEECH.proc = p; SPEECH.lang = lang; SPEECH.state = "starting";
+  SPEECH.proc = p; SPEECH.lang = lang; SPEECH.state = "starting"; SPEECH.beat = SPEECH.since = Date.now();
   p.on("error", e => { log("Online speech window failed: " + e.message); speechSend({ state: "error", error: "browser" }); });
-  p.on("exit", () => { if (SPEECH.proc === p) { SPEECH.proc = null; SPEECH.state = ""; speechSend({ state: "closed" }); } });
+  p.on("exit", code => { if (SPEECH.proc === p) { SPEECH.proc = null; SPEECH.state = ""; log("Online speech window ended by itself (exit code " + code + ")"); speechSend({ state: "closed" }); } });
   log("Online speech window opened with " + path.basename(exe) + " (" + lang + ")");
   return { ok: true, browser: path.basename(exe) };
 }
 process.on("exit", () => { try { SPEECH.proc && SPEECH.proc.kill(); } catch {} });
+/* the listening window sends a sign of life every 4 s. No sign for 20 s = it is stuck: open a new one. Once a minute the log says how
+   often the speech service ended its own session and which errors it gave, so a missed verse can be traced. */
+setInterval(() => {
+  const p = SPEECH.proc;
+  if (p && p.exitCode == null && Date.now() - SPEECH.beat > 20000 && Date.now() - SPEECH.since > 25000) {
+    log("Online speech window gave no sign of life for 20 s; opening a new one"); SPEECH.restarts++;
+    const lang = SPEECH.lang; speechStop("not responding"); speechStart(lang);
+  }
+}, 5000).unref();
+setInterval(() => {
+  const e = Object.entries(SPEECH.errs).map(([k, v]) => k + " ×" + v).join(", ");
+  if (SPEECH.proc && (SPEECH.ends > 3 || e)) log("Online speech, last minute: the speech service ended its session " + SPEECH.ends + " time(s)" + (e ? "; errors: " + e : ""));
+  SPEECH.ends = 0; SPEECH.errs = {};
+}, 60000).unref();
 const SPEECH_PAGE = `<!doctype html><meta charset="utf-8"><title>TRMWO online speech</title><meta name="viewport" content="width=device-width">
 <style>body{margin:0;font:14px system-ui,sans-serif;background:#0b0f14;color:#e7ebf1;display:flex;align-items:center;justify-content:center;height:100vh;text-align:center}b{color:#f2b134}</style>
 <div><b>Revival Studio</b><br>Online speech is listening. Keep this window open;<br>it closes by itself when listening stops.<div id="s" style="margin-top:6px;color:#8c96a6"></div></div>
@@ -3573,10 +3599,11 @@ function go(){
       else interim+=" "+x[0].transcript;}
     if(interim.trim())post({final:false,text:interim.trim()});};
   r.onerror=e=>{if(e.error==="no-speech"||e.error==="aborted")return;fails++;post({state:"error",error:e.error});st("Problem: "+e.error);};
-  r.onend=()=>setTimeout(go,fails>3?5000:250);
+  r.onend=()=>{post({state:"ended"});setTimeout(go,fails>3?5000:250);};
   try{r.start();}catch(e){setTimeout(go,1000);}
 }
 go();
+setInterval(()=>post({state:"beat"}),4000);
 </script>`;
 let browserGone = false, browserStarted = 0;
 function openAppWindow(url, opt = {}) {

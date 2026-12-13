@@ -2114,6 +2114,7 @@ Finish what God started in you</textarea></div>
         </div>
         <div class="line" style="gap:10px;margin:0 0 6px;align-items:center;flex-wrap:nowrap">
           <div class="lmeter" style="flex:1;min-width:0" id="lMeter" role="status" aria-live="polite" title="Shows whether the listening microphone hears anything"><canvas id="lCanvas" width="240" height="36" aria-hidden="true"></canvas><span id="lState">Not listening</span><span class="lengine" id="lEngineBadge" hidden></span></div>
+          <label class="check" style="font-size:12px;white-space:nowrap" title="When the speech engine is Online only, an offline engine also listens quietly in the background, so a moment when the online service drops out does not miss a verse. Uses a little more processor power."><input type="checkbox" id="lBackup" checked> Offline backup</label>
           <label class="check" style="font-size:12px;white-space:nowrap" title="Lifts a quiet or distant microphone and pulls back a loud one, only for verse detection (the stream is not affected)"><input type="checkbox" id="lAuto" checked> Automatic listening level <span class="tm" id="lGain"></span></label>
         </div>
         <div class="line" style="gap:10px;margin:0 0 6px;align-items:center;flex-wrap:wrap">
@@ -7874,6 +7875,8 @@ document.addEventListener("keydown",e=>{if(!ASK.cur||!e.altKey||e.ctrlKey||e.met
 const lEngine=$("#lEngine");
 $("#lAuto").checked=store.get("lAuto",true);
 const lAuto=()=>$("#lAuto").checked;
+$("#lBackup").checked=store.get("lBackup",true);const lBackup=()=>$("#lBackup").checked;
+$("#lBackup").onchange=e=>{store.set("lBackup",e.target.checked);if(listen.on&&engineMode()==="online"){stopListening();startListening();}};
 $("#lAuto").onchange=e=>{store.set("lAuto",e.target.checked);if(listen.on){stopListening();startListening();}};
 setInterval(()=>{const el=$("#lGain");if(el)setTxt(el,listen.on&&LM.boost&&lAuto()?`(×${(LM.gainNow||1).toFixed(1)})`:"");},700);
 {const desk=/Electron/.test(navigator.userAgent),cores=navigator.hardwareConcurrency||4;
@@ -7913,8 +7916,8 @@ async function listenRecover(){
     await new Promise(r=>setTimeout(r,2500));if(!listen.on)break;n++;
     if(want==="prog"){if(!audio.mic)continue;}   // shared with the program microphone: that one reconnects first
     else if(want!=="default"&&n<8){try{const d=await navigator.mediaDevices.enumerateDevices();if(!d.some(x=>x.kind==="audioinput"&&x.deviceId===want))continue;}catch{}}
-    stopEngine();stopListenMeter();await startListenMeter();
-    if(LM.stream){await startEngines();toast("Listening again"+(LM.label?" on "+LM.label:"")+".",4000);break;}
+    stopEngine(true);stopListenMeter();await startListenMeter();
+    if(LM.stream){await startEngines(true,"the listening microphone came back");toast("Listening again"+(LM.label?" on "+LM.label:"")+".",4000);break;}
   }
   listen.recovering=false;
 }
@@ -7951,9 +7954,14 @@ async function startListening(){
 function fastSpeech(t,final){t=String(t||"").trim();
   if(final){listen.interim="";renderTranscript();if(t)onHelperSpeech(t,true);return;}
   listen.interim=t;renderTranscript();if(t)onHelperSpeech(t,false);}
-async function startEngines(){
-  stopEngine();if(!listen.on)return;const mode=engineMode();OFF.fast=false;
-  if(mode==="online"){startOnline(false);return;}
+async function startEngines(keep,why){
+  if(why){{const t="Listener restarted: "+why+(keep?" (the online listening window was kept)":"");try{logEv(t,"info");}catch{}try{fetch(helperHttp()+"/speech/push",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({state:"note",note:t})}).catch(()=>{});}catch{}}}
+  stopEngine(keep);if(!listen.on)return;const mode=engineMode();OFF.fast=false;
+  if(mode==="online"){
+    // online only: an offline engine runs quietly beside it as a backup, for the moments the online service drops out
+    let offOk=false;if(lBackup()){try{await offStart("small");offOk=true;}catch(e){console.warn(e);}}
+    if(!listen.on)return;
+    startOnline(offOk);engineBadge();return;}
   if(mode==="everything"){
     // offline and online start at once; Whisper joins when it is ready (the first time, after its model downloads)
     let offOk=true;try{await offStart("small");}catch(e){offOk=false;console.warn(e);}
@@ -7992,20 +8000,36 @@ function pickAlts(alts){const q=rankAlts(alts,{last:S.last});try{if(q.conflict)a
 const IS_DESKTOP=/Electron/.test(navigator.userAgent);
 function bestAltList(alts){const a=(alts||[]).map(x=>String(x||"").trim()).filter(Boolean);if(a.length<2)return a[0]||"";try{return pickAlts(a);}catch{}return a[0];}
 function startBridge(helper,tries=0){
-  const base=helperHttp();let es=null,dead=false;
-  const br={bridge:true,_helper:helper,abort(){dead=true;try{es&&es.close();}catch{}fetch(base+"/speech/stop",{method:"POST",headers:{"x-trmwo":"speech"}}).catch(()=>{});},stop(){this.abort();}};
+  const base=helperHttp();let es=null,dead=false,lastId=0,gone=0;
+  const br={bridge:true,_helper:helper,lang:lang.value,at:now(),
+    alive(){return !dead;},
+    abort(why){dead=true;try{es&&es.close();}catch{}fetch(base+"/speech/stop?why="+encodeURIComponent(why||"the app restarted listening"),{method:"POST",headers:{"x-trmwo":"speech"}}).catch(()=>{});},stop(){this.abort("you changed the language or stopped listening");}};
   listen.rec=br;engineBadge();
-  fetch(base+"/speech/start?lang="+encodeURIComponent(lang.value),{method:"POST",headers:{"x-trmwo":"speech"}}).then(r=>r.json()).then(j=>{
-    if(dead)return;if(!j.ok){listen.rec=null;engineBadge();toast("Online speech couldn't start: "+(j.error||"unknown problem")+(helper?" The offline engine keeps listening.":""),7000);if(!helper&&listen.on)bridgeFallback();return;}
-    es=new EventSource(base+"/speech/events");
+  // the words come over a local connection. If only that connection blinks, it is opened again and the window keeps listening;
+  // the helper hands back the last seconds of words so none are lost
+  const connect=()=>{
+    if(dead||listen.rec!==br)return;
+    es=new EventSource(base+"/speech/events"+(lastId?"?last="+lastId:""));
     es.onmessage=e=>{if(dead||listen.rec!==br)return;let m;try{m=JSON.parse(e.data);}catch{return;}
+      gone=0;
       if(m.state==="error"){if(m.error==="not-allowed"||m.error==="audio-capture")toast("The online speech window can't use the microphone. Check the computer's default microphone and its privacy settings.",7000);
         else if(m.error==="network")toast("Online speech can't reach the speech service. Check the internet connection.",6000);return;}
-      if(m.state==="closed"){if(listen.on&&listen.rec===br)setTimeout(()=>{if(listen.on&&listen.rec===br){br.abort();startBridge(helper);}},1500);return;}
-      if(m.text==null)return;const txt=m.final?bestAltList(m.alts||[m.text]):m.text;
-      if(helper)onHelperSpeech(txt,!!m.final);else{if(!m.final)LM.speech=true;onSpeech(txt,!!m.final);}};
-    // the connection to the helper dropped: reconnect by starting the bridge again
-    es.onerror=()=>{if(dead||listen.rec!==br)return;if(es.readyState===2&&listen.on)setTimeout(()=>{if(listen.on&&listen.rec===br){br.abort();startBridge(helper);}},2000);};
+      if(m.state==="closed"){   // only the window is gone: open it again, keep this connection
+        setTimeout(()=>{if(dead||listen.rec!==br||!listen.on)return;
+          fetch(base+"/speech/start?lang="+encodeURIComponent(lang.value),{method:"POST",headers:{"x-trmwo":"speech"}}).then(r=>r.json()).then(j=>{if(!j.ok&&!dead){br.abort("it could not open again");listen.rec=null;engineBadge();}}).catch(()=>{});},1500);return;}
+      if(m.text==null)return;
+      if(m.id){if(m.id<=lastId)return;lastId=m.id;}
+      const txt=m.final?bestAltList(m.alts||[m.text]):m.text;
+      if(br._helper)onHelperSpeech(txt,!!m.final);else{if(!m.final)LM.speech=true;onSpeech(txt,!!m.final);}};
+    es.onerror=()=>{if(dead||listen.rec!==br)return;
+      if(es.readyState===2){try{es.close();}catch{}   // the browser gave up on this connection: open a new one (the window is left alone)
+        // only if the helper itself keeps refusing for about 30 s is the listener started again from scratch
+        if(++gone>12&&listen.on){br.abort("the app's helper did not answer for 30 s");listen.rec=null;startBridge(br._helper);return;}
+        setTimeout(connect,2500);}};
+  };
+  fetch(base+"/speech/start?lang="+encodeURIComponent(lang.value),{method:"POST",headers:{"x-trmwo":"speech"}}).then(r=>r.json()).then(j=>{
+    if(dead)return;if(!j.ok){listen.rec=null;engineBadge();toast("Online speech couldn't start: "+(j.error||"unknown problem")+(br._helper?" The offline engine keeps listening.":""),7000);if(!br._helper&&listen.on)bridgeFallback();return;}
+    connect();
   }).catch(()=>{if(dead)return;listen.rec=null;engineBadge();
     // the helper didn't answer (it may be restarting): try again a few times before saying anything
     if(tries<4&&listen.on){setTimeout(()=>{if(listen.on&&!listen.rec&&!dead)startBridge(helper,tries+1);},1500*(tries+1));return;}
@@ -8015,6 +8039,8 @@ function startBridge(helper,tries=0){
 // online-only listening can't start: keep listening with the engine that needs no internet and no helper window
 async function bridgeFallback(){if(!listen.on)return;try{await offStart("small");engineBadge();}catch{stopListening();}}
 function startOnline(helper){
+  // a listening window that is already running (same language) is kept: only the way its words are used changes
+  if(IS_DESKTOP&&listen.rec&&listen.rec.bridge&&listen.rec.alive()&&listen.rec.lang===lang.value){listen.rec._helper=helper;engineBadge();return;}
   if(listen.rec){try{listen.rec.onend=null;listen.rec.abort();}catch{}listen.rec=null;}
   if(IS_DESKTOP){startBridge(helper);return;}
   const rec=new SR();rec.lang=lang.value;rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=4;rec._helper=helper;
@@ -8035,8 +8061,10 @@ function startOnline(helper){
   rec.onend=()=>{if(listen.on&&listen.rec===rec)setTimeout(()=>{if(listen.on&&listen.rec===rec){rec.lang=lang.value;recStart(rec);}},200);};
   listen.rec=rec;recStart(rec);engineBadge();
 }
-function stopEngine(){
-  const r=listen.rec;listen.rec=null;if(r){try{r.onend=null;r.abort?r.abort():r.stop();}catch{}}
+function stopEngine(keepWindow){
+  const r=listen.rec;
+  if(keepWindow&&r&&r.bridge&&r.alive()&&r.lang===lang.value){OFF.fast=false;offStop();whStop();listen.interim="";return;}   // the online listening window stays open
+  listen.rec=null;if(r){try{r.onend=null;r.abort?r.abort():r.stop();}catch{}}
   offStop();whStop();listen.interim="";
 }
 /* ---------- Whisper: the helper runs whisper.cpp on this computer. The mic is cut into pieces at the speaker's pauses
@@ -8158,7 +8186,7 @@ async function whSend(wav){
         else{WHS.nw=(WHS.nw||0)+1;WHS.lastRaw=j.raw||"";if(!OFF.fast)onSpeech("",false);whWarn(false);}}
       else if(j&&j.error==="not-running"){onSpeech("",false);const t=now();   // the engine went away in the middle of listening: start it again by itself (a few times at most)
         if(t-(WHS.rsAt||0)>20000){WHS.rsAt=t;WHS.rsN=(WHS.rsN||0)+1;
-          if(WHS.rsN<=6){toast("The Whisper engine stopped. Starting it again…",5000);try{logEv("Whisper engine stopped; restarting it","error");}catch{}setTimeout(()=>{if(listen.on)startEngines();},300);}
+          if(WHS.rsN<=6){toast("The Whisper engine stopped. Starting it again…",5000);try{logEv("Whisper engine stopped; restarting it","error");}catch{}setTimeout(()=>{if(listen.on)startEngines(true,"the Whisper engine stopped");},300);}
           else toast("The Whisper engine keeps stopping. Choose a lighter Whisper or the Offline engine in the Speech list.",10000);}
         break;}
       else{WHS.nw=(WHS.nw||0)+1;WHS.lastErr=(j&&j.error)||"no answer from the engine";if(!OFF.fast)onSpeech("",false);whWarn(true);}}}
@@ -8175,12 +8203,12 @@ setInterval(()=>{const c=audio.ctx;if(!c||c.state==="running"||c.state==="closed
 const HW={fails:0,down:false};
 setInterval(async()=>{if(!/^https?:$/.test(location.protocol))return;let j=null;
   try{const c=new AbortController(),tm=setTimeout(()=>c.abort(),3000);const r=await fetch(helperHttp()+"/health",{cache:"no-store",signal:c.signal});clearTimeout(tm);if(r.ok)j=await r.json();}catch{}
-  if(j){if(HW.down){HW.down=false;toast("The app's helper is back.",2500);if(listen.on)startEngines();}HW.fails=0;
+  if(j){if(HW.down){HW.down=false;toast("The app's helper is back.",2500);if(listen.on)startEngines(true,"the app's helper was slow to answer");}HW.fails=0;
     if(j.activated===false&&!(live.state==="live")&&!rec.mr)location.replace("/");}
   else{HW.fails++;if(HW.fails===3&&!HW.down){HW.down=true;toast("⚠ The app's helper stopped answering. It starts again by itself; listening continues when it is back.",7000);}}},5000);
 window.addEventListener("offline",()=>{if(listen.on&&listen.rec){
   if(listen.rec._helper){const r=listen.rec;listen.rec=null;try{r.onend=null;r.abort();}catch{}engineBadge();}
-  else if(engineMode()!=="online"){toast("Internet lost: switched to the offline speech engine.",4000);startEngines();}}});
+  else if(engineMode()!=="online"){toast("Internet lost: switched to the offline speech engine.",4000);startEngines(false,"the internet was lost");}}});
 window.addEventListener("online",()=>{if(listen.on&&SR&&!listen.rec&&((engineMode()==="auto"&&OFF.rec)||(/^whisper/.test(engineMode())&&WHS.on)))startOnline(true);});
 
 /* offline engine (Vosk). Two English models: "large" (more accurate, about 130 MB) and "small" (light) */
@@ -9015,7 +9043,7 @@ const M_autopilot=window.TRMWO_autopilot({$,store,toast:(...a)=>toast(...a),audi
   lastDetected:()=>{const d=detected[0];if(!d||d.kind==="story"||d.kind==="topic"||d.bi==null)return null;return {label:Bible.label(d.bi,d.c,d.vs,d.ve),time:d.time||0,score:d.score};},
   verseShown:lab=>!!S.live&&Bible.label(S.live.bi,S.live.c,S.live.vs,S.live.ve)===lab,cutTo:id=>cutTo(id),busy:()=>!!(window.TRMWO_streamPress&&window.TRMWO_streamPress())});
 $("#btnAp").onclick=()=>M_autopilot.open();
-window.TRMWO_DEBUG={sbsMode:m=>sbsMode(m),pgmDead:()=>pgmDead(),ensureAudio:()=>ensureAudio(),addAudioInput:(...a)=>addAudioInput(...a),useFull:async c=>{const t=await (await fetch(c==="kjv"?"https://cdn.jsdelivr.net/gh/thiagobodruk/bible@master/json/en_kjv.json":"data/"+c+".json")).text();useBooks(c,toBookArray(JSON.parse(t.replace(/^\uFEFF/,""))),{show:false});},rankAlts,bestAltList:(...a)=>bestAltList(...a),aiCheck,aiUnclear:(...a)=>aiUnclear(...a),AIV,sugVeto,get SUGNO(){return SUGNO;},packs:M_packs,statGather,destList:()=>M_streaming.destList(),engine:M_engine,fxSet:(...a)=>fxSet(...a),autopilot:M_autopilot,nmNow:()=>({on:!!OV.lt.on,id:NM.drawId,ptr:NM.ptr,ptrName:(NMS.list[NM.ptr]||{}).name}),setMinisters:l=>{NMS.list=l;NM.ptr=0;nmSave();nmRenderList();},features:M_features,startListening:()=>startListening(),listening:()=>listen.on,get PF(){return PF;},get PERF(){return PERF;},slideDraw:(c,W,H,k,e)=>prFrame(c,W,H,k,PRS.cfg[k],e==null?4:e,1,true),slideKinds:()=>PR_KINDS.map(x=>x[0]),slideCfg:k=>PRS.cfg[k],verseDraw:(c,w,h)=>drawScripture(c,w,h,0),themeNow:()=>S.theme,drawBase:t=>drawProgramBase(t),tx,frameSet:(...a)=>frameSet(...a),gradeSet:(...a)=>gradeSet(...a),drawOverlays:(c,W,H)=>liveLooks(()=>drawOverlays(c,W,H,now())),M_tracking,M_guide,M_resume,showRef:(...a)=>showRef(...a),get S(){return S;},get OV(){return OV;},goLive:(...a)=>goLive(...a),endLive:(...a)=>endLive(...a),get live(){return live;},SUGL,suggest,sugAdd,renderSug,renderDetected,get detected(){return detected;},M_meaning,Index,M_designer,M_beat,LY,get songs(){return songs;},loadSong,gotoLyric,lyListen,toggleOv,onSpeech,handleText,get LM(){return LM;},OFF,M_voicecleanup,M_pnotes,M_sermonnotes,M_transcript,M_verswitch,onHelperSpeech,detectRefs,get translation(){return translation;},setVersion,renderVerSel,PV,PVSH,pvTake,pvLabel,get ovPvwMode(){return ovPvwMode;},get LTX(){return LTX;},gfxRt,get gfx(){return gfx;},KEYL,PSHOW,S,OV,keyLayer,presetToggle,gfxToggle,showRef,takePend,drawPreviewOverlays,pvx,pvw,pgm,CLN,recSource,qpApply,qpFill,VH,hlGo,DUCK,duckSet,STG,get live(){return live;},get SND(){return SND;},SA,saWatch,healthWatch,saLock,bkNow,bkCollect,bkRestore,saCfg,LP,lpApply,lpWatch,lpDetect,PERF,SYS,ECO,rec,get audio(){return audio;},addFrameInput,FRM,pcAttach,pcLeave,addInput,cutTo,setPreview,get programId(){return programId;},get previewId(){return previewId;},get inputs(){return inputs;},quoteAdd,showQuote,get quotes(){return QT.list();},drawStatus,AGC,whFeed,WHS,WHSET,drawVerseSbs,drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
+window.TRMWO_DEBUG={restartListener:(keep,why)=>startEngines(keep,why),sbsMode:m=>sbsMode(m),pgmDead:()=>pgmDead(),ensureAudio:()=>ensureAudio(),addAudioInput:(...a)=>addAudioInput(...a),useFull:async c=>{const t=await (await fetch(c==="kjv"?"https://cdn.jsdelivr.net/gh/thiagobodruk/bible@master/json/en_kjv.json":"data/"+c+".json")).text();useBooks(c,toBookArray(JSON.parse(t.replace(/^\uFEFF/,""))),{show:false});},rankAlts,bestAltList:(...a)=>bestAltList(...a),aiCheck,aiUnclear:(...a)=>aiUnclear(...a),AIV,sugVeto,get SUGNO(){return SUGNO;},packs:M_packs,statGather,destList:()=>M_streaming.destList(),engine:M_engine,fxSet:(...a)=>fxSet(...a),autopilot:M_autopilot,nmNow:()=>({on:!!OV.lt.on,id:NM.drawId,ptr:NM.ptr,ptrName:(NMS.list[NM.ptr]||{}).name}),setMinisters:l=>{NMS.list=l;NM.ptr=0;nmSave();nmRenderList();},features:M_features,startListening:()=>startListening(),listening:()=>listen.on,get PF(){return PF;},get PERF(){return PERF;},slideDraw:(c,W,H,k,e)=>prFrame(c,W,H,k,PRS.cfg[k],e==null?4:e,1,true),slideKinds:()=>PR_KINDS.map(x=>x[0]),slideCfg:k=>PRS.cfg[k],verseDraw:(c,w,h)=>drawScripture(c,w,h,0),themeNow:()=>S.theme,drawBase:t=>drawProgramBase(t),tx,frameSet:(...a)=>frameSet(...a),gradeSet:(...a)=>gradeSet(...a),drawOverlays:(c,W,H)=>liveLooks(()=>drawOverlays(c,W,H,now())),M_tracking,M_guide,M_resume,showRef:(...a)=>showRef(...a),get S(){return S;},get OV(){return OV;},goLive:(...a)=>goLive(...a),endLive:(...a)=>endLive(...a),get live(){return live;},SUGL,suggest,sugAdd,renderSug,renderDetected,get detected(){return detected;},M_meaning,Index,M_designer,M_beat,LY,get songs(){return songs;},loadSong,gotoLyric,lyListen,toggleOv,onSpeech,handleText,get LM(){return LM;},OFF,M_voicecleanup,M_pnotes,M_sermonnotes,M_transcript,M_verswitch,onHelperSpeech,detectRefs,get translation(){return translation;},setVersion,renderVerSel,PV,PVSH,pvTake,pvLabel,get ovPvwMode(){return ovPvwMode;},get LTX(){return LTX;},gfxRt,get gfx(){return gfx;},KEYL,PSHOW,S,OV,keyLayer,presetToggle,gfxToggle,showRef,takePend,drawPreviewOverlays,pvx,pvw,pgm,CLN,recSource,qpApply,qpFill,VH,hlGo,DUCK,duckSet,STG,get live(){return live;},get SND(){return SND;},SA,saWatch,healthWatch,saLock,bkNow,bkCollect,bkRestore,saCfg,LP,lpApply,lpWatch,lpDetect,PERF,SYS,ECO,rec,get audio(){return audio;},addFrameInput,FRM,pcAttach,pcLeave,addInput,cutTo,setPreview,get programId(){return programId;},get previewId(){return previewId;},get inputs(){return inputs;},quoteAdd,showQuote,get quotes(){return QT.list();},drawStatus,AGC,whFeed,WHS,WHSET,drawVerseSbs,drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
 let templates=store.get("templates",{});
 const M_templates=window.TRMWO_templates({bkNow:(...a)=>bkNow(...a),PERSIST,FCFG,OVS_DEF,store,OV,NM,TM,idb,KEYL,BUILTINS,$:(...a)=>$(...a),readField:(...a)=>readField(...a),
   nmHide:(...a)=>nmHide(...a),nmPanel:(...a)=>nmPanel(...a),writeField:(...a)=>writeField(...a),renderQueue:(...a)=>renderQueue(...a),
