@@ -2025,7 +2025,7 @@ Finish what God started in you</textarea></div>
             <button class="btn sm" id="addBlack" data-builtin="black">Black</button>
             <button class="btn sm" id="addStatus" data-builtin="status">System status board</button>
             <span class="popsep" id="addSlideSep">Slides</span><div class="addslides" id="addSlides"></div>
-            <span class="popsep">Camera frame (your own design around the live picture)</span><div class="addslides" id="addFrames"><button class="btn sm" type="button" data-frame="offer">Offering frame</button><button class="btn sm" type="button" data-frame="announce">Announcement frame</button><button class="btn sm" type="button" data-frame="flyers">Flyer frame</button><button class="btn sm" type="button" data-frame="blank">Blank frame</button></div>
+            <span class="popsep">Camera frame (your own design around the live picture)</span><div class="addslides" id="addFrames"><button class="btn sm" type="button" id="openFrameStyles">Frame styles menu… (7 animated styles and the classic frames)</button></div>
           </div>
         </div>
       </div>
@@ -4470,7 +4470,7 @@ $("#fileVideo").onchange=e=>{const f=e.target.files[0];if(!f)return;const url=UR
 $("#addImage").onclick=()=>$("#fileImage").click();
 $("#fileImage").onchange=e=>{const f=e.target.files[0];if(!f)return;const url=URL.createObjectURL(f);const im=new Image();im.src=url;addInput({type:"image",name:f.name.replace(/\.[^.]+$/,"").slice(0,28),el:im,url});e.target.value="";};
 $("#addColor").onclick=()=>$("#dlgColor").showModal();
-$("#addFrames").onclick=e=>{const b=e.target.closest("[data-frame]");if(!b)return;const inp=addFrameInput(b.dataset.frame);if(inp){setPreview(inp.id);$("#addPop").hidden=true;toast("Camera frame added to Inputs and put in Preview. Press the gear on it to design it.",3500);}};
+$("#openFrameStyles").onclick=()=>{$("#addPop").hidden=true;FRM.openMenu();};
 $("#addSlides").onclick=e=>{const b=e.target.closest("[data-slide]");if(!b)return;const inp=addSlideInput(b.dataset.slide);if(inp){setPreview(inp.id);$("#addPop").hidden=true;toast("Slide added to Inputs and put in Preview. Press Cut to send it to the program.",3200);}};
 $$("[data-builtin]").forEach(b=>b.onclick=()=>{const inp=addBuiltin(b.dataset.builtin);if(inp)setPreview(inp.id);});
 $("#colOk").onclick=()=>{addInput({type:"color",name:$("#colName").value||"Colour",color:$("#colVal").value});$("#dlgColor").close();};
@@ -4809,14 +4809,15 @@ function drawSlideInput(ctx,inp,w,h){
 let lastLiveId=null;   // the last picture on the program that was not a frame: the frame's window always shows this
 const FRM=window.TRMWO_frames({idb:()=>idb,toast:(...a)=>toast(...a),hexA:(...a)=>hexA(...a),now:()=>now(),
   save:()=>saveFrames(),renamed:()=>{renderInputs();saveFrames();},
-  drawLive:(ctx,w,h,t)=>{const s=byId(lastLiveId);if(!s||s.type==="frame"){ctx.fillStyle="#111";ctx.fillRect(0,0,w,h);return;}
-    const sw=Math.max(w,h*16/9),sh=sw*9/16;ctx.save();ctx.translate((w-sw)/2,(h-sh)/2);try{drawInput(ctx,s,sw,sh,t);}catch{}ctx.restore();},
-  giveDefaults:()=>giveFromPresets()});
+  drawLive:(ctx,w,h,t,contain)=>{const s=byId(lastLiveId);if(!s||s.type==="frame"){ctx.fillStyle="#111";ctx.fillRect(0,0,w,h);return;}
+    const sw=contain?Math.min(w,h*16/9):Math.max(w,h*16/9),sh=sw*9/16;ctx.save();ctx.translate((w-sw)/2,(h-sh)/2);try{drawInput(ctx,s,sw,sh,t);}catch{}ctx.restore();},
+  giveDefaults:()=>giveFromPresets(),frameInputs:()=>inputs.filter(i=>i.type==="frame"),
+  addFrame:(kind,sty)=>{const inp=addFrameInput(kind);if(inp){if(inp.fr.styles&&sty)inp.fr.sty=sty;saveFrames();setPreview(inp.id);toast("Camera frame added to Inputs and put in Preview. Press the gear on it to change it.",3500);}return inp;}});
 function addFrameInput(kind,saved){
   const n=inputs.filter(i=>i.type==="frame").length+1,inp=addInput({type:"frame",name:saved?saved.name:(FRM.KINDS[kind]||"Camera frame")+(n>1?" "+n:""),fixed:true});
   inp.fr=saved?saved.fr:FRM.newFrame(kind);if(!saved)saveFrames();return inp;
 }
-function saveFrames(){try{store.set("frInputs",inputs.filter(i=>i.type==="frame").map(i=>({name:i.name,fr:i.fr})));}catch{}}
+function saveFrames(){try{store.set("frInputs",inputs.filter(i=>i.type==="frame").map(i=>({name:i.name,fr:JSON.parse(JSON.stringify(i.fr,(k,v)=>k[0]==="_"?undefined:v))})));}catch{}}
 function addSlideInput(kind){
   let inp=inputs.find(i=>i.type==="slide"&&i.sd===kind);if(inp)return inp;
   const T=SDT[kind];if(!T)return null;
