@@ -46,7 +46,7 @@ exports.run = async (R, { startApp, wait }) => {
     await D(() => { window.TRMWO_DEBUG.showRef({ bi: 42, c: 3, vs: 99, ve: 99 }, { direct: true }); window.TRMWO_DEBUG.showRef({ bi: 42, c: 3, vs: 16, ve: 16 }, { direct: true }); });
     R.ok("A real verse clears the pop-up at once", await D(() => !document.getElementById("noRefNote")));
     // 6. the Flyer frame
-    const fl = await D(() => { try { const b = document.querySelector('[data-frame="flyers"]'); return !!b; } catch { return false; } });
-    R.ok("The add menu has a Flyer frame", fl);
+    const fl = await D(async () => { try { document.getElementById("btnAddInput").click(); await new Promise(r => setTimeout(r, 300)); document.getElementById("openFrameStyles").click(); await new Promise(r => setTimeout(r, 800)); return /Flyer/i.test(document.getElementById("fsBody").textContent); } catch { return false; } });
+    R.ok("The Frame styles menu has a Flyer frame", fl);
   } finally { await app.close(); }
 };
