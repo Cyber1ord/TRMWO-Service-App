@@ -8,7 +8,7 @@ const $=X.$,setPreview=(...a)=>X.setPreview(...a),toast=(...a)=>X.toast(...a),mk
 const ACATS=[
   ["video","▶","Video"],["list","☰","List"],["camera","🎥","Camera"],["screen","🖥","Desktop capture"],["stream","📡","Stream (link)"],["netin","📥","Zoom / network"],["phone","📱","Phone (Blackmagic Camera)"],
   ["image","🖼","Image"],["photos","🗂","Photos"],["colour","■","Colour"],["audio","♪","Audio"],["audioin","🎙","Audio input"],
-  ["title","T","Title"],["multi","⧉","Picture-in-picture"],["builtin","★","Built-in"]];
+  ["title","T","Title"],["multi","⧉","Picture-in-picture"],["frame","▣","Camera frames"],["builtin","★","Built-in"]];
 let aCat=store.get("aCat","video"),aPick=null;
 function openAddInput(cat){if(cat)aCat=cat;renderAddCats();renderAddPane();if(!$("#dlgAdd").open)$("#dlgAdd").showModal();}
 function renderAddCats(){const nav=$("#aCats");nav.innerHTML="";ACATS.forEach(([k,ic,name])=>{const b=document.createElement("button");b.type="button";b.setAttribute("aria-selected",String(k===aCat));b.innerHTML=`<span class="ai">${ic}</span><span></span>`;b.lastChild.textContent=name;b.onclick=()=>{aCat=k;store.set("aCat",k);renderAddCats();renderAddPane();};nav.appendChild(b);});}
@@ -79,6 +79,8 @@ function renderAddPane(){
       btn("Add title",()=>{const tt={text:$("#aTt").value.trim()||"Title",sub:$("#aTs").value.trim(),fam:$("#aTf").value,fg:$("#aTc").value,bg:$("#aTb").value,align:$("#aTa").value};fontReady(tt.fam,700);added(addTitle(tt));});break;
     case "multi":h("Picture-in-picture / side by side","Show several inputs together: a small picture in a corner, side by side, or a grid.");
       btn("Set up the layout…",()=>{$("#dlgAdd").close();openMulti(null);});break;
+    case "frame":h("Camera frames","A designed frame around the live program picture: 7 animated styles (the words and pictures build in and out, every text editable), plus Offering, Announcement, Flyer and Blank frames. The black window of the frame shows the live video.");
+      btn("Open the Frame styles menu…",()=>{$("#dlgAdd").close();X.openFrameMenu();});break;
     case "builtin":h("Built-in","Inputs that are always available. Each can be added once.");
       for(const [k,name] of Object.entries(BUILTINS)){const has=X.inputs().some(i=>i.type===k);const b=btn(has?name+" (already added)":name,()=>{const inp=addBuiltin(k);added(inp);},has?"":"primary");b.disabled=has;}break;
   }

@@ -572,19 +572,9 @@ REVIVAL STUDIO: NEW NAME, NEW ICON, STREAM PRE-FLIGHT (v1.38.0)
 The app is now called Revival Studio, with the Signal icon (the ministry emblem with broadcast waves). Your settings, songs and licence are untouched: they stay in the same folder as before, and the recordings folder keeps its old name so nothing is lost. A new Windows install goes into a new "Revival Studio" folder; the old program can then be removed from Windows Settings.
 Stream pre-flight: Stream settings → "Pre-flight check" (or the Check button on the left). It tests that this computer can reach each ticked stream address (name lookup, connection and, for rtmps, the secure handshake) and runs a 4-second test encode with your chosen encoder, size and bitrate, and says how many times faster than live it ran. No video is sent to YouTube or Facebook and the key never leaves the app: the key itself is only proved when you go live. The test encode is skipped while you are live.
 
-PREACHER'S NOTES (v1.38.0)
-Live Transcript area, "Preacher notes…". Type or paste the sermon notes (or "Import file…": .docx, .txt, .md). They are split into sentences. A line starting with # is a heading.
-- Click a sentence to choose it; Enter, double-click or "Send" puts it on screen as the lower third (the Topic lower third, with the preacher's name or your own label above it). "Send & next" sends the chosen sentence and moves on. "Hide lower third" takes it off.
-- With Preview first on, "Preview" puts the sentence on Preview and Take sends it to air. A sentence that contains a verse reference also gets a "Verse" button that puts the verse itself on screen.
-- "Open Stage view" opens a separate window for the pulpit screen: the current sentence in big letters, the next three, the clock, the time elapsed and left, and short messages you type ("Wrap up", "5 minutes left"). It never goes to air. Drag it to the pulpit screen and press Full screen.
-- The window is not modal: the rest of the app keeps working while it is open.
+(Preacher's Notes was removed in v1.50.0 to keep the app light.)
 
-SERMON NOTES AFTER THE SERVICE (v1.38.0)
-Live Transcript area, "Sermon notes…". Made from the sermon transcript (keep listening on during the service), the scriptures that were shown on screen and the sentences sent from Preacher's Notes.
-- Offline (default): done on this computer, nothing leaves it. It picks the strongest sentences for the summary, key points and quotable moments, lists the scriptures, finds announcements and prayer points, and adds home-cell questions and post drafts.
-- AI: clearer, smoother writing. Open "AI settings", choose Claude (Anthropic) or an OpenAI-compatible service, type your key and the model name. The transcript is sent to that service only when you press the button (you are asked once to agree). The key stays on this computer. Costs are billed by that service to you.
-- When the stream ends, an offline draft is made and saved by itself; the Sermon notes button lights up. Switch this off in the window. AI is never run automatically.
-- Everything is editable. Share as Word, text, print/PDF, or save in the recordings folder as "Sermon Notes (date)". Quotes can be saved to Quotes to put on screen. Post drafts are only drafts: nothing is posted for you.
+(Sermon Notes was removed in v1.50.0 to keep the app light. The AI key is now set under Spelling and grammar → Settings.)
 
 REVIVAL STUDIO CAMERA, ANDROID APP (v1.38.0)
 Download Revival-Studio-Camera-(version).apk from the release page and install it on the Android phone (allow "install unknown apps" when asked; it is not on the Play Store).

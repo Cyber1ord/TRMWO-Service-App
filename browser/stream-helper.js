@@ -1095,7 +1095,7 @@ function senderArgs(P, out) {
     ...(!srt && netLocalAddr() ? ["-local_addr", netLocalAddr()] : []),   // internet backup: send through the connection that works
     out.url];
 }
-function normOutput(u) { return typeof u === "string" ? { id: u, url: u, maxH: 0 } : (u && typeof u === "object" ? { id: String(u.id || u.url), name: String(u.name || ""), url: u.url, maxH: +u.maxH || 0, h: +u.h || 0, kbps: +u.kbps || 0, akbps: +u.akbps || 0 } : null); }
+function normOutput(u) { return typeof u === "string" ? { id: u, url: u, maxH: 0 } : (u && typeof u === "object" ? { id: String(u.id || u.url), name: String(u.name || ""), url: u.url, maxH: +u.maxH || 0, h: +u.h || 0, kbps: +u.kbps || 0, akbps: +u.akbps || 0, hold: !!u.hold } : null); }
 function validOutput(o) { const u = o && o.url; return typeof u === "string" && (/^rtmps?:\/\/[^\s]+$/i.test(u) || /^srt:\/\/[\w.\-\[\]:]+(\?[\w=&%.\-]*)?$/i.test(u) || (process.env.ALLOW_FILE_OUTPUT && /^[\w./-]+\.(flv|ts)$/.test(u))); }
 const maskUrl = u => u.replace(/\/[^/]*$/, "/****");
 
@@ -1113,11 +1113,11 @@ function fan(s, pk) {
     const n = Math.max(0, 188 - o); if (pid === 0x101) c.a += n; else c.v += n; } }
   if (s.tees) for (const r of s.tees) if (!r.ended && !r.stopping) feed(r, r.ff.stdin, pk, 16e6);   // recordings made from the stream
   const lim = Math.max(4e6, ((s.P && s.P.vb) || 4500) * 125 * 8 + 160 * 125 * 8);   // about 8 seconds of the stream waiting
-  if (s.rends) for (const R of s.rends.values()) if (R.proc && !R.closed && !R.stopping) feed(R, R.proc.stdin, pk, lim, on => { if (on) { R.speed = R.speed || 0; copyWarn(s, R); } });
+  if (s.rends) for (const R of s.rends.values()) if (R.proc && !R.closed && !R.stopping) feed(R, R.proc.stdin, pk, lim, on => { if (on) { R.speed = R.speed || 0; copyWarn(s, R); } }, true);
   for (const d of s.dests.values()) {
     if (d.sp) { spliceIn(s, d, "main", pk); continue; }   // a quality change on the same connection is waiting for its moment
     if (!d.proc || d.closed || d.swapping || d.rend) continue;   // a platform at a lower quality is fed by its shared copy (see rendFan)
-    feed(d, d.proc.stdin, pk, lim, on => destLag(s, d, on));
+    feed(d, d.proc.stdin, pk, lim, on => destLag(s, d, on), true);
   }
 }
 /* Where a full picture (keyframe) starts in a piece of the stream: ffmpeg marks the first MPEG-TS packet of each one ("random access").
@@ -1130,7 +1130,12 @@ function keyAt(pk) {
 /* Hands a piece of the stream to one receiver (a platform's sender, a shared copy or a recording). When the receiver falls too far behind
    (more than `lim` bytes waiting), it gets nothing until it has caught up, and then only from the next full picture: picking up in the
    middle of a picture garbles the picture and the sound until the next one. */
-function feed(t, w, pk, lim, onLag) {
+/* The sound of a piece of the stream, without the picture (what is kept going while a receiver that fell behind waits for its next full picture) */
+function soundOf(pk) {
+  const out = []; for (let i = 0; i + 188 <= pk.length; i += 188) { const pid = ((pk[i + 1] & 0x1f) << 8) | pk[i + 2]; if (pid !== 0x100) out.push(pk.subarray(i, i + 188)); }
+  return out.length ? Buffer.concat(out) : null;
+}
+function feed(t, w, pk, lim, onLag, keepSound) {
   // falling behind: carry on up to just before the next full picture, then stop. ffmpeg writes each picture and each piece of sound in
   // one go, so nothing is left half-sent there (a cut in the middle of a picture leaves one garbled picture).
   if (t.cut) {
@@ -1138,18 +1143,25 @@ function feed(t, w, pk, lim, onLag) {
     const k = keyAt(pk), late = Date.now() - t.cutAt > 6000;
     if (k < 0 && !late) { w.write(pk); return; }
     if (k > 0) w.write(pk.subarray(0, k));
-    t.cut = false; t.skip = true; t.okAt = 0; return;
+    t.cut = false; t.skip = true; t.okAt = 0;
+    if (keepSound) { const a = soundOf(k > 0 ? pk.subarray(k) : pk); if (a) w.write(a); }   // the picture waits for its next full picture; the sound never stops
+    return;
   }
   if (t.seam) { const W = w; w = { get writableLength() { return W.writableLength; }, write: b => W.write(ccFix(t, b)) }; }   // see ccFix
   if (t.skip) {   // "start": a receiver that has just started; true: one that fell behind
-    if (w.writableLength > lim / 4) { t.okAt = 0; return; }
+    // a receiver that fell behind keeps getting the sound (never the picture) until it has caught up: a gap in the picture is a freeze, a gap in the sound is a crackle.
+    // (Only while it is not hopelessly behind: if even the sound piles up, nothing is sent.)
+    const snd = keepSound && t.skip !== "start" && w.writableLength < lim * 1.5 ? () => { const a = soundOf(pk); if (a) w.write(a); } : () => {};
+    if (w.writableLength > lim / 4) { t.okAt = 0; snd(); return; }
     const now = Date.now(); t.okAt = t.okAt || now;
     let k = keyAt(pk);
-    if (k < 0 && now - t.okAt < 6000) return;   // no full picture within 6 s (an encoder that rarely makes them): carry on anyway
+    if (k < 0 && now - t.okAt < 6000) { snd(); return; }   // no full picture within 6 s (an encoder that rarely makes them): carry on anyway
     if (k < 0) k = 0;
-    const was = t.skip; t.skip = false; t.okAt = 0; if (onLag && was !== "start") onLag(false); w.write(k ? pk.subarray(k) : pk); return;
+    const was = t.skip; t.skip = false; t.okAt = 0; if (onLag && was !== "start") onLag(false);
+    if (k && keepSound && was !== "start") { const a = soundOf(pk.subarray(0, k)); if (a) w.write(a); }
+    w.write(k ? pk.subarray(k) : pk); return;
   }
-  if (w.writableLength > lim) { t.cut = true; t.cutAt = Date.now(); t.lagCount = (t.lagCount || 0) + 1; if (onLag) onLag(true); feed(t, w, pk, lim); return; }
+  if (w.writableLength > lim) { t.cut = true; t.cutAt = Date.now(); t.lagCount = (t.lagCount || 0) + 1; if (onLag) onLag(true); feed(t, w, pk, lim, onLag, keepSound); return; }
   w.write(pk);
 }
 
@@ -1298,7 +1310,7 @@ function rendStart(s, R) {
 }
 function rendFan(s, R, pk) {
   const lim = Math.max(2e6, (R.kb + 160) * 125 * 8);   // about 8 seconds of this copy waiting
-  for (const d of R.subs) { if (d.sp) { spliceIn(s, d, R.key, pk); continue; } if (!d.proc || d.closed || d.swapping || d.rend !== R.key) continue; feed(d, d.proc.stdin, pk, lim, on => destLag(s, d, on)); }
+  for (const d of R.subs) { if (d.sp) { spliceIn(s, d, R.key, pk); continue; } if (!d.proc || d.closed || d.swapping || d.rend !== R.key) continue; feed(d, d.proc.stdin, pk, lim, on => destLag(s, d, on), true); }
 }
 /* the computer can't make a lower-quality copy in real time: say so plainly (once a minute at most) */
 function copyWarn(s, R) {
@@ -1522,6 +1534,7 @@ async function startSession(ws, o) {
     : "No graphics-card encoder was found, and this browser can't make H.264 itself, so the processor encodes the stream.");
   await detectAac(streamPlan(o).bin);
   const P = streamPlan(o); P.w = +o.width || Math.round(P.h * 16 / 9); P.w -= P.w % 2;
+  { const hs = (o.outputs || []).filter(x => x && x.hold).map(x => x.name || x.id); if (hs.length) log(`Hold steady is on for ${hs.join(", ")}: their quality is not changed while live.`); }
   const s = session = { ws, o, P, started: Date.now(), ended: false, dests: new Map(), source: "app", lastData: Date.now(), header: null, needHeader: true };
   if (o.direct) { try { await listenAudio(s); } catch (e) { session = null; ws.json({ type: "error", message: "The direct sound route couldn't start (" + e.message + "). Choose Sound route: Standard and try again." }); return; } }
   if (o.direct && typeof o.mixer === "string" && o.mixer && o.mixer.length < 300) mixerStart(s, o.mixer, why => { if (!s.ended) sjson(s, { type: "mixer-failed", message: why }); }, () => { if (!s.ended) sjson(s, { type: "mixer-restored", name: o.mixer }); });
@@ -1735,7 +1748,9 @@ function destHealth(s, d, extra) {
   else if (d.expected && d.kbps && d.kbps < d.expected * 0.55 && Date.now() - (d.since || 0) > 20000) { h = "weak"; note = "Sending much less than the set bitrate"; }
   if (h !== d.health || note !== d.note) { d.health = h; d.note = note; destMsg(s, d, { note, ...(extra || {}) }); }
   else if (extra) destMsg(s, d, { note, ...extra });
-  if (s.o.autoQuality !== false && !d.swapping && !d.stopping) aqWatch(s, d, !!d.lagged || d.slowCount >= 2);
+  const holdIt = (s.o.outputs || []).some(x => x && typeof x === "object" && x.hold && String(x.id || x.url) === d.id);   // "Hold steady": its quality is never changed while live
+  if (holdIt && d.state === "live" && (d.lagged || d.slowCount >= 2) && Date.now() - (d.holdWarn || 0) > 600000) { d.holdWarn = Date.now(); log(`${d.name || d.id}: the internet is slow for this quality. Hold steady is on, so the quality is kept (no reconnect) and the sound keeps flowing while the picture skips. Only if it stays this slow for a full minute is the quality lowered once, and it is not raised again. You can also choose a lower quality for ${d.name || d.id} in Stream settings.`); }
+  if (s.o.autoQuality !== false && !d.swapping && !d.stopping) aqWatch(s, d, !!d.lagged || d.slowCount >= 2, holdIt);
 }
 /* Automatic quality. When the internet can't carry a destination at the operator's setting (its sender is falling behind), that
  * destination is restarted one step lower so it keeps playing; the app is told so it can show a pop-up. While it is lowered the helper
@@ -1745,7 +1760,7 @@ function destHealth(s, d, extra) {
 const AQ_FAST = !SEAL && process.env.TRMWO_AQ_FAST === "1", AQ_TEST = !SEAL && process.env.TRMWO_AQ_TEST_FILE || "";
 /* After a drop it stays lowered for at least 10 minutes (wait); a step up that does not hold (it drops again within 10 minutes: flap) doubles
  * the wait each time, up to 30 minutes. Each change reconnects that destination and viewers see a pause, so few changes beat many. */
-const AQT = AQ_FAST ? { weak: 3000, settle: 6000, good: 6000, wait: 8000, max: 30000, flap: 18000 } : { weak: 8000, settle: 20000, good: 45000, wait: 600000, max: 1800000, flap: 600000 };
+const AQT = AQ_FAST ? { weak: 3000, settle: 6000, good: 6000, wait: 8000, max: 30000, flap: 18000, hold: 9000 } : { weak: 8000, settle: 20000, good: 45000, wait: 600000, max: 1800000, flap: 600000, hold: 60000 };
 let aqTestAt = 0, aqTestV = null;
 function aqTest() { if (!AQ_TEST) return null; const n = Date.now(); if (n - aqTestAt > 700) { aqTestAt = n; try { aqTestV = JSON.parse(fs.readFileSync(AQ_TEST, "utf8")); } catch { aqTestV = null; } } return aqTestV; }
 function aqLadder(s, d) {   // step 0 is the operator's own setting; each next step is clearly lighter
@@ -1814,7 +1829,7 @@ function aqSwap(s, d) {   // the old sender has gone: start the new one in its p
   if (s.ended || s.stopping || d.stopping || s.dests.get(d.id) !== d || !d.next) return;
   const out = d.next; d.next = null; d.closed = true; startDest(s, out);
 }
-function aqWatch(s, d, weak) {
+function aqWatch(s, d, weak, hold) {   // hold = "Hold steady": lowered only after a full minute of failing, one step at a time, and never raised again
   const now = Date.now(), aq = d.aq || (d.aq = { level: 0, base: { h: d.h, kbps: d.kbps }, changedAt: now, weakSince: 0, goodSince: 0, wait: AQT.wait });
   // the clearest sign of a slow connection: video waiting to be sent is piling up behind this sender (more than about 2.5 seconds of it)
   const back = d.proc && !d.closed ? d.proc.stdin.writableLength : 0; if (back > Math.max(4e5, (s.P.vb + s.P.ak) * 125 * 2.5)) weak = true;
@@ -1822,10 +1837,11 @@ function aqWatch(s, d, weak) {
   if (d.state !== "live") { aq.weakSince = 0; aq.goodSince = 0; return; }
   if (weak) {
     aq.goodSince = 0; aq.weakSince = aq.weakSince || now;
-    if (now - aq.weakSince >= AQT.weak && now - aq.changedAt >= AQT.settle && aq.level < aqLadder(s, d).length - 1) aqSet(s, d, aq.level + 1, "down");
+    if (now - aq.weakSince >= (hold ? AQT.hold : AQT.weak) && now - aq.changedAt >= AQT.settle && aq.level < aqLadder(s, d).length - 1) aqSet(s, d, aq.level + 1, "down");
     return;
   }
   aq.weakSince = 0; aq.goodSince = aq.goodSince || now;
+  if (hold) return;
   if (aq.level > 0 && !aq.probing && now - aq.goodSince >= AQT.good && now - aq.changedAt >= (aq.wait || AQT.wait)) {
     aq.probing = true; const L = aqLadder(s, d), need = (L[aq.level - 1].kb - L[aq.level].kb) / 1000 * 1.3;
     upProbe().then(r => {
@@ -3832,4 +3848,4 @@ server.listen(PORT, HOST, () => {
   chk.on("error", () => console.log("  WARNING: ffmpeg was not found. Streaming will not work until ffmpeg is installed.\n"));
   chk.on("close", c => { if (c === 0) detectHw().then(n => console.log(n ? `  Video encoding: ${HW_NAMES[n]} (light on the processor)\n` : "  Video encoding: processor (no graphics-card encoder found)\n")); });
 });
-module.exports = { buildArgs, senderArgs, streamPlan, teeEscape };
+module.exports = { buildArgs, senderArgs, streamPlan, teeEscape, feed, keyAt, soundOf };

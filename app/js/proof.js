@@ -4,7 +4,7 @@
  * It starts the first time you type in a text box (never at startup) and stops after 10 minutes without typing, so it costs nothing
  * the rest of the time (it uses about 200 MB of memory while it runs).
  * A box with possible mistakes gets a gold line under it and a small ✎ chip: the chip opens the list with one-click fixes, Ignore,
- * Add to my words, Fix all, and "Polish with AI" (online, with the AI key from Sermon notes → AI settings; nothing is sent until pressed).
+ * Add to my words, Fix all, and "Polish with AI" (online, with the AI key set in these Settings; nothing is sent until pressed).
  * Obvious typos (teh, recieve, i, sunday…) are fixed as you type; Ctrl+Z undoes a fix.
  * Before a text goes on air (ticker, topic, points, giving screen, announcement, countdown), a box with mistakes left shows
  * "Fix and show / Show as it is" first. Nothing is ever held back.
@@ -183,14 +183,14 @@ function open(el){css();const r=fresh(el)||[];popFor=el;
         el.dispatchEvent(new Event("change",{bubbles:true}));X.toast("AI corrections applied. Ctrl+Z undoes.",2500);}closePop();check(el);return;}
     if(b.id==="pfNo"){$("#pfAiOut").innerHTML="";return;}};}
 function addWord(w){if(!w)return;const l=userWords();if(!l.includes(w)){l.push(w);store.set("proofWords",l.slice(-2000));}teach([w,w.toLowerCase()]);}
-/* ---------- online: Polish with AI (same AI service and key as Sermon notes) ---------- */
+/* ---------- online: Polish with AI (the AI key set below) ---------- */
 const AISYS="You proofread short text that a church media team shows on screen during a live service (tickers, lower thirds, announcements, titles, song lyrics, sermon points, giving details). "+
   "Use British English spelling and grammar. Fix spelling mistakes, typos, grammar, punctuation and capitalisation only. Keep the meaning, tone and length: do not rewrite the style, add ideas or remove content. "+
   "Keep exactly as written: names of people and places, Yoruba, Igbo, Hausa and Pidgin words, King James Bible English (thee, thou, unto, shalt), Bible quotations and references, numbers, times, dates, phone and account numbers, links, emojis, deliberate capital letters and the line breaks. "+
   "Song lyrics may repeat words on purpose. If nothing needs fixing, return the text unchanged. Reply with JSON only, no other words: {\"text\": the corrected text, \"changes\": [{\"from\": \"…\", \"to\": \"…\", \"why\": \"a few words\"}]}";
 const AIS=()=>{const provider=store.get("snProv","claude")==="openai"?"openai":"claude";return {provider,key:store.get("snKey",""),model:store.get("snModel","")||(provider==="openai"?"gpt-4o-mini":"claude-sonnet-5-5"),base:store.get("snBase","")};};
 async function polish(el,btn){const out=$("#pfAiOut"),text=el.value;if(!text.trim())return;const a=AIS();
-  if(!a.key){out.innerHTML=`<div class="msg" style="margin:8px 0">AI polish uses the same AI service as Sermon notes. Add your AI key under <b>Settings</b> (here) first.</div>`;return;}
+  if(!a.key){out.innerHTML=`<div class="msg" style="margin:8px 0">AI polish uses the same AI service as the AI second opinion. Add your AI key under <b>Settings</b> (here) first.</div>`;return;}
   if(!store.get("proofAiOk",false)){if(!confirm("“Polish with AI” sends this box's text over the internet to "+(a.provider==="openai"?"your OpenAI-compatible service":"Anthropic (Claude)")+" to be proofread. Nothing is sent until you press the button.\n\nSend it this time?"))return;store.set("proofAiOk",true);}
   btn.disabled=true;btn.textContent="✨ Checking…";out.innerHTML="";
   let r=null;
@@ -236,7 +236,7 @@ function openSettings(){css();let d=$("#dlgProof");
     <textarea class="inp" id="pfWords" rows="5" style="width:100%" data-noproof placeholder="e.g. Adeyemo&#10;Ogbomoso&#10;Revivalists"></textarea>
     <div class="hint">It already knows the Bible books, King James words, common Yoruba and Nigerian names and words, and the words in Listener → vocabulary.</div>
     <div class="sec">Polish with AI (online)</div>
-    <div class="hint">Uses the same AI service and key as Sermon notes. The text is sent only when you press ✨ Polish with AI.</div>
+    <div class="hint">Also used by the AI second opinion for unclear Bible moments. The text is sent only when you press ✨ Polish with AI.</div>
     <div class="line" style="gap:6px;margin-top:6px"><select class="inp" id="pfProv" style="width:auto" aria-label="AI service"><option value="claude">Claude (Anthropic)</option><option value="openai">OpenAI-compatible</option></select>
       <input class="inp grow" id="pfKey" type="password" placeholder="AI key" aria-label="AI key" data-noproof autocomplete="off"></div>
     <div class="line" style="gap:6px;margin-top:6px"><input class="inp grow" id="pfModel" placeholder="Model name" aria-label="Model name" data-noproof><input class="inp grow" id="pfBase" placeholder="Service address (OpenAI-compatible only)" aria-label="Service address" data-noproof></div>
