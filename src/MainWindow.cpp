@@ -765,9 +765,18 @@ void MainWindow::refreshReadout() {
   const auto st = timer_.state();
   const bool over = st == TimerState::Over, red = flashRed(look_, over);
   const QString colour = (over ? (look_.flash ? QColor("#ffffff") : look_.over) : st == TimerState::Warn ? look_.warn : look_.normal).name();
-  const QString txt = c ? QString::fromStdString(ServiceTimer::shown(timer_.remainMs)) : QStringLiteral("--:--");
-  if (txt != lastReadout_) { lastReadout_ = txt; time_->setText(txt); }
-  const QString sty = QString("font-size:%5px;font-weight:%1;font-family:'%2';color:%3;background:%4;border-radius:10px;").arg(look_.bold ? 800 : 400).arg(look_.font, colour, (red ? look_.over : look_.bg).name()).arg(timer_.remainMs < 0 ? 56 : 92);   // TIME UP is twice as wide as 05:00: smaller so it fits
+  // the readout shows what the stage screen shows: the countdown, the time of day, or both
+  const QTime nowT = QTime::currentTime();
+  const QString count = c ? QString::fromStdString(ServiceTimer::shown(timer_.remainMs)) : QStringLiteral("--:--");
+  const QString clk = QString::fromStdString(ServiceTimer::clockText(nowT.hour(), nowT.minute(), nowT.second(), timer_.settings.clockFmt));
+  const StageMode sm = timer_.settings.stageMode;
+  const QString txt = sm == StageMode::Clock ? clk : sm == StageMode::Both ? count + QStringLiteral(" | ") + clk : count;
+  if (txt != lastReadout_) {
+    lastReadout_ = txt;
+    time_->setTextFormat(Qt::PlainText);
+    time_->setText(sm == StageMode::Both ? count + QStringLiteral("\n") + clk : txt);
+  }
+  const QString sty = QString("font-size:%5px;font-weight:%1;font-family:'%2';color:%3;background:%4;border-radius:10px;").arg(look_.bold ? 800 : 400).arg(look_.font, colour, (red ? look_.over : look_.bg).name()).arg(sm == StageMode::Both ? 56 : sm == StageMode::Clock ? 64 : (timer_.remainMs < 0 ? 56 : 92));   // TIME UP is twice as wide as 05:00: smaller so it fits
   if (sty != lastStyle_) { lastStyle_ = sty; time_->setStyleSheet(sty); }   // restyling is slow: only when something really changed
   const QString secTxt = c ? QString("%1. %2").arg(timer_.idx + 1).arg(QString::fromStdString(c->name)) : QStringLiteral("No sections");
   if (section_->text() != secTxt) section_->setText(secTxt);
