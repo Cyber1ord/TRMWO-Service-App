@@ -4841,7 +4841,7 @@ function fxDraw(ctx,F,w,h){
 function drawFramed(ctx,inp,src,w,h,fit){
   if(inp._frame===undefined)inp._frame=frameOf(inp);
   let F=inp._frame;const TK=inp._trk&&inp._trk.on&&window.TRMWO_TRK&&(inp.orient==="normal"||inp.orient==="mirror"||!inp.orient)?window.TRMWO_TRK.live(inp):null;
-  const FZ=!TK&&window.TRMWO_FZ&&(inp.orient==="normal"||inp.orient==="mirror"||!inp.orient)&&TRMWO_FZ.active(inp)?TRMWO_FZ.z(inp):1;   /* fixed zoom (js/fixedzoom.js): bigger around the middle, nothing else */
+  const FZ=!TK&&window.TRMWO_FZ&&(inp.orient==="normal"||inp.orient==="mirror"||!inp.orient)&&window.TRMWO_FZ.active(inp)?window.TRMWO_FZ.z(inp):1;   /* fixed zoom (js/fixedzoom.js): bigger around the middle, nothing else */
   if(!frameActive(F)&&!TK&&FZ===1){drawMedia(ctx,src,w,h,inp.orient,fit);return;}
   if(inp._mt0==null)inp._mt0=now();if(F.mo&&F.mo!=="none")F=motionFrame(F,inp);
   const iw=src.videoWidth||src.naturalWidth||(src.tagName==="CANVAS"?src.width:0),ih=src.videoHeight||src.naturalHeight||(src.tagName==="CANVAS"?src.height:0);
@@ -7866,21 +7866,21 @@ function blendCommit(text,ai){   // one line of the transcript
   if(!text)return;let out=text;
   try{if(Bible.loaded()&&Index.ready&&Index.map){const q=Index.findQuote(text);   // someone reading a verse: its own words, where the match is clear
     if(q&&q.score>=.8&&!q.ver){const vt=[];for(let v=q.vs;v<=(q.ve||q.vs);v++){const t=Index.txt(q.bi,q.c,v);if(t)vt.push(t);}
-      const r=TRMWO_BLEND.snap(text,vt.join(" "));if(r.changes.length){out=r.text;BL.st.snaps++;logEv("Transcript: matched verse words "+r.changes.slice(0,4).map(c=>"“"+c[0]+"” → “"+c[1]+"”").join(", "),"info");}}}}catch{}
+      const r=window.TRMWO_BLEND.snap(text,vt.join(" "));if(r.changes.length){out=r.text;BL.st.snaps++;logEv("Transcript: matched verse words "+r.changes.slice(0,4).map(c=>"“"+c[0]+"” → “"+c[1]+"”").join(", "),"info");}}}}catch{}
   if(ai)aiFeed(out);listen.finals.push(out);trAdd("speech",out);if(listen.finals.length>200)listen.finals=listen.finals.slice(-100);renderTranscript();}
 function blendFlush(){clearTimeout(BL.timer);BL.timer=0;const p=BL.pend;BL.pend=null;if(p){BL.st.offOnly++;blendCommit(p.text,true);try{M_meaning.feed(p.text);}catch{}}}
 function blendOff(text){   // a final result of the offline engine
-  if(!onlineAlive()){BL.st.offOnly++;BL.recentOff={text,w:text.split(/\s+/).map(TRMWO_BLEND.norm),t:now()};blendCommit(text,true);try{M_meaning.feed(text);}catch{}return;}   // the online service is silent: no waiting for it
-  const r=BL.recent;if(r&&now()-r.t<5000){const w=TRMWO_BLEND.lcsPairs(String(text).split(/\s+/).map(TRMWO_BLEND.norm),r.w).length;if(w>=Math.max(1,.5*String(text).split(/\s+/).length)){BL.st.dups++;return;}}   // the online words for this are already in the transcript
+  if(!onlineAlive()){BL.st.offOnly++;BL.recentOff={text,w:text.split(/\s+/).map(window.TRMWO_BLEND.norm),t:now()};blendCommit(text,true);try{M_meaning.feed(text);}catch{}return;}   // the online service is silent: no waiting for it
+  const r=BL.recent;if(r&&now()-r.t<5000){const w=window.TRMWO_BLEND.lcsPairs(String(text).split(/\s+/).map(window.TRMWO_BLEND.norm),r.w).length;if(w>=Math.max(1,.5*String(text).split(/\s+/).length)){BL.st.dups++;return;}}   // the online words for this are already in the transcript
   BL.pend=BL.pend?{text:BL.pend.text+" "+text,t:BL.pend.t}:{text,t:now()};clearTimeout(BL.timer);BL.timer=setTimeout(blendFlush,3000);   // the online result usually follows within a few seconds
 }
 function blendOnline(text,final){   // a result of the online service (when the offline engine is running beside it)
   BL.onAt=now();if(!BL.on||!window.TRMWO_BLEND)return;
   if(!final){BL.onInt=text;listen.interim=text;renderTranscript();return;}
   BL.onInt="";listen.interim="";let t=text;
-  if(BL.pend){const m=TRMWO_BLEND.merge(text,BL.pend.text,blendVocab);t=m.text;BL.st.merged++;BL.st.swaps+=m.swaps.length;clearTimeout(BL.timer);BL.timer=0;BL.pend=null;
+  if(BL.pend){const m=window.TRMWO_BLEND.merge(text,BL.pend.text,blendVocab);t=m.text;BL.st.merged++;BL.st.swaps+=m.swaps.length;clearTimeout(BL.timer);BL.timer=0;BL.pend=null;
     if(m.swaps.length)logEv("Transcript: took offline words "+m.swaps.slice(0,4).map(c=>"“"+c[0]+"” → “"+c[1]+"”").join(", "),"info");}
-  BL.recent={w:t.split(/\s+/).map(TRMWO_BLEND.norm),t:now()};
+  BL.recent={w:t.split(/\s+/).map(window.TRMWO_BLEND.norm),t:now()};
   const ro=BL.recentOff;if(ro&&now()-ro.t<5000&&listen.finals[listen.finals.length-1]===ro.text){BL.recentOff=null;   // the offline engine wrote this line a moment ago: the online words replace it
     listen.finals[listen.finals.length-1]=t;renderTranscript();return;}
   blendCommit(t,false);
