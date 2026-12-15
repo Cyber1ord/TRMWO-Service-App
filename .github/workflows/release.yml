@@ -122,7 +122,7 @@ jobs:
   publish:
     needs: [windows, mac, browser, desktop]
     # the desktop app is new: if it fails, the usual downloads are still published
-    if: always() && ((inputs.desktop_only && needs.desktop.result == 'success') || (!inputs.desktop_only && needs.windows.result == 'success' && needs.mac.result == 'success' && needs.browser.result == 'success'))
+    if: always() && ((inputs.desktop_only && (needs.desktop.result == 'success' || (inputs.only != '' && needs.desktop.result == 'cancelled'))) || (!inputs.desktop_only && needs.windows.result == 'success' && needs.mac.result == 'success' && needs.browser.result == 'success'))
     runs-on: ubuntu-latest
     steps:
       - name: Publish the release
