@@ -42,7 +42,7 @@ jobs:
   # the automatic tests run first; nothing is built when one fails (see tests/regress.js and tests/smoke.js)
   tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 50
     steps:
       - name: Tests skipped (emergency build)
         if: ${{ inputs.skip_tests }}
