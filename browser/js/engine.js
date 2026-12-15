@@ -147,7 +147,7 @@ function nativeSpec(inp){
 }
 // what the engine can't do yet stays with the page: moving framing (motion, light effects), following a person, chroma key
 function plain(inp){if(!inp)return false;const F=X.frameOf(inp)||{},G=X.gradeOf(inp)||{};
-  return !(F.mo&&F.mo!=="none")&&!(F.fx&&F.fx!=="none")&&!(inp._trk&&inp._trk.on)&&!G.key&&!inp._fl;}
+  return !(F.mo&&F.mo!=="none")&&!(F.fx&&F.fx!=="none")&&!(inp._trk&&inp._trk.on)&&!(window.TRMWO_FZ&&window.TRMWO_FZ.active(inp))&&!G.key&&!inp._fl;}   // (fixed zoom, js/fixedzoom.js, is drawn by the page too)
 /* each camera's look (turning, framing, colour) goes to the engine whenever it changes; LUTs go once */
 const LUTSENT=new Set();
 async function sendLooks(){

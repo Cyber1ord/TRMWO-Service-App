@@ -2527,9 +2527,9 @@ function sectionCut0(o) {
           if (!got || got <= dur + 2.5) return resolve({ ok: true, out, dir });
         }
         try { fs.unlinkSync(out); } catch {}
-        if (!last) return run(["-hide_banner", "-loglevel", "error", "-y", "-ss", String(start), "-i", src, "-t", String(dur), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", out], true);
+        if (!last) return run(["-hide_banner", "-loglevel", "error", "-y", "-ss", String(start), "-i", src, "-t", String(dur), "-c:v", "libx264", "-preset", "fast", "-crf", "14", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", out], true);
         resolve({ error: "Couldn't cut the section. " + err.split("\n").filter(Boolean).slice(-1)[0] }); }); };
-    if (o.exact) run(["-hide_banner", "-loglevel", "error", "-y", "-ss", String(start), "-i", src, "-t", String(dur), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", out], true);
+    if (o.exact) run(["-hide_banner", "-loglevel", "error", "-y", "-ss", String(start), "-i", src, "-t", String(dur), "-c:v", "libx264", "-preset", "fast", "-crf", "14", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", out], true);
     else run(["-hide_banner", "-loglevel", "error", "-y", "-ss", String(start), "-i", src, "-t", String(dur), "-c", "copy", "-avoid_negative_ts", "make_zero", out], false);
   });
 }

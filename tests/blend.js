@@ -1,0 +1,25 @@
+// Word logic for blending the two listeners. Run: node tests/blend.js
+const B = require("../app/js/blend.js");
+let pass = 0, fail = 0; const ok = (n, c, x) => { c ? pass++ : fail++; console.log((c ? "  ok   " : "  FAIL ") + n + (c ? "" : "  → " + x)); };
+const vocab = w => new Set("for god so loved the world that he gave his only begotten son whosoever believeth in him should not perish but have everlasting life lord shepherd shall want".split(" ")).has(w);
+let r = B.merge("For God so lofted the world that he gave his only begotten son", "for god so loved the world that he gave his only begotten son", vocab);
+ok("online 'lofted' (not a Bible word) becomes offline 'loved'", /so loved the/.test(r.text) && r.swaps.length === 1, JSON.stringify(r));
+r = B.merge("Praise the Lord, hallelujah church", "praise the lord hello lujah church", vocab);
+ok("a different number of words: the online words stay", r.text === "Praise the Lord, hallelujah church", r.text);
+r = B.merge("The Lord is my shepherd", "the lord is my shepherd", vocab);
+ok("same words: nothing changes", r.text === "The Lord is my shepherd" && !r.swaps.length, r.text);
+r = B.merge("we are gathered tonight", "we are gathered tonight", vocab);
+ok("no swaps on ordinary speech", !r.swaps.length);
+r = B.merge("The Lord is my sheperd I shall not want", "the lord is my shepherd i shall not want", vocab);
+ok("a misspelled word that sounds alike is taken from the offline words", /shepherd/.test(r.text), r.text);
+r = B.merge("good morning church", "dog moaning church", vocab);
+ok("a word that is not a Bible word is not forced in", r.text === "good morning church", r.text);
+const v = "For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.";
+let s = B.snap("so the Bible says for god so lofted the world that he gave his only begotten son that whosoever believes in him should not perish but have everlasting life amen", v);
+ok("snap: wrong words inside a recited verse become the verse's words", /so loved the world/.test(s.text) && /believeth/.test(s.text) && s.changes.length >= 2, JSON.stringify(s));
+ok("snap: words around the verse are left alone", /^so the Bible says/.test(s.text) && /amen$/.test(s.text), s.text);
+s = B.snap("for god so what do you think about that world", v);
+ok("snap: a short or weak match changes nothing", !s.changes.length, JSON.stringify(s));
+s = B.snap("my friends today we talk about love and about the world and he gave us hope", v);
+ok("snap: ordinary preaching is not turned into the verse", !s.changes.length, JSON.stringify(s));
+console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

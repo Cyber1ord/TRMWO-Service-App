@@ -2113,6 +2113,7 @@ Finish what God started in you</textarea></div>
         <div class="line" style="gap:10px;margin:0 0 6px;align-items:center;flex-wrap:nowrap">
           <div class="lmeter" style="flex:1;min-width:0" id="lMeter" role="status" aria-live="polite" title="Shows whether the listening microphone hears anything"><canvas id="lCanvas" width="240" height="36" aria-hidden="true"></canvas><span id="lState">Not listening</span><span class="lengine" id="lEngineBadge" hidden></span></div>
           <label class="check" style="font-size:12px;white-space:nowrap" title="When the speech engine is Online only, an offline engine also listens quietly in the background, so a moment when the online service drops out does not miss a verse. Uses a little more processor power."><input type="checkbox" id="lBackup" checked> Offline backup</label>
+          <label class="check" style="font-size:12px;white-space:nowrap" title="With the online and offline listeners both on, the transcript is written from the better online words, completed by the offline engine, and corrected inside a verse being read. Untick to write the transcript from the offline engine alone, as before."><input type="checkbox" id="lBlend" checked> Blend listeners</label>
           <label class="check" style="font-size:12px;white-space:nowrap" title="Lifts a quiet or distant microphone and pulls back a loud one, only for verse detection (the stream is not affected)"><input type="checkbox" id="lAuto" checked> Automatic listening level <span class="tm" id="lGain"></span></label>
         </div>
         <div class="line" style="gap:10px;margin:0 0 6px;align-items:center;flex-wrap:wrap">
@@ -2526,6 +2527,7 @@ Finish what God started in you</textarea></div>
       <label>Video quality</label><select class="inp" id="rcVq"><option value="4000">Low · 4 Mbps (small files)</option><option value="8000" selected>Standard · 8 Mbps</option><option value="12000">High · 12 Mbps</option><option value="20000">Very high · 20 Mbps</option><option value="40000">Master · 40 Mbps (very large files)</option></select>
       <label>Quality with the native engine</label><select class="inp" id="rcSame"><option value="same" selected>Same as the stream (lightest for the computer)</option><option value="own">The quality set above (a second encode while live)</option></select>
       <label></label><div class="hint" id="rcSameNote" style="margin:0">With the native engine the recording can use the stream's quality. That is one encode, so it is light. Mark always does this, so the seconds before the click can be kept.</div>
+      <label>Best quality</label><div style="margin:0"><button class="btn sm" type="button" id="rcBest">Use the best quality for Mark and editing</button><div class="hint" id="rcBestNote" style="margin:4px 0 0">Sets Master (40 Mbps), its own quality and the clean feed, with the built-in recorder. A Mark is cut from this recording as an exact copy, so it keeps all of it. It needs a stronger computer: it is a second encode while you stream.</div></div>
       <label>Lossless sound</label><label class="check" style="margin:0"><input type="checkbox" id="rcBak"> Also save the sound as a lossless FLAC file (built-in recorder only)</label>
       <label>Picture</label><select class="inp" id="rcFeed" title="Clean feed records the picture without your graphics (lower thirds, verses, lyrics, ticker, logo), so you can edit it later and Shorts and Marks come out clean. Program records exactly what viewers see."><option value="clean" selected>Clean feed: no graphics (best for editing, Marks and Shorts)</option><option value="program">Program: with graphics, as viewers see it</option></select>
       <label>File name</label><input class="inp" id="rcName" value="TRMWO Service">
@@ -3624,6 +3626,7 @@ if(typeof module!=="undefined")module.exports={rankAlts,aiCheck,fuzzyBook,BOOKS,
 <script src="js/resume.js"></script>
 <script src="js/guide.js"></script>
 <script src="js/tracking.js"></script>
+<script src="js/fixedzoom.js"></script>
 <script src="js/meaning.js"></script>
 <script src="js/voicecleanup.js"></script>
 <script src="js/beat.js"></script>
@@ -3635,6 +3638,7 @@ if(typeof module!=="undefined")module.exports={rankAlts,aiCheck,fuzzyBook,BOOKS,
 <script src="js/verswitch.js"></script>
 <script src="js/ewimport.js"></script>
 <script src="js/transcript.js"></script>
+<script src="js/blend.js"></script>
 <script src="js/recording.js"></script>
 <script src="js/meters.js"></script>
 <script src="js/social.js"></script>
@@ -4250,7 +4254,7 @@ function renderInputs(){
       const au=tile.querySelector(".au");if(au)au.onclick=()=>inputAudioToggle(inp);
       try{sendOutAttach(tile,inp);}catch{}
       const so=tile.querySelector(".so");if(so){so.dataset.k=inp.akey;so.onclick=e=>{e.stopPropagation();soloToggle(inp.akey);};}
-      try{M_tracking.attach(tile,inp);}catch{}
+      try{M_tracking.attach(tile,inp);}catch{}try{M_fixedzoom.attach(tile,inp);}catch{}
       const cg=tile.querySelector(".cg");if(cg){cg.onclick=()=>openGrade(inp);cg.classList.toggle("on",!!(gradeActive(gradeOf(inp))||frameActive(frameOf(inp))));}
       tile.querySelector(".fold").onclick=e=>{e.stopPropagation();inFold[inp.name]=!tileMini(inp);store.set("inFold",inFold);renderInputs();};
       const cfg=tile.querySelector(".cfg");if(cfg)cfg.onclick=()=>inp.type==="loop"?window.TRMWO_LOOP.open():inp.type==="frame"?FRM.openEditor(inp):inp.type==="slide"?editSlide(inp):inp.type==="multi"?openMulti(inp):inp.type==="camera"?openCamCfg(inp):openOrient(inp);
@@ -4837,13 +4841,14 @@ function fxDraw(ctx,F,w,h){
 function drawFramed(ctx,inp,src,w,h,fit){
   if(inp._frame===undefined)inp._frame=frameOf(inp);
   let F=inp._frame;const TK=inp._trk&&inp._trk.on&&window.TRMWO_TRK&&(inp.orient==="normal"||inp.orient==="mirror"||!inp.orient)?window.TRMWO_TRK.live(inp):null;
-  if(!frameActive(F)&&!TK){drawMedia(ctx,src,w,h,inp.orient,fit);return;}
+  const FZ=!TK&&window.TRMWO_FZ&&(inp.orient==="normal"||inp.orient==="mirror"||!inp.orient)&&TRMWO_FZ.active(inp)?TRMWO_FZ.z(inp):1;   /* fixed zoom (js/fixedzoom.js): bigger around the middle, nothing else */
+  if(!frameActive(F)&&!TK&&FZ===1){drawMedia(ctx,src,w,h,inp.orient,fit);return;}
   if(inp._mt0==null)inp._mt0=now();if(F.mo&&F.mo!=="none")F=motionFrame(F,inp);
   const iw=src.videoWidth||src.naturalWidth||(src.tagName==="CANVAS"?src.width:0),ih=src.videoHeight||src.naturalHeight||(src.tagName==="CANVAS"?src.height:0);
   if(!iw||!ih)return;if(src.tagName==="VIDEO"&&src.readyState<2)return;
   const sx=iw*F.cl/100,sy=ih*F.ct/100,sw=Math.max(8,iw*(1-(F.cl+F.cr)/100)),sh=Math.max(8,ih*(1-(F.ct+F.cb)/100));
-  const o=inp.orient||"normal",rq=o==="rot90"||o==="rot270",qw=rq?sh:sw,qh=rq?sw:sh;const z=F.zoom/100*(TK?TK.z:1),sc=(fit==="cover"?Math.max(w/qw,h/qh):Math.min(w/qw,h/qh))*z,dw=sw*sc*(F.zx??1),dh=sh*sc*(F.zy??1);
-  ctx.save();ctx.beginPath();ctx.rect(0,0,w,h);ctx.clip();
+  const o=inp.orient||"normal",rq=o==="rot90"||o==="rot270",qw=rq?sh:sw,qh=rq?sw:sh;const z=F.zoom/100*(TK?TK.z:1)*FZ,sc=(fit==="cover"?Math.max(w/qw,h/qh):Math.min(w/qw,h/qh))*z,dw=sw*sc*(F.zx??1),dh=sh*sc*(F.zy??1);
+  ctx.save();ctx.beginPath();ctx.rect(0,0,w,h);ctx.clip();if(FZ>1){ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";}
   if(TK){   /* follow a person: put the person's spot of the picture where the framing wants it, never showing past the picture's edge */
     const u=o==="mirror"?1-TK.u:TK.u;let tx=w/2-(u-.5)*dw+F.px/100*w,ty=h*TK.ty-(TK.v-.5)*dh+F.py/100*h;
     const mx=Math.max(0,(dw-w)/2),my=Math.max(0,(dh-h)/2);tx=Math.max(w/2-mx,Math.min(w/2+mx,tx));ty=Math.max(h/2-my,Math.min(h/2+my,ty));ctx.translate(tx,ty);}
@@ -7840,6 +7845,10 @@ const engineMode=()=>!SR&&lEngine.value==="online"?"offline":lEngine.value;   //
 function onSpeech(text,final){
   if(M_voicecleanup.feed(text,final))return;   // a voice cleanup test is counting words
   text=applyLearned((text||"").trim());if(text)LM.words=now();   // an empty result (a pause, a timeout) is not "hearing words"
+  if(blendOn()){   // the online words write the transcript while they are coming; this engine is heard at once and fills in when the online service is silent
+    if(final){if(text){handleText(text,true);blendOff(text);}listen.interim=(onlineAlive()&&BL.onInt)||"";}
+    else{listen.interim=(onlineAlive()&&BL.onInt)||text;if(text)handleText(text,false);}
+    if(listen.finals.length>200)listen.finals=listen.finals.slice(-100);renderTranscript();return;}
   if(final){if(text){aiFeed(text);listen.finals.push(text);trAdd("speech",text);handleText(text,true);try{M_meaning.feed(text);}catch{}}listen.interim="";}
   else{listen.interim=text;if(text)handleText(text,false);}
   if(listen.finals.length>200)listen.finals=listen.finals.slice(-100);
@@ -7847,9 +7856,41 @@ function onSpeech(text,final){
 }
 // online text while the offline engine writes the transcript: used only to find references and quotes
 const M_verswitch=window.TRMWO_verswitch({$:(...a)=>$(...a),toast:(...a)=>toast(...a),setVersion:(...a)=>setVersion(...a),translation:()=>translation});
+/* ---------- blending the two listeners: the online words (better) and the offline words (quicker, and there when the online service is not) ---------- */
+const BL={on:store.get("lBlend",true),pend:null,timer:0,recent:null,onInt:"",onAt:0,st:{merged:0,swaps:0,snaps:0,dups:0,offOnly:0,logged:""}};
+$("#lBlend").checked=BL.on;$("#lBlend").onchange=e=>{BL.on=e.target.checked;store.set("lBlend",BL.on);BL.onInt="";if(!BL.on)blendFlush();};
+const blendVocab=w=>{try{return !!(Index.ready&&Index.map&&Index.map.has(stem(w)));}catch{return false;}};
+const onlineAlive=()=>now()-BL.onAt<6000;
+const blendOn=()=>BL.on&&!!(listen.rec&&listen.rec._helper)&&!OFF.fast&&!WHS.on&&!!window.TRMWO_BLEND;   // the online window is running and the offline engine beside it
+function blendCommit(text,ai){   // one line of the transcript
+  if(!text)return;let out=text;
+  try{if(Bible.loaded()&&Index.ready&&Index.map){const q=Index.findQuote(text);   // someone reading a verse: its own words, where the match is clear
+    if(q&&q.score>=.8&&!q.ver){const vt=[];for(let v=q.vs;v<=(q.ve||q.vs);v++){const t=Index.txt(q.bi,q.c,v);if(t)vt.push(t);}
+      const r=TRMWO_BLEND.snap(text,vt.join(" "));if(r.changes.length){out=r.text;BL.st.snaps++;logEv("Transcript: matched verse words "+r.changes.slice(0,4).map(c=>"“"+c[0]+"” → “"+c[1]+"”").join(", "),"info");}}}}catch{}
+  if(ai)aiFeed(out);listen.finals.push(out);trAdd("speech",out);if(listen.finals.length>200)listen.finals=listen.finals.slice(-100);renderTranscript();}
+function blendFlush(){clearTimeout(BL.timer);BL.timer=0;const p=BL.pend;BL.pend=null;if(p){BL.st.offOnly++;blendCommit(p.text,true);try{M_meaning.feed(p.text);}catch{}}}
+function blendOff(text){   // a final result of the offline engine
+  if(!onlineAlive()){BL.st.offOnly++;BL.recentOff={text,w:text.split(/\s+/).map(TRMWO_BLEND.norm),t:now()};blendCommit(text,true);try{M_meaning.feed(text);}catch{}return;}   // the online service is silent: no waiting for it
+  const r=BL.recent;if(r&&now()-r.t<5000){const w=TRMWO_BLEND.lcsPairs(String(text).split(/\s+/).map(TRMWO_BLEND.norm),r.w).length;if(w>=Math.max(1,.5*String(text).split(/\s+/).length)){BL.st.dups++;return;}}   // the online words for this are already in the transcript
+  BL.pend=BL.pend?{text:BL.pend.text+" "+text,t:BL.pend.t}:{text,t:now()};clearTimeout(BL.timer);BL.timer=setTimeout(blendFlush,3000);   // the online result usually follows within a few seconds
+}
+function blendOnline(text,final){   // a result of the online service (when the offline engine is running beside it)
+  BL.onAt=now();if(!BL.on||!window.TRMWO_BLEND)return;
+  if(!final){BL.onInt=text;listen.interim=text;renderTranscript();return;}
+  BL.onInt="";listen.interim="";let t=text;
+  if(BL.pend){const m=TRMWO_BLEND.merge(text,BL.pend.text,blendVocab);t=m.text;BL.st.merged++;BL.st.swaps+=m.swaps.length;clearTimeout(BL.timer);BL.timer=0;BL.pend=null;
+    if(m.swaps.length)logEv("Transcript: took offline words "+m.swaps.slice(0,4).map(c=>"“"+c[0]+"” → “"+c[1]+"”").join(", "),"info");}
+  BL.recent={w:t.split(/\s+/).map(TRMWO_BLEND.norm),t:now()};
+  const ro=BL.recentOff;if(ro&&now()-ro.t<5000&&listen.finals[listen.finals.length-1]===ro.text){BL.recentOff=null;   // the offline engine wrote this line a moment ago: the online words replace it
+    listen.finals[listen.finals.length-1]=t;renderTranscript();return;}
+  blendCommit(t,false);
+}
+setInterval(()=>{if(!listen.on)return;const k=JSON.stringify(BL.st);if(k===BL.st.logged)return;const o={...BL.st};delete o.logged;BL.st.logged=JSON.stringify({...BL.st,logged:""});
+  logEv("Listener blend: "+o.merged+" lines blended, "+o.swaps+" offline words used, "+o.snaps+" verse corrections, "+o.dups+" repeats skipped, "+o.offOnly+" lines from offline alone","info");},60000);
 function onHelperSpeech(text,final){
   text=applyLearned((text||"").trim());if(!text)return;LM.words=now();
   if(M_voicecleanup.feed(text,final))return;   // a voice cleanup test is counting words
+  blendOnline(text,final);
   if(final)aiFeed(text);
   const sw=M_verswitch.hear(text);   // “in the NIV”: switch the version first, so a verse said in the same breath shows in it
   const refs=detectRefs(text,{final,last:S.last});if(refs.length){if(sw)sw.then(()=>onRefs(refs));else onRefs(refs);return;}
@@ -8966,6 +9007,10 @@ $("#secForm")?.addEventListener("submit",async ev=>{
 });
 $("#secDrop")?.addEventListener("click",()=>{SEC.pending=null;SEC.n=Math.max(0,SEC.n-1);$("#dlgSec").close();toast("Section not saved.",1800);});
 {const hb=$("#btnRec");if(hb&&!$("#secBtn"))hb.insertAdjacentHTML("afterend",'<button class="btn hlb" id="secBtn" type="button"></button>');$("#secBtn").onclick=secToggle;secUi();}
+$("#rcBest")?.addEventListener("click",()=>{const set=(id,v)=>{const e=$("#"+id);if(!e)return;e.value=v;e.dispatchEvent(new Event("change",{bubbles:true}));};
+  set("rcEng","helper");set("rcVq","40000");set("rcSame","own");set("rcFeed","clean");
+  $("#rcBestNote").textContent="Done: built-in recorder, Master 40 Mbps, its own quality, clean feed. Press Record before the service as you do now. If the picture or sound stutters while live, go back to Standard 8 Mbps or \"Same as the stream\".";
+  toast("Best quality is set for the recording.",3500);});
 setInterval(()=>{if(SEC.s!=null){SEC.src=secBase()||SEC.src;if(!rec.mr)secEnd();else secUi();}else if(rec.mr)SEC.src=secBase()||SEC.src;},1000);
 addEventListener("keydown",e=>{if(e.altKey&&e.code==="KeyM"&&!e.ctrlKey&&!e.metaKey){e.preventDefault();secToggle();}});
 try{prInit();}catch(e){console.error("presets",e);}
@@ -8979,6 +9024,7 @@ const M_guide=window.TRMWO_guide({store,$,busy:()=>live.state!=="off"||!!(rec&&r
 $("#guideAgain").onclick=()=>{$("#dlgCredits").close();setTimeout(()=>M_guide.start(),150);};
 /* follow a person: digital crop or PTZ turning (js/tracking.js) */
 const M_tracking=window.TRMWO_tracking({store,$,toast,inputs:()=>inputs,programId:()=>programId,previewId:()=>previewId,now:()=>now(),eco:()=>!!(typeof ECO!=="undefined"&&ECO.on),key:i=>orientKey(i)});
+const M_fixedzoom=window.TRMWO_fixedzoom({store,$,toast,now:()=>now(),key:i=>orientKey(i)});
 const M_engine=window.TRMWO_engine({$,store,toast:(...a)=>toast(...a),inputs:()=>inputs,byId:id=>byId(id),programId:()=>programId,tx:()=>tx,pgm:()=>pgm,
   drawOverlays:(c,W,H)=>liveLooks(()=>drawOverlays(c,W,H,now())),relayAddr:()=>relayAddr,logEv:(...a)=>logEv(...a),
   frameOf:inp=>inp._frame||frameOf(inp),gradeOf:inp=>inp._grade||M_grading.gradeOf(inp),lutGet:id=>M_grading.lutGet(id),
@@ -8992,7 +9038,7 @@ const M_autopilot=window.TRMWO_autopilot({$,store,toast:(...a)=>toast(...a),audi
   lastDetected:()=>{const d=detected[0];if(!d||d.kind==="story"||d.kind==="topic"||d.bi==null)return null;return {label:Bible.label(d.bi,d.c,d.vs,d.ve),time:d.time||0,score:d.score};},
   verseShown:lab=>!!S.live&&Bible.label(S.live.bi,S.live.c,S.live.vs,S.live.ve)===lab,cutTo:id=>cutTo(id),busy:()=>!!(window.TRMWO_streamPress&&window.TRMWO_streamPress())});
 $("#btnAp").onclick=()=>M_autopilot.open();
-window.TRMWO_DEBUG={restartListener:(keep,why)=>startEngines(keep,why),sbsMode:m=>sbsMode(m),pgmDead:()=>pgmDead(),ensureAudio:()=>ensureAudio(),addAudioInput:(...a)=>addAudioInput(...a),useFull:async c=>{const t=await (await fetch(c==="kjv"?"https://cdn.jsdelivr.net/gh/thiagobodruk/bible@master/json/en_kjv.json":"data/"+c+".json")).text();useBooks(c,toBookArray(JSON.parse(t.replace(/^\uFEFF/,""))),{show:false});},rankAlts,bestAltList:(...a)=>bestAltList(...a),aiCheck,aiUnclear:(...a)=>aiUnclear(...a),AIV,sugVeto,get SUGNO(){return SUGNO;},packs:M_packs,statGather,destList:()=>M_streaming.destList(),engine:M_engine,fxSet:(...a)=>fxSet(...a),autopilot:M_autopilot,nmNow:()=>({on:!!OV.lt.on,id:NM.drawId,ptr:NM.ptr,ptrName:(NMS.list[NM.ptr]||{}).name}),setMinisters:l=>{NMS.list=l;NM.ptr=0;nmSave();nmRenderList();},features:M_features,startListening:()=>startListening(),listening:()=>listen.on,get PF(){return PF;},get PERF(){return PERF;},slideDraw:(c,W,H,k,e)=>prFrame(c,W,H,k,PRS.cfg[k],e==null?4:e,1,true),slideKinds:()=>PR_KINDS.map(x=>x[0]),slideCfg:k=>PRS.cfg[k],verseDraw:(c,w,h)=>drawScripture(c,w,h,0),themeNow:()=>S.theme,drawBase:t=>drawProgramBase(t),tx,frameSet:(...a)=>frameSet(...a),gradeSet:(...a)=>gradeSet(...a),drawOverlays:(c,W,H)=>liveLooks(()=>drawOverlays(c,W,H,now())),M_tracking,M_guide,M_resume,showRef:(...a)=>showRef(...a),get S(){return S;},get OV(){return OV;},goLive:(...a)=>goLive(...a),endLive:(...a)=>endLive(...a),get live(){return live;},SUGL,suggest,sugAdd,renderSug,renderDetected,get detected(){return detected;},M_meaning,Index,M_designer,M_beat,LY,get songs(){return songs;},loadSong,gotoLyric,lyListen,toggleOv,onSpeech,handleText,get LM(){return LM;},OFF,M_voicecleanup,M_transcript,M_verswitch,onHelperSpeech,detectRefs,get translation(){return translation;},setVersion,renderVerSel,PV,PVSH,pvTake,pvLabel,get ovPvwMode(){return ovPvwMode;},get LTX(){return LTX;},gfxRt,get gfx(){return gfx;},KEYL,PSHOW,S,OV,keyLayer,presetToggle,gfxToggle,showRef,takePend,drawPreviewOverlays,pvx,pvw,pgm,CLN,recSource,qpApply,qpFill,VH,hlGo,DUCK,duckSet,STG,get live(){return live;},get SND(){return SND;},SA,saWatch,healthWatch,saLock,bkNow,bkCollect,bkRestore,saCfg,LP,lpApply,lpWatch,lpDetect,PERF,SYS,ECO,rec,get audio(){return audio;},addFrameInput,FRM,pcAttach,pcLeave,addInput,cutTo,setPreview,get programId(){return programId;},get previewId(){return previewId;},get inputs(){return inputs;},quoteAdd,showQuote,get quotes(){return QT.list();},drawStatus,AGC,whFeed,WHS,WHSET,drawVerseSbs,drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
+window.TRMWO_DEBUG={bibleReady:()=>!!(Bible.loaded()&&Index.ready&&Index.map),blendSim:()=>{listen.on=true;listen.rec={_helper:true,alive:()=>true,abort(){}};return true;},blendFeed:(k,t,f)=>k==='online'?onHelperSpeech(t,f):onSpeech(t,f),blendState:()=>({finals:listen.finals.slice(),interim:listen.interim,on:blendOn()}),blendClear:()=>{listen.finals.length=0;listen.interim='';BL.pend=null;BL.recent=null;BL.recentOff=null;BL.onInt='';BL.onAt=0;},inputById:id=>byId(id),restartListener:(keep,why)=>startEngines(keep,why),sbsMode:m=>sbsMode(m),pgmDead:()=>pgmDead(),ensureAudio:()=>ensureAudio(),addAudioInput:(...a)=>addAudioInput(...a),useFull:async c=>{const t=await (await fetch(c==="kjv"?"https://cdn.jsdelivr.net/gh/thiagobodruk/bible@master/json/en_kjv.json":"data/"+c+".json")).text();useBooks(c,toBookArray(JSON.parse(t.replace(/^\uFEFF/,""))),{show:false});},rankAlts,bestAltList:(...a)=>bestAltList(...a),aiCheck,aiUnclear:(...a)=>aiUnclear(...a),AIV,sugVeto,get SUGNO(){return SUGNO;},packs:M_packs,statGather,destList:()=>M_streaming.destList(),engine:M_engine,fxSet:(...a)=>fxSet(...a),autopilot:M_autopilot,nmNow:()=>({on:!!OV.lt.on,id:NM.drawId,ptr:NM.ptr,ptrName:(NMS.list[NM.ptr]||{}).name}),setMinisters:l=>{NMS.list=l;NM.ptr=0;nmSave();nmRenderList();},features:M_features,startListening:()=>startListening(),listening:()=>listen.on,get PF(){return PF;},get PERF(){return PERF;},slideDraw:(c,W,H,k,e)=>prFrame(c,W,H,k,PRS.cfg[k],e==null?4:e,1,true),slideKinds:()=>PR_KINDS.map(x=>x[0]),slideCfg:k=>PRS.cfg[k],verseDraw:(c,w,h)=>drawScripture(c,w,h,0),themeNow:()=>S.theme,drawBase:t=>drawProgramBase(t),tx,frameSet:(...a)=>frameSet(...a),gradeSet:(...a)=>gradeSet(...a),drawOverlays:(c,W,H)=>liveLooks(()=>drawOverlays(c,W,H,now())),M_tracking,M_guide,M_resume,showRef:(...a)=>showRef(...a),get S(){return S;},get OV(){return OV;},goLive:(...a)=>goLive(...a),endLive:(...a)=>endLive(...a),get live(){return live;},SUGL,suggest,sugAdd,renderSug,renderDetected,get detected(){return detected;},M_meaning,Index,M_designer,M_beat,LY,get songs(){return songs;},loadSong,gotoLyric,lyListen,toggleOv,onSpeech,handleText,get LM(){return LM;},OFF,M_voicecleanup,M_transcript,M_verswitch,onHelperSpeech,detectRefs,get translation(){return translation;},setVersion,renderVerSel,PV,PVSH,pvTake,pvLabel,get ovPvwMode(){return ovPvwMode;},get LTX(){return LTX;},gfxRt,get gfx(){return gfx;},KEYL,PSHOW,S,OV,keyLayer,presetToggle,gfxToggle,showRef,takePend,drawPreviewOverlays,pvx,pvw,pgm,CLN,recSource,qpApply,qpFill,VH,hlGo,DUCK,duckSet,STG,get live(){return live;},get SND(){return SND;},SA,saWatch,healthWatch,saLock,bkNow,bkCollect,bkRestore,saCfg,LP,lpApply,lpWatch,lpDetect,PERF,SYS,ECO,rec,get audio(){return audio;},addFrameInput,FRM,pcAttach,pcLeave,addInput,cutTo,setPreview,get programId(){return programId;},get previewId(){return previewId;},get inputs(){return inputs;},quoteAdd,showQuote,get quotes(){return QT.list();},drawStatus,AGC,whFeed,WHS,WHSET,drawVerseSbs,drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
 let templates=store.get("templates",{});
 const M_templates=window.TRMWO_templates({bkNow:(...a)=>bkNow(...a),PERSIST,FCFG,OVS_DEF,store,OV,NM,TM,idb,KEYL,BUILTINS,$:(...a)=>$(...a),readField:(...a)=>readField(...a),
   nmHide:(...a)=>nmHide(...a),nmPanel:(...a)=>nmPanel(...a),writeField:(...a)=>writeField(...a),renderQueue:(...a)=>renderQueue(...a),
