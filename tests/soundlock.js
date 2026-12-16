@@ -60,6 +60,6 @@ for (const ppm of [0, 300, -300, 900, -900]) {
 { const { L } = run({ ppm: 400, jitterMs: 50, secs: 120 }); const st = L.stats(); ok("deliveries up to 50 ms late: no gap", st.under === 0 && st.over === 0, st.under + " gaps"); }
 { // after a 400 ms freeze the surplus is drained, and the steady correction never goes past 0.15 %
   const { L } = run({ ppm: 0, jitterMs: 10, secs: 200, stallAt: 40, stallMs: 400 }); const st = L.stats();
-  ok("after a freeze the line is back to about 80 ms", st.fillMs > 55 && st.fillMs < 115, st.fillMs + " ms");
+  ok("after a freeze the line is deeper (it learns) and back at its depth", st.tms > 80 && st.fillMs > st.tms * .7 && st.fillMs < st.tms * 1.4, `depth ${st.tms} ms, line ${st.fillMs} ms`);
   ok("the steady speed correction is limited to 0.15 %", L.maxAdj <= .0015 && Math.abs(st.ppm) <= 1500); }
 console.log(fail ? `\n${fail} FAILED` : "\nall passed"); process.exit(fail ? 1 : 0);
