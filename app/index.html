@@ -3627,6 +3627,7 @@ if(typeof module!=="undefined")module.exports={rankAlts,aiCheck,fuzzyBook,BOOKS,
 <script src="js/guide.js"></script>
 <script src="js/tracking.js"></script>
 <script src="js/fixedzoom.js"></script>
+<script src="js/soundlock.js"></script>
 <script src="js/meaning.js"></script>
 <script src="js/voicecleanup.js"></script>
 <script src="js/beat.js"></script>
@@ -3998,7 +3999,7 @@ async function connectMic(id,quiet,again){
   if(!id){store.set("micDev","");renderMixerSoon();return;}
   try{
     const s=await navigator.mediaDevices.getUserMedia({audio:id==="__ask"?{echoCancellation:false,noiseSuppression:false,autoGainControl:false}:{deviceId:{exact:id},echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
-    audio.micStream=s;audio.mic=audio.ctx.createMediaStreamSource(s);audio.mic.connect(strips.get("mic").in);
+    audio.micStream=s;audio.mic=await soundIn(s,"Microphone");audio.mic.connect(strips.get("mic").in);
     const t=s.getAudioTracks()[0];audio.micDev=t.getSettings?.().deviceId||(id==="__ask"?"":id);
     t.onended=()=>{const want=audio.micDev||id,lab=t.label||"";toast("The microphone"+(lab?" ("+lab+")":"")+" was unplugged or switched off. It reconnects by itself when it is back.",7000);try{logEv("Microphone lost: "+(lab||want),"error");}catch{}
       audio.mic=null;renderMixerSoon();if(want&&want!=="__ask")micRecover(want,lab);};
@@ -4033,7 +4034,7 @@ async function camAudioSet(inp,on){
       if(!dev){mixSave();renderMixer();openDrawer("audio");toast(`Choose which sound input belongs to “${inp.name}” in the Audio panel.`,4500);mixFlash(key);return;}
       const s=await navigator.mediaDevices.getUserMedia({audio:{deviceId:{exact:dev.deviceId},echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
       if(!inputs.includes(inp)){s.getTracks().forEach(t=>t.stop());return;}
-      inp.aStream=s;inp.aSrc=audio.ctx.createMediaStreamSource(s);camRoute(inp,st);cf.dev=dev.deviceId;cf.devLabel=dev.label;cf.a=true;
+      inp.aStream=s;inp.aSrc=await soundIn(s,inp.name);camRoute(inp,st);cf.dev=dev.deviceId;cf.devLabel=dev.label;cf.a=true;
     }catch(e){toast("Couldn't open this camera's sound. Allow the microphone for this app, or choose another sound input in the Audio panel.",5000);}
   }
   mixSave();renderInputs();renderMixer();
@@ -4390,11 +4391,18 @@ setInterval(()=>{for(const i of inputs){const v=i.el;if(!v||v.tagName!=="VIDEO"|
   if(v.paused&&!v.ended&&(v.srcObject||v.currentSrc))v.play().catch(()=>{});}},1000);
 $("#addScreen").onclick=async()=>{
   try{
-    const s=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:30},audio:true});
+    let s;
+    try{s=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:30},audio:true});}
+    catch(e1){
+      if(e1&&e1.name==="NotAllowedError")throw e1;
+      // a window has no sound of its own to capture (only a whole screen does) and some windows refuse a request that asks for it: the same one again, picture only
+      try{logEv("Screen capture failed with sound ("+e1.name+": "+(e1.message||"")+"); trying the picture only","warn");}catch{}
+      if(DESK_SCR)try{await fetch(helperHttp()+"/pick-screen",{method:"POST",headers:{"x-trmwo":"pick","content-type":"application/json"},body:JSON.stringify({id:"last"})});}catch{}
+      s=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:30},audio:false});}
     const v=mkVideo();v.srcObject=s;v.play().catch(()=>{});
     const inp=addInput({type:"screen",name:"Screen "+(inputs.filter(i=>i.type==="screen").length+1),el:v,stream:s});
     s.getVideoTracks()[0].onended=()=>{inp.ended=true;renderInputs();};
-  }catch(e){if(e.name!=="NotAllowedError")toast("Screen capture isn't available in this browser.");}
+  }catch(e){if(e.name!=="NotAllowedError"){try{logEv("Screen capture failed: "+e.name+": "+(e.message||""),"error");}catch{}toast("Screen capture failed: "+(e.name||"error")+(e.message?" – "+String(e.message).slice(0,140):"")+". If it is a window, make sure it is not minimised, and not running as administrator.",9000);}}
 };
 { // Outputs → Magnify
   const msg=t=>{$("#magMsg").textContent=t;};
@@ -4536,7 +4544,7 @@ async function addAudioInput(devId,label){
   ensureAudio();
   const s=await navigator.mediaDevices.getUserMedia({audio:{deviceId:devId?{exact:devId}:undefined,echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
   const inp=addInput({type:"audioin",name:(label||s.getAudioTracks()[0].label||"Audio input").replace(/\s*\(.*\)$/,"").slice(0,28)});inp.astream=s;inp.devId=devId||"";
-  inp.devLabel=s.getAudioTracks()[0].label||label||"";inp.asrc=audio.ctx.createMediaStreamSource(s);
+  inp.devLabel=s.getAudioTracks()[0].label||label||"";inp.asrc=await soundIn(s,inp.name);
   addAudioStrip(inp,inp.asrc);return inp;
 }
 /* A sound input (a USB sound card, a mixer's USB output) that drops out is opened again by itself when the computer sees it again,
@@ -4547,7 +4555,7 @@ setInterval(async()=>{for(const inp of inputs){if(inp.type!=="audioin"||!inp.ast
   inp._arc=1;try{const devs=await navigator.mediaDevices.enumerateDevices(),d=devs.find(x=>x.kind==="audioinput"&&x.deviceId===inp.devId&&x.deviceId)||(inp.devLabel?devs.find(x=>x.kind==="audioinput"&&x.label===inp.devLabel):null);
     if(d){const s=await navigator.mediaDevices.getUserMedia({audio:{deviceId:{exact:d.deviceId},echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
       const st=strips.get(inp.akey);if(!st||!inputs.includes(inp)){s.getTracks().forEach(t=>t.stop());}
-      else{try{inp.asrc&&inp.asrc.disconnect();}catch{}inp.asrc=audio.ctx.createMediaStreamSource(s);inp.asrc.connect(st.in);inp.astream=s;inp.devId=d.deviceId;inp._alost=0;
+      else{try{inp.asrc&&inp.asrc.disconnect();}catch{}inp.asrc=await soundIn(s,inp.name);inp.asrc.connect(st.in);inp.astream=s;inp.devId=d.deviceId;inp._alost=0;
         toast(inp.name+" (sound) is back.",3500);try{logEv("Sound input reconnected by itself: "+inp.name,"info");}catch{}}}}catch{}
   inp._arc=0;}},3000);
 function addTitle(tt){const inp=addInput({type:"title",name:(tt.text||"Title").split("\n")[0].slice(0,28)});inp.tt=tt;inp._drawn=0;return inp;}
@@ -9024,6 +9032,20 @@ const M_guide=window.TRMWO_guide({store,$,busy:()=>live.state!=="off"||!!(rec&&r
 $("#guideAgain").onclick=()=>{$("#dlgCredits").close();setTimeout(()=>M_guide.start(),150);};
 /* follow a person: digital crop or PTZ turning (js/tracking.js) */
 const M_tracking=window.TRMWO_tracking({store,$,toast,inputs:()=>inputs,programId:()=>programId,previewId:()=>previewId,now:()=>now(),eco:()=>!!(typeof ECO!=="undefined"&&ECO.on),key:i=>orientKey(i)});
+/* every sound input goes through the sound lock (js/soundlock.js) before the mixer; if it can't start, the usual browser way is used */
+const M_soundlock=window.TRMWO_soundlock({store,log:(m,k)=>{try{logEv(m,k);}catch{}}});
+async function soundIn(s,name){
+  const ctx=audio.ctx;
+  // what the mixer gets is always the same plain node (a gain of 1); the lock or the usual browser source sits behind it, and a switch between the two
+  // (when the lock gives up) is invisible to everything connected to it
+  const out=ctx.createGain();out.gain.value=1;
+  const usual=()=>{try{const u=ctx.createMediaStreamSource(s);u.connect(out);out._src=u;}catch(e){try{logEv("Sound input could not be opened: "+(e&&e.message||e),"error");}catch{}}};
+  try{const n=await M_soundlock.make(ctx,s,name);
+    if(n){n.connect(out);out._src=n;
+      n.lockInfo.onfail=()=>{try{n.disconnect();}catch{}usual();};
+      try{logEv("Sound lock on: "+(name||"sound input"),"info");}catch{}return out;}}
+  catch(e){try{logEv("Sound lock could not start for "+(name||"a sound input")+": "+(e&&e.message||e)+" (the usual way is used)","warn");}catch{}}
+  usual();return out;}
 const M_fixedzoom=window.TRMWO_fixedzoom({store,$,toast,now:()=>now(),key:i=>orientKey(i)});
 const M_engine=window.TRMWO_engine({$,store,toast:(...a)=>toast(...a),inputs:()=>inputs,byId:id=>byId(id),programId:()=>programId,tx:()=>tx,pgm:()=>pgm,
   drawOverlays:(c,W,H)=>liveLooks(()=>drawOverlays(c,W,H,now())),relayAddr:()=>relayAddr,logEv:(...a)=>logEv(...a),
@@ -9038,7 +9060,7 @@ const M_autopilot=window.TRMWO_autopilot({$,store,toast:(...a)=>toast(...a),audi
   lastDetected:()=>{const d=detected[0];if(!d||d.kind==="story"||d.kind==="topic"||d.bi==null)return null;return {label:Bible.label(d.bi,d.c,d.vs,d.ve),time:d.time||0,score:d.score};},
   verseShown:lab=>!!S.live&&Bible.label(S.live.bi,S.live.c,S.live.vs,S.live.ve)===lab,cutTo:id=>cutTo(id),busy:()=>!!(window.TRMWO_streamPress&&window.TRMWO_streamPress())});
 $("#btnAp").onclick=()=>M_autopilot.open();
-window.TRMWO_DEBUG={bibleReady:()=>!!(Bible.loaded()&&Index.ready&&Index.map),blendSim:()=>{listen.on=true;listen.rec={_helper:true,alive:()=>true,abort(){}};return true;},blendFeed:(k,t,f)=>k==='online'?onHelperSpeech(t,f):onSpeech(t,f),blendState:()=>({finals:listen.finals.slice(),interim:listen.interim,on:blendOn()}),blendClear:()=>{listen.finals.length=0;listen.interim='';BL.pend=null;BL.recent=null;BL.recentOff=null;BL.onInt='';BL.onAt=0;},inputById:id=>byId(id),restartListener:(keep,why)=>startEngines(keep,why),sbsMode:m=>sbsMode(m),pgmDead:()=>pgmDead(),ensureAudio:()=>ensureAudio(),addAudioInput:(...a)=>addAudioInput(...a),useFull:async c=>{const t=await (await fetch(c==="kjv"?"https://cdn.jsdelivr.net/gh/thiagobodruk/bible@master/json/en_kjv.json":"data/"+c+".json")).text();useBooks(c,toBookArray(JSON.parse(t.replace(/^\uFEFF/,""))),{show:false});},rankAlts,bestAltList:(...a)=>bestAltList(...a),aiCheck,aiUnclear:(...a)=>aiUnclear(...a),AIV,sugVeto,get SUGNO(){return SUGNO;},packs:M_packs,statGather,destList:()=>M_streaming.destList(),engine:M_engine,fxSet:(...a)=>fxSet(...a),autopilot:M_autopilot,nmNow:()=>({on:!!OV.lt.on,id:NM.drawId,ptr:NM.ptr,ptrName:(NMS.list[NM.ptr]||{}).name}),setMinisters:l=>{NMS.list=l;NM.ptr=0;nmSave();nmRenderList();},features:M_features,startListening:()=>startListening(),listening:()=>listen.on,get PF(){return PF;},get PERF(){return PERF;},slideDraw:(c,W,H,k,e)=>prFrame(c,W,H,k,PRS.cfg[k],e==null?4:e,1,true),slideKinds:()=>PR_KINDS.map(x=>x[0]),slideCfg:k=>PRS.cfg[k],verseDraw:(c,w,h)=>drawScripture(c,w,h,0),themeNow:()=>S.theme,drawBase:t=>drawProgramBase(t),tx,frameSet:(...a)=>frameSet(...a),gradeSet:(...a)=>gradeSet(...a),drawOverlays:(c,W,H)=>liveLooks(()=>drawOverlays(c,W,H,now())),M_tracking,M_guide,M_resume,showRef:(...a)=>showRef(...a),get S(){return S;},get OV(){return OV;},goLive:(...a)=>goLive(...a),endLive:(...a)=>endLive(...a),get live(){return live;},SUGL,suggest,sugAdd,renderSug,renderDetected,get detected(){return detected;},M_meaning,Index,M_designer,M_beat,LY,get songs(){return songs;},loadSong,gotoLyric,lyListen,toggleOv,onSpeech,handleText,get LM(){return LM;},OFF,M_voicecleanup,M_transcript,M_verswitch,onHelperSpeech,detectRefs,get translation(){return translation;},setVersion,renderVerSel,PV,PVSH,pvTake,pvLabel,get ovPvwMode(){return ovPvwMode;},get LTX(){return LTX;},gfxRt,get gfx(){return gfx;},KEYL,PSHOW,S,OV,keyLayer,presetToggle,gfxToggle,showRef,takePend,drawPreviewOverlays,pvx,pvw,pgm,CLN,recSource,qpApply,qpFill,VH,hlGo,DUCK,duckSet,STG,get live(){return live;},get SND(){return SND;},SA,saWatch,healthWatch,saLock,bkNow,bkCollect,bkRestore,saCfg,LP,lpApply,lpWatch,lpDetect,PERF,SYS,ECO,rec,get audio(){return audio;},addFrameInput,FRM,pcAttach,pcLeave,addInput,cutTo,setPreview,get programId(){return programId;},get previewId(){return previewId;},get inputs(){return inputs;},quoteAdd,showQuote,get quotes(){return QT.list();},drawStatus,AGC,whFeed,WHS,WHSET,drawVerseSbs,drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
+window.TRMWO_DEBUG={M_soundlock,soundIn,soundFail:node=>{const i=node&&node._src&&node._src.lockInfo;if(i&&i.onfail){M_soundlock.drop(i);i.onfail();return true;}return false;},bibleReady:()=>!!(Bible.loaded()&&Index.ready&&Index.map),blendSim:()=>{listen.on=true;listen.rec={_helper:true,alive:()=>true,abort(){}};return true;},blendFeed:(k,t,f)=>k==='online'?onHelperSpeech(t,f):onSpeech(t,f),blendState:()=>({finals:listen.finals.slice(),interim:listen.interim,on:blendOn()}),blendClear:()=>{listen.finals.length=0;listen.interim='';BL.pend=null;BL.recent=null;BL.recentOff=null;BL.onInt='';BL.onAt=0;},inputById:id=>byId(id),restartListener:(keep,why)=>startEngines(keep,why),sbsMode:m=>sbsMode(m),pgmDead:()=>pgmDead(),ensureAudio:()=>ensureAudio(),addAudioInput:(...a)=>addAudioInput(...a),useFull:async c=>{const t=await (await fetch(c==="kjv"?"https://cdn.jsdelivr.net/gh/thiagobodruk/bible@master/json/en_kjv.json":"data/"+c+".json")).text();useBooks(c,toBookArray(JSON.parse(t.replace(/^\uFEFF/,""))),{show:false});},rankAlts,bestAltList:(...a)=>bestAltList(...a),aiCheck,aiUnclear:(...a)=>aiUnclear(...a),AIV,sugVeto,get SUGNO(){return SUGNO;},packs:M_packs,statGather,destList:()=>M_streaming.destList(),engine:M_engine,fxSet:(...a)=>fxSet(...a),autopilot:M_autopilot,nmNow:()=>({on:!!OV.lt.on,id:NM.drawId,ptr:NM.ptr,ptrName:(NMS.list[NM.ptr]||{}).name}),setMinisters:l=>{NMS.list=l;NM.ptr=0;nmSave();nmRenderList();},features:M_features,startListening:()=>startListening(),listening:()=>listen.on,get PF(){return PF;},get PERF(){return PERF;},slideDraw:(c,W,H,k,e)=>prFrame(c,W,H,k,PRS.cfg[k],e==null?4:e,1,true),slideKinds:()=>PR_KINDS.map(x=>x[0]),slideCfg:k=>PRS.cfg[k],verseDraw:(c,w,h)=>drawScripture(c,w,h,0),themeNow:()=>S.theme,drawBase:t=>drawProgramBase(t),tx,frameSet:(...a)=>frameSet(...a),gradeSet:(...a)=>gradeSet(...a),drawOverlays:(c,W,H)=>liveLooks(()=>drawOverlays(c,W,H,now())),M_tracking,M_guide,M_resume,showRef:(...a)=>showRef(...a),get S(){return S;},get OV(){return OV;},goLive:(...a)=>goLive(...a),endLive:(...a)=>endLive(...a),get live(){return live;},SUGL,suggest,sugAdd,renderSug,renderDetected,get detected(){return detected;},M_meaning,Index,M_designer,M_beat,LY,get songs(){return songs;},loadSong,gotoLyric,lyListen,toggleOv,onSpeech,handleText,get LM(){return LM;},OFF,M_voicecleanup,M_transcript,M_verswitch,onHelperSpeech,detectRefs,get translation(){return translation;},setVersion,renderVerSel,PV,PVSH,pvTake,pvLabel,get ovPvwMode(){return ovPvwMode;},get LTX(){return LTX;},gfxRt,get gfx(){return gfx;},KEYL,PSHOW,S,OV,keyLayer,presetToggle,gfxToggle,showRef,takePend,drawPreviewOverlays,pvx,pvw,pgm,CLN,recSource,qpApply,qpFill,VH,hlGo,DUCK,duckSet,STG,get live(){return live;},get SND(){return SND;},SA,saWatch,healthWatch,saLock,bkNow,bkCollect,bkRestore,saCfg,LP,lpApply,lpWatch,lpDetect,PERF,SYS,ECO,rec,get audio(){return audio;},addFrameInput,FRM,pcAttach,pcLeave,addInput,cutTo,setPreview,get programId(){return programId;},get previewId(){return previewId;},get inputs(){return inputs;},quoteAdd,showQuote,get quotes(){return QT.list();},drawStatus,AGC,whFeed,WHS,WHSET,drawVerseSbs,drawScripture,drawLyricsSlide,prFrame,PRS,rmCommand,rmState,rcvSave,rcvRestore,rcvAsk,get RCV(){return RCV;},get CLK(){return CLK;},get CD(){return CD;},get TMO(){return TMO;},get rec(){return rec;},get SEC(){return SEC;},setOrient,rmCommand,frameSet,drawInput,layApply,openGrade,renderInputs,secToggle,secEnd,trAdd,tmCue,get tmSections(){return tmSections;},get PC(){return PC;},get SG(){return SG;},get ECO(){return ECO;},get PF(){return PF;},get live(){return live;},get programId(){return programId;},get AGC(){return AGC;},showRef,get CG(){return CG;},get FOL(){return FOL;},agcTick,cgGo,folFeed,folReset,handleText,get previewId(){return previewId;},get inputs(){return inputs;},get tx(){return tx;},addBuiltin,cutTo,apSet,preRun,muteAll,get AP(){return AP;},get SND(){return SND;},get audio(){return audio;},VU,toast,get live(){return live;},setLive,renderDests,railLive,setDestLogo,keyLayer,gradeSet,openGrade,byId:id=>byId(id),get outCfg(){return outCfg;},get LY(){return LY;},get ASK(){return ASK;},get TAUGHTW(){return TAUGHT;},setPreacher,issueNotice,showCredits,onSpeech,TR,trSave,trSrt,trText,trDocx,strips,mxOf,HP,get S(){return S;},teachAdd,get TAUGHT(){return TAUGHT;},get NMS(){return NMS;},NM,OV,nmById,closeDrawer,get OVC(){return OVC;},get LIVE(){return STAGE.on?STAGE.ovc:OVC;},get LAYD(){return LAY;},get LAYL(){return STAGE.on?STAGE.lay:LAY;},PV,toggleOv,get KEYMAP(){return KEYMAP;}};   // used by the automatic tests
 let templates=store.get("templates",{});
 const M_templates=window.TRMWO_templates({bkNow:(...a)=>bkNow(...a),PERSIST,FCFG,OVS_DEF,store,OV,NM,TM,idb,KEYL,BUILTINS,$:(...a)=>$(...a),readField:(...a)=>readField(...a),
   nmHide:(...a)=>nmHide(...a),nmPanel:(...a)=>nmPanel(...a),writeField:(...a)=>writeField(...a),renderQueue:(...a)=>renderQueue(...a),

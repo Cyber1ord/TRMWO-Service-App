@@ -220,11 +220,19 @@ void AudioCapture::stop() { stop_ = true; if (th_.joinable()) th_.join(); runnin
 
 void AudioCapture::loop() {
   setThreadPrio(Prio::Background);   // opening a device (and trying again when it won't open) must never compete with the program; the sound priority is taken only while sound flows
-  int tries = 0;
+  int tries = 0, waysTried = 0;
   while (!stop_) {
     AVFormatContext* fc = avformat_alloc_context();
     fc->interrupt_callback.callback = interruptCb; fc->interrupt_callback.opaque = &stop_;
     AVDictionary* d = nullptr; for (auto& kv : opts_) av_dict_set(&d, kv.first.c_str(), kv.second.c_str(), 0);
+    // A Windows sound device (a USB sound card, a mixer's USB output) that is not told what to deliver sends its own default, which can be a
+    // narrow one (16 kHz, or mono) that sounds thin. So it is asked for 48 kHz stereo first, then with its default format, and the way that works is kept.
+    const bool dshowWays = fmt_ == "dshow" && !opts_.count("sample_rate") && !opts_.count("channels");
+    static const int kWays = 4;   // 0: 48 kHz stereo, 20 ms buffer; 1: 48 kHz stereo; 2: the device's own format, 20 ms buffer; 3: the device's own format
+    if (dshowWays) {
+      if (way_ <= 1) { av_dict_set(&d, "sample_rate", "48000", 0); av_dict_set(&d, "channels", "2", 0); }
+      if (way_ == 0 || way_ == 2) av_dict_set(&d, "audio_buffer_size", "20", 0);
+    }
     const AVInputFormat* f = fmt_.empty() ? nullptr : av_find_input_format(fmt_.c_str());
     int r = avformat_open_input(&fc, url_.c_str(), f, &d);
     av_dict_free(&d);
@@ -239,6 +247,10 @@ void AudioCapture::loop() {
     }
     if (r < 0) {
       { std::lock_guard<std::mutex> l(m_); err_ = averr(r); }
+      if (dshowWays && waysTried < kWays - 1) {   // the next way of opening it, straight away
+        if (dc) avcodec_free_context(&dc);
+        avformat_close_input(&fc); waysTried++; way_ = (way_ + 1) % kWays; continue; }
+      waysTried = 0;   // every way was tried: wait, then go round again
       if (tries++ == 0) LOGW("Sound input \"%s\" can't be opened (%s); trying again every 2 s", dst_->name().c_str(), averr(r).c_str());
       if (dc) avcodec_free_context(&dc);
       avformat_close_input(&fc);
@@ -247,8 +259,8 @@ void AudioCapture::loop() {
     }
     setThreadPrio(Prio::Sound);
     if (tries) LOGI("Sound input \"%s\" is back", dst_->name().c_str());
-    tries = 0; running = true; { std::lock_guard<std::mutex> l(m_); err_.clear(); }
-    LOGI("Sound input \"%s\": %d Hz, %d channels", dst_->name().c_str(), dc->sample_rate, dc->ch_layout.nb_channels);
+    tries = 0; waysTried = 0; running = true; { std::lock_guard<std::mutex> l(m_); err_.clear(); }
+    LOGI("Sound input \"%s\": %d Hz, %d channels%s", dst_->name().c_str(), dc->sample_rate, dc->ch_layout.nb_channels, dshowWays ? (way_ <= 1 ? " (asked for 48 kHz stereo)" : " (the device's own format)") : "");
     Resampler rs; std::vector<float> tmp;
     AVPacket* pk = av_packet_alloc(); AVFrame* fr = av_frame_alloc();
     const bool realtimeFile = fmt_ == "lavfi" || fmt_.empty();   // a test tone or a file is read at its own speed

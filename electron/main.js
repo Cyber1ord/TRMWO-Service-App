@@ -226,8 +226,10 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionCheckHandler((wc, perm, origin) => ok(origin + "/"));
   session.defaultSession.setDisplayMediaRequestHandler(async (req, cb) => {
     let src = null; const want = global.TRMWO_ELECTRON.nextScreen; global.TRMWO_ELECTRON.nextScreen = "";
-    if (want) { try { const all = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: 0, height: 0 } }); src = all.find(x => x.display_id === want) || null; } catch {} }
+    if (want === "last") { try { const all = await desktopCapturer.getSources({ types: ["screen", "window"], thumbnailSize: { width: 0, height: 0 } }); src = all.find(x => x.id === global.TRMWO_ELECTRON.lastId) || null; } catch {} }   // the second try after a failed first one: the same screen or window, no new question
+    else if (want) { try { const all = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: 0, height: 0 } }); src = all.find(x => x.display_id === want) || null; } catch {} }
     if (!src) src = await pickSource(); if (!src) return cb({});
+    global.TRMWO_ELECTRON.lastId = src.id;
     cb({ video: src, audio: process.platform === "win32" && src.id.startsWith("screen") ? "loopback" : undefined });
   });
   // release builds know the fingerprint of the sealed helper; a replaced or edited helper is not started

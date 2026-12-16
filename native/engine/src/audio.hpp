@@ -116,6 +116,7 @@ class AudioCapture {
   std::string fmt_, url_; std::map<std::string, std::string> opts_;
   std::thread th_; std::atomic<bool> stop_{false};
   std::mutex m_; std::string err_;
+  int way_ = 0;   // which way of opening a Windows sound device worked last (see audio.cpp)
   void loop();
 };
 
