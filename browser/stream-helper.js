@@ -1005,6 +1005,7 @@ function detectAac(bin) {
   });
 }
 function aacOpts(enc, k) {
+  if (enc === "aac_mf" && k > 192) enc = "aac";   // Windows' own AAC only offers 96 to 192 kbps
   if (enc === "aac_mf") return ["-c:a", "aac_mf", "-b:a", k + "k"];
   if (enc === "aac_at") return ["-c:a", "aac_at", "-aac_at_mode", "cbr", "-aac_at_quality", "0", "-b:a", k + "k"];   // Apple's encoder: constant rate, best quality setting
   return ["-c:a", "aac", "-aac_coder", "twoloop", "-b:a", k + "k"];
@@ -1405,6 +1406,28 @@ async function nativeDestStart(o) {
   if (!r.ok) { native.dests.set(f.id, { state: "error", name: f.name }); nativeSend({ type: "dest", id: f.id, state: "error", message: r.error || "the engine couldn't start it" }); }
   else if (!native.info) { native.info = `${r.w}x${r.h} ${r.kbps} kbps · ${r.hw ? r.hw : r.encoder === "libx264" ? "processor (x264)" : r.encoder} · native engine`; nativeSend({ type: "info", message: native.info, enc: r.hw ? "hardware" : "software" }); }
 }
+/* Step down in the native engine. When the engine keeps skipping ahead for a destination (its line can't carry the quality), that
+ * destination is restarted one step lighter (720p, then 480p), like the helper's own automatic quality; it is not raised again by itself. */
+function nativeAq(outs) {
+  if (!native || (native.o && native.o.autoQuality === false)) return;
+  const now = Date.now(); native.sk = native.sk || new Map();
+  for (const x of outs || []) {
+    if (x.record || !x.id) continue;
+    const t = native.sk.get(x.id) || { n: x.skips || 0, hits: [], at: 0, lv: 0 };
+    if ((x.skips || 0) > t.n) for (let i = t.n; i < (x.skips || 0); i++) t.hits.push(now);
+    t.n = x.skips || 0; t.hits = t.hits.filter(h => now - h < 20000); native.sk.set(x.id, t);
+    const d = native.dests.get(x.id); if (!d || !d.out || d.stepping || t.lv >= 2 || t.hits.length < 4 || now - t.at < 15000 || now - native.started < 8000) continue;
+    const o = normOutput(d.out); if (o && o.hold) continue;
+    t.baseKb = t.baseKb || +o.kbps || +(native.o && native.o.videoKbps) || 6000; t.baseH = t.baseH || +o.h || +(native.o && native.o.height) || 1080;
+    const lv = t.lv + 1, kb = Math.max(500, Math.round(Math.min(t.baseKb * (lv === 1 ? 0.45 : 0.22), lv === 1 ? 2500 : 1200) / 50) * 50), h = Math.min(t.baseH, lv === 1 ? 720 : 480);
+    t.lv = lv; t.at = now; t.hits = []; d.stepping = true;
+    const nm = o.name || o.id, msg = `${nm}: the line is too slow for this quality, so it is lowered to ${h}p at ${(kb / 1000).toFixed(1)} Mbps (step ${lv} of 2)`;
+    log("Automatic quality: " + msg); nativeSend({ type: "log", level: "warn", message: msg });
+    nativeSend({ type: "quality", id: x.id, name: nm, dir: "down", level: lv, levels: 2, h, kbps: kb, fullH: t.baseH, fullKbps: t.baseKb });
+    ENGINE.cmd({ cmd: "dest.stop", id: String(x.id) }).catch(() => {});
+    setTimeout(() => { nativeDestStart({ ...d.out, kbps: kb, h }).catch(() => {}).finally(() => { d.stepping = false; const nd = native && native.dests.get(x.id); if (nd) nd.out = { ...d.out, kbps: kb, h }; }); }, 1500);
+  }
+}
 // the engine's news for the stream going out through it, to the app (same messages as the helper's own stream)
 function nativeListen() {
   native.unsub = ENGINE.subscribe(ev => {
@@ -1416,6 +1439,7 @@ function nativeListen() {
     } else if (ev.type === "stats") {
       const n = Date.now(), fr = ev.program ? ev.program.frames : 0;
       if (native.fr.at) native.fr.fps = Math.round((fr - native.fr.n) * 1000 / Math.max(1, n - native.fr.at)); native.fr.at = n; native.fr.n = fr;
+      nativeAq(ev.outputs);
       const out = (ev.outputs || []).filter(x => !x.record).reduce((a, x) => a + (x.kbps || 0), 0), secs = Math.floor((n - native.started) / 1000);
       nativeSend({ type: "stats", fps: native.fr.fps, out, kbps: out, speed: 1, time: [secs / 3600, secs / 60 % 60, secs % 60].map(v => String(Math.floor(v)).padStart(2, "0")).join(":"), engine: { ms: ev.program && ev.program.ms, late: ev.program && ev.program.late, encoders: ev.encoders } });
     } else if (ev.type === "levels") {   // the sound lock, for the stream status (every 2 s)
@@ -1443,6 +1467,7 @@ setTimeout(() => nativeAdopt().catch(() => {}), 1500);
 async function startNative(ws, o) {
   if (session && !session.ended) { ws.json({ type: "error", message: "A stream is already running from another window. End it there first." }); return; }
   if (native) { ws.json({ type: "error", message: "A stream is already running through the native engine. End it first." }); return; }
+  await fitUpload(ws, o);
   const r0 = await ENGINE.cmd({ cmd: "stream.config", video: { kbps: Math.max(800, Math.min(60000, +o.videoKbps || 6000)), encoder: o.encoder === "software" ? "software" : "auto" }, audio: { kbps: [96, 128, 160, 192, 256, 320].includes(+o.audioKbps) ? +o.audioKbps : 160 } });
   if (!r0.ok) { ws.json({ type: "error", message: "The native engine couldn't start: " + (r0.error || "unknown") }); return; }
   native = { ws, o, started: Date.now(), dests: new Map(), info: "", fr: { at: 0, n: 0, fps: 0 }, lv: 0 };
@@ -1524,8 +1549,38 @@ function stopNativeRecording(r) {
   ENGINE.cmd({ cmd: "record.stop", id: r.id }).then(x => { r.unsub(); let size = 0; try { size = fs.statSync(r.path).size; } catch {} log(`Recording saved: ${r.path}`); if (!r.ws.closed) r.ws.json({ type: "rec-ended", ok: !!x.ok && size > 0, path: r.path, message: x.ok ? "" : x.error }); });
 }
 
+/* Fit to the upload speed. Before going live the helper measures how much this internet connection can send and keeps the total of all
+ * destinations within about 70 % of it (each destination sends its own copy, so two platforms need twice one). When the settings ask for
+ * more, each destination is lowered to its share and the operator is told in plain words. If the speed can't be measured, nothing changes. */
+let UPFIT = { at: 0, mbps: 0 };
+async function fitUpload(ws, o) {
+  try {
+    if (o.fitUpload === false) return;
+    o.outputs = (o.outputs || []).map(x => typeof x === "string" ? { id: x, url: x } : x);
+    const outs = o.outputs.filter(x => x && !x.record);
+    if (!outs.length) return;
+    let mbps = Date.now() - UPFIT.at < 120000 ? UPFIT.mbps : 0;
+    if (!mbps) {
+      const T = aqTest(), r = T && T.mbps != null ? { ok: true, mbps: +T.mbps } : await Promise.race([upOnce(1e6, 5000), new Promise(res => setTimeout(() => res({ ok: false }), 7000))]);   // a small upload: on a slow line its own time-out still gives a measurement
+      if (!r || !r.ok || !(r.mbps > 0)) { log("Upload check: the internet upload speed could not be measured; the quality is used as set"); return; }
+      mbps = r.mbps; UPFIT = { at: Date.now(), mbps };
+    }
+    const ak = [96, 128, 160, 192, 256, 320].includes(+o.audioKbps) ? +o.audioKbps : 192;
+    const eff = x => (+x.kbps || +o.videoKbps || 6000), budget = mbps * 1000 * 0.7, total = outs.reduce((a, x) => a + eff(x) + ak, 0);
+    if (total <= budget) { log(`Upload check: your upload is about ${mbps} Mbps; the stream needs ${(total / 1000).toFixed(1)} Mbps for ${outs.length} destination(s). Fine`); return; }
+    const per = budget / outs.length - ak, names = outs.map(x => x.name || x.id).join(" and ");
+    for (const x of outs) {
+      const nk = Math.max(500, Math.min(eff(x), Math.floor(per / 50) * 50)); x.kbps = nk;
+      const lowH = nk < 1200 ? 480 : nk < 2500 ? 720 : 0, baseH = +x.h || +o.height || 1080;
+      if (lowH && baseH > lowH) x.h = lowH;
+    }
+    const nk = outs[0].kbps, msg = `Your upload is about ${mbps} Mbps. ${names} need ${(total / 1000).toFixed(1)} Mbps together, which is too much, so each is sent at ${(nk / 1000).toFixed(1)} Mbps${outs[0].h ? " (" + outs[0].h + "p)" : ""} to stay smooth. A faster or wired internet line allows more.`;
+    log("Upload check: " + msg); ws.json({ type: "log", level: "warn", message: msg });
+  } catch (e) { log("Upload check skipped: " + (e && e.message)); }
+}
 async function startSession(ws, o) {
   if (session) { ws.json({ type: "error", message: "A stream is already running from another window. End it there first." }); return; }
+  await fitUpload(ws, o);
   { const filled = []; for (const x of (o.outputs || []).map(normOutput)) { const f = await vaultFill(x); if (f && f.vaultMiss) { ws.json({ type: "dest", id: f.id, name: f.name, state: "error", message: `The saved stream key for ${f.name || f.id} can't be opened on this computer. Paste it again in Stream settings.` }); log(`Stream key for ${f.name || f.id} couldn't be opened`); continue; } filled.push(f); } o.outputs = filled; }
   const outputs = (o.outputs || []).map(normOutput).filter(validOutput);
   if (o.encoder !== "software" && o.encoder !== "browser") await detectHw();
@@ -1590,13 +1645,15 @@ function mixerInputs() {
 const WINMIX = process.platform === "win32" || process.env.TRMWO_TEST_WIN_MIX === "1";   // (the test can ask for the Windows ways on Linux)
 const MIXV = new Map();   // device -> index of the way that opened it
 const WIN_MIX = [["-audio_buffer_size", "20"], [], ["-sample_rate", "48000", "-channels", "2"], ["-audio_buffer_size", "50", "-sample_rate", "48000", "-channels", "2"], ["-sample_rate", "44100", "-channels", "2"]];
-function mixerArgs(dev, v = 0) {
+// the format the operator chose (sample rate / channels / bit depth; 0 = automatic): tried first when set, then the ways below
+function fmtArgs(f) { if (!f || !(f.rate || f.ch || f.bits)) return null; const a = ["-audio_buffer_size", "20"]; if (f.rate) a.push("-sample_rate", String(f.rate)); if (f.ch) a.push("-channels", String(f.ch)); if (f.bits) a.push("-sample_size", String(f.bits)); return a; }
+function mixerArgs(dev, v = 0, fmt = null) {
   if (TEST_MIXER && dev.startsWith("lavfi:")) return ["-re", "-f", "lavfi", "-i", dev.slice(6)];
-  if (WINMIX) return ["-f", "dshow", ...WIN_MIX[Math.min(v, WIN_MIX.length - 1)], "-i", "audio=" + dev];
+  if (WINMIX) { const fa = fmtArgs(fmt); return ["-f", "dshow", ...(fa ? (v === 0 ? fa : WIN_MIX[Math.min(v - 1, WIN_MIX.length - 1)]) : WIN_MIX[Math.min(v, WIN_MIX.length - 1)]), "-i", "audio=" + dev]; }
   if (process.platform === "darwin") return ["-f", "avfoundation", "-i", ":" + dev];
   return ["-f", "pulse", "-i", dev];
 }
-const mixerTries = () => WINMIX ? WIN_MIX.length : 1;
+const mixerTries = fmt => WINMIX ? WIN_MIX.length + (fmtArgs(fmt) ? 1 : 0) : 1;
 let MIX_PREV = null;   // the mixer capture of the last stream: a new one waits for it to let go of the device
 /* Opening the mixer. The first round tries every way of opening the device, one after the other; if none works, the app's own sound is
  * used straight away (so the stream never waits in silence) and the helper goes on trying in the background (4 s, 8 s, 15 s, then every
@@ -1607,7 +1664,7 @@ function mixerStart(s, dev, failed, restored) {
   const wait = ms => new Promise(r => setTimeout(r, ms)), gone = () => s.ended || M.stopped;
   const way = v => new Promise(res => {   // one try: resolves at the first sound, or when ffmpeg stopped without any
     let ff;
-    try { ff = spawn(FFMPEG, ["-hide_banner", "-loglevel", "error", ...inQueue(FFMPEG, 512), ...mixerArgs(dev, v), "-ac", "2", "-ar", "48000", "-f", "f32le", "pipe:1"], { stdio: ["ignore", "pipe", "pipe"], ...NOWIN }); }
+    try { ff = spawn(FFMPEG, ["-hide_banner", "-loglevel", "error", ...inQueue(FFMPEG, 512), ...mixerArgs(dev, v, s.o && s.o.mixerFmt), "-ac", "2", "-ar", "48000", "-f", "f32le", "pipe:1"], { stdio: ["ignore", "pipe", "pipe"], ...NOWIN }); }
     catch (e) { return res({ ok: false, why: e.message }); }
     M.ff = ff; try { os.setPriority(ff.pid, os.constants.priority.PRIORITY_HIGH); } catch {}
     let err = "", got = false, rest = Buffer.alloc(0);
@@ -1627,7 +1684,7 @@ function mixerStart(s, dev, failed, restored) {
     ff.on("error", () => {});
   });
   const round = async () => {
-    const n = mixerTries(), first = MIXV.has(dev) ? MIXV.get(dev) : 0; let last = "";
+    const n = mixerTries(s.o && s.o.mixerFmt), first = MIXV.has(dev) ? MIXV.get(dev) : 0; let last = "";
     for (let i = 0; i < n; i++) {
       if (gone()) return { ok: false, why: last };
       const v = (first + i) % n, r = await way(v);
@@ -1760,7 +1817,7 @@ function destHealth(s, d, extra) {
 const AQ_FAST = !SEAL && process.env.TRMWO_AQ_FAST === "1", AQ_TEST = !SEAL && process.env.TRMWO_AQ_TEST_FILE || "";
 /* After a drop it stays lowered for at least 10 minutes (wait); a step up that does not hold (it drops again within 10 minutes: flap) doubles
  * the wait each time, up to 30 minutes. Each change reconnects that destination and viewers see a pause, so few changes beat many. */
-const AQT = AQ_FAST ? { weak: 3000, settle: 6000, good: 6000, wait: 8000, max: 30000, flap: 18000, hold: 9000 } : { weak: 8000, settle: 20000, good: 45000, wait: 600000, max: 1800000, flap: 600000, hold: 60000 };
+const AQT = AQ_FAST ? { weak: 3000, settle: 6000, good: 6000, wait: 8000, max: 30000, flap: 18000, hold: 9000 } : { weak: 5000, settle: 12000, good: 45000, wait: 600000, max: 1800000, flap: 600000, hold: 60000 };
 let aqTestAt = 0, aqTestV = null;
 function aqTest() { if (!AQ_TEST) return null; const n = Date.now(); if (n - aqTestAt > 700) { aqTestAt = n; try { aqTestV = JSON.parse(fs.readFileSync(AQ_TEST, "utf8")); } catch { aqTestV = null; } } return aqTestV; }
 function aqLadder(s, d) {   // step 0 is the operator's own setting; each next step is clearly lighter
@@ -1897,7 +1954,7 @@ function startDest(s, out) {
     if (d.stopping || s.ended) { d.state = "stopped"; d.health = ""; destMsg(s, d, {}); log(`Stopped ${d.name || "destination"}`); return; }
     const why = d.tail.filter(l => /error|refused|failed|denied|invalid|unable|forbidden|timed out|broken|reset/i.test(l)).slice(-2).join(" · ") || `connection ended (code ${code})`;
     // never give up by itself: wait a little longer each time (up to 15 s) and connect again
-    d.tries++; d.state = "retrying"; d.live = false; const wait = Math.min(15, 2 + 2 * d.tries);
+    d.tries++; d.state = "retrying"; d.live = false; const wait = Math.min(10, 1 + 2 * Math.min(d.tries, 5));
     d.health = "bad"; destMsg(s, d, { message: `${why} — trying again in ${wait} s (attempt ${d.tries})`, note: "Reconnecting" });
     log(`${d.name || "Destination"} dropped: ${why}; retrying in ${wait} s`);
     d.retry = setTimeout(() => { if (!s.ended && !s.stopping && s.dests.get(d.id) === d && !d.stopping) startDest(s, d); }, wait * 1000);

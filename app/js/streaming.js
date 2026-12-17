@@ -192,7 +192,7 @@ function goLive0(only){
   live.timer=timer;live.mime=pickStreamMime();
   live.direct=routeDirect();live.mixer=!!mixerDev()&&live.direct;live.mixStat=null;live.mixFail=null;
   live.native=!!(window.TRMWO_ENG&&window.TRMWO_ENG.on());   // the native engine has the cameras and the sound: it streams by itself
-  ws.onopen=()=>ws.send(JSON.stringify({type:"start",native:live.native,mixer:live.mixer?mixerDev():"",encoder:effEnc(),hwFallback:effEnc()==="auto"&&live.hw==="",engine:"auto",inputH264:live.mime.h264&&canKeyframe(),autoQuality:true,seamlessAq:!!($("#streamAqSeamless")&&$("#streamAqSeamless").checked),outputs:d.map(destOut),audioProtect:true,audioKbps:192,direct:live.direct,aacEncoder:"auto",directMs:+$("#streamDms").value||0,directRate:audio.ctx?audio.ctx.sampleRate:48000,audioCh:2,videoKbps:streamKbps(),fps:+$("#streamFps").value||30,width:pgm.width,height:pgm.height}));
+  ws.onopen=()=>ws.send(JSON.stringify({type:"start",native:live.native,mixer:live.mixer?mixerDev():"",encoder:effEnc(),hwFallback:effEnc()==="auto"&&live.hw==="",engine:"auto",inputH264:live.mime.h264&&canKeyframe(),autoQuality:true,seamlessAq:!!($("#streamAqSeamless")&&$("#streamAqSeamless").checked),outputs:d.map(destOut),audioProtect:true,audioKbps:streamAk(),mixerFmt:sndFmt(),direct:live.direct,aacEncoder:"auto",directMs:+$("#streamDms").value||0,directRate:audio.ctx?audio.ctx.sampleRate:48000,audioCh:2,videoKbps:streamKbps(),fps:+$("#streamFps").value||30,width:pgm.width,height:pgm.height}));
 }
 /* the helper's address for the stream and recordings. With the usual setting and the app opened from the helper itself, the address
    the page came from is used (the same rule as helperHttp), so a helper on another port still works */
@@ -320,12 +320,24 @@ setInterval(sfOptions,1000);setTimeout(sfOptions,300);
    helper can't open the input, the page starts sending its own sound at once (the direct route). */
 /* the list of sound inputs (asked from the helper); the choice is kept by name */
 async function mixerList(){const sel=$("#streamMixer");if(!sel)return;
-  try{const r=await fetch(X.helperHttp()+"/mixer-inputs",{cache:"no-store"});const j=r.ok?await r.json():null;const L=(j&&j.inputs)||[];const want=store.get("streamMixerDev","");
-    sel.innerHTML='<option value="">'+(L.length?"(none: use the app\'s own mixer)":"(none: no sound inputs found, the app\'s own mixer is used)")+'</option>'+L.map(x=>`<option></option>`).join("");
+  try{const r=await fetch(X.helperHttp()+"/mixer-inputs",{cache:"no-store"});const j=r.ok?await r.json():null;const L=(j&&j.inputs)||[];
+    sel.innerHTML='<option value=""></option>'+L.map(x=>`<option></option>`).join("");
     L.forEach((x,i)=>{const o=sel.options[i+1];o.value=x.id;o.textContent=x.name;});
-    if(want&&!L.some(x=>x.id===want)){const o=document.createElement("option");o.value=want;o.textContent=want+" (not found now)";sel.appendChild(o);}
-    sel.value=want||"";}catch{}}
-setTimeout(()=>{const sel=$("#streamMixer");if(!sel)return;sel.onchange=()=>store.set("streamMixerDev",sel.value);const re=$("#streamMixerRe");if(re)re.onclick=mixerList;
+    mixerAuto();}catch{}}
+/* The stream's sound input is no longer picked by hand: it is the device of the first audio input added in the app (Add input → Audio). */
+/* device names: Windows numbers a USB device by port ("2- UMC204HD 192k", "5- UMC204HD 192k"), Chromium adds the ids and "Default - ": all dropped, the rest must match */
+const mxn=t=>String(t||"").replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i,"").replace(/^(default|communications)\s*-\s*/i,"").replace(/\(\s*\d+\s*-\s*/,"(").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+function mixerAuto(){const sel=$("#streamMixer");if(!sel||sel.options.length<2)return;
+  const ai=(X.inputs?X.inputs():[]).find(i=>i.type==="audioin"&&(i.devLabel||i.name));
+  const opts=[...sel.options].filter(o=>o.value);let v="",how="";
+  if(ai){const want=mxn(ai.devLabel||ai.name);if(want.length>2){const o=opts.find(o=>mxn(o.textContent)===want)||opts.find(o=>{const k=mxn(o.textContent);return k.length>8&&want.length>8&&(k.includes(want)||want.includes(k));});if(o){v=o.value;how="input";}}}
+  if(!v){const old=store.get("streamMixerDev","");if(old&&opts.some(o=>o.value===old)){v=old;how="saved";}}   // an upgrade keeps the mixer that was picked in the old box until an audio input is added
+  if(sel.value!==v||sel.dataset.how!==how){sel.value=v;sel.dataset.how=how;const n=$("#streamSoundNote");if(n)n.textContent=how==="input"?"The stream's sound comes straight from your audio input “"+sel.selectedOptions[0].textContent+"”. Songs, videos and the other sources in the app are not mixed into it.":how==="saved"?"The stream's sound comes straight from “"+sel.selectedOptions[0].textContent+"” (the mixer you picked before). Add it under Add input → Audio to see it in the Mixer.":"No audio input added: the stream carries the app's own mixer (its microphone, cameras, songs and videos). Add your mixer's USB under Add input → Audio to send its sound straight to the stream.";}}
+let mxTick=0;setInterval(()=>{if(live.state!=="off")return;if(++mxTick%15===0)mixerList();else mixerAuto();},2000);
+/* the sound format menus (kept on this computer) and the stream's AAC rate */
+const sndFmt=()=>({rate:+store.get("sndRate","")||0,ch:+store.get("sndCh","")||0,bits:+store.get("sndBits","")||0});
+const streamAk=()=>[128,192,256,320].includes(+store.get("streamAk",192))?+store.get("streamAk",192):192;
+setTimeout(()=>{for(const [id,k] of [["sndRate","sndRate"],["sndCh","sndCh"],["sndBits","sndBits"],["streamAk","streamAk"]]){const e=$("#"+id);if(!e)continue;const v=store.get(k,id==="streamAk"?192:"");e.value=String(v);e.onchange=()=>store.set(k,id==="streamAk"?+e.value:e.value);}
   mixerList();},2000);
 const mixerDev=()=>{const e=$("#streamMixer");return e&&e.value?e.value:"";};   // a mixer input picked = the sound comes straight from it
 const routeDirect=()=>(!!(audio.ctx&&audio.ctx.audioWorklet)&&!!audio.sTap)||!!mixerDev();   // automatic: the mixer when one is picked, otherwise the direct route, and the standard one only when the browser has no AudioWorklet

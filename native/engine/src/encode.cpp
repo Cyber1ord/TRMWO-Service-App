@@ -194,6 +194,8 @@ void VideoPipe::loop() {
 
 // ---------------------------------------------------------------- audio
 bool AudioPipe::open(std::string* err) {
+  // Windows' own AAC (aac_mf) only offers 96 to 192 kbps; above that FFmpeg's AAC is used
+  if (cfg_.encoder == "aac_mf" && cfg_.kbps > 192 && avcodec_find_encoder_by_name("aac")) cfg_.encoder = "aac";
   const AVCodec* codec = avcodec_find_encoder_by_name(cfg_.encoder.c_str());
   if (!codec) { if (err) *err = "audio encoder " + cfg_.encoder + " is missing"; return false; }
   c_ = avcodec_alloc_context3(codec);

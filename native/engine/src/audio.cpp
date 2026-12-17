@@ -227,11 +227,15 @@ void AudioCapture::loop() {
     AVDictionary* d = nullptr; for (auto& kv : opts_) av_dict_set(&d, kv.first.c_str(), kv.second.c_str(), 0);
     // A Windows sound device (a USB sound card, a mixer's USB output) that is not told what to deliver sends its own default, which can be a
     // narrow one (16 kHz, or mono) that sounds thin. So it is asked for 48 kHz stereo first, then with its default format, and the way that works is kept.
-    const bool dshowWays = fmt_ == "dshow" && !opts_.count("sample_rate") && !opts_.count("channels");
-    static const int kWays = 4;   // 0: 48 kHz stereo, 20 ms buffer; 1: 48 kHz stereo; 2: the device's own format, 20 ms buffer; 3: the device's own format
-    if (dshowWays) {
-      if (way_ <= 1) { av_dict_set(&d, "sample_rate", "48000", 0); av_dict_set(&d, "channels", "2", 0); }
-      if (way_ == 0 || way_ == 2) av_dict_set(&d, "audio_buffer_size", "20", 0);
+    // A format chosen by the operator (sample_rate / channels / sample_size in the opts) is tried first; if the device refuses it, the ways below follow.
+    const bool dshowWays = fmt_ == "dshow";
+    const bool userFmt = dshowWays && (opts_.count("sample_rate") || opts_.count("channels") || opts_.count("sample_size"));
+    const int kWays = userFmt ? 5 : 4;   // (userFmt: 0 is the chosen format) then: 48 kHz stereo + 20 ms buffer; 48 kHz stereo; the device's own format + 20 ms buffer; the device's own format
+    const int w = userFmt ? way_ - 1 : way_;
+    if (dshowWays && w >= 0) {
+      av_dict_set(&d, "sample_rate", nullptr, 0); av_dict_set(&d, "channels", nullptr, 0); av_dict_set(&d, "sample_size", nullptr, 0);
+      if (w <= 1) { av_dict_set(&d, "sample_rate", "48000", 0); av_dict_set(&d, "channels", "2", 0); }
+      if (w == 0 || w == 2) av_dict_set(&d, "audio_buffer_size", "20", 0);
     }
     const AVInputFormat* f = fmt_.empty() ? nullptr : av_find_input_format(fmt_.c_str());
     int r = avformat_open_input(&fc, url_.c_str(), f, &d);
@@ -260,7 +264,7 @@ void AudioCapture::loop() {
     setThreadPrio(Prio::Sound);
     if (tries) LOGI("Sound input \"%s\" is back", dst_->name().c_str());
     tries = 0; waysTried = 0; running = true; { std::lock_guard<std::mutex> l(m_); err_.clear(); }
-    LOGI("Sound input \"%s\": %d Hz, %d channels%s", dst_->name().c_str(), dc->sample_rate, dc->ch_layout.nb_channels, dshowWays ? (way_ <= 1 ? " (asked for 48 kHz stereo)" : " (the device's own format)") : "");
+    LOGI("Sound input \"%s\": %d Hz, %d channels%s", dst_->name().c_str(), dc->sample_rate, dc->ch_layout.nb_channels, dshowWays ? (w < 0 ? " (the format you chose)" : w <= 1 ? " (asked for 48 kHz stereo)" : " (the device's own format)") : "");
     Resampler rs; std::vector<float> tmp;
     AVPacket* pk = av_packet_alloc(); AVFrame* fr = av_frame_alloc();
     const bool realtimeFile = fmt_ == "lavfi" || fmt_.empty();   // a test tone or a file is read at its own speed

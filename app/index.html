@@ -1892,9 +1892,16 @@ Finish what God started in you</textarea></div>
   </div>
         <div class="pb" data-ovp="squal" hidden><b class="sub" style="border:0;padding:0">Quality (also used for recording)</b>
     <div class="line" id="qpRow" style="align-items:center;flex-wrap:wrap;gap:6px"><span class="hint" style="margin:0">Quality:</span><select id="qpSel" title="Pick one: it sets the picture size, frame rate and bitrate for your internet" style="min-width:260px"></select><button type="button" class="btn sm" id="benchBtn" title="About a minute, off air: checks what this computer can do and picks the right quality">🧪 Test this computer</button><button type="button" class="btn sm" id="safeBtn" title="Alarms, health, backup and lock for live services">🛡 Safety</button><span class="hint" id="qpHint" style="margin:0;flex-basis:100%"></span></div>
-    <div class="field" id="streamMixerRow"><span>Sound for the stream comes from</span>
-      <div class="line" style="gap:6px"><select id="streamMixer" class="grow" title="The sound input your mixer is plugged into (its USB). The helper takes the stream's sound straight from it."><option value="">(pick the mixer)</option></select><button class="btn sm" type="button" id="streamMixerRe" title="Look for sound inputs again (after plugging the mixer in)">Refresh</button></div>
-      <div class="hint">Pick the mixer's USB input to send its sound straight to the stream (steadiest). Leave it on “none” to use the app's own mixer (levels, ducking). If the input can't be opened, the app's own sound is used at once.</div></div>
+    <div class="field" id="streamSoundRow"><span>Stream sound</span>
+      <div class="hint" id="streamSoundNote" style="margin:0 0 6px">No audio input added: the stream carries the app's own mixer (its microphone, cameras, songs and videos). Add your mixer's USB under Add input → Audio to send its sound straight to the stream.</div>
+      <div class="line" style="gap:8px;flex-wrap:wrap;align-items:center">
+        <label class="hint" style="margin:0">Sample rate <select id="sndRate" title="The sample rate asked from the sound input. If the device can't do it, its own is used and the line below says so."><option value="">Automatic</option><option value="44100">44.1 kHz</option><option value="48000">48 kHz</option><option value="88200">88.2 kHz</option><option value="96000">96 kHz</option></select></label>
+        <label class="hint" style="margin:0">Channels <select id="sndCh"><option value="">Automatic</option><option value="2">Stereo</option><option value="1">Mono</option></select></label>
+        <label class="hint" style="margin:0">Bit depth <select id="sndBits"><option value="">Automatic</option><option value="16">16-bit</option><option value="24">24-bit</option></select></label>
+        <label class="hint" style="margin:0">Stream sound (AAC) <select id="streamAk" title="Facebook and YouTube re-encode the sound themselves; higher keeps more bass and warmth"><option value="128">128 kbps</option><option value="192">192 kbps</option><option value="256">256 kbps</option><option value="320">320 kbps (best)</option></select></label>
+      </div>
+      <div class="hint" id="sndOpened" style="margin-top:4px">If the device cannot do the format you pick, its own is used. The helper log line “Sound input … Hz” says what it really opened as.</div>
+      <div hidden><select id="streamMixer"><option value=""></option></select></div></div>
     <div class="hint" id="qualityHint"></div>
     <div class="hint">Send any input to the stream on its own (a flyer, a holding video, a camera) while the screens in church keep showing the program.</div>
     <details class="adv" id="streamAdv"><summary>Advanced</summary>

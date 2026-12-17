@@ -202,7 +202,7 @@ async function syncInputs(){
 
 /* ---------- the sound ---------- */
 // the sound input picked in the app (the mixer, or else the microphone); followed when it changes (the list fills in after start-up)
-function soundPick(){const mix=$("#streamMixer"),s=$("#micSel"),o=s&&s.selectedOptions[0];return (mix&&mix.value||"")+"|"+(o&&o.value&&o.value!=="__ask"?o.textContent:"");}
+function soundPick(){const mix=$("#streamMixer"),s=$("#micSel"),o=s&&s.selectedOptions[0];return store.get("sndRate","")+"/"+store.get("sndCh","")+"/"+store.get("sndBits","")+"|"+(mix&&mix.value||"")+"|"+(o&&o.value&&o.value!=="__ask"?o.textContent:"");}
 let soundKey=null,soundOk=false;
 async function setupSound(){
   soundKey=soundPick();
@@ -215,7 +215,8 @@ async function setupSound(){
     if(name)url=isWin?"audio="+name:isMac?":"+name:name;
   }
   if(!url){soundOk=false;setTimeout(()=>{if(E.ready&&!soundOk)toast("The engine has no sound yet: pick the mixer input in Stream settings (or a microphone in the Mixer).",8000,"warn");},8000);return;}
-  id="mixer";const r=await cmd({cmd:"sound.add",id,name:dev||"Microphone",url,...(format?{format}:{})});
+  id="mixer";const fo={},rt=+store.get("sndRate","")||0,ch=+store.get("sndCh","")||0,bt=+store.get("sndBits","")||0;if(!format&&isWin){if(rt)fo.sample_rate=String(rt);if(ch)fo.channels=String(ch);if(bt)fo.sample_size=String(bt);}
+  const r=await cmd({cmd:"sound.add",id,name:dev||"Microphone",url,...(format?{format}:{}),...(Object.keys(fo).length?{opts:fo}:{})});
   soundOk=!!r.ok;sndKey="";
   if(!r.ok)toast("The engine couldn't open the sound: "+r.error,7000,"warn");
 }
@@ -257,7 +258,7 @@ function pcStop(){
   if(PC.added){PC.added=false;if(E.ready)cmd({cmd:"sound.remove",id:"pc"});}
 }
 // a live sound input that is the same device the engine captures itself (the stream mixer, or the microphone chosen in the app) is kept off the side bus
-const nm=t=>String(t||"").toLowerCase().replace(/\s*\(.*?\)\s*/g," ").replace(/[^a-z0-9]+/g," ").trim();
+const nm=t=>String(t||"").replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i,"").replace(/^(default|communications)\s*-\s*/i,"").replace(/\(\s*\d+\s*-\s*/,"(").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 function pcGates(){
   const mix=$("#streamMixer"),mic=$("#micSel"),mo=mic&&mic.selectedOptions[0];
   const mine=[mix&&mix.value&&!mix.value.startsWith("lavfi:")?mix.selectedOptions[0]&&mix.selectedOptions[0].textContent:"",mo&&mo.value&&mo.value!=="__ask"?mo.textContent:""].map(nm).filter(x=>x.length>2);
