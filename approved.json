@@ -1,1 +1,11 @@
-{ "devices": [] }
+{
+  "devices": [
+    {
+      "id": "TRMWO-3PM1-H5KM-XEXB-8ZPA",
+      "name": "Iba PC(1)",
+      "added": "2026-12-17",
+      "expires": "2027-03-01"
+    }
+  ],
+  "removed": []
+}
