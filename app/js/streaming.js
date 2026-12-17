@@ -220,7 +220,7 @@ function liveMsg(m){
     const nm=destName(m.id);
     if(st==="live"&&prev.state!=="live"&&!(live.aqAt&&live.aqAt[m.id]&&now()-live.aqAt[m.id]<30000))toast(`${nm} is live.`,2500);   // not after an automatic quality change: its own pop-up says it
     if(st==="retrying"&&prev.state!=="retrying")toast(`${nm} lost its connection. It keeps reconnecting by itself until you stop it.`,4500);
-    if(st==="live"&&m.health==="weak"&&prev.health!=="weak")toast(`${nm} is weak: ${m.note||"the internet can't keep up"}. Lower its quality or restart it if it stays amber.`,6000);
+    // a weak line only turns the destination amber (its note is in the stats and on its button); no pop-up for it
     if(st==="error")toast(`${nm} couldn't start: ${m.message||"check its address and key"}`,7000);
     renderDests();renderStats();
   }
