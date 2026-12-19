@@ -156,7 +156,7 @@ void paintStage(QPainter& p, QSize size, const ServiceTimer& tm, const Look& lk,
   const bool corner = mode == StageMode::Countdown && t_->settings.stageClock;
   QString name = QStringLiteral("No sections");
   if (const Section* c = t_->current()) name = QString::number(t_->idx + 1) + ". " + QString::fromStdString(c->name);
-  drawFit(p, QRect(mx, int(H * 0.04), int(W * (corner ? 0.62 : 0.92)), int(H * 0.11)), name, dim, true, Qt::AlignLeft, fam, 100, QRect(), avoid);
+  if (t_->settings.stageName) drawFit(p, QRect(mx, int(H * 0.04), int(W * (corner ? 0.62 : 0.92)), int(H * 0.11)), name, dim, true, Qt::AlignLeft, fam, 100, QRect(), avoid);
   if (corner) drawFit(p, QRect(int(W * 0.68), int(H * 0.04), int(W * 0.28), int(H * 0.09)), clock, dim, true, Qt::AlignRight, fam, 100, QRect(), avoid);
 
 

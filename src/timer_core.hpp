@@ -18,6 +18,7 @@ struct Settings {
   bool autoNext = false;         // start the next section by itself when time is up
   StageMode stageMode = StageMode::Countdown;
   std::string clockFmt = "12";   // "12" 1:45 PM, "12s" 1:45:30 PM, "24" 13:45, "24s" 13:45:30
+  bool stageName = true;         // show the section name (top line) on the stage screen, NDI and video
   bool stageClock = true;        // with the countdown, also show the time of day in the corner
   std::string message;           // shown to the preacher, e.g. "Please wrap up"
 };

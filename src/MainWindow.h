@@ -34,6 +34,7 @@ class MainWindow : public QMainWindow {
 
  protected:
   void closeEvent(QCloseEvent*) override;
+  bool eventFilter(QObject*, QEvent*) override;   // Space starts / pauses, whichever button or list has the focus
 
  private slots:
   void onTick();
@@ -116,6 +117,7 @@ class MainWindow : public QMainWindow {
   QSpinBox *hrSet_ = nullptr, *mnSet_ = nullptr, *scSet_ = nullptr, *eHr_ = nullptr, *eMn_ = nullptr, *eSc_ = nullptr;
   QComboBox *eAp_ = nullptr, *fmtDash_ = nullptr;
   QPushButton* modeBtn_[3] = {nullptr, nullptr, nullptr};
+  QPushButton* nameBtn_[2] = {nullptr, nullptr};   // section name on the stage screen: Shown / Hidden
   QSpinBox *newMins_ = nullptr, *warn_ = nullptr;
   QCheckBox *auto_ = nullptr, *corner_ = nullptr;
   QSpinBox *adjMin_ = nullptr, *adjSec_ = nullptr, *size_ = nullptr;

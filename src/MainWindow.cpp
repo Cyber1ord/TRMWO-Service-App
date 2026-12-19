@@ -40,6 +40,11 @@
 #include <QJsonObject>
 #include <QKeySequence>
 #include <QLabel>
+#include <QApplication>
+#include <QKeyEvent>
+#include <QAbstractSpinBox>
+#include <QPlainTextEdit>
+#include <QTextEdit>
 #include <QLineEdit>
 #include <QPushButton>
 #include <QScreen>
@@ -190,6 +195,17 @@ void MainWindow::buildUi() {
     connect(modeBtn_[i], &QPushButton::clicked, this, [this, i] { mode_->setCurrentIndex(i); syncDashboard(); });
   }
   rl->addLayout(shRow);
+  auto* nmRow = new QHBoxLayout;   // the section name ("Sermon") on the stage screen, NDI and video: shown or hidden
+  auto* nmL = new QLabel("Section name on the stage screen");
+  nmL->setStyleSheet("color:#9fb0c8;");
+  nmRow->addWidget(nmL); nmRow->addStretch(1);
+  const char* nmNames[2] = {"Shown", "Hidden"};
+  for (int i = 0; i < 2; ++i) {
+    nameBtn_[i] = new QPushButton(nmNames[i]); nameBtn_[i]->setCheckable(true); nameBtn_[i]->setMinimumWidth(92); nameBtn_[i]->setFocusPolicy(Qt::NoFocus);
+    nmRow->addWidget(nameBtn_[i]);
+    connect(nameBtn_[i], &QPushButton::clicked, this, [this, i] { timer_.settings.stageName = (i == 0); syncDashboard(); saveState(); });
+  }
+  rl->addLayout(nmRow);
   auto* fmRow = new QHBoxLayout;   // how the time of day is written
   auto* fmL = new QLabel("Clock shows");
   fmL->setStyleSheet("color:#9fb0c8;");
@@ -377,7 +393,7 @@ void MainWindow::buildUi() {
   connect(warnBtn_, &QPushButton::clicked, this, [this] { pickColour(warnBtn_, &Look::warn); });
   connect(overBtn_, &QPushButton::clicked, this, [this] { pickColour(overBtn_, &Look::over); });
 
-  auto* keys = new QLabel("Keys: Space start/pause, N next, P previous (on this window and on the stage screen). Esc closes the stage screen.");
+  auto* keys = new QLabel("Keys: Space start/pause (whatever has the focus, except while typing in a box), N next, P previous (on this window and on the stage screen). Esc closes the stage screen.");
   keys->setWordWrap(true);
   keys->setStyleSheet("color:#9fb0c8;font-size:12px;");
   right->addWidget(keys);
@@ -440,12 +456,7 @@ void MainWindow::buildUi() {
   for (auto* l : {stStage_, stLink_, stNdi_}) { l->setTextFormat(Qt::RichText); statusBar()->addWidget(l); l->setContentsMargins(8, 0, 14, 0); }
 
   // keys on this window (ignored while typing in a box)
-  auto* sp = new QShortcut(QKeySequence(Qt::Key_Space), this);
-  sp->setContext(Qt::WindowShortcut);
-  connect(sp, &QShortcut::activated, this, [this] {
-    if (qobject_cast<QLineEdit*>(focusWidget()) || qobject_cast<QSpinBox*>(focusWidget()) || qobject_cast<QTableWidget*>(focusWidget())) return;
-    onStartPause();
-  });
+  qApp->installEventFilter(this);   // Space: see eventFilter
   auto* nk = new QShortcut(QKeySequence(Qt::Key_N), this);
   connect(nk, &QShortcut::activated, this, [this] { if (!qobject_cast<QLineEdit*>(focusWidget())) onNext(); });
   auto* pk = new QShortcut(QKeySequence(Qt::Key_P), this);
@@ -642,6 +653,7 @@ void MainWindow::onSetEndsAt() {
 void MainWindow::syncDashboard() {   // the dashboard buttons show what the settings say
   const int m = mode_ ? mode_->currentIndex() : 0;
   for (int i = 0; i < 3; ++i) if (modeBtn_[i]) { QSignalBlocker b(modeBtn_[i]); modeBtn_[i]->setChecked(i == m); }
+  for (int i = 0; i < 2; ++i) if (nameBtn_[i]) { QSignalBlocker b(nameBtn_[i]); nameBtn_[i]->setChecked((i == 0) == timer_.settings.stageName); }
   if (fmtDash_ && fmt_) { QSignalBlocker b(fmtDash_); fmtDash_->setCurrentIndex(fmt_->currentIndex()); }
 }
 
@@ -806,6 +818,7 @@ void MainWindow::saveState() {
   o["stageMode"] = st.stageMode == StageMode::Clock ? "clock" : st.stageMode == StageMode::Both ? "both" : "countdown";
   o["clockFmt"] = QString::fromStdString(st.clockFmt);
   o["stageClock"] = st.stageClock;
+  o["stageName"] = st.stageName;
   o["message"] = QString::fromStdString(st.message);
   QJsonObject lk;
   lk["font"] = look_.font; lk["size"] = look_.sizePct; lk["bold"] = look_.bold; lk["flash"] = look_.flash;
@@ -867,6 +880,7 @@ void MainWindow::loadState() {
       st.stageMode = sm == "clock" ? StageMode::Clock : sm == "both" ? StageMode::Both : StageMode::Countdown;
       st.clockFmt = o["clockFmt"].toString("12").toStdString();
       st.stageClock = o["stageClock"].toBool(true);
+      st.stageName = o["stageName"].toBool(true);
       st.message = o["message"].toString().toStdString();
       timer_.restore(o["idx"].toInt(0), (int64_t)o["remainMs"].toDouble(0), o["running"].toBool(false), (int64_t)o["savedAt"].toDouble(0),
                      QDateTime::currentMSecsSinceEpoch(), now());
@@ -1056,4 +1070,18 @@ void MainWindow::refreshSources() {
     vidSrc_->blockSignals(false);
   }
   vidInfo_->setText(QString("%1 source(s) found. %2").arg(names.size()).arg(ndiInName_.isEmpty() ? "Pick one above." : "Status: " + ndiIn_->state()));
+}
+
+// Space starts / pauses the timer, whichever button, list or box has the focus. Only while typing in a text or number box it stays a space.
+bool MainWindow::eventFilter(QObject* o, QEvent* e) {
+  if (e->type() == QEvent::KeyPress) {
+    auto* k = static_cast<QKeyEvent*>(e);
+    if (k->key() == Qt::Key_Space && k->modifiers() == Qt::NoModifier && QApplication::activeWindow() == this) {
+      QWidget* f = QApplication::focusWidget();
+      const bool typing = f && (qobject_cast<QLineEdit*>(f) || qobject_cast<QAbstractSpinBox*>(f) || qobject_cast<QTextEdit*>(f) || qobject_cast<QPlainTextEdit*>(f) ||
+                                (qobject_cast<QComboBox*>(f) && static_cast<QComboBox*>(f)->isEditable()));
+      if (!typing) { if (!k->isAutoRepeat()) onStartPause(); return true; }
+    }
+  }
+  return QMainWindow::eventFilter(o, e);
 }
