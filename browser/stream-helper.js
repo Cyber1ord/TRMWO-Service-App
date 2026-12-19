@@ -1567,7 +1567,7 @@ async function fitUpload(ws, o) {
     }
     const ak = [96, 128, 160, 192, 256, 320].includes(+o.audioKbps) ? +o.audioKbps : 192;
     const eff = x => (+x.kbps || +o.videoKbps || 6000), budget = mbps * 1000 * 0.7, total = outs.reduce((a, x) => a + eff(x) + ak, 0);
-    if (total <= budget) { log(`Upload check: your upload is about ${mbps} Mbps; the stream needs ${(total / 1000).toFixed(1)} Mbps for ${outs.length} destination(s). Fine`); return; }
+    if (total <= budget) { log(`Upload check: a short test reached about ${mbps} Mbps; the stream needs ${(total / 1000).toFixed(1)} Mbps for ${outs.length} destination(s). A short test can read too high on a mobile line, so it is only used to lower the quality, never to promise it will hold`); return; }
     const per = budget / outs.length - ak, names = outs.map(x => x.name || x.id).join(" and ");
     for (const x of outs) {
       const nk = Math.max(500, Math.min(eff(x), Math.floor(per / 50) * 50)); x.kbps = nk;
@@ -1723,7 +1723,26 @@ function mixerStart(s, dev, failed, restored) {
   })();
 }
 // incoming frames -> the locked output (a fractional step through the input, straight line between samples)
+/* Sound health: how loud the sound going into the stream is, counted from the real samples and written to the log every 30 s, so a
+ * distortion can be told from a bad line. "Clipped" = samples at the very top of the scale (the mixer / sound card gain is too high). */
+function sndMeter(s, key, n, get) {
+  const m = (s.meters || (s.meters = {}))[key] || (s.meters[key] = { t: Date.now(), peak: 0, clip: 0, n: 0, sq: 0, run: 0, gaps: 0 });
+  for (let i = 0; i < n; i++) {
+    const x = get(i), a = x < 0 ? -x : x;
+    if (a > m.peak) m.peak = a; if (a >= 0.99) m.clip++; m.sq += x * x;
+    if (x === 0) { if (++m.run === 960) m.gaps++; } else m.run = 0;   // 960 zero samples in a row = 10 ms of nothing
+  }
+  m.n += n;
+  const now = Date.now(); if (now - m.t < 30000) return;
+  const db = v => v > 0 ? (20 * Math.log10(v)).toFixed(1) : "-inf", rms = m.n ? Math.sqrt(m.sq / m.n) : 0;
+  if (m.n > 48000) {
+    log(`Sound health (${key}): peak ${db(m.peak)} dBFS, average ${db(rms)} dBFS, ${m.clip} clipped samples, ${m.gaps} silent gaps (10 ms+) in the last ${Math.round((now - m.t) / 1000)} s`);
+    if (m.clip >= 20) { const msg = `The sound going into the stream is too loud (${m.clip} samples hit the top in 30 s). Lower the gain on your mixer or sound card; this is what distorts it.`; try { sjson(s, { type: "log", level: "warn", message: msg }); } catch {} }
+  }
+  m.t = now; m.peak = 0; m.clip = 0; m.n = 0; m.sq = 0; m.gaps = 0;
+}
 function mixerFeed(s, M, f) {
+  try { sndMeter(s, "mixer", f.length, i => f[i]); } catch {}
   if (M.n + f.length > M.buf.length) { const nb = new Float32Array((M.n + f.length) * 2); nb.set(M.buf.subarray(0, M.n)); M.buf = nb; }
   M.buf.set(f, M.n); M.n += f.length;
   // before the first picture: keep only the last 0.1 s, so sound and picture start together
@@ -1742,6 +1761,7 @@ function mixerFeed(s, M, f) {
 }
 function mixerStop(s) { const M = s.mixer; if (!M) return; M.stopped = true; const ff = M.ff; if (ff && ff.exitCode == null) { MIX_PREV = { at: Date.now(), closed: new Promise(r => ff.once("close", r)) }; try { ff.kill(); } catch {} } }
 function sessionAudio(s, pcm) {
+  try { if (!s.mixer || !s.mixer.ok) sndMeter(s, "app", pcm.length >> 2, i => pcm.readFloatLE(i * 4)); } catch {}
   (s.cnt || (s.cnt = { a: 0, v: 0, in: 0 })).in += pcm.length;
   if (PCM_DUMP) try { if (!s.dumpT0) { s.dumpT0 = Date.now(); fs.writeFileSync(PCM_DUMP + ".t0", String(s.dumpT0)); } fs.appendFileSync(PCM_DUMP, pcm); } catch {}
   if (s.aSock && !s.aSock.destroyed) {

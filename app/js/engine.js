@@ -204,15 +204,19 @@ async function syncInputs(){
 // the sound input picked in the app (the mixer, or else the microphone); followed when it changes (the list fills in after start-up)
 function soundPick(){const mix=$("#streamMixer"),s=$("#micSel"),o=s&&s.selectedOptions[0];return store.get("sndRate","")+"/"+store.get("sndCh","")+"/"+store.get("sndBits","")+"|"+(mix&&mix.value||"")+"|"+(o&&o.value&&o.value!=="__ask"?o.textContent:"");}
 let soundKey=null,soundOk=false;
+/* Windows renames a USB device by port ("Microphone (UMC204HD 192k)", "(2- UMC204HD 192k)", "(5- …)") and the app's list keeps the name from when it was
+ * plugged in: the engine must ask for the name Windows lists right now, or it can't open the device (I/O error). */
+const dsKey=t=>String(t||"").replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i,"").replace(/^(default|communications)\s*-\s*/i,"").replace(/\(\s*\d+\s*-\s*/,"(").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+async function dshowName(n){if(!isWin||!n)return n;try{const r=await fetch(X.helperHttp()+"/mixer-inputs",{cache:"no-store"}),j=r.ok?await r.json():null,L=((j&&j.inputs)||[]).map(x=>x.name),k=dsKey(n),hit=L.find(x=>dsKey(x)===k);if(hit&&hit!==n)console.log("engine sound: using Windows' current name",hit);return hit||n;}catch{return n;}}
 async function setupSound(){
   soundKey=soundPick();
   const mix=$("#streamMixer"),dev=mix&&mix.value?mix.value:"";
   let id="",url="",format="";
   if(dev.startsWith("lavfi:")){format="lavfi";url=dev.slice(6);}
-  else if(dev){url=isWin?"audio="+dev:isMac?":"+dev:dev;}
+  else if(dev){const dn=await dshowName(dev);url=isWin?"audio="+dn:isMac?":"+dev:dev;}
   else{   // no mixer picked: the microphone chosen in the app
     const s=$("#micSel"),o=s&&s.selectedOptions[0];const name=o&&o.value&&o.value!=="__ask"?String(o.textContent||"").replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i,"").trim():"";
-    if(name)url=isWin?"audio="+name:isMac?":"+name:name;
+    if(name){const dn=await dshowName(name);url=isWin?"audio="+dn:isMac?":"+name:name;}
   }
   if(!url){soundOk=false;setTimeout(()=>{if(E.ready&&!soundOk)toast("The engine has no sound yet: pick the mixer input in Stream settings (or a microphone in the Mixer).",8000,"warn");},8000);return;}
   id="mixer";const fo={},rt=+store.get("sndRate","")||0,ch=+store.get("sndCh","")||0,bt=+store.get("sndBits","")||0;if(!format&&isWin){if(rt)fo.sample_rate=String(rt);if(ch)fo.channels=String(ch);if(bt)fo.sample_size=String(bt);}

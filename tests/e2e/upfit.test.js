@@ -27,7 +27,7 @@ exports.run = async (R, { startApp, wait, hasFfmpeg, rtmpSink, toneWav, freePort
       await wait(14000);   // a slower test computer needs longer before the first full picture reaches the platforms
       const lg = app.log();
       if (mbps < 5) R.ok("slow line: the helper lowers each platform and says so", /Upload check: Your upload is about 2 Mbps\..*each is sent at/.test(lg), (lg.match(/Upload check:[^\n]*/) || ["no line"])[0]);
-      else R.ok("fast line: nothing is lowered", /Upload check: .*Fine/.test(lg) && !/each is sent at/.test(lg), (lg.match(/Upload check:[^\n]*/) || ["no line"])[0]);
+      else R.ok("fast line: nothing is lowered", /Upload check: a short test reached about 50 Mbps/.test(lg) && !/each is sent at/.test(lg), (lg.match(/Upload check:[^\n]*/) || ["no line"])[0]);
       await app.D(() => window.TRMWO_DEBUG.endLive()); await wait(5000);
       for (let i = 0; i < 20 && [sinkA, sinkB].some(k => k.ff.exitCode == null); i++) await wait(500);
       sinkA.stop(); sinkB.stop(); await wait(800);
