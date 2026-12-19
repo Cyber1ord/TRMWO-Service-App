@@ -141,6 +141,7 @@ jobs:
 
       - name: Keep the native engine on its own too (for the browser copy)
         if: steps.want.outputs.go == '1' && inputs.engine
+        continue-on-error: true   # only a spare copy for the browser version: a full artifact quota must not stop the installer
         uses: actions/upload-artifact@v4
         with:
           name: rs-engine-${{ matrix.name }}
