@@ -25,7 +25,8 @@ function drawQr(ctx,x,y,s,M){const n=M.length,q=s/(n+4);ctx.fillStyle="#ffffff";
 function rr(ctx,x,y,w,h,r){ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h);}
 function fit(ctx,t,max,size,weight,fam){let s=size;ctx.font=oFont(weight,s,fam);while(s>10&&ctx.measureText(t).width>max){s-=1;ctx.font=oFont(weight,s,fam);}return s;}
 /* the drawing: k = 0..1 for the slide in / out */
-function drawGive(ctx,W,H){if(!G.mode)return;const t=now(),st=sty(),fam=st.fam,acc=st.acc||"#f2b134";
+function drawGive(ctx,W,H){if(!G.mode||api.hold)return;   // api.hold: another overlay in the same spot is showing (the one-at-a-time rule in index.html)
+  const t=now(),st=sty(),fam=st.fam,acc=st.acc||"#f2b134";
   const kIn=ease((t-G.at)/500),k=G.out?1-ease((t-G.out)/450):kIn;if(k<=0)return;
   const A=accts(),M=qr(),u=H/1080;
   ctx.save();
@@ -78,5 +79,5 @@ function wire(){if(!$("#giveBox"))return;fill();ui();
   $("#gvPrevFull").onchange=()=>{};
   new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)&&!prevT)preview();}).observe($("#gvPrev"));}
 wire();
-const api={drawGive,toggle,hide,openUi,G,cfg:()=>C};window.TRMWO_GIVE=api;return api;
+const api={drawGive,toggle,hide,openUi,G,cfg:()=>C,hold:false};window.TRMWO_GIVE=api;return api;
 };

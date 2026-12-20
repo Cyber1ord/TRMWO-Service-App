@@ -13,6 +13,7 @@ directout.js    direct output of the picture to each screen
 duet.js         GoStream Duet pairing. The helper holds the network link to the Duet; this follows the Duet's cameras,
 grading.js      colour grading and LUTs per input (WebGL)
 giving.js       the giving screen: lower third (Q) or full screen (Shift+Q) with accounts and a QR code
+christmas.js    the Christmas package: snow, string lights, frame, countdown, lyrics glow, title card; one master switch (Shift+X)
 annloop.js      the announcements loop input: slides, pictures, giving, music, time to the service, cut at service time
 graphics.js     graphics over the program
 guide.js        the first-run guide (a short skippable tour; Ctrl+K, type Guide, shows it again)

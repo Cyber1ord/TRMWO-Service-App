@@ -64,13 +64,15 @@ function geom(inp,src,w,h,fit){
   const iw=src.videoWidth||src.naturalWidth||(src.tagName==="CANVAS"?src.width:0),ih=src.videoHeight||src.naturalHeight||(src.tagName==="CANVAS"?src.height:0);
   if(!iw||!ih)return null;if(src.tagName==="VIDEO"&&src.readyState<2)return null;
   const o=inp.orient||"normal",keyed=!!(inp._grade&&inp._grade.key);
-  if(!X.frameActive(F)&&!TK){const rq=o==="rot90"||o==="rot270",ew=rq?ih:iw,eh=rq?iw:ih,s=fit==="cover"?Math.max(w/ew,h/eh):Math.min(w/ew,h/eh),dw=iw*s,dh=ih*s;
+  /* fixed zoom (js/fixedzoom.js): the same amount drawFramed() uses, so the program shows what the Preview shows */
+  const FZ=!TK&&window.TRMWO_FZ&&(o==="normal"||o==="mirror")&&window.TRMWO_FZ.active(inp)?window.TRMWO_FZ.z(inp):1;
+  if(!X.frameActive(F)&&!TK&&FZ===1){const rq=o==="rot90"||o==="rot270",ew=rq?ih:iw,eh=rq?iw:ih,s=fit==="cover"?Math.max(w/ew,h/eh):Math.min(w/ew,h/eh),dw=iw*s,dh=ih*s;
     const m=mul(mul(T(w/2,h/2),orientM(o)),[dw,0,0,dh,-dw/2,-dh/2]),bw=rq?dh:dw,bh=rq?dw:dh;
     return {m,s:[0,0,1,1],a:1,cover:!keyed&&bw>=w-.5&&bh>=h-.5};}
   if(F.blur||F.vig||(F.fx&&F.fx!=="none"))return "fb";
   if(inp._mt0==null)inp._mt0=X.now();if(F.mo&&F.mo!=="none")F=X.motionFrame(F,inp);
   const sx=iw*F.cl/100,sy=ih*F.ct/100,sw=Math.max(8,iw*(1-(F.cl+F.cr)/100)),sh=Math.max(8,ih*(1-(F.ct+F.cb)/100));
-  const rq=o==="rot90"||o==="rot270",qw=rq?sh:sw,qh=rq?sw:sh,z=F.zoom/100*(TK?TK.z:1),sc=(fit==="cover"?Math.max(w/qw,h/qh):Math.min(w/qw,h/qh))*z,dw=sw*sc*(F.zx??1),dh=sh*sc*(F.zy??1);
+  const rq=o==="rot90"||o==="rot270",qw=rq?sh:sw,qh=rq?sw:sh,z=F.zoom/100*(TK?TK.z:1)*FZ,sc=(fit==="cover"?Math.max(w/qw,h/qh):Math.min(w/qw,h/qh))*z,dw=sw*sc*(F.zx??1),dh=sh*sc*(F.zy??1);
   let m;
   if(TK){const u=o==="mirror"?1-TK.u:TK.u;let tx=w/2-(u-.5)*dw+F.px/100*w,ty=h*TK.ty-(TK.v-.5)*dh+F.py/100*h;
     const mx=Math.max(0,(dw-w)/2),my=Math.max(0,(dh-h)/2);tx=Math.max(w/2-mx,Math.min(w/2+mx,tx));ty=Math.max(h/2-my,Math.min(h/2+my,ty));m=T(tx,ty);}

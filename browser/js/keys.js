@@ -18,6 +18,7 @@ const KEY_ACTIONS=[
   ["ptNext","Next point","Overlays",["]"],()=>stepPoint(1)],
   ["ptPrev","Previous point","Overlays",["["],()=>stepPoint(-1)],
   ["tk","Ticker on / off","Overlays",["T"],()=>toggleOv("tk")],
+  ["xmas","Christmas package: on / off","Overlays",["Shift+X"],()=>window.TRMWO_XM&&window.TRMWO_XM.toggle()],
   ["give","Giving: lower third on / off","Overlays",["Q"],()=>window.TRMWO_GIVE&&window.TRMWO_GIVE.toggle("lower")],
   ["giveFull","Giving: full screen on / off","Overlays",["Shift+Q"],()=>window.TRMWO_GIVE&&window.TRMWO_GIVE.toggle("full")],
   ["loop","Announcements loop on the program","Switching",[],()=>{const l=window.TRMWO_LOOP;if(l)document.getElementById("lpGo")?document.getElementById("lpGo").click():l.open();}],

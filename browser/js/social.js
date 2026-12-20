@@ -155,6 +155,7 @@ function bodyBook(c,k,it,cfg){
 function capText(){let fin="",it="";try{fin=X.listen().finals.slice(-4).join(" ");if(CAP.cfg.interim)it=X.listen().interim||"";}catch{}return (fin+" "+it).replace(/\s+/g," ").trim();}
 function drawCaps(c,W,H,k,reserve){
   const cfg=CAP.cfg,t=now(),dt=Math.min(120,t-(CAP.lt||t));CAP.lt=t;
+  if(HID.cap)return 0;
   const want=CAP.on&&(!cfg.hold||t-CAP.touch<cfg.hold*1000);CAP.a=Math.max(0,Math.min(1,CAP.a+(want?1:-1)*dt/350));
   if(CAP.a<=0.01)return 0;const txt=capText();if(!txt)return 0;
   const fs=34*k*(cfg.size/100),lh=fs*1.28,maxW=W*.74,padX=fs*.9,padY=fs*.5;
@@ -170,8 +171,10 @@ function drawCaps(c,W,H,k,reserve){
   c.restore();
   return cfg.pos==="top"?0:(h+m*.35)*e;
 }
+/* the one-overlay-per-spot rule (index.html, ovRule) sets these while another overlay in the same spot is showing: the item keeps its place in its cycle but is not drawn */
+const HID={so:false,of:false,bk:false,cap:false};
 function drawOne(c,W,H,k,R,kind,reserve){
-  adv(R);if(R.phase==="idle"||R.phase==="gap")return;const it=R.items[R.idx];if(!it)return;
+  adv(R);if(HID[kind])return;if(R.phase==="idle"||R.phase==="gap")return;const it=R.items[R.idx];if(!it)return;
   const cfg=R.cfg,sz=(cfg.size||100)/100,u=vis(R),out=R.phase==="out";
   const b=(kind==="so"?bodySocial:kind==="bk"?bodyBook:bodyOffering)(c,k*sz,it,cfg),m=44*k,right=cfg.pos==="br"||cfg.pos==="tr",ctr=cfg.pos==="bc";
   const x=ctr?(W-b.w)/2:right?W-m-b.w:m,y=cfg.pos[0]==="t"?m:H-m-reserve-b.h;
@@ -304,7 +307,7 @@ $("#btnBK").onclick=()=>toggle(BK,"book","books");
 
 $("#btnSO").onclick=()=>toggle(SO,"social media","social");$("#btnOF").onclick=()=>toggle(OF,"offering account","offering");
 $("#btnFadeAll").addEventListener("click",()=>{SO.on=false;OF.on=false;BK.on=false;CAP.on=false;sync();});
-X.set_LTX({draw,sync,anyOn:()=>SO.on||OF.on||BK.on||CAP.on,hideAll(){SO.on=false;OF.on=false;BK.on=false;CAP.on=false;sync();},capTouch(){CAP.touch=now();},SO,OF,BK,CAP});
+X.set_LTX({hide:HID,draw,sync,anyOn:()=>SO.on||OF.on||BK.on||CAP.on,hideAll(){SO.on=false;OF.on=false;BK.on=false;CAP.on=false;sync();},capTouch(){CAP.touch=now();},SO,OF,BK,CAP});
 sync();
 setInterval(()=>{for(const [R,l,r] of [[SO,"#soList",soRender],[OF,"#ofList",ofRender],[BK,"#bkList",bkRender]]){const rows=$$(l+" .ltrow");rows.forEach((row,i)=>row.classList.toggle("on",R.on&&R.idx===i));}},500);
 })();

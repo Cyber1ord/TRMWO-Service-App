@@ -781,6 +781,7 @@ label.check:has(#vcOn){display:none!important}
 .oachip.pv.on{background:#0b2a17;border-color:#2fbf71}.oachip.pv.on i{background:#2fbf71;box-shadow:0 0 0 3px #2fbf7144;animation:none}
 #onAir .oachip.pv{order:5}
 .btn.pvw{box-shadow:inset 0 0 0 2px #2fbf71;color:#9be7b0}
+.btn.wait{box-shadow:inset 0 0 0 2px #e0a526;color:#f2cf7a}.btn.wait::after{content:" · waiting";font-size:10px;opacity:.85}
 .btn.green.pvfirst,.btn.green#btnOvPvw{background:#14532d;border-color:#2fbf71;color:#fff}
 @keyframes oapulse{50%{opacity:.45}}   /* opacity, not a moving shadow: nothing has to be repainted */
 @media (max-width:1720px){#topbar{gap:8px}#streamSrc{max-width:128px}#bibleStatus{max-width:112px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#topbar .brand{font-size:15px}}
@@ -1376,6 +1377,7 @@ body:not(.lay-studio) .tbarcol{contain:size;min-height:176px}
           <button role="tab" aria-selected="false" data-ov="style">Style</button>
           <button role="tab" aria-selected="false" data-ov="fonts">Fonts</button>
           <button role="tab" aria-selected="false" data-ov="layout">Position</button>
+          <button role="tab" aria-selected="false" data-ov="christmas">🎄 Christmas</button>
         </div>
 
         <div class="pb" data-ovp="minister">
@@ -1450,7 +1452,29 @@ Finish what God started in you</textarea></div>
           <div class="ovlook" data-kind="tk"></div>
         </div>
 
+        <div class="pb" data-ovp="christmas" hidden>
+          <div class="line" style="align-items:center;gap:14px;border:2px solid #d9a84a;border-radius:10px;padding:12px 14px;margin-bottom:10px">
+            <button class="btn" id="xmMaster" type="button" aria-pressed="false" style="font-size:15px;font-weight:600;padding:10px 18px">○ Christmas off</button>
+            <div class="hint" style="margin:0"><b>Master switch</b> <kbd>Shift+X</kbd>. Fades the whole package in and out together, for the carol service. It remembers which effects below you left on, and always starts off when the app opens.</div></div>
+          <div class="line" style="flex-wrap:wrap;gap:8px 22px">
+            <label class="check"><input type="checkbox" id="xm_snow"> ❄ Falling snow</label>
+            <label class="field" style="width:130px"><span>Amount</span><input type="range" id="xmAmt" min="1" max="5" step="1"></label>
+            <label class="field" style="width:130px"><span>Speed</span><input type="range" id="xmSpd" min="1" max="5" step="1"></label></div>
+          <div class="line" style="flex-wrap:wrap;gap:8px 22px">
+            <label class="check"><input type="checkbox" id="xm_lights"> 💡 String lights along the top edge</label>
+            <label class="field" style="width:150px"><span>Colours</span><select class="inp" id="xmLCol"><option value="multi">Multicolour</option><option value="warm">Warm white</option><option value="red">Red and gold</option></select></label></div>
+          <div class="line"><label class="check"><input type="checkbox" id="xm_frame"> 🖼 Red and gold frame around the picture</label></div>
+          <div class="line"><label class="check"><input type="checkbox" id="xm_count"> ⏳ Countdown to Christmas Day (top right; says Merry Christmas on the day, then hides)</label></div>
+          <div class="line" style="flex-wrap:wrap;gap:8px 22px">
+            <label class="check"><input type="checkbox" id="xm_glow"> 🎶 Warm glow behind full-screen lyrics and verses</label>
+            <label class="field" style="width:150px"><span>Colour</span><select class="inp" id="xmGCol"><option value="red">Deep red</option><option value="green">Forest green</option><option value="blue">Midnight blue</option></select></label></div>
+          <div class="line" style="flex-wrap:wrap;gap:8px 22px">
+            <label class="check"><input type="checkbox" id="xm_card"> 🏷 Carol title across the top left while lyrics are on</label>
+            <button class="btn sm" id="xmCard" type="button">Show “Merry Christmas” card for 5 s</button></div>
+          <div class="hint">A picture of your own behind the lyrics: use Projector → Look of verses and lyrics. The red and gold lower third is Now ministering → Style → “Christmas red and gold”.</div>
+        </div>
         <div class="pb" data-ovp="layout" hidden>
+          <label class="check"><input type="checkbox" id="ovOne" checked> One overlay at a time in the same spot: when you switch one on, the one showing there steps aside, and comes back when the newer one goes off. A full-screen verse or lyric hides the lower area while it is up. Overlays in different spots (a ticker on top, a lower third at the bottom) still show together.</label>
           <div class="hint">Every overlay starts in its usual place. Move it, change its size and opacity, or set how slowly it fades in and out. You can also press <b>Move &amp; resize</b> on the On air card and drag overlays straight on the program monitor.</div>
           <div class="laylist" id="layList"></div>
           <div class="line"><button class="btn sm" id="layMove" type="button">✥ Move and resize on the program monitor</button><button class="btn sm" id="layResetAll">Put everything back to default</button></div>
@@ -3677,6 +3701,7 @@ if(typeof module!=="undefined")module.exports={rankAlts,aiCheck,fuzzyBook,BOOKS,
 <script src="js/bench.js"></script>
 <script src="js/sermonpack.js"></script>
 <script src="js/giving.js"></script>
+<script src="js/christmas.js"></script>
 <script src="js/annloop.js"></script>
 <script src="js/announce.js"></script>
 <script src="js/directout.js"></script>
@@ -5322,13 +5347,15 @@ function layFix(){for(const k of LAY_ORDER){LAY[k]={...LAY_DEF,...(LAY[k]||{})};
 let OPA=1;const BB={};
 let PVPASS=false;const BBPV={};   // drawing overlays on the Preview screen (not the program): their boxes, in preview pixels
 function rbb(key,x,y,w,h){(PVPASS?BBPV:BB)[key]={x,y,w,h};}
+/* the middle a moved or enlarged overlay turns around is remembered as a share of the picture (not in pixels): the program is drawn at several sizes (full size, small views, the stream), and a middle left by a smaller drawing put it in the wrong place */
+function pivSet(BX,key,W,H){const q=BX[key];(BX.__piv=BX.__piv||{})[key]=q?{x:q.x/W,y:q.y/H,w:q.w/W,h:q.h/H}:q;}
 function xf(ctx,key,W,H,fn){
   const L=LAY[key];OPA=(L?L.opacity:100)/100;
-  if(!L||(!L.dx&&!L.dy&&L.scale===1)){const r=fn();OPA=1;const BX=PVPASS?BBPV:BB;(BX.__piv=BX.__piv||{})[key]=BX[key];return r;}
-  const BX=PVPASS?BBPV:BB,b=BX.__piv?.[key];const cx=b?b.x+b.w/2:W/2,cy=b?b.y+b.h/2:H/2;
+  if(!L||(!L.dx&&!L.dy&&L.scale===1)){const r=fn();OPA=1;const BX=PVPASS?BBPV:BB;pivSet(BX,key,W,H);return r;}
+  const BX=PVPASS?BBPV:BB,b=BX.__piv?.[key];const cx=b?(b.x+b.w/2)*W:W/2,cy=b?(b.y+b.h/2)*H:H/2;
   ctx.save();ctx.translate(cx+L.dx*W,cy+L.dy*H);ctx.scale(L.scale,L.scale);ctx.translate(-cx,-cy);
   const r=fn();ctx.restore();OPA=1;
-  (BX.__piv=BX.__piv||{})[key]=BX[key];
+  pivSet(BX,key,W,H);
   return r;
 }
 function hexA(hex,a){const n=parseInt(String(hex).slice(1),16)||0;return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`;}
@@ -5373,7 +5400,40 @@ function drawBar(ctx,W,H,k,y,ba){
   if(!S.live&&ba<=0)OV.bar.last=null;
   return top;
 }
-function drawOverlays(ctx,W,H,t){
+/* ---------- one overlay per spot (Overlays → Position): the newest one on shows, the others wait and come back, newest first, when it goes off ----------
+   Nothing about how any overlay is switched on or off changes. Each pass of drawing (the program, and the Preview screen) works out which
+   overlay in each spot is the newest one that is on, and draws the others as if they were off for that pass, with their own fade out and in. */
+let OVONE=store.get("ovOne",true),ORX=null;const ORS={pv:{},pg:{}};
+const OR_PRI=["lt","tp","pt","tk","bar","ly","so","of","bk","cap","give"],OR_BTN={give:"#gvLower",lt:"#btnLT",tp:"#btnTP",pt:"#btnPT",tk:"#btnTK",ly:"#btnLY",so:"#btnSO",of:"#btnOF",bk:"#btnBK",cap:"#btnCAP"};
+function ovRule(){
+  const R=PVPASS?ORS.pv:ORS.pg,n=now(),L=LTX,lyM=PVPASS?"bar":($("#lyMode")?.value||"bar");
+  const zl=p=>String(p||"").startsWith("t")?"top":"low";
+  const sz=(kind,def)=>{const sp=OVC[kind].spot;return sp<0?def:["top","mid","low"][Math.floor(sp/3)]||def;};   // Topic and Points: the spot picked in their tab (automatic: Topic at the top, Points above the bottom bar)
+  const defs=[["lt","low",OV.lt,!!OV.lt.on],["pt",sz("pt","low"),OV.pt,!!OV.pt.on],["tp",sz("tp","top"),OV.tp,!!OV.tp.on],["tk",OVC.tk.pos==="top"?"top":"low",OV.tk,!!OV.tk.on],
+    ["bar","low",OV.bar,!!OV.bar.on],["ly","low",OV.ly,!!OV.ly.on&&lyM==="bar"]];
+  if(L)defs.push(["so",zl(L.SO.cfg.pos),null,!!L.SO.on],["of",zl(L.OF.cfg.pos),null,!!L.OF.on],["bk",zl(L.BK.cfg.pos),null,!!L.BK.on],["cap",zl(L.CAP.cfg.pos),null,!!L.CAP.on]);
+  const GV=window.TRMWO_GIVE,gm=GV&&GV.G&&GV.G.mode&&!GV.G.out?GV.G.mode:"";
+  if(!PVPASS&&GV)defs.push(["give","low",null,gm==="lower"]);   // the giving lower third is an overlay in the lower area too
+  const full=(!PVPASS&&(!!OV.vf.on||gm==="full"))||(!!OV.ly.on&&lyM!=="bar");   // a full-screen verse or lyric covers the lower area
+  const win={},saved=[];
+  for(const [key,zone,o,on] of defs){const q=R[key]||(R[key]={on:false,since:0,sup:false,t:0,rel:false});
+    if(on&&!q.on)q.since=n;if(key==="bar"&&on&&S.changedAt>q.since&&S.changedAt<=n)q.since=S.changedAt;   // a verse sent now counts as switching the bar on
+    q.on=on;}
+  if(OVONE)for(const [key,zone,o,on] of defs){if(!on)continue;const w=win[zone];
+    if(!w||R[key].since>R[w].since||(R[key].since===R[w].since&&OR_PRI.indexOf(key)<OR_PRI.indexOf(w)))win[zone]=key;}
+  for(const [key,zone,o,on] of defs){const q=R[key],sup=OVONE&&on&&((win[zone]!==key)||(full&&zone==="low"));
+    if(sup!==q.sup){q.sup=sup;q.t=n;q.rel=!sup&&on;}
+    if(!PVPASS&&OR_BTN[key]){const b=$(OR_BTN[key]);if(b)b.classList.toggle("wait",sup);}
+    if(L&&L.hide&&key in L.hide)L.hide[key]=sup;
+    if(key==="give"&&GV)GV.hold=sup;
+    if(!o)continue;
+    if(sup){saved.push([o,o.on,o.t]);o.on=false;o.t=q.t;}
+    else if(q.rel&&on){if(n-q.t<(o.fade??350)+80){saved.push([o,o.on,o.t]);o.on=true;o.t=q.t;}else q.rel=false;}}
+  return()=>{for(const [o,a,b] of saved){o.on=a;o.t=b;}if(GV)GV.hold=false;if(L&&L.hide)for(const k of Object.keys(L.hide))L.hide[k]=false;};
+}
+{const c=$("#ovOne");if(c){c.checked=OVONE;c.onchange=()=>{OVONE=c.checked;store.set("ovOne",OVONE);};}}
+function drawOverlays(ctx,W,H,t){ORX=null;try{return drawOverlaysIn(ctx,W,H,t);}finally{if(ORX){ORX();ORX=null;}}}
+function drawOverlaysIn(ctx,W,H,t){
   const k=W/1280,s=sty();
   if(PVPASS&&layEdit)drawGfx(ctx,W,H,false);
   if(!PVPASS){
@@ -5383,10 +5443,12 @@ function drawOverlays(ctx,W,H,t){
   if(vfOn){OV.vf.last={live:S.live,slides:S.slides,slide:S.slide,changedAt:S.changedAt};OV.vf.mode=vm;}
   const va=ovAlpha(OV.vf);if(va>0)drawVerseFrame(ctx,W,H,t,va);
   {const lyA=ovAlpha(OV.ly),lyM=$("#lyMode")?.value||"bar";if(lyA>0&&lyM!=="bar"&&curLyric())drawLyricsFrame(ctx,W,H,lyA,lyM);}
+  try{const lyF=ovAlpha(OV.ly)>0&&($("#lyMode")?.value||"bar")!=="bar"&&!!curLyric();window.TRMWO_XM&&window.TRMWO_XM.mid(ctx,W,H,t,va>0||lyF);}catch(e){}   // Christmas: glow, frame and lights go under the overlays drawn next
   drawKeyLayers(ctx,W,H);
   drawGfx(ctx,W,H,false);try{M_designer.draw(ctx,W,H,false);}catch(e){}drawAnn(ctx,W,H,t);try{drawPreset(ctx,W,H,t);}catch(e){}
   const barOn=showV&&vm==="bar"&&!($("#optBarHide")?.checked&&now()-S.changedAt>Math.max(3,+$("#barHideSec").value||10)*1000);
   if(barOn!==OV.bar.on){OV.bar.on=barOn;OV.bar.t=now();}}
+  ORX=ovRule();
   for(const key of LAY_ORDER)(PVPASS?BBPV:BB)[key]=null;
   const ba=ovAlpha(OV.bar),tkA=ovAlpha(OV.tk),tkH=ovsTkH(k);
   let y=H-(tkA>0&&OVC.tk.pos!=="top"?tkH*tkA:0);
@@ -5399,7 +5461,7 @@ function drawOverlays(ctx,W,H,t){
   const ta=ovAlpha(OV.tp);if(ta>0)xf(ctx,"tp",W,H,()=>drawTopic(ctx,W,H,k,ta,s));
   if(tkA>0)xf(ctx,"tk",W,H,()=>drawTicker(ctx,W,H,k,t,tkA));
   ctx.globalAlpha=1;if(LTX)LTX.draw(ctx,W,H,k,tkA>0&&OVC.tk.pos!=="top"?tkH*tkA:0);ctx.globalAlpha=1;OPA=1;
-  if(!PVPASS){try{drawClockOv(ctx,W,H);drawTimerOv(ctx,W,H);drawCountdown(ctx,W,H,t);}catch(e){}ctx.globalAlpha=1;}
+  if(!PVPASS){try{drawClockOv(ctx,W,H);drawTimerOv(ctx,W,H);drawCountdown(ctx,W,H,t);}catch(e){}ctx.globalAlpha=1;try{window.TRMWO_XM&&window.TRMWO_XM.front(ctx,W,H,t);}catch(e){}ctx.globalAlpha=1;}
   try{window.TRMWO_GIVE&&window.TRMWO_GIVE.drawGive(ctx,W,H);}catch(e){}ctx.globalAlpha=1;   // the giving screen goes over everything (js/giving.js)
 }
 
@@ -5578,7 +5640,8 @@ const NM_STY={
   3:{name:"Glass card",acc:"#ffffff",bar:"#ffffff",txt:"#ffffff",spot:6},
   4:{name:"Centre spotlight",acc:"#f2b134",bar:"#000000",txt:"#ffffff",spot:7},
   5:{name:"Clean minimal",acc:"#ffffff",bar:"#000000",txt:"#ffffff",spot:6},
-  6:{name:"Royal ribbon",acc:"#f2d27a",bar:"#5b1a8a",txt:"#ffffff",spot:6,edge:true}};
+  6:{name:"Royal ribbon",acc:"#f2d27a",bar:"#5b1a8a",txt:"#ffffff",spot:6,edge:true},
+  7:{name:"Christmas red and gold",acc:"#d9a84a",bar:"#7a1020",txt:"#ffffff",spot:6,edge:true}};
 const NM_ROLES=["Now ministering","Guest minister","Guest artist","Worship leader","Ministering in song","Bible reading","MC / Host"];
 const NM_DUR=700;
 let NMS=store.get("ministers",null);
@@ -5611,8 +5674,9 @@ function nmRing(ctx,cx,cy,r,acc){let g=acc;if(ctx.createConicGradient){g=ctx.cre
   ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fill();}
 function nmRRect(ctx,x,y,w,h,r){ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x,y,w,h,r);else ctx.rect(x,y,w,h);}
 // draws minister m in style st with its top-left at (0,0); p is the animation (0 hidden … 1 shown); returns nothing when measuring
-function nmCard(ctx,m,st,u,p,measure){
-  const c=nmCol(st),fam=sty().fam,name=m.name||"",role=(m.role||"").toUpperCase(),sub=m.sub||"";
+function nmCard(ctx,m,st0,u,p,measure){
+  const st=st0===7?1:st0;   // style 7 (Christmas red and gold) is drawn like style 1 with its own colours
+  const c=nmCol(st0),fam=sty().fam,name=m.name||"",role=(m.role||"").toUpperCase(),sub=m.sub||"";
   const N=NMS.size.n*u,R=NMS.size.r*u,S=NMS.size.s*u,txtW=(f,t,sp)=>{ctx.font=f;nmSpace(ctx,sp||0);const w=t?ctx.measureText(t).width:0;nmSpace(ctx,0);return w;};
   const fN=nmFont("nmName",st===5?300:700,N,st===6?"Georgia":fam,st===6),fR=nmFont("nmRole",st===5?400:700,R,fam,false),fS=nmFont("nmSub",400,S,fam,false);
   const sp=st===4?R*.4:st===5?R*.35:R*.2;
@@ -8465,6 +8529,7 @@ const M_pack=window.TRMWO_sermonpack({store,$:(...a)=>$(...a),toast:(...a)=>toas
 function giveFromPresets(){try{const c=PRS.cfg.frame,n=Math.max(1,Math.min(3,c.acN||1)),a=[{bank:c.bank,name:c.sub,num:c.extra},{bank:c.bank2,name:c.name2,num:c.num2},{bank:c.bank3,name:c.name3,num:c.num3}].slice(0,n);return a.every(x=>!x.bank&&!x.name&&!x.num)?[]:a;}catch{return [];}}
 /* the giving screen and the announcements loop (js/giving.js, js/annloop.js) */
 const M_give=window.TRMWO_giving({$:(...a)=>$(...a),store,toast:(...a)=>toast(...a),now:()=>now(),sty:()=>sty(),oFont:(...a)=>oFont(...a),giveDefaults:()=>giveFromPresets(),openDrawer:k=>openDrawer(k)});
+const M_xmas=window.TRMWO_christmas({$:(...a)=>$(...a),store,toast:(...a)=>toast(...a),now:()=>now(),songTitle:()=>OV.ly.on&&LY.song?String(LY.song.title||""):"",clockTopRight:()=>!!(CLK.on&&CLK.pos==="tr")});M_xmas.wire();
 const M_loop=window.TRMWO_annloop({$:(...a)=>$(...a),store,toast:(...a)=>toast(...a),now:()=>now(),sty:()=>sty(),oFont:(...a)=>oFont(...a),idb:()=>idb,
   inputs:()=>inputs,programId:()=>programId,cutTo:id=>cutTo(id),addBuiltin:k=>addBuiltin(k)});window.TRMWO_LOOP=M_loop;
 /* the recording clock and the helper line, used by the Mark button (sections cut from the recording) */
