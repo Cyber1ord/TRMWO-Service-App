@@ -44,8 +44,10 @@ jobs:
         shell: pwsh
         run: |
           $env:QT_QPA_PLATFORM = "windows"
-          & build/ui_tests.exe
-          if ($LASTEXITCODE -ne 0) { Write-Error "The window tests failed on the Windows desktop: $LASTEXITCODE"; exit 1 }
+          & build/ui_tests.exe -o "ui-tests.txt,txt"
+          $code = $LASTEXITCODE
+          Get-Content ui-tests.txt
+          if ($code -ne 0) { Write-Error "The window tests failed on the Windows desktop: $code"; exit 1 }
       - name: Package
         shell: pwsh
         run: |
@@ -210,7 +212,7 @@ jobs:
           $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; }
           if (-not (Test-Path $iscc)) { $iscc = "C:\Users\runneradmin\AppData\Local\Programs\Inno Setup 6\ISCC.exe" }
-          & $iscc "/DVer=$env:TIMER_VERSION" installer/timer.iss
+          & $iscc "/DTimerVersion=$env:TIMER_VERSION" installer/timer.iss
           if ($LASTEXITCODE -ne 0) { Write-Error "Inno Setup failed"; exit 1 }
           if (-not (Test-Path out/RevivalStudioTimer-Setup.exe)) { Write-Error "no installer produced"; exit 1 }
       - name: Test the installer (over the version that is out now, run, uninstall)
