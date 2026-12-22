@@ -474,7 +474,8 @@ async function sysSample(detail, folder) {
   return r;
 }
 
-if (ELECTRON) global.TRMWO_HELPER = { busy: () => !!(session && !session.ended) || activeRecs.size > 0, noteIssue: (k, w) => noteIssue(k, w), endRun: w => endRun(w), log: m => log(m), get background() { return BACKGROUND || startWithComputer(); }, alive: () => { lastAlive = Date.now(); } };
+if (ELECTRON) global.TRMWO_HELPER = { busy: () => onAirNow(), noteIssue: (k, w) => noteIssue(k, w), endRun: w => endRun(w), log: m => log(m), get background() { return BACKGROUND || startWithComputer(); }, alive: () => { lastAlive = Date.now(); } };
+const PAGE_LOG = { mn: 0, n: 0 };   // see /pagelog
 /* ---------------- static files ---------------- */
 const TYPES = { ".html": "text/html; charset=utf-8", ".webmanifest": "application/manifest+json", ".js": "text/javascript", ".mjs": "text/javascript", ".woff2": "font/woff2", ".i8": "application/octet-stream", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".gz": "application/gzip", ".wasm": "application/wasm", ".txt": "text/plain; charset=utf-8" };
 const server = http.createServer((req, res) => {
@@ -521,7 +522,7 @@ const server = http.createServer((req, res) => {
     const done = (code, body) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(body || {})); };
     if (act === "quit") {
       const force = qs.get("force") === "1";
-      if (!force && (session && !session.ended || activeRecs.size)) return done(409, { busy: true, live: !!(session && !session.ended), rec: activeRecs.size });
+      if (!force && onAirNow()) return done(409, { busy: true, live: !!(session && !session.ended) || !!native, rec: activeRecs.size });
       done(200, { ok: true }); log("Closing (the operator pressed Close)"); endRun("closed with the app's Close button");
       const wait = Math.max(0, Math.min(5000, +qs.get("wait") || 0));   // time for the closing screen (credits) before the window goes
       setTimeout(() => { try { if (session && !session.ended) stopSession(session); } catch {} for (const r of activeRecs) { try { stopRecording(r); } catch {} }
@@ -533,6 +534,12 @@ const server = http.createServer((req, res) => {
     if (ELECTRON) return done(200, { ok: ELECTRON.winAction(act) });
     if (!DESKTOP || !appBrowser) return done(200, { ok: false, reason: "not-desktop" });
     winAction(act, appBrowser.pid).then(ok => done(200, { ok }));
+    return;
+  }
+  // the page writes its own sound-lock lines here, so one helper log tells the whole sound story (short lines, at most 30 a minute; never a key or address)
+  if (p === "/pagelog" && req.method === "POST" && req.headers["x-trmwo"] === "pagelog") {
+    let body = ""; req.on("data", c => { body += c; if (body.length > 600) req.destroy(); });
+    req.on("end", () => { const mn = Math.floor(Date.now() / 60000); if (PAGE_LOG.mn !== mn) { PAGE_LOG.mn = mn; PAGE_LOG.n = 0; } if (++PAGE_LOG.n <= 30) { try { const t = String(JSON.parse(body).t || "").replace(/[^\x20-\x7e]/g, " ").slice(0, 300); if (/^Sound lock/.test(t)) log("Page: " + t); } catch {} } res.writeHead(204, { "cache-control": "no-store" }); res.end(); });
     return;
   }
   // a second start (the app's icon) asks the running helper to open the window, so it is watched for crashes too
@@ -1115,7 +1122,9 @@ function fan(s, pk) {
   if (s.tees) for (const r of s.tees) if (!r.ended && !r.stopping) feed(r, r.ff.stdin, pk, 16e6);   // recordings made from the stream
   const lim = Math.max(4e6, ((s.P && s.P.vb) || 4500) * 125 * 8 + 160 * 125 * 8);   // about 8 seconds of the stream waiting
   if (s.rends) for (const R of s.rends.values()) if (R.proc && !R.closed && !R.stopping) feed(R, R.proc.stdin, pk, lim, on => { if (on) { R.speed = R.speed || 0; copyWarn(s, R); } }, true);
+  const snd = s.rends && s.rends.size ? pidOnly(pk, 0x101, true) : null; if (snd) sndRing(s, snd); else if (s.aRing && !(s.rends && s.rends.size)) s.aRing = null;
   for (const d of s.dests.values()) {
+    if (snd && d.sndOn && ownSound(d) && d.proc && !d.closed && !d.swapping && d.proc.stdin.writableLength < lim * 1.5) sndWrite(d, snd);   // its sound, whatever its picture is doing
     if (d.sp) { spliceIn(s, d, "main", pk); continue; }   // a quality change on the same connection is waiting for its moment
     if (!d.proc || d.closed || d.swapping || d.rend) continue;   // a platform at a lower quality is fed by its shared copy (see rendFan)
     feed(d, d.proc.stdin, pk, lim, on => destLag(s, d, on), true);
@@ -1136,11 +1145,53 @@ function soundOf(pk) {
   const out = []; for (let i = 0; i + 188 <= pk.length; i += 188) { const pid = ((pk[i + 1] & 0x1f) << 8) | pk[i + 2]; if (pid !== 0x100) out.push(pk.subarray(i, i + 188)); }
   return out.length ? Buffer.concat(out) : null;
 }
+/* The sound that is really handed to one platform: is it unbroken? Every piece of AAC carries its time, so a missing piece shows as a jump in the
+ * times ("hole") and a hold-up shows as more than a second without any ("stall"). Only looks, never changes anything. It does not judge the
+ * sound itself (a crackle already in the mix is "unbroken" here): 0 holes and 0 stalls means nothing was lost or late up to that platform's sender. */
+function sndWatch(t, b) {
+  const now = Date.now(), S = t.so || (t.so = { pts: null, at: 0, holes: 0, stalls: 0, back: 0, last: "" });
+  for (let i = 0; i + 188 <= b.length; i += 188) {
+    if ((((b[i + 1] & 0x1f) << 8) | b[i + 2]) !== 0x101) continue;
+    const v = pesTime(b, i); if (v == null) continue;
+    if (S.pts != null) {
+      const d = v - S.pts; if (d > 0 && d < 45000) S.step = S.step ? Math.min(S.step, d) : d;   // one piece's own length (90 kHz)
+      if (d > Math.max(4500, (S.step || 1920) * 2.5) && d < 9e6) { S.holes++; S.last = new Date().toLocaleTimeString(); log(`Sound to ${t.name || t.id}: a hole of ${Math.round(d / 90)} ms (hole ${S.holes} on this connection)`); }
+      else if (d <= 0) S.back++;
+      if (now - S.at > 1000) { S.stalls++; S.last = new Date().toLocaleTimeString(); log(`Sound to ${t.name || t.id}: held up for ${((now - S.at) / 1000).toFixed(1)} s (stall ${S.stalls} on this connection)`); }
+    }
+    S.pts = v; S.at = now;
+  }
+}
+/* A platform at a lower quality gets its picture from the shared copy, but its sound straight from the stream. The sound used to travel through the
+ * copy too, so whenever the computer was slow to make the copy the sound was held up with it, and the platform played that as crackle and breaks.
+ * The copy keeps the stream's own times (-copyts), so picture and sound still fit together: a late picture is only a late picture.
+ * The last seconds of sound are kept for the moment a platform changes over (see sndTake).
+ * (Not with "Change quality without reconnecting": that needs picture and sound from the same copy, see spliceStart.) */
+const ownSound = d => !!d.rend && !d.seam;
+function pidOnly(pk, pid, keep) {   // only this stream's packets (keep) or everything but them
+  const out = []; for (let i = 0; i + 188 <= pk.length; i += 188) if (((((pk[i + 1] & 0x1f) << 8) | pk[i + 2]) === pid) === keep) out.push(pk.subarray(i, i + 188));
+  return out.length ? Buffer.concat(out) : null;
+}
+function sndRing(s, a) {   // the last 30 s of the stream's sound, piece by piece, with the time of each
+  const L = s.aRing || (s.aRing = []);
+  for (let i = 0; i + 188 <= a.length; i += 188) { const p = a.subarray(i, i + 188), v = a[i + 1] & 0x40 ? pesTime(a, i) : null;
+    if (v != null) L.push({ v, p: [p] }); else if (L.length) L[L.length - 1].p.push(p); }
+  const end = L.length ? L[L.length - 1].v : 0; while (L.length && (end - L[0].v > 2700000 || L[0].v > end)) L.shift();
+}
+/* When to change over. A platform opens its connection with the copy's own picture and sound, which come in step (ffmpeg refuses a connection that opens with
+ * the sound ahead of the picture). Once it has been live for 3 s, its sound comes straight from the stream: from the next whole piece after the last one it got. */
+function sndTake(s, d, pk) {
+  if (d.sndOn || d.skip || d.cut || !d.live || Date.now() - (d.since || 0) < 3000 || !d.so || d.so.pts == null || !s.aRing) return false;
+  for (let i = 0; i + 188 <= pk.length; i += 188) if ((((pk[i + 1] & 0x1f) << 8) | pk[i + 2]) === 0x101) return !!(pk[i + 1] & 0x40);   // the piece before this one is complete
+  return false;
+}
+function sndWrite(d, b) { try { sndWatch(d, b); } catch {} d.proc.stdin.write(ccFix(d, b)); }
 function feed(t, w, pk, lim, onLag, keepSound) {
+  if (t.url && !t.sw) { const W = w; w = { get writableLength() { return W.writableLength; }, write: b => { try { sndWatch(t, b); } catch {} return W.write(b); } }; t.sw = true; try { return feed(t, w, pk, lim, onLag, keepSound); } finally { t.sw = false; } }   // a platform (not a recording or a copy)
   // falling behind: carry on up to just before the next full picture, then stop. ffmpeg writes each picture and each piece of sound in
   // one go, so nothing is left half-sent there (a cut in the middle of a picture leaves one garbled picture).
   if (t.cut) {
-    if (t.seam) { const W = w; w = { get writableLength() { return W.writableLength; }, write: b => W.write(ccFix(t, b)) }; }
+    if (t.seam || t.rend) { const W = w; w = { get writableLength() { return W.writableLength; }, write: b => W.write(ccFix(t, b)) }; }
     const k = keyAt(pk), late = Date.now() - t.cutAt > 6000;
     if (k < 0 && !late) { w.write(pk); return; }
     if (k > 0) w.write(pk.subarray(0, k));
@@ -1148,7 +1199,7 @@ function feed(t, w, pk, lim, onLag, keepSound) {
     if (keepSound) { const a = soundOf(k > 0 ? pk.subarray(k) : pk); if (a) w.write(a); }   // the picture waits for its next full picture; the sound never stops
     return;
   }
-  if (t.seam) { const W = w; w = { get writableLength() { return W.writableLength; }, write: b => W.write(ccFix(t, b)) }; }   // see ccFix
+  if (t.seam || t.rend) { const W = w; w = { get writableLength() { return W.writableLength; }, write: b => W.write(ccFix(t, b)) }; }   // see ccFix
   if (t.skip) {   // "start": a receiver that has just started; true: one that fell behind
     // a receiver that fell behind keeps getting the sound (never the picture) until it has caught up: a gap in the picture is a freeze, a gap in the sound is a crackle.
     // (Only while it is not hopelessly behind: if even the sound piles up, nothing is sent.)
@@ -1156,7 +1207,7 @@ function feed(t, w, pk, lim, onLag, keepSound) {
     if (w.writableLength > lim / 4) { t.okAt = 0; snd(); return; }
     const now = Date.now(); t.okAt = t.okAt || now;
     let k = keyAt(pk);
-    if (k < 0 && now - t.okAt < 6000) { snd(); return; }   // no full picture within 6 s (an encoder that rarely makes them): carry on anyway
+    if (k < 0 && now - t.okAt < (t.rend && t.skip === "start" ? 60000 : 6000)) { snd(); return; }   // no full picture within 6 s (an encoder that rarely makes them): carry on anyway. (A copy makes one every 2 s of picture, but a slow copy takes longer over it; a connection that opens without one fails.)
     if (k < 0) k = 0;
     const was = t.skip; t.skip = false; t.okAt = 0; if (onLag && was !== "start") onLag(false);
     if (k && keepSound && was !== "start") { const a = soundOf(pk.subarray(0, k)); if (a) w.write(a); }
@@ -1205,7 +1256,7 @@ function spliceIn(s, d, src, pk) {   // a piece of the stream while a quality ch
   const from = d.rend || "main";
   if (src === from) {
     // until the new quality is up and running (its first full picture), the old one goes out as normal: the hold is kept short
-    if (!sp.warm) { try { d.proc.stdin.write(ccFix(d, pk)); } catch {} return; }
+    if (!sp.warm) { try { sndWatch(d, pk); d.proc.stdin.write(ccFix(d, pk)); } catch {} return; }
     sp.old.push(pk);
     for (let i = 0; i + 188 <= pk.length; i += 188) if ((((pk[i + 1] & 0x1f) << 8) | pk[i + 2]) === 0x100) { const v = pesTime(pk, i); if (v != null && v > sp.oldMax) sp.oldMax = v; }
   } else if (src === sp.to) {
@@ -1233,7 +1284,7 @@ function spliceFinish(s, d) {
   const buf = Buffer.concat([splicePick(sp.old, sp.tk, true), splicePick(sp.neu, sp.tk, false)]);
   const fromKey = d.rend; d.rend = sp.to === "main" ? null : sp.to; d.skip = false;
   if (fromKey) { const R = s.rends && s.rends.get(fromKey); if (R && R.subs.delete(d) && !R.subs.size) { clearTimeout(R.idle); R.idle = setTimeout(() => { if (!R.subs.size) rendStop(s, R); }, 8000); } }
-  try { d.proc.stdin.write(ccFix(d, buf)); } catch {}
+  try { sndWatch(d, buf); d.proc.stdin.write(ccFix(d, buf)); } catch {}
   spliceDone(s, d, sp.out);
   log(`${d.name || d.id}: changed to ${sp.pl.th}p at ${(sp.pl.kb / 1000).toFixed(1)} Mbps without reconnecting (${((Date.now() - sp.at) / 1000).toFixed(1)} s to line up, held back ${((Date.now() - (sp.holdAt || sp.at)) / 1000).toFixed(1)} s)`);
 }
@@ -1241,7 +1292,7 @@ function spliceDone(s, d, out) { d.h = out.h; d.kbps = out.kbps; d.expected = (o
 function spliceGiveUp(s, d, why) {
   const sp = d.sp; if (!sp) return; d.sp = null;
   if (sp.to !== "main" && sp.to !== d.rend) { const R = s.rends && s.rends.get(sp.to); if (R) { R.subs.delete(d); if (!R.subs.size) rendStop(s, R); } }
-  if (d.proc && !d.closed) { try { d.proc.stdin.write(ccFix(d, Buffer.concat(sp.old))); } catch {} }   // what was held back still goes
+  if (d.proc && !d.closed) { try { const old = Buffer.concat(sp.old); sndWatch(d, old); d.proc.stdin.write(ccFix(d, old)); } catch {} }   // what was held back still goes
   log(`${d.name || d.id}: couldn't change quality on the same connection (${why}); reconnecting at the new quality instead`);
   d.next = { ...sp.out }; d.swapping = true;
   if (d.proc && !d.closed) { const old = d.proc; try { old.stdin.end(); } catch {} setTimeout(() => { if (!d.closed) try { old.kill("SIGKILL"); } catch {} }, 2500); } else aqSwap(s, d);
@@ -1289,7 +1340,7 @@ function liveSpeed(o, line) {
 function destQueues(s) {
   const L = [...s.dests.values()].filter(d => d && !d.stopping).map(d => {
     const q = d.proc && !d.closed && d.expected ? d.proc.stdin.writableLength / (d.expected * 125) : 0, lv = d.aq && d.aq.level ? ` (lowered, step ${d.aq.level})` : "";
-    return `${d.name || d.id} ${d.state === "live" ? "live" : d.state}${lv}, ${q.toFixed(1)} s waiting${d.out ? ", " + (d.out / 1000).toFixed(1) + " Mbps out" : ""}`;
+    return `${d.name || d.id} ${d.state === "live" ? "live" : d.state}${lv}, ${q.toFixed(1)} s waiting${d.out ? ", " + (d.out / 1000).toFixed(1) + " Mbps out" : ""}${d.so ? `, sound ${d.so.holes} holes ${d.so.stalls} stalls` : ""}`;
   });
   return L.length ? " | destinations: " + L.join("; ") : "";
 }
@@ -1297,21 +1348,40 @@ const rendNames = (s, R) => [...R.subs].map(d => d.name || d.id).join(" + ");
 function rendStart(s, R) {
   if (s.ended || R.stopping) return;
   let p; try { p = spawn(s.P.bin || FFMPEG, rendArgs(s.P, R), { stdio: ["pipe", "pipe", "pipe"], ...NOWIN }); } catch (e) { log(`Couldn't start the ${R.th}p copy: ${e.message}`); return; }
-  R.proc = p; R.closed = false; R.skip = "start"; R.okAt = 0; R.carry = null; R.slow = 0; R.spA = null; R.speed = 0;
+  R.proc = p; R.closed = false; R.skip = "start"; R.cut = false; R.okAt = 0; R.carry = null; R.slow = 0; R.slowAt = 0; R.spA = null; R.speed = 0;
   trackProc(p, `Lower-quality copy (${R.th}p)`);
   log(`Making one ${R.th}p copy at ${(R.kb / 1000).toFixed(1)} Mbps for ${rendNames(s, R)}${hwEncoder ? " (the picture is unpacked on the graphics card where possible)" : ""}`);
   p.stdin.on("error", () => {}); p.on("error", () => {});
-  p.stdout.on("data", c => { const pk = tsAligned(R, "carry", c); if (pk) rendFan(s, R, pk); });
+  p.stdout.on("data", c => { if (R.proc !== p) return; const pk = tsAligned(R, "carry", c); if (pk) rendFan(s, R, pk); });
   p.stderr.setEncoding("utf8"); const tail = [];
   p.stderr.on("data", ch => { for (const line of ch.split(/\r|\n/)) { if (!line.trim()) continue;
-    const sp = line.match(/speed=\s*([\d.]+)x/); if (sp) { const v = liveSpeed(R, line); if (v != null) { R.speed = v; R.slow = v < 0.9 ? R.slow + 1 : 0; if (R.slow === 3) copyWarn(s, R); } continue; }
+    const sp = line.match(/speed=\s*([\d.]+)x/); if (sp) { const v = liveSpeed(R, line); if (v != null && R.proc === p) { R.speed = v; R.slow = v < 0.9 ? R.slow + 1 : 0; R.slowAt = v < 0.9 ? R.slowAt || Date.now() : 0; if (R.slow === 3) copyWarn(s, R); } continue; }
     if (/^\s*(frame=|size=)/.test(line)) continue; tail.push(line); if (tail.length > 12) tail.shift(); } });
-  p.on("close", code => { R.closed = true; if (R.stopping || s.ended || !R.subs.size) return;
-    log(`The ${R.th}p copy stopped (${tail.filter(l => /error|fail|invalid/i.test(l)).slice(-1)[0] || "code " + code}); starting it again`); setTimeout(() => rendStart(s, R), 1000); });
+  p.on("close", code => { if (R.proc !== p) return; R.closed = true; if (R.stopping || s.ended || !R.subs.size) return;
+    log(`The ${R.th}p copy stopped (${tail.filter(l => /error|fail|invalid/i.test(l)).slice(-1)[0] || "code " + code}); starting it again`); setTimeout(() => { if (R.proc === p) rendStart(s, R); }, 1000); });
+}
+/* A copy that stays too slow for a whole minute: the platforms it feeds are lowered a step (a lighter copy). Their sound does not wait for it, so
+ * nothing else would show that the picture is stuck. A shorter hold-up (another program starting) lowers nothing: a change means reconnecting. */
+const rendTooSlow = (s, d) => { const R = d.rend && s.rends && s.rends.get(d.rend); return !!(R && R.slowAt && Date.now() - R.slowAt > 60000); };
+/* The stream's encoder starts again (the app window was reloaded, or the encoder stopped): its times begin at zero again. A copy keeps the times it
+ * gets, and would throw every picture away until the old time is reached again: after an hour live, that platform stood still for an hour.
+ * So each copy starts again as well, and its platforms carry on, on the same connection, from the new copy's first full picture and the sound that goes with it. */
+function rendsReset(s) {
+  s.aRing = null; if (!s.rends || !s.rends.size) return;
+  for (const d of s.dests.values()) { if (d.sp) spliceGiveUp(s, d, "the stream's encoder started again"); if (d.rend) { d.sndOn = false; d.skip = "start"; d.cut = false; d.okAt = 0; if (d.so) d.so.pts = null; } }
+  for (const R of [...s.rends.values()]) { const old = R.proc; if (R.stopping || !old) continue; R.proc = null; try { old.stdin.end(); } catch {} try { old.kill("SIGKILL"); } catch {} if (R.subs.size) rendStart(s, R); else s.rends.delete(R.key); }
 }
 function rendFan(s, R, pk) {
   const lim = Math.max(2e6, (R.kb + 160) * 125 * 8);   // about 8 seconds of this copy waiting
-  for (const d of R.subs) { if (d.sp) { spliceIn(s, d, R.key, pk); continue; } if (!d.proc || d.closed || d.swapping || d.rend !== R.key) continue; feed(d, d.proc.stdin, pk, lim, on => destLag(s, d, on), true); }
+  let pic;   // the copy's picture (and tables) without its sound
+  for (const d of R.subs) {
+    if (d.sp) { spliceIn(s, d, R.key, pk); continue; } if (!d.proc || d.closed || d.swapping || d.rend !== R.key) continue;
+    if (!ownSound(d)) { feed(d, d.proc.stdin, pk, lim, on => destLag(s, d, on), true); continue; }
+    const lag = on => destLag(s, d, on);
+    if (!d.sndOn && !sndTake(s, d, pk)) { feed(d, d.proc.stdin, pk, lim, lag, true); continue; }
+    if (pic === undefined) pic = pidOnly(pk, 0x101, false); if (pic) feed(d, d.proc.stdin, pic, lim, lag, false);
+    if (!d.sndOn) { d.sndOn = true; const from = d.so.pts, L = s.aRing.filter(x => x.v > from).flatMap(x => x.p); if (L.length) sndWrite(d, Buffer.concat(L)); }
+  }
 }
 /* the computer can't make a lower-quality copy in real time: say so plainly (once a minute at most) */
 function copyWarn(s, R) {
@@ -1334,10 +1404,12 @@ function startEncoder(s) {
   s.aQ = []; s.aWait = !!(s.o.direct && s.aPort); s.aSock = null; s.encT0 = Date.now();
   try { ff = spawn(streamPlan(s.o).bin, buildArgs(s.o, s.aPort), { stdio: ["pipe", "pipe", "pipe"], ...NOWIN }); }
   catch (e) { sjson(s, { type: "log", level: "warn", message: "Could not start the encoder: " + e.message }); return null; }
+  if (gen > 1) rendsReset(s);
   s.enc = ff; s.encCarry = null; s.encTail = []; trackProc(ff, "Stream encoder");
   ff.on("error", e => sjson(s, { type: "error", message: e.code === "ENOENT" ? "ffmpeg is not installed. Install it, or put ffmpeg.exe in the same folder as this helper." : "ffmpeg error: " + e.message }));
   ff.stdin.on("error", () => {});
   ff.stdout.on("data", chunk => {
+    if (s.enc && s.enc !== ff) return;   // the last words of an encoder that has been replaced
     const pk = tsAligned(s, "encCarry", chunk); if (!pk) return;
     if (s.source === "app") fan(s, pk);
   });
@@ -1741,6 +1813,15 @@ function sndMeter(s, key, n, get) {
   }
   m.t = now; m.peak = 0; m.clip = 0; m.n = 0; m.sq = 0; m.gaps = 0;
 }
+/* Re-timing the mixer's sound by a few parts per million: a 32-point windowed-sinc filter, the same one the app's own sound uses (js/streaming.js).
+ * A straight line between two samples was used here before; it roughens the high notes ("s" sounds, cymbals) in a slowly changing way: at a
+ * 100 ppm difference an 8 kHz note came out only 27 dB cleaner than its own error, against more than 100 dB with this filter. */
+const RTAPS = 32, RPH = 256, RTAB = (() => {
+  const FC = 0.94, BETA = 9, H = RTAPS / 2, T = new Float32Array((RPH + 1) * RTAPS), I0 = x => { let s = 1, t = 1; for (let k = 1; k < 26; k++) { t *= (x / (2 * k)) * (x / (2 * k)); s += t; } return s; };
+  for (let p = 0; p <= RPH; p++) { const f = p / RPH; let sum = 0;
+    for (let t = 0; t < RTAPS; t++) { const x = t - (H - 1) - f, u = x / H, w = Math.abs(u) < 1 ? I0(BETA * Math.sqrt(1 - u * u)) / I0(BETA) : 0, v = (Math.abs(x) < 1e-9 ? FC : Math.sin(Math.PI * FC * x) / (Math.PI * x)) * w; T[p * RTAPS + t] = v; sum += v; }
+    for (let t = 0; t < RTAPS; t++) T[p * RTAPS + t] /= sum; }
+  return T; })();
 function mixerFeed(s, M, f) {
   try { sndMeter(s, "mixer", f.length, i => f[i]); } catch {}
   if (M.n + f.length > M.buf.length) { const nb = new Float32Array((M.n + f.length) * 2); nb.set(M.buf.subarray(0, M.n)); M.buf = nb; }
@@ -1753,9 +1834,13 @@ function mixerFeed(s, M, f) {
     M.I = Math.max(-0.5, Math.min(0.5, M.I + e * dt)); M.step = 1 + Math.max(-0.001, Math.min(0.001, 0.002 * e + 0.0002 * M.I)); M.ppm = Math.round((M.step - 1) * 1e6); M.ms = Math.round(e * 1000);
     if (++M.tick % 4 === 0) sjson(s, { type: "mixer", name: M.dev, ms: M.ms, ppm: M.ppm });   // for the app's stream status, every 2 s
   }
-  const frames = M.n / 2, outMax = Math.max(0, Math.floor((frames - 1 - M.pos) / M.step)); if (!outMax) return;
+  const frames = M.n / 2, outMax = Math.max(0, Math.floor((frames - RTAPS - M.pos) / M.step)); if (!outMax) return;
   const o = new Float32Array(outMax * 2), B = M.buf; let p = M.pos;
-  for (let i = 0; i < outMax; i++, p += M.step) { const k = Math.floor(p), fr = p - k, a = k * 2, c = a + 2; o[i * 2] = B[a] + (B[c] - B[a]) * fr; o[i * 2 + 1] = B[a + 1] + (B[c + 1] - B[a + 1]) * fr; }
+  for (let i = 0; i < outMax; i++, p += M.step) {
+    const k = Math.floor(p), pf = (p - k) * RPH, p0 = Math.floor(pf), w = pf - p0, t0 = p0 * RTAPS, t1 = t0 + RTAPS; let l = 0, r = 0;
+    for (let t = 0, a = k * 2; t < RTAPS; t++, a += 2) { const c = RTAB[t0 + t] * (1 - w) + RTAB[t1 + t] * w; l += B[a] * c; r += B[a + 1] * c; }
+    o[i * 2] = l; o[i * 2 + 1] = r;
+  }
   M.out += outMax; const used = Math.floor(p); M.buf.copyWithin(0, used * 2, M.n); M.n -= used * 2; M.pos = p - used;
   sessionAudio(s, Buffer.from(o.buffer));
 }
@@ -1822,12 +1907,12 @@ function destHealth(s, d, extra) {
   if (d.state !== "live") { h = "bad"; note = d.state === "retrying" ? "Reconnecting" : "Connecting"; }
   else if (d.lagged) { h = "weak"; note = "The internet is too slow for this quality: it skips ahead to stay live"; }
   else if (d.slowCount >= 2) { h = "weak"; note = d.rend ? "Sending slower than real time: the internet, or the computer making its lower-quality copy" : "The internet can't carry this quality right now (sending slower than real time)"; }
-  else if (d.expected && d.kbps && d.kbps < d.expected * 0.55 && Date.now() - (d.since || 0) > 20000) { h = "weak"; note = "Sending much less than the set bitrate"; }
+  else if (d.expected && d.meas && d.meas < d.expected * 0.55 && Date.now() - (d.since || 0) > 20000) { h = "weak"; note = "Sending much less than the set bitrate"; }
   if (h !== d.health || note !== d.note) { d.health = h; d.note = note; destMsg(s, d, { note, ...(extra || {}) }); }
   else if (extra) destMsg(s, d, { note, ...extra });
   const holdIt = (s.o.outputs || []).some(x => x && typeof x === "object" && x.hold && String(x.id || x.url) === d.id);   // "Hold steady": its quality is never changed while live
   if (holdIt && d.state === "live" && (d.lagged || d.slowCount >= 2) && Date.now() - (d.holdWarn || 0) > 600000) { d.holdWarn = Date.now(); log(`${d.name || d.id}: the internet is slow for this quality. Hold steady is on, so the quality is kept (no reconnect) and the sound keeps flowing while the picture skips. Only if it stays this slow for a full minute is the quality lowered once, and it is not raised again. You can also choose a lower quality for ${d.name || d.id} in Stream settings.`); }
-  if (s.o.autoQuality !== false && !d.swapping && !d.stopping) aqWatch(s, d, !!d.lagged || d.slowCount >= 2, holdIt);
+  if (s.o.autoQuality !== false && !d.swapping && !d.stopping) aqWatch(s, d, !!d.lagged || d.slowCount >= 2 || rendTooSlow(s, d), holdIt);
 }
 /* Automatic quality. When the internet can't carry a destination at the operator's setting (its sender is falling behind), that
  * destination is restarted one step lower so it keeps playing; the app is told so it can show a pop-up. While it is lowered the helper
@@ -1963,7 +2048,8 @@ function startDest(s, out) {
       const m = line.match(/time=\s*(-?[\d:.]+).*?bitrate=\s*([\d.]+|N\/A)/);
       if (m) { const t = Date.now(); if (!d.live && /^\d/.test(m[1])) { d.live = true; d.state = "live"; d.tries = 0; d.since = t; destHealth(s, d); }
         if (t - last > 900) { { const z = line.match(/size=\s*(\d+)\s*[kK]i?B/); if (z) { const kB = +z[1]; if (d.szAt && kB >= d.sz) d.out = Math.round((kB - d.sz) * 8.192 / ((t - d.szAt) / 1000)); d.sz = kB; d.szAt = t; } }
-          last = t; d.kbps = parseFloat(m[2]) || 0; const sp = line.match(/speed=\s*([\d.]+)/); if (sp) { const v = liveSpeed(d, line); if (v != null) d.slowCount = v < 0.9 ? d.slowCount + 1 : 0; } destHealth(s, d, { time: m[1], kbps: d.kbps }); } continue; }
+          last = t; d.meas = parseFloat(m[2]) || 0;   /* what it really sends. Kept apart from d.kbps, the setting: they used to share one name, so a platform that dropped and reconnected took the measured figure as its new setting (a 4.5 Mbps stream came back as a "copy at 3.6 Mbps", made again by this computer) */
+          const sp = line.match(/speed=\s*([\d.]+)/); if (sp) { const v = liveSpeed(d, line); if (v != null) d.slowCount = v < 0.9 ? d.slowCount + 1 : 0; } destHealth(s, d, { time: m[1], kbps: d.meas, snd: d.so ? { holes: d.so.holes, stalls: d.so.stalls, last: d.so.last } : null }); } continue; }
       if (/^\s*(frame=|size=)/.test(line)) continue;
       d.tail.push(line); if (d.tail.length > 20) d.tail.shift();
     }
@@ -2180,7 +2266,7 @@ function keysRoute(req, res, p) {
 const activeRecs = new Set();
 /* Virality (and other work done afterwards) uses the graphics card when there is one, except while live or recording: then the card is
    left to the stream, so making a Short can never cause a stutter on air. */
-function onAirNow() { return !!(session && !session.ended) || activeRecs.size > 0; }
+function onAirNow() { return !!(session && !session.ended) || !!native || activeRecs.size > 0; }   // (native: a stream going out through the native engine)
 const gpuDecode = () => hwEncoder && !onAirNow() ? ["-hwaccel", "auto"] : [];   // unpacking video on the card; falls back to the processor by itself
 function startRecording(ws, o) {
   const pr = REC_PRESETS[o.preset]; if (!pr) { ws.json({ type: "rec-error", message: "Unknown recording format." }); return null; }
@@ -2300,7 +2386,7 @@ function clipRun(job) {
     const note = (st, extra) => Object.assign(job, { state: st }, extra || {});
     const lim = os.cpus().length;
     while (!job.cancel) {   // wait while the computer is busy, longest while a stream or recording is running
-      const live = (session && !session.ended) || activeRecs.size > 0, c = cpuTotal() || 0;
+      const live = onAirNow(), c = cpuTotal() || 0;
       if (c < (live ? 65 : 92)) break;
       note("waiting", { why: live ? "the stream is busy" : "the computer is busy" }); await new Promise(r => setTimeout(r, 4000));
     }
@@ -2360,7 +2446,7 @@ async function benchDisk(dir) {
   catch (e) { try { fs.unlinkSync(f); } catch {} return { ok: false, err: e.message }; } }
 function benchStart(o) {
   if (BENCH.job && BENCH.job.state === "working") return { ok: true, id: BENCH.job.id };
-  if (session && !session.ended) return { error: "End the stream first: the test needs the whole computer." };
+  if ((session && !session.ended) || native) return { error: "End the stream first: the test needs the whole computer." };
   const job = BENCH.job = { id: Date.now(), state: "working", step: "", res: {} };
   (async () => {
     const R = job.res; R.cores = os.cpus().length; R.cpu = (os.cpus()[0] || {}).model || ""; R.ramGB = Math.round(os.totalmem() / 1073741824); R.freeGB = +(os.freemem() / 1073741824).toFixed(1); R.os = os.platform() + " " + os.release();
@@ -3373,7 +3459,7 @@ if (DESKTOP) {
 const MAINT_FILE = path.join(DATA_DIR, "maint.json");
 function maintCfg() { try { return Object.assign({ auto: true }, JSON.parse(fs.readFileSync(MAINT_FILE, "utf8"))); } catch { return { auto: true }; } }
 function dirSize(d, depth) { let n = 0; depth = depth || 0; try { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); try { if (e.isDirectory()) { if (depth < 8) n += dirSize(f, depth + 1); } else if (e.isFile()) n += fs.statSync(f).size; } catch {} } } catch {} return n; }
-function maintBusy() { return !!((typeof session !== "undefined" && session && !session.ended) || activeRecs.size || [...ANA.jobs.values()].some(j => j && j.status !== "done" && j.status !== "error")); }
+function maintBusy() { return !!(onAirNow() || [...ANA.jobs.values()].some(j => j && j.status !== "done" && j.status !== "error")); }
 const CACHE_NAMES = ["Cache", "Code Cache", "GPUCache", "DawnCache", "GrShaderCache", "ShaderCache", "GraphiteDawnCache", "component_crx_cache"];
 function cacheDirs(root) { const out = []; for (const base of [root, path.join(root, "Default")]) for (const n of CACHE_NAMES) { const d = path.join(base, n); try { if (fs.statSync(d).isDirectory()) out.push(d); } catch {} } return out; }
 const EL = (() => { try { return require("electron"); } catch { return null; } })();
@@ -3856,7 +3942,7 @@ let appBrowser = null, goneSince = 0;
 function watchForExit() {
   if (ELECTRON) return;
   setInterval(() => {
-    const t = Date.now(), busy = !!(session && !session.ended) || activeRecs.size > 0, silent = lastAlive ? t - lastAlive : 0;
+    const t = Date.now(), busy = onAirNow(), silent = lastAlive ? t - lastAlive : 0;
     const quit = why => { if (BACKGROUND || startWithComputer()) { if (!quit.said) { log("The app window is closed (" + why + "); the helper keeps running in the background"); quit.said = true; } return; }
       log("Closing: " + why); endRun(why); if (appBrowser && !browserGone) { try { appBrowser.kill(); } catch {} } setTimeout(() => process.exit(0), 300); };
     if (cdp && cdp.ok && cdp.pages.size) quit.said = false;

@@ -14,6 +14,27 @@ namespace rs {
 static inline float dbLin(float db) { return std::pow(10.f, db / 20.f); }
 static inline float linDb(float l) { return l > 1e-9f ? 20.f * std::log10(l) : -120.f; }
 
+// The lock trims an input's speed by a few parts per million. A 32-point windowed-sinc filter does it (the same as the app's own sound route):
+// a straight line between two samples roughens the high notes ("s" sounds, cymbals) in a slowly changing way.
+static constexpr int RTAPS = 32, RPH = 256;
+static const std::vector<float>& sincTable() {
+  static const std::vector<float> T = [] {
+    const double PI = 3.14159265358979323846, FC = 0.94, BETA = 9, H = RTAPS / 2.0;
+    auto I0 = [](double x) { double s = 1, t = 1; for (int k = 1; k < 26; k++) { t *= (x / (2 * k)) * (x / (2 * k)); s += t; } return s; };
+    std::vector<float> v((size_t)(RPH + 1) * RTAPS);
+    for (int p = 0; p <= RPH; p++) {
+      const double f = (double)p / RPH; double sum = 0, c[RTAPS];
+      for (int t = 0; t < RTAPS; t++) {
+        const double x = t - (H - 1) - f, u = x / H, w = std::fabs(u) < 1 ? I0(BETA * std::sqrt(1 - u * u)) / I0(BETA) : 0;
+        c[t] = (std::fabs(x) < 1e-9 ? FC : std::sin(PI * FC * x) / (PI * x)) * w; sum += c[t];
+      }
+      for (int t = 0; t < RTAPS; t++) v[(size_t)p * RTAPS + t] = (float)(c[t] / sum);
+    }
+    return v;
+  }();
+  return T;
+}
+
 // ---------------------------------------------------------------- AudioSource
 void AudioSource::write(const float* s, int frames) {
   std::lock_guard<std::mutex> l(m_);
@@ -59,7 +80,7 @@ bool AudioSource::readMix(float* out, int frames, float masterLin) {
   fillSum_ += (double)n_; fillN_++;
   const float g = mute ? 0.f : dbLin(gainDb) * masterLin;
   const float pn = pan, gl = g * (pn > 0 ? 1 - pn : 1), gr = g * (pn < 0 ? 1 + pn : 1);
-  const double need = pos_ + frames * step_ + 2;
+  const double need = pos_ + frames * step_ + RTAPS + 1;
   float pkL = 0, pkR = 0;
   if ((double)n_ < need) {
     // a gap: the last 10 ms again, fading away; if the gap lasts, silence. When sound comes back it fades in.
@@ -74,11 +95,13 @@ bool AudioSource::readMix(float* out, int frames, float masterLin) {
     fade_ = 0; return true;
   }
   coverRun_ = 0;
-  double p = pos_;
+  double p = pos_; const float* tab = sincTable().data();
   tmp_.resize((size_t)frames * 2);
   for (int i = 0; i < frames; i++, p += step_) {
     const size_t k = (size_t)p; const float fr = (float)(p - k);
-    const float L = at(k, 0) + (at(k + 1, 0) - at(k, 0)) * fr, R = at(k, 1) + (at(k + 1, 1) - at(k, 1)) * fr;
+    const float pf = fr * RPH; const int p0 = std::min((int)pf, RPH - 1); const float w = pf - p0;
+    const float* c0 = tab + (size_t)p0 * RTAPS; const float* c1 = c0 + RTAPS; float L = 0, R = 0;
+    for (int t = 0; t < RTAPS; t++) { const float c = c0[t] * (1 - w) + c1[t] * w; size_t q = rd_ + k + t; if (q >= cap) q -= cap; L += buf_[q * 2] * c; R += buf_[q * 2 + 1] * c; }
     float f = 1.f; if (fade_ < 1.f) { fade_ += 1.f / 240.f; if (fade_ > 1.f) fade_ = 1.f; f = fade_; }
     if (i < CHUNK) { lastL_[i] = L; lastR_[i] = R; }
     tmp_[i * 2] = L * f; tmp_[i * 2 + 1] = R * f;

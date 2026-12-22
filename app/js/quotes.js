@@ -26,7 +26,7 @@ function quotesRender(){
     el.innerHTML='<div class="qx"></div><span class="qw"></span><span class="qtg"></span><div class="qb"><button class="btn sm '+(on?"red":"primary")+'" data-a="show" type="button">'+(on?"Hide":"Show on screen")+'</button><button class="btn sm" data-a="copy" type="button">Copy</button><button class="btn sm" data-a="del" type="button" aria-label="Delete quote">✕</button></div>';
     el.querySelector(".qx").textContent="“"+q.text+"”";el.querySelector(".qw").textContent=q.who?"— "+q.who:"";el.querySelector(".qtg").textContent=q.tags.map(t=>"#"+t).join(" ");
     el.querySelector('[data-a="show"]').onclick=()=>on?clearLive():showQuote(q);
-    el.querySelector('[data-a="copy"]').onclick=()=>{const t="“"+q.text+"”"+(q.who?" — "+q.who:"");try{navigator.clipboard.writeText(t);toast("Quote copied.",1400);}catch{toast("Could not copy.",1800);}};
+    el.querySelector('[data-a="copy"]').onclick=async()=>{const t="“"+q.text+"”"+(q.who?" — "+q.who:"");try{await navigator.clipboard.writeText(t);toast("Quote copied.",1400);}catch{toast("Could not copy.",1800);}};
     el.querySelector('[data-a="del"]').onclick=()=>{if(S.live&&S.live.quote&&S.live.qid===q.id)clearLive();quotes=quotes.filter(x=>x.id!==q.id);saveQuotes();quotesRender();};
     box.appendChild(el);}
 }

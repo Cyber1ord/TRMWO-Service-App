@@ -80,6 +80,7 @@ button{cursor:pointer}
 .btn.red{background:var(--pgm);border-color:var(--pgm);color:#fff}
 .btn.green{background:var(--pvw);border-color:var(--pvw);color:#04150b}
 .btn.on{border-color:var(--gold);color:var(--gold)}
+.qplanRow{display:flex;gap:6px;flex-wrap:wrap}.btn.qp{flex:1 1 calc(50% - 6px);min-width:150px;text-align:left;display:flex;flex-direction:column;gap:2px;align-items:flex-start;padding:7px 9px;height:auto;white-space:normal}.btn.qp span{font-size:11px;opacity:.7;font-weight:400}.btn.qp.on{background:#1b2a4a}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 
 /* main grid */
@@ -1881,13 +1882,21 @@ Finish what God started in you</textarea></div>
         <div class="pb" data-ovp="sdest">
     <div class="banner" id="helperBanner"><span id="helperMsg">Checking for the stream helper…</span></div>
     <div class="line"><button class="btn sm primary" id="btnPreflight" type="button" title="Tests the stream address and runs a short test encode with your settings. Nothing is sent to YouTube or Facebook.">✓ Pre-flight check</button><span class="hint" style="margin:0">Tests the address and your encoder before you go live. Nothing is sent to the stream.</span></div>
+    <div class="qplan" id="qplanWrap"><div class="hint" style="margin:0 0 4px"><b>Quality plan</b> · picture quality per destination</div>
+      <div class="qplanRow" id="qplanRow" role="group" aria-label="Quality plan">
+        <button type="button" class="btn qp" data-plan="ytfb" title="YouTube 1080p at 3 Mbps, Facebook 720p at 2 Mbps"><b>YouTube 1080p · Facebook 720p</b><span>Sharp on YouTube, lighter on Facebook (recommended)</span></button>
+        <button type="button" class="btn qp" data-plan="b720" title="Both at 720p, 2.5 Mbps"><b>Both 720p</b><span>Steadiest on a weak line</span></button>
+        <button type="button" class="btn qp" data-plan="b1080" title="Both at 1080p, 4.5 Mbps"><b>Both 1080p</b><span>Needs a strong line</span></button>
+        <button type="button" class="btn qp" data-plan="own" title="Pick each destination's quality yourself, under its Advanced"><b>My own</b><span>Pick each below</span></button>
+      </div>
+      <div class="hint" id="qplanHint" style="margin:4px 0 8px"></div></div>
     <div class="dest" data-dest="yt">
       <div class="sdctl"><span class="sdst" data-sdst="yt">Off</span><button class="btn sm" type="button" data-sdbtn="yt">▶ Start</button></div>
       <input type="checkbox" id="dYtOn" aria-label="Stream to YouTube"><b>YouTube Live</b>
       <div class="line"><div class="field grow"><span>Stream key (YouTube Studio → Go live → Stream)</span><div class="keywrap"><input id="dYtKey" type="password" autocomplete="off" spellcheck="false"><button class="btn sm" data-reveal="dYtKey">Show</button></div></div></div>
       <details class="adv dadv"><summary>Advanced: server address, quality of this stream</summary>
       <div class="line"><div class="field grow"><span>Server</span><input id="dYtUrl" value="rtmps://a.rtmps.youtube.com:443/live2"></div></div>
-      <div class="line dq"><select class="inp" id="dYtQ" aria-label="Video quality for this stream"><option value="">Same as the main quality</option><option value="1080:6000">1080p · 6 Mbps</option><option value="1080:4500">1080p · 4.5 Mbps</option><option value="1080:3000">1080p · 3 Mbps</option><option value="1080:2500" selected>1080p · 2.5 Mbps (steady on a weak line)</option><option value="720:4000">720p · 4 Mbps</option><option value="720:2500">720p · 2.5 Mbps (mobile data)</option><option value="480:1500">480p · 1.5 Mbps (weak internet)</option></select></div>
+      <div class="line dq"><select class="inp" id="dYtQ" aria-label="Video quality for this stream"><option value="">Same as the main quality</option><option value="1080:6000">1080p · 6 Mbps</option><option value="1080:4500">1080p · 4.5 Mbps</option><option value="1080:3500">1080p · 3.5 Mbps</option><option value="1080:3000">1080p · 3 Mbps</option><option value="1080:2500" selected>1080p · 2.5 Mbps (steady on a weak line)</option><option value="720:4000">720p · 4 Mbps</option><option value="720:2500">720p · 2.5 Mbps (mobile data)</option><option value="720:2000">720p · 2 Mbps</option><option value="480:1500">480p · 1.5 Mbps (weak internet)</option><option value="480:1000">480p · 1 Mbps</option></select></div>
       <label class="check dhold" title="While this stream is live its quality is never lowered or raised. Every change reconnects to YouTube, and a reconnect is heard as a break in the sound. If the internet is too slow, the log and status board say so."><input type="checkbox" id="dYtHold" checked> <b>Hold steady</b>: never change this stream's quality while live (no reconnects)</label>
       </details>
     </div>
@@ -1897,7 +1906,7 @@ Finish what God started in you</textarea></div>
       <div class="line"><div class="field grow"><span>Stream key (Facebook → Live video → Streaming software)</span><div class="keywrap"><input id="dFbKey" type="password" autocomplete="off" spellcheck="false"><button class="btn sm" data-reveal="dFbKey">Show</button></div></div></div>
       <details class="adv dadv"><summary>Advanced: server address, quality of this stream</summary>
       <div class="line"><div class="field grow"><span>Server</span><input id="dFbUrl" value="rtmps://live-api-s.facebook.com:443/rtmp/"></div></div>
-      <div class="line dq"><select class="inp" id="dFbQ" aria-label="Video quality for this stream"><option value="">Same as the main quality</option><option value="1080:6000">1080p · 6 Mbps</option><option value="1080:4500">1080p · 4.5 Mbps</option><option value="720:4000">720p · 4 Mbps</option><option value="720:2500">720p · 2.5 Mbps (mobile data)</option><option value="480:1500">480p · 1.5 Mbps (weak internet)</option></select></div>
+      <div class="line dq"><select class="inp" id="dFbQ" aria-label="Video quality for this stream"><option value="">Same as the main quality</option><option value="1080:6000">1080p · 6 Mbps</option><option value="1080:4500">1080p · 4.5 Mbps</option><option value="1080:3500">1080p · 3.5 Mbps</option><option value="1080:3000">1080p · 3 Mbps</option><option value="1080:2500">1080p · 2.5 Mbps (steady on a weak line)</option><option value="720:4000">720p · 4 Mbps</option><option value="720:2500">720p · 2.5 Mbps (mobile data)</option><option value="720:2000">720p · 2 Mbps</option><option value="480:1500">480p · 1.5 Mbps (weak internet)</option><option value="480:1000">480p · 1 Mbps</option></select></div>
       </details>
     </div>
     <div class="dest" data-dest="cu">
@@ -1906,7 +1915,7 @@ Finish what God started in you</textarea></div>
       <div class="line"><div class="field grow"><span>Server</span><input id="dCuUrl" placeholder="rtmp://…"></div></div>
       <div class="line"><div class="field grow"><span>Stream key</span><div class="keywrap"><input id="dCuKey" type="password" autocomplete="off" spellcheck="false"><button class="btn sm" data-reveal="dCuKey">Show</button></div></div></div>
       <details class="adv dadv"><summary>Advanced: quality of this stream</summary>
-      <div class="line dq"><select class="inp" id="dCuQ" aria-label="Video quality for this stream"><option value="">Same as the main quality</option><option value="1080:6000">1080p · 6 Mbps</option><option value="1080:4500">1080p · 4.5 Mbps</option><option value="720:4000">720p · 4 Mbps</option><option value="720:2500">720p · 2.5 Mbps (mobile data)</option><option value="480:1500">480p · 1.5 Mbps (weak internet)</option></select></div>
+      <div class="line dq"><select class="inp" id="dCuQ" aria-label="Video quality for this stream"><option value="">Same as the main quality</option><option value="1080:6000">1080p · 6 Mbps</option><option value="1080:4500">1080p · 4.5 Mbps</option><option value="1080:3500">1080p · 3.5 Mbps</option><option value="1080:3000">1080p · 3 Mbps</option><option value="1080:2500">1080p · 2.5 Mbps (steady on a weak line)</option><option value="720:4000">720p · 4 Mbps</option><option value="720:2500">720p · 2.5 Mbps (mobile data)</option><option value="720:2000">720p · 2 Mbps</option><option value="480:1500">480p · 1.5 Mbps (weak internet)</option><option value="480:1000">480p · 1 Mbps</option></select></div>
       </details>
     </div>
     <div id="xDests" class="xdests"></div>
@@ -1925,6 +1934,9 @@ Finish what God started in you</textarea></div>
         <label class="hint" style="margin:0">Stream sound (AAC) <select id="streamAk" title="Facebook and YouTube re-encode the sound themselves; higher keeps more bass and warmth"><option value="128">128 kbps</option><option value="192">192 kbps</option><option value="256">256 kbps</option><option value="320">320 kbps (best)</option></select></label>
       </div>
       <div class="hint" id="sndOpened" style="margin-top:4px">If the device cannot do the format you pick, its own is used. The helper log line “Sound input … Hz” says what it really opened as.</div>
+      <label class="check" style="margin-top:6px;display:flex;align-items:center;justify-content:flex-start;gap:8px" title="Every sound device has its own little clock, and none is exactly the speed of the mixer. The lock keeps its own waiting line for each input and follows the device's speed, so a clock difference cannot become a click or crackle. It starts the next time the sound inputs start (restart the app or re-pick the input).">
+        <input type="checkbox" id="sndLockOn" style="width:auto;flex:none;margin:0"><b style="font-weight:500">Sound lock for sound inputs (keeps a microphone or USB mixer in step with the app)</b></label>
+      <div class="hint" id="sndLockStat" style="margin-top:2px"></div>
       <div hidden><select id="streamMixer"><option value=""></option></select></div></div>
     <div class="hint" id="qualityHint"></div>
     <div class="hint">Send any input to the stream on its own (a flyer, a holding video, a camera) while the screens in church keep showing the program.</div>
@@ -3649,6 +3661,7 @@ if(typeof module!=="undefined")module.exports={rankAlts,aiCheck,fuzzyBook,BOOKS,
 <script src="js/phonecams.js"></script>
 <script src="js/helperstart.js"></script>
 <script src="js/rtmp.js"></script>
+<script src="js/qplan.js"></script>
 <script src="js/keys.js"></script>
 <script src="js/layedit.js"></script>
 <script src="js/listenmeter.js"></script>
@@ -4441,7 +4454,7 @@ $("#addScreen").onclick=async()=>{
   const lab=()=>{setTxt($("#magZV"),(+$("#magZ").value/100).toFixed(1)+"×");setTxt($("#magXV"),$("#magX").value+"%");setTxt($("#magYV"),$("#magY").value+"%");$("#magPan").hidden=$("#magFollow").checked;};
   for(const id of ["magZ","magX","magY","magFollow"])$("#"+id).addEventListener("input",lab);lab();
   const fillSrc=()=>{const sel=$("#magSrc"),keep=sel.value||store.get("magSrc","");
-    sel.innerHTML=screenList.length?screenList.map((s,i)=>`<option value="${esc(String(s.id||i))}">${esc(screenName(s,i))}</option>`).join(""):'<option value="">This computer\'s screen (you will be asked which)</option>';
+    sel.innerHTML=screenList.length?screenList.map((s,i)=>`<option value="${escHtml(s.id||i)}">${escHtml(screenName(s,i))}</option>`).join(""):'<option value="">This computer\'s screen (you will be asked which)</option>';
     if([...sel.options].some(o=>o.value===keep))sel.value=keep;};
   setTimeout(fillSrc,0);setInterval(()=>{if(!$("#drawer").hidden&&drawerKey==="outputs"&&!document.activeElement?.matches?.("#magSrc"))fillSrc();},3000);
   $("#magSrc").onchange=()=>store.set("magSrc",$("#magSrc").value);
@@ -4976,7 +4989,7 @@ const chapKey=(code,bi,c)=>"ch:"+code+":"+bi+":"+c;
 async function fetchChapter(code,bi,c){
   const key=chapKey(code,bi,c);
   if(chapCache.has(key))return chapCache.get(key);
-  if(chapPending.has(key))return chapPending.get(key);
+  if(chapPending.has(key))return chapPending.get(key).catch(()=>null);   // (the first caller says why it failed)
   const p=(async()=>{
     try{const raw=await idb.get(key);if(raw){const a=JSON.parse(raw);chapCache.set(key,a);return a;}}catch{}
     const r=await fetch("https://bible-api.com/"+encodeURIComponent(BOOKS[bi][0]+" "+c)+"?translation="+code);
@@ -6562,7 +6575,9 @@ setInterval(()=>{
 
 const M_sysmon=window.TRMWO_sysmon({SND,dests:()=>{try{return M_streaming.destList();}catch{return [];}},PERF,PF,ECO,$:(...a)=>$(...a),helperHttp:(...a)=>helperHttp(...a),streamKbps:(...a)=>streamKbps(...a),
   gpuInfo:(...a)=>gpuInfo(...a),setTxt:(...a)=>setTxt(...a),toast:(...a)=>toast(...a),ecoSet:(...a)=>ecoSet(...a),ecoApply:(...a)=>ecoApply(...a),
-  targetFps:()=>targetFps});
+  targetFps:()=>targetFps,
+  soundSlips:()=>{try{const ms=live.mixStat,lk=live.lock;return{lockOn:M_soundlock.enabled(),inputs:M_soundlock.list().filter(x=>x.rate),live:live.state==='live',
+    mix:live.state!=="live"?null:ms?{ms:ms.ms,ppm:ms.ppm,covers:ms.covers||0,fixes:0,counts:!!live.native}:(live.direct&&!live.mixer&&lk&&lk.t0?{ms:lk.ms,ppm:lk.ppm,covers:live.covers||0,fixes:lk.fixes||0,counts:true}:null)};}catch{return null;}}});
 const {SYS,gb,hm}=M_sysmon;
 function sysUi(...a){return M_sysmon.sysUi(...a);}
 let targetFps=30,lastFrameAt=0,ticker=null,fallbackTick=null;
@@ -6642,6 +6657,7 @@ function renderOpenSources(t){
 const ndiHas=k=>{try{return !!NDI.out["scr:"+k];}catch{return false;}};
 const outShows=src=>Object.keys(OUTS).some(k=>outWin[k]&&!outWin[k].closed&&outSrc(k)===src)||ndiHas(src);   // an NDI send of a screen keeps it drawing too
 const outWin={};let screenList=[];
+function escHtml(t){return String(t??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}   // for text put into HTML (esc() is for search patterns: it puts \\ before brackets)
 function screenName(s,i){return `Screen ${i+1} · ${s.label||(s.isPrimary?"Main screen":"Screen")} · ${s.width}×${s.height}${s.app||(!("app" in s)&&s.isPrimary)?" (the app)":""}`;}
 // an output remembers its screen by the screen's own name and size (numbers change when screens are plugged in or out)
 const screenKey=s=>s.label?`${s.label}|${s.width}x${s.height}`:`@${s.left},${s.top}|${s.width}x${s.height}`;
@@ -7330,7 +7346,9 @@ const M_meaning=window.TRMWO_meaning({$,store,toast:(...a)=>toast(...a),idb,askL
   rs:t=>{const o=[];try{for(const x of Index.nearQuotes(t,.5,3))o.push(x);for(const x of Index.meaningQuotes(t,.5,3))o.push(x);}catch{}return o;},
   suggest:r=>onRefs([r],"meaning")});
 let cachedKeys=[];
-const offlineKeys=()=>cachedKeys.filter(k=>typeof k==="string"&&!/^(?:ch|gfx|file|meaning|designs|pack):/.test(k));
+// the same store also holds the app's own files (sounds "snd:…", photos "nm:…", pictures, the settings backup "bk:latest", the stinger…). A Bible version is a
+// plain short code, so anything with a colon is not one: they used to show up as "Bible versions" that could be picked, or deleted by mistake
+const offlineKeys=()=>cachedKeys.filter(k=>typeof k==="string"&&k&&!k.includes(":")&&k!=="stinger");
 async function refreshTrans(){
   try{cachedKeys=await idb.keys();}catch{cachedKeys=[];}
   const off=offlineKeys();
@@ -9105,7 +9123,15 @@ $("#guideAgain").onclick=()=>{$("#dlgCredits").close();setTimeout(()=>M_guide.st
 /* follow a person: digital crop or PTZ turning (js/tracking.js) */
 const M_tracking=window.TRMWO_tracking({store,$,toast,inputs:()=>inputs,programId:()=>programId,previewId:()=>previewId,now:()=>now(),eco:()=>!!(typeof ECO!=="undefined"&&ECO.on),key:i=>orientKey(i)});
 /* every sound input goes through the sound lock (js/soundlock.js) before the mixer; if it can't start, the usual browser way is used */
-const M_soundlock=window.TRMWO_soundlock({store,log:(m,k)=>{try{logEv(m,k);}catch{}}});
+const M_soundlock=window.TRMWO_soundlock({store,log:(m,k)=>{try{logEv(m,k);}catch{}},post:m=>{if(live.state==="off"&&/ ppm, line /.test(m))return;try{fetch(helperHttp()+"/pagelog",{method:"POST",headers:{"x-trmwo":"pagelog","content-type":"application/json"},body:JSON.stringify({t:String(m).slice(0,300)})}).catch(()=>{});}catch{}}});
+/* the Sound lock switch and a plain status line: on or off, and for each input how many gaps (the line ran dry: a click or crackle) and skips it has had since the app started */
+{const cb=$("#sndLockOn"),st=$("#sndLockStat");
+ if(cb){cb.checked=M_soundlock.enabled();cb.addEventListener("change",()=>{store.set("sndLock",cb.checked);logEv("Sound lock switched "+(cb.checked?"on":"off")+" (applies when the sound inputs next start)","info");try{sndLockStat();}catch{}});}
+ function sndLockStat(){if(!st)return;const L=M_soundlock.list().filter(x=>x.rate);
+  if(!M_soundlock.enabled()){st.textContent="Sound lock is off: sound inputs go in the browser's usual way, and a clock slip there cannot be counted.";return;}
+  if(!L.length){st.textContent="Sound lock is on and waits for a sound input to start.";return;}
+  st.textContent="Sound lock on: "+L.map(x=>`${x.name}: ${x.ppm>=0?"+":""}${x.ppm} ppm, ${x.under} gaps, ${x.over} skips${x.failed?" (gave up, usual way in use)":""}`).join(" · ");}
+ setInterval(()=>{try{sndLockStat();}catch{}},2000);sndLockStat();}
 async function soundIn(s,name){
   const ctx=audio.ctx;
   // what the mixer gets is always the same plain node (a gain of 1); the lock or the usual browser source sits behind it, and a switch between the two
@@ -9202,6 +9228,7 @@ const M_helperstart=window.TRMWO_helperstart({store,helperHttp:(...a)=>helperHtt
   renderStats:(...a)=>renderStats(...a),drawerKey:()=>drawerKey,live:()=>live,rec:()=>rec});
 function autostartUi(...a){return M_helperstart.autostartUi(...a);}
 function streamOpen(...a){return M_helperstart.streamOpen(...a);}
+const M_qplan=window.TRMWO_qplan({$:(...a)=>$(...a),store,toast:(...a)=>toast(...a),live:()=>live,rec:()=>rec,resHeight:()=>resHeight(),destinations:(...a)=>destinations(...a),streamKbps:()=>streamKbps(),streamOpen:()=>streamOpen()});
 function openStreamDlg(...a){return M_helperstart.openStreamDlg(...a);}
 
 /* ---------- start ---------- */
@@ -9224,7 +9251,7 @@ initPersist();ovButtons();tmRender();renderTmList();
 }
 { // camera behind the Bible
   const sel=$("#bbCam");
-  const fill=()=>{const keep=BBC.cam;sel.innerHTML='<option value="">None (normal background)</option>'+inputs.filter(i=>i.el&&i.el.tagName==="VIDEO"&&i.type!=="scripture").map(i=>`<option value="${esc(i.name)}">${esc(i.name)}</option>`).join("");
+  const fill=()=>{const keep=BBC.cam;sel.innerHTML='<option value="">None (normal background)</option>'+inputs.filter(i=>i.el&&i.el.tagName==="VIDEO"&&i.type!=="scripture").map(i=>`<option value="${escHtml(i.name)}">${escHtml(i.name)}</option>`).join("");
     sel.value=[...sel.options].some(o=>o.value===keep)?keep:"";};
   fill();sel.addEventListener("mousedown",fill);sel.addEventListener("focus",fill);
   sel.onchange=()=>{BBC.cam=sel.value;store.set("bbCam",BBC.cam);projSig="";};

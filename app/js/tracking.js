@@ -28,6 +28,7 @@ const DBG={start:0,end:0,ms:0,err:0,last:""};
 function scan(...a){const r=chain.then(async()=>{DBG.start++;const t=performance.now();try{return await scan1(...a);}catch(e){DBG.err++;DBG.last=String(e&&e.message||e);throw e;}finally{DBG.end++;DBG.ms=Math.round(performance.now()-t);}});chain=r.catch(()=>{});return r;}   // one look at a time: they share one small canvas
 async function scan1(v,rx,ry,rw,rh,S,sc){
   const vw=v.videoWidth,vh=v.videoHeight,pw=rw*vw,ph=rh*vh,k=S/Math.max(pw,ph),cw=Math.max(32,Math.round(pw*k)),ch=Math.max(32,Math.round(ph*k));
+  if(!vw||!vh)return [];   // the camera was closed while this look was waiting its turn
   cv.width=cw;cv.height=ch;cx.drawImage(v,rx*vw,ry*vh,pw,ph,0,0,cw,ch);
   const det=await fa.detectAllFaces(cv,new fa.TinyFaceDetectorOptions({inputSize:Math.max(160,Math.min(512,Math.ceil(Math.max(cw,ch)/32)*32)),scoreThreshold:sc||.4}));
   const px=cx.getImageData(0,0,cw,ch).data;

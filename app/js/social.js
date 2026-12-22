@@ -236,7 +236,7 @@ function sync(){
 }
 function toggle(R,label,tab){
   if(R.on){if(X.pvGate(R.key,true))return;R.on=false;sync();return;}
-  if(!R.items.length){toast("Add the first "+label+" details first.");openDrawer("overlays");$(`.subtabs [data-ov="${tab}"]`).click();return;}
+  if(!R.items.length){toast("Add the first "+label+" details first.");const tb=$(`.subtabs [data-ov="${tab}"]`);if(tb){openDrawer("overlays");tb.click();}else if(window.TRMWO_GIVE)window.TRMWO_GIVE.openUi();return;}   // (offering details now live in Giving)
   if(X.pvGate(R.key,false))return;
   R.on=true;sync();
 }

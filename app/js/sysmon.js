@@ -50,6 +50,18 @@ function sysRows(){
     rows.push({k:"Picture engine",v:(st.mode==="auto"?"Automatic · ":"")+(st.mode==="auto"&&!A&&!G.noGpu()?"Standard for now":use)+(st.mode==="on"&&!st.active?" (WebGL stopped)":""),bar:null,c:st.mode==="on"&&!st.active?"warn":"ok",note});}}
   {const O=window.TRMWO_OVC;if(O){const st=O.stats(),L=sysmonOv,dd=st.draws-(L.d||0),dh=st.hits-(L.h||0);L.d=st.draws;L.h=st.hits;const pc=dd>0?Math.round(100*dh/dd):0;
     rows.push({k:"Overlays drawn once, reused",v:st.on?pc+"% of frames":"Off",bar:null,c:"",note:!st.on?"Switched off":pc?"The overlays on screen have not changed, so the finished picture is reused instead of drawing it again":"Nothing heavy and unchanged on screen right now (lower bars are simply drawn; moving overlays are drawn each frame)"});}}
+  {// sound slips. 1: what is really sent to each platform. 2: the clock lock between the sound card and the stream. 3: the sound inputs' own lock, when it is switched on
+    for(const d of (X.dests?X.dests():[])){const q=d.snd;if(!q)continue;const n=q.holes+q.stalls;
+      rows.push({k:"Sound sent to "+d.name,v:n?`${q.holes} hole${q.holes===1?"":"s"} · ${q.stalls} hold-up${q.stalls===1?"":"s"}`:"unbroken",bar:null,c:n>=3?"bad":n?"warn":"ok",
+        note:n?`Last one at ${q.last}. Since this connection started.`:"No piece of sound missing or late since this connection started. (It does not judge the sound itself: a crackle already in the mix still counts as unbroken.)"});}
+    const S=X.soundSlips?X.soundSlips():null;
+    if(S&&S.mix){const m=S.mix,off=Math.abs(m.ms||0)>=40,n=(m.fixes||0)+(m.covers||0),sg=v=>(v>0?"+":"")+(v||0);
+      rows.push({k:"Sound slips (sound card to stream)",v:m.counts?`${n} slip${n===1?"":"s"}`:off?"correcting":"holding",bar:null,c:m.counts&&n>=3?"bad":n||off?"warn":"ok",
+        note:`${off?"Correcting":"In step"}: ${sg(m.ms)} ms, ${sg(m.ppm)} ppm${m.fixes?` · ${m.fixes} jump${m.fixes>1?"s":""} put right`:""}${m.covers?` · ${m.covers} short dropout${m.covers>1?"s":""} covered`:""}${m.counts?"":" · straight from the mixer"}`});}
+    if(S&&S.lockOn){const g=S.inputs.reduce((a,x)=>a+(x.under||0),0),k=S.inputs.reduce((a,x)=>a+(x.over||0),0);
+      rows.push({k:"Sound slips (sound inputs)",v:S.inputs.length?`${g} gap${g===1?"":"s"} · ${k} skip${k===1?"":"s"}`:"waiting for an input",bar:null,c:!S.inputs.length?"":g+k>=3?"bad":g+k?"warn":"ok",
+        note:S.inputs.map(x=>`${x.name}: ${x.ppm>=0?"+":""}${x.ppm} ppm, ${x.under} gaps, ${x.over} skips`).join(" · ")||"The count starts when a sound input starts"});}
+    else if(S)rows.push({k:"Sound slips (sound inputs)",v:"not counted",bar:null,c:"",note:"The sound lock for inputs is off (Stream settings → Quality & backup)"});}
   rows.push({k:"Picture: frames per second",v:`${PERF.fps||0} of ${tgt}`,bar:100*(PERF.fps||0)/tgt,c:(PERF.fps||0)<tgt*.6?"bad":(PERF.fps||0)<tgt*.88?"warn":"ok",note:drops?`${Math.round(drops)} frames dropped in the last minute`:"No dropped frames in the last minute"});
   {const ks=Object.keys(PF.avg).sort((a,b)=>PF.avg[b]-PF.avg[a]),tot=ks.reduce((a,k)=>a+PF.avg[k],0);
    rows.push({k:"This app's own work (one core)",v:tot.toFixed(1)+"%",bar:tot,c:lvl(tot,60,90),note:ECO.on?"Eco mode is on":"Biggest first; Eco mode lowers the small ones"});

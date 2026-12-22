@@ -6,7 +6,7 @@ const fs = require("fs"), path = require("path");
 const BIN = process.env.RS_ENGINE || ["/home/claude/build-engine/rs-engine", path.join(__dirname, "../../native/engine/build/rs-engine")].find(p => fs.existsSync(p));
 exports.run = async (R, { startApp, wait }) => {
   if (!BIN) { R.note("skipped: the native engine is not built here (native/engine; RS_ENGINE points to it)"); return; }
-  const app = await startApp({ env: { RS_ENGINE: BIN } });
+  const app = await startApp({ init: () => { try { localStorage.setItem("smx:engOff1473", "true"); localStorage.setItem("smx:engineOn", "true"); } catch {} }, env: { RS_ENGINE: BIN } });
   try {
     let st = null; for (let i = 0; i < 40; i++) { await wait(500); st = await app.D(() => window.TRMWO_DEBUG.engine.state()); if (st.ready) break; }
     R.ok("the engine starts from the app", !!(st && st.ready), st && st.status);

@@ -18,7 +18,7 @@ exports.run = async (R, { startApp, wait, hasFfmpeg, rtmpSink, freePort, fakeCam
   if (!BIN) { R.note("skipped: the native engine is not built here (native/engine; RS_ENGINE points to it)"); return; }
   if (!hasFfmpeg()) { R.ok("ffmpeg is installed (needed for this test)", false); return; }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trmwo-eng-"));
-  const app = await startApp({ init: () => { try { localStorage.setItem("smx:engineOn", "true"); } catch {} }, env: { RS_ENGINE: BIN, TRMWO_TEST_MIXER: "1" }, args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"], permissions: ["microphone", "camera"] });
+  const app = await startApp({ init: () => { try { localStorage.setItem("smx:engOff1473", "true"); localStorage.setItem("smx:engineOn", "true"); } catch {} }, env: { RS_ENGINE: BIN, TRMWO_TEST_MIXER: "1" }, args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"], permissions: ["microphone", "camera"] });
   try {
     await app.D(() => { localStorage.setItem("smx:markPre", "10"); });   // Mark: 10 s before the click (quicker to test than 30)
     await app.D(() => localStorage.setItem("smx:camGuard", "false"));   // the test's Pulpit is one flat colour, which the camera guard rightly calls "no signal"
@@ -29,7 +29,7 @@ exports.run = async (R, { startApp, wait, hasFfmpeg, rtmpSink, freePort, fakeCam
     await app.D(() => { const s = document.getElementById("streamMixer"), dev = "lavfi:sine=frequency=600:sample_rate=48000";
       if (![...s.options].some(o => o.value === dev)) { const o = document.createElement("option"); o.value = dev; o.textContent = dev; s.appendChild(o); } s.value = dev; });
     await app.D(id => window.TRMWO_DEBUG.cutTo(id), ids.Wide);
-    // the engine starts by itself (on by default): wait for it
+    // the engine starts by itself (switched on above; it is off unless chosen): wait for it
     let st = null; for (let i = 0; i < 40; i++) { await wait(500); st = await app.D(() => window.TRMWO_DEBUG.engine.state()); if (st.ready && st.map.filter(m => m.native && !m.pending).length >= 2) break; }
     R.ok("the engine starts from the app", !!(st && st.ready), st && st.status);
     R.ok("it takes the two cameras; the phone stays with the page", st.map.filter(m => m.native).length === 2 && st.map.some(m => !m.native), JSON.stringify(st.map));
@@ -133,11 +133,11 @@ exports.run = async (R, { startApp, wait, hasFfmpeg, rtmpSink, freePort, fakeCam
     R.ok("then the phone (a page-only source), through the page", idx("phone") > idx("pulpit+verse"));
     // Mark, when nothing is recording: the recording starts 10 s before the click
     const eng = await app.D(() => window.TRMWO_DEBUG.engine.state());
-    R.ok("the engine is on by default (the switch was never touched)", eng.on && eng.ready);
+    R.ok("the engine is still on and ready", eng.on && eng.ready);
     await wait(2500);
     { const m = await app.D(() => ({ pre: window.TRMWO_DEBUG.engine.preroll(), enc: ((window.TRMWO_DEBUG.engine.state().stats || {}).encoders || []).length }));
       R.ok("off air, with the default setting, nothing is kept and no encoder runs", m.pre === 0 && m.enc === 0, JSON.stringify(m)); }
-    await app.D(() => { localStorage.setItem("smx:markWhen", "always"); const s = document.getElementById("engMarkWhen"); if (s) { s.value = "always"; s.dispatchEvent(new Event("change")); } });
+    await app.D(() => { localStorage.setItem("smx:markWhen", '"always"'); const m = document.getElementById("engMark"); m.value = "10"; m.dispatchEvent(new Event("change")); });
     let pre = 0; for (let i = 0; i < 40 && pre !== 10; i++) { await wait(500); pre = await app.D(() => window.TRMWO_DEBUG.engine.preroll()); }
     await wait(12000);   // the 10 s fill up
     R.ok("set to Always, it keeps the last 10 s ready for Mark", pre === 10, String(pre));

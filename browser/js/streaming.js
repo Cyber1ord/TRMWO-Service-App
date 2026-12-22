@@ -64,7 +64,7 @@ function destLight(id){
   return {color:"off",text:"off",note:""};
 }
 function destList(){   // the streams that are on (or were just on), for the boards
-  return Object.keys(live.ds).filter(id=>dState(id)!=="off").map(id=>{const l=destLight(id);return {id,name:destName(id),light:l.color,text:l.text,note:l.note,kbps:live.ds[id].kbps||0};});
+  return Object.keys(live.ds).filter(id=>dState(id)!=="off").map(id=>{const l=destLight(id);return {id,name:destName(id),light:l.color,text:l.text,note:l.note,kbps:live.ds[id].kbps||0,snd:live.ds[id].snd||null};});
 }
 function destReady(d){if(!d.ok||!d.key){toast(d.id==="nw"?"Type the other computer's address and port, for example 192.168.1.20:9000.":!d.ok?`The ${d.name} server address should start with rtmp:// or rtmps://.`:`Add the ${d.name} stream key.`);streamOpen()||openStreamDlg();window._sdTab&&window._sdTab(d.id);return false;}return true;}
 function renderDests(){
@@ -171,7 +171,7 @@ setTimeout(hwCheck,1500);
    sound route now covers such dropouts (see the worklet), so they are back. */
 const HW_FALLBACK=store.get("hwFallback",false)===true;   // off by default again until tried on real Windows PCs (1.45.1)
 function effEnc(){return $("#streamEnc").value==="software"?"software":"auto";}   // Automatic, or the processor only (troubleshooting)
-function goLive(...a){live.encWarned=false;live.press=null;live.warn="";SF.cap=0;
+function goLive(...a){if(live.state==="off"){live.encWarned=false;live.press=null;live.warn="";SF.cap=0;}   // (while live this button only opens "End the stream?")
   // going live straight after start-up, before the helper has finished looking for a graphics-card encoder: wait for the answer (up to 8 s),
   // so "Graphics card" on a computer without one still takes the light route
   if(HW_FALLBACK&&$("#streamEnc").value!=="software"&&live.hw===undefined){if(live.hwWait)return;live.hwWait=true;
@@ -216,7 +216,7 @@ function liveMsg(m){
   else if(m.type==="dest"){
     const prev=live.ds[m.id]||{},st=m.state==="stopped"?"off":m.state;
     if(prev.state==="off"&&st!=="off"&&st!=="error")return;                 // a late message after it was stopped here
-    live.ds[m.id]={...prev,state:st,health:m.health||prev.health||"good",note:"note" in m?m.note:prev.note||"",message:m.message||prev.message||"",since:st==="live"?(prev.since||now()):prev.since,kbps:m.kbps??prev.kbps};
+    live.ds[m.id]={...prev,state:st,health:m.health||prev.health||"good",note:"note" in m?m.note:prev.note||"",message:m.message||prev.message||"",since:st==="live"?(prev.since||now()):prev.since,kbps:m.kbps??prev.kbps,snd:m.snd||prev.snd||null};
     const nm=destName(m.id);
     if(st==="live"&&prev.state!=="live"&&!(live.aqAt&&live.aqAt[m.id]&&now()-live.aqAt[m.id]<30000))toast(`${nm} is live.`,2500);   // not after an automatic quality change: its own pop-up says it
     if(st==="retrying"&&prev.state!=="retrying")toast(`${nm} lost its connection. It keeps reconnecting by itself until you stop it.`,4500);

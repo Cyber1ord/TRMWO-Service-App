@@ -65,7 +65,7 @@ function gsRenderBtns(){const box=$("#gsBtns");if(!box)return;const acts=gsActio
     sel.onchange=()=>{b.a=sel.value;gsSave();};r.querySelector('[data-a="t"]').onclick=()=>{if(b.a)gsRun(b.a);};r.querySelector('[data-a="x"]').onclick=()=>{GSX.btn.splice(n,1);gsSave();gsRender();};box.appendChild(r);});}
 $("#gsRawOn").onchange=e=>{GSX.rawLog=[];$("#gsRaw").value="";rmSend({type:"gs-raw",on:e.target.checked});};
 $("#gsRawClear").onclick=()=>{GSX.rawLog=[];$("#gsRaw").value="";};
-$("#gsRawCopy").onclick=()=>{const v=$("#gsRaw").value;try{navigator.clipboard.writeText(v);toast("Copied.",1500);}catch{$("#gsRaw").select();}};
+$("#gsRawCopy").onclick=async()=>{const v=$("#gsRaw").value;try{await navigator.clipboard.writeText(v);toast("Copied.",1500);}catch{$("#gsRaw").select();}};
 $("#gsLearn").onclick=()=>{GSX.learn=!GSX.learn;gsRender();};
 function gsMsg(m){if(m.ok&&!GSX.st.ok)GSX.upAt=Date.now();GSX.st={ok:!!m.ok,pgm:m.pgm,pvw:m.pvw,err:m.err||"",model:m.model||""};
   if(GSX.follow&&GSX.st.ok){

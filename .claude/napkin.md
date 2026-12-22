@@ -26,6 +26,9 @@
 9. **[2026-11-28] Engine tests need the built engine binary**
    Do instead: set RS_ENGINE to the built rs-engine path before running tests/e2e/engine.test.js.
 
+10. **[2026-12-22] Pressing every control finds faults the suites miss**
+   Do instead: before a release, drive all buttons, lists and switches once in a scratch copy and collect page errors (it found the Bible-list, Offering and bracket-name faults).
+
 ## Shell & Command Reliability
 1. **[2026-11-28] `.claude/` holds agent worktree checkouts and local settings**
    Do instead: stage only named project paths (napkin.md is the one tracked file there); never `git add -A` or `git add .claude`.
@@ -51,6 +54,11 @@
    Do instead: when pre-roll forces mkv/H.264, show a message saying so.
 8. **[2026-11-28] Pre-roll encoder should run only while live**
    Do instead: default pre-roll to "only while live" with an explicit switch to keep it always on.
+
+9. **[2026-12-22] BtbN's `releases/latest` is a dated build with other file names**
+   Do instead: use `releases/download/latest/` in build scripts; "No Windows FFmpeg build found" means the address, not our code.
+10. **[2026-12-22] Sound must never travel behind a picture that can be slow**
+   Do instead: feed a platform's sound straight from the stream (`ownSound` in stream-helper.js); run `slowcopy`, `quality`, `seamless`, `upfit` after touching it.
 
 ## User Directives
 1. **[2026-11-28] Wait for "Build" before building new features or installers**

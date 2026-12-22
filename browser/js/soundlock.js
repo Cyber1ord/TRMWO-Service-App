@@ -14,6 +14,10 @@
  *
  * The same class (Lock) runs inside the audio thread and in the tests, so the tests check the real code. */
 window.TRMWO_soundlockCore=function(){
+// a 32-point windowed-sinc filter (the same as the stream's own sound uses): keeps the high notes clean while the speed is trimmed
+const TAPS=32,PH=256,TB=(()=>{const FC=.94,BETA=9,H=TAPS/2,T=new Float32Array((PH+1)*TAPS),I0=x=>{let s=1,t=1;for(let k=1;k<26;k++){t*=(x/(2*k))*(x/(2*k));s+=t;}return s;};
+  for(let p=0;p<=PH;p++){const f=p/PH;let sum=0;for(let t=0;t<TAPS;t++){const x=t-(H-1)-f,u=x/H,w=Math.abs(u)<1?I0(BETA*Math.sqrt(1-u*u))/I0(BETA):0,v=(Math.abs(x)<1e-9?FC:Math.sin(Math.PI*FC*x)/(Math.PI*x))*w;T[p*TAPS+t]=v;sum+=v;}
+    for(let t=0;t<TAPS;t++)T[p*TAPS+t]/=sum;}return T;})();
 class Lock{
   constructor(outRate){
     this.out=outRate||48000;this.cap=1<<17;this.b=[new Float32Array(this.cap),new Float32Array(this.cap)];
@@ -41,10 +45,10 @@ class Lock{
           oL[k]=this.last[0]*g;oR[k]=this.last[1]*g;continue;}
       }
       const i=Math.floor(this.r);
-      if(i+2>=this.w){   // ran dry: fade what we have, then wait until the line is filled again
+      if(i+TAPS/2>=this.w){   // ran dry: fade what we have, then wait until the line is filled again
         this.under++;this.tms=Math.min(400,Math.round(this.tms*1.6));this.target=Math.round(this.inRate*this.tms/1000);this.state="prime";this.tail=96;const g=1;oL[k]=this.last[0]*g;oR[k]=this.last[1]*g;this.I*=.5;continue;}
-      const f=this.r-i,i0=(i-1)&m,i1=i&m,i2=(i+1)&m,i3=(i+2)&m;
-      let l=cub(B0[i0],B0[i1],B0[i2],B0[i3],f),r=cub(B1[i0],B1[i1],B1[i2],B1[i3],f);
+      const pf=(this.r-i)*PH,p0=Math.floor(pf),w=pf-p0,o0=p0*TAPS,o1=o0+TAPS,at=i-TAPS/2+1;let l=0,r=0;
+      for(let t=0;t<TAPS;t++){const c=TB[o0+t]*(1-w)+TB[o1+t]*w,q=(at+t)&m;l+=B0[q]*c;r+=B1[q]*c;}
       if(this.fade>0){const g=1-this.fade/96;l*=g;r*=g;this.fade--;}
       oL[k]=l;oR[k]=r;this.last[0]=l;this.last[1]=r;
       this.r+=this.inRate/o*(1+this.adj);
@@ -62,11 +66,11 @@ class Lock{
   }
   stats(){return{tms:this.tms,fillMs:this.inRate?Math.round((this.w-this.r)/this.inRate*1000):0,ppm:Math.round(this.I*1e6),under:this.under,over:this.over,rate:this.inRate,state:this.state};}
 }
-function cub(p0,p1,p2,p3,f){return p1+.5*f*(p2-p0+f*(2*p0-5*p1+4*p2-p3+f*(3*(p1-p2)+p3-p0)));}
 return Lock;};
 
 window.TRMWO_soundlock=function(X){
-const store=X.store,log=X.log||(()=>{});
+const store=X.store,log0=X.log||(()=>{}),post=X.post||(()=>{});
+const log=(m,k)=>{log0(m,k);try{if(/^Sound lock/.test(m))post(m);}catch{}};   // every Sound lock line also goes to the helper log
 const Core=window.TRMWO_soundlockCore;
 const WORKLET="const Lock=("+Core.toString()+")();\n"+`
 class P extends AudioWorkletProcessor{
@@ -103,7 +107,8 @@ async function make(ctx,stream,name){
     try{mc.port1.postMessage({end:true});}catch{}stop(S);})();
   node.port.onmessage=e=>{const st=e.data;S.stats=st;if(!st)return;
     // gaps in the last minute: three or more and this input goes back to the usual way, so the lock can never make it worse than before
-    const now=Date.now();if(st.under>S.lastUnder){for(let i=S.lastUnder;i<st.under;i++)S.gaps.push(now);S.lastUnder=st.under;}
+    const now=Date.now();if(st.under>S.lastUnder){for(let i=S.lastUnder;i<st.under;i++)S.gaps.push(now);S.lastUnder=st.under;log(`Sound lock: GAP on ${S.name} (gap ${st.under} since start; line now ${st.tms} ms deep)`,"warn");}
+    if(st.over>(S.lastOver||0)){S.lastOver=st.over;log(`Sound lock: SKIP on ${S.name} (skip ${st.over} since start: the page was frozen or the device ran far ahead)`,"warn");}
     S.gaps=S.gaps.filter(t=>now-t<60000);
     if(!S.dead&&S.gaps.length>=3&&st.tms>=300){S.failed=true;log("Sound lock: "+S.name+" had "+S.gaps.length+" gaps in a minute even with the deepest line; this input goes back to the normal way","warn");giveUp(S);}};
   // nothing arrived after a few seconds: the lock isn't working on this computer, so the input is put through the usual way instead

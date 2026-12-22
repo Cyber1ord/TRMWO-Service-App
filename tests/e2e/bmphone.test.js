@@ -8,7 +8,7 @@ const BIN = process.env.RS_ENGINE || ["/home/claude/build-engine/rs-engine", pat
 exports.run = async (R, { startApp, wait, hasFfmpeg, freePort }) => {
   if (!BIN) { R.note("skipped: the native engine is not built here (native/engine; RS_ENGINE points to it)"); return; }
   if (!hasFfmpeg()) { R.ok("ffmpeg is installed (needed for this test)", false); return; }
-  const app = await startApp({ init: () => { try { localStorage.setItem("smx:engineOn", "true"); } catch {} }, env: { RS_ENGINE: BIN, TRMWO_TEST_MIXER: "1" } });
+  const app = await startApp({ init: () => { try { localStorage.setItem("smx:engOff1473", "true"); localStorage.setItem("smx:engineOn", "true"); } catch {} }, env: { RS_ENGINE: BIN, TRMWO_TEST_MIXER: "1" } });
   // ffmpeg stands in for the phone. Like the phone's app it calls again when it is turned away (the engine waits a few seconds after a wrong key).
   const push = key => { const h = { dead: false, kill() { h.dead = true; try { h.p.kill("SIGKILL"); } catch {} } };
     const go = () => { if (h.dead) return; h.p = spawn("ffmpeg", ["-v", "error", "-re", "-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=30", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-g", "30",
