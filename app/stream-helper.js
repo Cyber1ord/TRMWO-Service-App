@@ -1116,11 +1116,14 @@ const TS_DUMP = !SEAL && process.env.TRMWO_TS_DUMP || "";   // tests only: the s
 /* Nothing came from the encoder for more than a second (the app window was reloaded, the encoder started again, the computer froze): a platform that then falls
  * behind real time is not on a slow line. Its speed is measured afresh, with a new warm-up; without this, a reload while live lowered the quality and reconnected. */
 const srcPause = (s, d) => { if (s.outAt && Date.now() - s.outAt > 1000) d.pauses = -1; if (d.pauses === (s.pauses || 0)) return; if (d.pauses !== undefined) { d.spA = null; d.slowCount = 0; } d.pauses = s.pauses || 0; };
+/* the same when its picture is waiting for the copy this computer makes: that is a slow computer, not a slow line (rendTooSlow looks after it) */
+const copyPause = (s, d) => { if (d.rend && s.rends && rendBehind(s, s.rends.get(d.rend)) > 3) { d.spA = null; d.slowCount = 0; } };
 function fan(s, pk) {
   { const t = Date.now(); if (s.outAt && t - s.outAt > 1000) s.pauses = (s.pauses || 0) + 1; s.outAt = t; }
   if (TS_DUMP) try { fs.appendFileSync(TS_DUMP, pk); } catch {}
   // count picture and sound separately for the sound monitor (ffmpeg's MPEG-TS gives the 1st stream PID 0x100, the 2nd 0x101: the picture, then the sound)
   { const c = s.cnt || (s.cnt = { a: 0, v: 0, in: 0 }); for (let i = 0; i + 188 <= pk.length; i += 188) { const pid = ((pk[i + 1] & 0x1f) << 8) | pk[i + 2]; if (pid !== 0x101 && pid !== 0x100) continue;
+    if (pid === 0x100 && pk[i + 1] & 0x40) { const v = pesTime(pk, i); if (v != null) s.srcV = v; }   // how far the stream's own picture has got (see rendBehind)
     let o = 4; if (pk[i + 3] & 0x20) o += 1 + pk[i + 4]; if ((pk[i + 1] & 0x40) && o + 9 <= 188 && pk[i + o] === 0 && pk[i + o + 1] === 0 && pk[i + o + 2] === 1) o += 9 + pk[i + o + 8];   // only what the codec made: no packet or timing headers
     const n = Math.max(0, 188 - o); if (pid === 0x101) c.a += n; else c.v += n; } }
   if (s.tees) for (const r of s.tees) if (!r.ended && !r.stopping) feed(r, r.ff.stdin, pk, 16e6);   // recordings made from the stream
@@ -1354,7 +1357,7 @@ const rendNames = (s, R) => [...R.subs].map(d => d.name || d.id).join(" + ");
 function rendStart(s, R) {
   if (s.ended || R.stopping) return;
   let p; try { p = spawn(s.P.bin || FFMPEG, rendArgs(s.P, R), { stdio: ["pipe", "pipe", "pipe"], ...NOWIN }); } catch (e) { log(`Couldn't start the ${R.th}p copy: ${e.message}`); return; }
-  R.proc = p; R.closed = false; R.skip = "start"; R.cut = false; R.okAt = 0; R.carry = null; R.slow = 0; R.slowAt = 0; R.spA = null; R.speed = 0;
+  R.proc = p; R.closed = false; R.skip = "start"; R.cut = false; R.okAt = 0; R.carry = null; R.slow = 0; R.slowAt = 0; R.behindAt = 0; R.inV = s.srcV; R.outV = null; R.spA = null; R.speed = 0;
   trackProc(p, `Lower-quality copy (${R.th}p)`);
   log(`Making one ${R.th}p copy at ${(R.kb / 1000).toFixed(1)} Mbps for ${rendNames(s, R)}${hwEncoder ? " (the picture is unpacked on the graphics card where possible)" : ""}`);
   p.stdin.on("error", () => {}); p.on("error", () => {});
@@ -1366,20 +1369,25 @@ function rendStart(s, R) {
   p.on("close", code => { if (R.proc !== p) return; R.closed = true; if (R.stopping || s.ended || !R.subs.size) return;
     log(`The ${R.th}p copy stopped (${tail.filter(l => /error|fail|invalid/i.test(l)).slice(-1)[0] || "code " + code}); starting it again`); setTimeout(() => { if (R.proc === p) rendStart(s, R); }, 1000); });
 }
+/* How many seconds a copy's picture is behind the stream's own (both carry the same times). Ordinarily about one. */
+function rendBehind(s, R) { if (!R || R.closed || s.srcV == null) return 0; const from = R.outV == null ? R.inV : R.outV; if (from == null) { R.inV = s.srcV; return 0; } const v = (s.srcV - from) / 90000; return v > 0 && v < 3600 ? v : 0; }
 /* A copy that stays too slow for a whole minute: the platforms it feeds are lowered a step (a lighter copy). Their sound does not wait for it, so
  * nothing else would show that the picture is stuck. A shorter hold-up (another program starting) lowers nothing: a change means reconnecting. */
-const rendTooSlow = (s, d) => { const R = d.rend && s.rends && s.rends.get(d.rend); return !!(R && R.slowAt && Date.now() - R.slowAt > 60000); };
+const rendTooSlow = (s, d) => { const R = d.rend && s.rends && s.rends.get(d.rend); if (!R) return false;
+  if (rendBehind(s, R) > 3) R.behindAt = R.behindAt || Date.now(); else R.behindAt = 0;   // (also a copy that has stopped altogether, which reports no speed at all)
+  return !!((R.slowAt && Date.now() - R.slowAt > 60000) || (R.behindAt && Date.now() - R.behindAt > 60000)); };
 /* The stream's encoder starts again (the app window was reloaded, or the encoder stopped): its times begin at zero again. A copy keeps the times it
  * gets, and would throw every picture away until the old time is reached again: after an hour live, that platform stood still for an hour.
  * So each copy starts again as well, and its platforms carry on, on the same connection, from the new copy's first full picture and the sound that goes with it. */
 function rendsReset(s) {
-  s.aRing = null; if (!s.rends || !s.rends.size) return;
+  s.aRing = null; s.srcV = null; if (!s.rends || !s.rends.size) return;
   for (const d of s.dests.values()) { if (d.sp) spliceGiveUp(s, d, "the stream's encoder started again"); if (d.rend) { d.sndOn = false; d.skip = "start"; d.cut = false; d.okAt = 0; if (d.so) d.so.pts = null; } }
   for (const R of [...s.rends.values()]) { const old = R.proc; if (R.stopping || !old) continue; R.proc = null; try { old.stdin.end(); } catch {} try { old.kill("SIGKILL"); } catch {} if (R.subs.size) rendStart(s, R); else s.rends.delete(R.key); }
 }
 function rendFan(s, R, pk) {
   const lim = Math.max(2e6, (R.kb + 160) * 125 * 8);   // about 8 seconds of this copy waiting
   let pic;   // the copy's picture (and tables) without its sound
+  for (let i = 0; i + 188 <= pk.length; i += 188) if (pk[i + 1] & 0x40 && (((pk[i + 1] & 0x1f) << 8) | pk[i + 2]) === 0x100) { const v = pesTime(pk, i); if (v != null) R.outV = v; }
   for (const d of R.subs) {
     if (d.sp) { spliceIn(s, d, R.key, pk); continue; } if (!d.proc || d.closed || d.swapping || d.rend !== R.key) continue;
     if (!ownSound(d)) { feed(d, d.proc.stdin, pk, lim, on => destLag(s, d, on), true); continue; }
@@ -2055,7 +2063,7 @@ function startDest(s, out) {
       if (m) { const t = Date.now(); if (!d.live && /^\d/.test(m[1])) { d.live = true; d.state = "live"; d.tries = 0; d.since = t; destHealth(s, d); }
         if (t - last > 900) { { const z = line.match(/size=\s*(\d+)\s*[kK]i?B/); if (z) { const kB = +z[1]; if (d.szAt && kB >= d.sz) d.out = Math.round((kB - d.sz) * 8.192 / ((t - d.szAt) / 1000)); d.sz = kB; d.szAt = t; } }
           last = t; d.meas = parseFloat(m[2]) || 0;   /* what it really sends. Kept apart from d.kbps, the setting: they used to share one name, so a platform that dropped and reconnected took the measured figure as its new setting (a 4.5 Mbps stream came back as a "copy at 3.6 Mbps", made again by this computer) */
-          srcPause(s, d); const sp = line.match(/speed=\s*([\d.]+)/); if (sp) { const v = liveSpeed(d, line); if (v != null) d.slowCount = v < 0.9 ? d.slowCount + 1 : 0; } destHealth(s, d, { time: m[1], kbps: d.meas, snd: d.so ? { holes: d.so.holes, stalls: d.so.stalls, last: d.so.last } : null }); } continue; }
+          srcPause(s, d); copyPause(s, d); const sp = line.match(/speed=\s*([\d.]+)/); if (sp) { const v = liveSpeed(d, line); if (v != null) d.slowCount = v < 0.9 ? d.slowCount + 1 : 0; } destHealth(s, d, { time: m[1], kbps: d.meas, snd: d.so ? { holes: d.so.holes, stalls: d.so.stalls, last: d.so.last } : null }); } continue; }
       if (/^\s*(frame=|size=)/.test(line)) continue;
       d.tail.push(line); if (d.tail.length > 20) d.tail.shift();
     }
