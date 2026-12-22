@@ -16,7 +16,7 @@ STAGE="$(mktemp -d)"; trap 'rm -rf "$STAGE"' EXIT
 cp -R "$ROOT/browser" "$STAGE/TRMWO-Browser-$VER"; D="$STAGE/TRMWO-Browser-$VER"; mkdir -p "$D/ffmpeg"
 
 if [ "$SYS" = "win" ]; then
-  BASE="https://github.com/BtbN/FFmpeg-Builds/releases/latest/download"
+  BASE="https://github.com/BtbN/FFmpeg-Builds/releases/download/latest"
   curl -fsSL "$BASE/checksums.sha256" -o "$CACHE/checksums.sha256"
   # the newest numbered release (not "master", not the "shared" kind), the same choice build.ps1 makes
   LINE="$(grep -E ' ffmpeg-n[0-9.]+-latest-win64-gpl-[0-9.]+\.zip$' "$CACHE/checksums.sha256" | sort -t- -k2,2V | tail -1)"
