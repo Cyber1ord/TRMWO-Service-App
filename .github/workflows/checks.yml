@@ -5,6 +5,11 @@ name: Checks
 # Started by hand from the Actions tab (Run workflow). To run it on every change, add a push trigger for the app and browser folders.
 on:
   workflow_dispatch:
+    inputs:
+      suites:
+        description: "Only these regression tests (for example: comeback quality); empty = all"
+        required: false
+        default: ""
 
 jobs:
   smoke:
@@ -39,8 +44,9 @@ jobs:
       - name: Install ffmpeg (streaming and recording tests)
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - name: Regression tests
-        run: node tests/regress.js
+        run: node tests/regress.js $SUITES
         env:
+          SUITES: ${{ inputs.suites }}
           TRMWO_ART: ${{ github.workspace }}/test-pictures
       - name: Keep the pictures a failed test saved
         if: failure()

@@ -22,6 +22,7 @@ exports.run = async (R, { startApp, wait, hasFfmpeg, rtmpSink, freePort }) => {
     await D(() => window.TRMWO_DEBUG.endLive()); await wait(7000); A.stop(); B.stop(); await wait(900);
     const last = k => Math.max(...spawnSync("ffprobe", ["-v", "error", "-select_streams", k, "-show_entries", "packet=pts_time", "-of", "csv=p=0", fB], { encoding: "utf8", maxBuffer: 64e6 }).stdout.trim().split("\n").map(parseFloat).filter(x => !isNaN(x))), a = last("a:0"), v = last("v:0");
     R.ok("Facebook (fed by the copy) kept its picture and sound after the reload, together", a > 45 && v > 45 && Math.abs(a - v) < 0.6, `sound to ${a.toFixed(1)} s, picture to ${v.toFixed(1)} s (about 33 s were sent before the reload)`);
+    if (R.fail) R.note("the stream's log:\n" + app.log().split("\n").filter(l => !/Sound health/.test(l)).slice(-45).join("\n"));   // so a failure on the build server explains itself
     R.ok("no script errors", app.errors.length === 0, app.errors.join(" | "));
   } finally { A.stop(); B.stop(); await app.close(); try { fs.rmSync(dir, { recursive: true, force: true }); } catch {} }
 };

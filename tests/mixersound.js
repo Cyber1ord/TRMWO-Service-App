@@ -29,5 +29,6 @@ const good = Array.from({ length: 500 }, (_, i) => [1920, i % 3 ? 20 : 24]);
 let S = run(good); ok("an unbroken stream: 0 holes, 0 hold-ups", S.holes === 0 && S.stalls === 0, JSON.stringify(S));
 S = run([...good, [1920 * 10, 21], ...good]); ok("nine missing pieces (about 200 ms): 1 hole", S.holes === 1 && S.stalls === 0, JSON.stringify(S));
 S = run([...good, [1920, 2500], ...good]); ok("a hold-up of 2.5 s with nothing missing: 1 hold-up, 0 holes", S.holes === 0 && S.stalls === 1, JSON.stringify(S));
+{ const t = { name: "Facebook" }; let p = 90000; for (let i = 0; i < 50; i++) { p += 1920; clock += 21; sndWatch(t, aud(p)); } t.so.pts = null; clock += 4000; sndWatch(t, aud(1920)); ok("the encoder started again after 4 s of silence: 1 hold-up, no false hole", t.so.stalls === 1 && t.so.holes === 0, JSON.stringify(t.so)); }
 ok("both are written to the log with the platform's name", logs.some(l => /Sound to YouTube: a hole of 213 ms/.test(l)) && logs.some(l => /Sound to YouTube: held up for 2\.5 s/.test(l)), logs.join(" | "));
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

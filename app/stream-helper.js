@@ -1157,6 +1157,8 @@ function sndWatch(t, b) {
       const d = v - S.pts; if (d > 0 && d < 45000) S.step = S.step ? Math.min(S.step, d) : d;   // one piece's own length (90 kHz)
       if (d > Math.max(4500, (S.step || 1920) * 2.5) && d < 9e6) { S.holes++; S.last = new Date().toLocaleTimeString(); log(`Sound to ${t.name || t.id}: a hole of ${Math.round(d / 90)} ms (hole ${S.holes} on this connection)`); }
       else if (d <= 0) S.back++;
+    }
+    if (S.at) {   // (also across an encoder restart, where the times begin again: viewers hear that silence too)
       if (now - S.at > 1000) { S.stalls++; S.last = new Date().toLocaleTimeString(); log(`Sound to ${t.name || t.id}: held up for ${((now - S.at) / 1000).toFixed(1)} s (stall ${S.stalls} on this connection)`); }
     }
     S.pts = v; S.at = now;
