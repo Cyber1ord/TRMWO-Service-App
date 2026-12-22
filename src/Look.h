@@ -3,9 +3,12 @@
 #include <QDateTime>
 #include <QString>
 
-// How the timer looks: set in the control window, used by the stage screen and the preview.
+// The font of the big numbers. It comes inside the program (see Theme), so it looks the same on every PC.
+inline const char* const kNumberFont = "Barlow Condensed";
+
+// How the preacher's screen looks: set in the control window, used by the stage screen, the picture on the dashboard and NDI.
 struct Look {
-  QString font = "Segoe UI";
+  QString font = kNumberFont;
   int sizePct = 100;   // size of the big numbers, as a percent of the biggest that fits
   bool bold = true;
   QColor bg{"#05080f"};

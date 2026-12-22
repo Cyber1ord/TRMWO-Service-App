@@ -1,8 +1,11 @@
-; Installer for Revival Studio Timer (built in CI with Inno Setup)
+; Installer for Revival Studio Timer (built in CI with Inno Setup). The version comes from CMakeLists.txt: iscc /DVer=1.2.0
+#ifndef Ver
+  #error Give the version: iscc /DVer=1.2.0 installer\timer.iss
+#endif
 [Setup]
 AppId={{B6E0C4A2-5D3F-4F1B-9A77-3C2E8D1F6A10}
 AppName=Revival Studio Timer
-AppVersion=1.1
+AppVersion={#Ver}
 AppPublisher=The Revivalists Media
 DefaultDirName={autopf}\Revival Studio Timer
 DefaultGroupName=Revival Studio Timer

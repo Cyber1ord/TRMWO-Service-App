@@ -21,18 +21,38 @@ jobs:
           version: '6.7.*'
           arch: win64_msvc2019_64
       - uses: ilammy/msvc-dev-cmd@v1
+      - name: Version
+        shell: pwsh
+        run: |
+          $m = Select-String -Path CMakeLists.txt -Pattern 'RevivalStudioTimer VERSION (\d+\.\d+\.\d+)'
+          if (-not $m) { Write-Error "no version in CMakeLists.txt"; exit 1 }
+          "TIMER_VERSION=$($m.Matches[0].Groups[1].Value)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "Version $($m.Matches[0].Groups[1].Value)"
       - name: Configure
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_GUI=ON
       - name: Build
         run: cmake --build build
-      - name: Core tests
+      - name: Core tests and window tests
         run: ctest --test-dir build --output-on-failure
+      - name: A screen of 1920 x 1080
+        shell: pwsh
+        run: |
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop | Out-Null; Start-Sleep 2 } catch { Write-Host "The screen keeps its size: $_" }
+          Add-Type -AssemblyName System.Windows.Forms
+          Write-Host "Screen: $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds)"
+      - name: Window tests again, on the real Windows desktop
+        shell: pwsh
+        run: |
+          $env:QT_QPA_PLATFORM = "windows"
+          & build/ui_tests.exe
+          if ($LASTEXITCODE -ne 0) { Write-Error "The window tests failed on the Windows desktop: $LASTEXITCODE"; exit 1 }
       - name: Package
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Path dist/RevivalStudioTimer | Out-Null
           Copy-Item build/RevivalStudioTimer.exe dist/RevivalStudioTimer/
           windeployqt --release --no-translations dist/RevivalStudioTimer/RevivalStudioTimer.exe
+          Copy-Item res/fonts/OFL.txt "dist/RevivalStudioTimer/Barlow font license.txt"
       - name: Add the NDI runtime
         shell: pwsh
         run: Copy-Item rs/native/ndi/win-x64/Processing.NDI.Lib.x64.dll dist/RevivalStudioTimer/
@@ -85,6 +105,12 @@ jobs:
           $r = Invoke-RestMethod -Method Post -Uri "$u/cmd" -Body '{"cmd":"adjust","ms":60000}' -ContentType "application/json"
           $r = Invoke-RestMethod -Uri "$u/state"
           if ($r.message -ne "Please wrap up" -or $r.sections[1].name -ne "Worship" -or $r.remainMs -lt 1500000) { Write-Error "state wrong: $($r | ConvertTo-Json -Depth 4)"; exit 1 }
+          if ($r.version -ne $env:TIMER_VERSION) { Write-Error "wrong version: $($r.version)"; exit 1 }
+          # Next by mistake, then Previous: the part keeps its time
+          $had = $r.remainMs
+          Invoke-RestMethod -Method Post -Uri "$u/cmd" -Body '{"cmd":"next"}' -ContentType "application/json" | Out-Null
+          $r = Invoke-RestMethod -Method Post -Uri "$u/cmd" -Body '{"cmd":"prev"}' -ContentType "application/json"
+          if ($r.idx -ne 1 -or [math]::Abs($r.remainMs - $had) -gt 3000) { Write-Error "Next and Previous lost the time: $had, now $($r.remainMs)"; exit 1 }
           $pre = Invoke-WebRequest -Method Options -Uri "$u/cmd" -UseBasicParsing
           if ($pre.Headers["Access-Control-Allow-Origin"] -ne "*") { Write-Error "no CORS header"; exit 1 }
           $r = Invoke-RestMethod -Method Post -Uri "$u/ndi" -Body '{"on":true}' -ContentType "application/json"
@@ -130,24 +156,76 @@ jobs:
           for ($i = 0; $i -lt 100; $i++) { $t0 = Get-Date; Invoke-RestMethod -Uri "$u/state" | Out-Null; $ms = ((Get-Date) - $t0).TotalMilliseconds; if ($ms -gt $max) { $max = $ms }; Start-Sleep -Milliseconds 30 }
           Write-Host "Slowest of 100 state calls: $([math]::Round($max)) ms"
           if ($max -gt 400) { Write-Error "The app was slow to answer ($([math]::Round($max)) ms)"; exit 1 }
+          # the stage screen: while it shows, Windows may not go to sleep, and closing asks first
+          Add-Type -Namespace Win -Name Api -MemberDefinition @'
+          [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string cls, string title);
+          [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+          [DllImport("user32.dll")] public static extern IntPtr SendMessageTimeout(IntPtr h, uint m, IntPtr w, IntPtr l, uint f, uint ms, out IntPtr r);
+          '@
+          function Top { [Win.Api]::FindWindow([NullString]::Value, "Revival Studio Timer") }
+          Invoke-RestMethod -Method Post -Uri "$u/cmd" -Body '{"cmd":"pause"}' -ContentType "application/json" | Out-Null
+          Start-Sleep -Milliseconds 600
+          if ((powercfg /requests | Out-String) -match 'RevivalStudioTimer\.exe') { Write-Error "Windows is kept awake although nothing runs and nothing shows"; exit 1 }
+          Invoke-RestMethod -Method Post -Uri "$u/stage" -Body '{"on":true}' -ContentType "application/json" | Out-Null
+          Start-Sleep -Milliseconds 1200
+          $r = Invoke-RestMethod -Uri "$u/state"
+          if ($r.stage -ne "live" -or -not $r.awake) { Write-Error "The stage screen did not come on: $($r.stage), awake $($r.awake)"; exit 1 }
+          Shot "timer-stage.png"
+          $req = powercfg /requests | Out-String
+          Write-Host $req
+          if ($req -notmatch 'RevivalStudioTimer\.exe') { Write-Error "Windows could go to sleep while the stage screen shows"; exit 1 }
+          [Win.Api]::PostMessage((Top), 0x10, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null   # the X of the window
+          Start-Sleep -Milliseconds 4500
+          Shot "timer-closing-question.png"
+          if ($p.HasExited) { Write-Error "It closed without asking, although the preacher could see the timer"; exit 1 }
+          [Win.Api]::PostMessage((Top), 0x10, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null   # the X of the question: Keep it open
+          Start-Sleep -Milliseconds 4500
+          $r = if ($p.HasExited) { $null } else { Invoke-RestMethod -Uri "$u/state" }
+          if (-not $r -or $r.stage -ne "live") { Write-Error "Keep it open did not keep it open"; exit 1 }
+          Invoke-RestMethod -Method Post -Uri "$u/stage" -Body '{"on":false}' -ContentType "application/json" | Out-Null
+          Start-Sleep -Milliseconds 400
           $null = $p.CloseMainWindow()
           Start-Sleep -Milliseconds 1800
           Shot "timer-closing.png"
           $p.WaitForExit(8000) | Out-Null
           if (-not $p.HasExited) { Stop-Process $p -Force; Write-Error "App did not exit after the closing screen"; exit 1 }
+          # Windows shuts down while the timer runs on the stage: no question, and the time is saved
+          $p = Start-Process dist/RevivalStudioTimer/RevivalStudioTimer.exe -PassThru
+          Start-Sleep 7
+          Invoke-RestMethod -Method Post -Uri "$u/cmd" -Body '{"cmd":"go","index":2,"run":true}' -ContentType "application/json" | Out-Null
+          Invoke-RestMethod -Method Post -Uri "$u/stage" -Body '{"on":true}' -ContentType "application/json" | Out-Null
+          Start-Sleep -Milliseconds 800
+          $h = Top; $o = [IntPtr]::Zero
+          [Win.Api]::SendMessageTimeout($h, 0x11, [IntPtr]::Zero, [IntPtr]::Zero, 2, 3000, [ref]$o) | Out-Null
+          Write-Host "Windows asks to shut down, the timer answers: $o"
+          [Win.Api]::SendMessageTimeout($h, 0x16, [IntPtr]1, [IntPtr]::Zero, 2, 3000, [ref]$o) | Out-Null
+          $p.WaitForExit(5000) | Out-Null
+          if (-not $p.HasExited) { Shot "timer-shutdown.png"; Stop-Process $p -Force; Write-Error "The timer holds up a shutdown of Windows"; exit 1 }
+          $s = Get-Content (Join-Path $cfgDir "timer.json") -Raw | ConvertFrom-Json
+          if ($s.idx -ne 2 -or -not $s.running) { Write-Error "The time was not saved at shutdown: part $($s.idx), running $($s.running)"; exit 1 }
+          Write-Host "Shutdown check OK: no question, and the time was saved"
       - name: Build the installer
         shell: pwsh
         run: |
           $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; }
           if (-not (Test-Path $iscc)) { $iscc = "C:\Users\runneradmin\AppData\Local\Programs\Inno Setup 6\ISCC.exe" }
-          & $iscc installer/timer.iss
+          & $iscc "/DVer=$env:TIMER_VERSION" installer/timer.iss
           if ($LASTEXITCODE -ne 0) { Write-Error "Inno Setup failed"; exit 1 }
           if (-not (Test-Path out/RevivalStudioTimer-Setup.exe)) { Write-Error "no installer produced"; exit 1 }
-      - name: Test the installer (install, run, uninstall)
+      - name: Test the installer (over the version that is out now, run, uninstall)
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           $dir = Join-Path $env:RUNNER_TEMP "RST"
+          gh release download timer-latest --pattern "RevivalStudioTimer-Setup*.exe" --dir old 2>$null
+          $global:LASTEXITCODE = 0   # no older version is no mistake
+          $old = Get-ChildItem old -Filter *.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($old) {
+            Start-Process $old.FullName -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/DIR=$dir" -Wait
+            Write-Host "First the version that is out now: $((Get-Item "$dir/RevivalStudioTimer.exe").Length) bytes"
+          } else { Write-Host "No older version to install over" }
           $i = Start-Process out/RevivalStudioTimer-Setup.exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/DIR=$dir" -PassThru -Wait
           if ($i.ExitCode -ne 0) { Write-Error "Installer exit code $($i.ExitCode)"; exit 1 }
           if (-not (Test-Path "$dir/RevivalStudioTimer.exe") -or -not (Test-Path "$dir/Qt6Widgets.dll") -or -not (Test-Path "$dir/Processing.NDI.Lib.x64.dll")) { Write-Error "installed files missing"; exit 1 }
@@ -155,7 +233,8 @@ jobs:
           Start-Sleep 8
           if ($p.HasExited) { Write-Error "Installed app exited: $($p.ExitCode)"; exit 1 }
           $r = Invoke-RestMethod -Uri "http://127.0.0.1:8765/api/state" -TimeoutSec 5
-          Write-Host "Installed app answers: $($r.sections.Count) sections"
+          Write-Host "Installed app answers: version $($r.version), $($r.sections.Count) sections"
+          if ($r.version -ne $env:TIMER_VERSION) { Write-Error "The older version is still there: $($r.version)"; exit 1 }
           Stop-Process $p -Force
           $u = Start-Process "$dir/unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES" -PassThru -Wait
           Start-Sleep 2
@@ -167,6 +246,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           Compress-Archive -Path dist/RevivalStudioTimer -DestinationPath RevivalStudioTimer-windows.zip
-          Copy-Item out/RevivalStudioTimer-Setup.exe .
-          gh release delete timer-latest --yes --cleanup-tag 2>$null
-          gh release create timer-latest RevivalStudioTimer-Setup.exe RevivalStudioTimer-windows.zip timer-settings-0.png timer-settings-1.png timer-settings-2.png timer-screenshot.png timer-loading.png timer-closing.png timer-link.png stage-1-normal.png stage-2-warning.png stage-3-over.png stage-4-both.png stage-5-video-behind.png stage-6-video-left.png --prerelease --target ${{ github.sha }} --title "Revival Studio Timer (latest build)" --notes "Windows build of the standalone timer. Download and run RevivalStudioTimer-Setup.exe (Windows may say protected your PC: click More info, then Run anyway). The zip is a portable copy: unzip and run RevivalStudioTimer.exe."
+          # every version has a page of its own, so the one before stays where it is
+          $v = $env:TIMER_VERSION; $setup = "RevivalStudioTimer-Setup-$v.exe"
+          Copy-Item out/RevivalStudioTimer-Setup.exe $setup
+          gh release delete "timer-v$v" --yes --cleanup-tag 2>$null
+          gh release create "timer-v$v" $setup RevivalStudioTimer-windows.zip timer-settings-0.png timer-settings-1.png timer-settings-2.png timer-screenshot.png timer-loading.png timer-closing.png timer-closing-question.png timer-stage.png timer-link.png stage-1-normal.png stage-2-warning.png stage-3-over.png stage-4-both.png stage-5-video-behind.png stage-6-video-left.png --prerelease --target ${{ github.sha }} --title "Revival Studio Timer $v" --notes "Windows build of the standalone timer. Download and run $setup (Windows may say protected your PC: click More info, then Run anyway). The zip is a portable copy: unzip and run RevivalStudioTimer.exe."

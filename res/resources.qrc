@@ -1,1 +1,6 @@
-<RCC><qresource prefix="/"><file>logo.png</file><file>icon.png</file></qresource></RCC>
+<RCC><qresource prefix="/">
+<file>logo.png</file><file>icon.png</file>
+<file>down.png</file><file>down@2x.png</file><file>tick.png</file><file>tick@2x.png</file>
+<file>fonts/Barlow-Regular.ttf</file><file>fonts/Barlow-Medium.ttf</file><file>fonts/Barlow-SemiBold.ttf</file><file>fonts/Barlow-Bold.ttf</file>
+<file>fonts/BarlowCondensed-SemiBold.ttf</file><file>fonts/BarlowCondensed-Bold.ttf</file>
+</qresource></RCC>

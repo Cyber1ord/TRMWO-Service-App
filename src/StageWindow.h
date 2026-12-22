@@ -17,12 +17,13 @@ class StageWindow : public QWidget {
   Q_OBJECT
  public:
   explicit StageWindow(trmwo::ServiceTimer* timer, const Look* look, const StageVideo* video, QWidget* parent = nullptr);
-  void showOnScreen(QScreen* screen);
+  void showOnScreen(QScreen* screen, bool activate = true);   // activate: it also gets the keyboard
 
  signals:
   void togglePlay();
   void nextSection();
   void prevSection();
+  void undoPressed();
   void closedByUser();
 
  protected:
