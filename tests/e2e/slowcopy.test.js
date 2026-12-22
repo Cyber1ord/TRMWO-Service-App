@@ -31,5 +31,6 @@ exports.run = async (R, { startApp, wait, hasFfmpeg, rtmpSink, toneWav, freePort
     const a = pts(fB, "a:0"), v = pts(fB, "v:0"); let holes = 0; for (let i = 1; i < a.length; i++) if (a[i] - a[i - 1] > 0.06) holes++;
     R.ok("its sound is whole from start to end", a.length > 1500 && holes === 0, a.length + " pieces, " + holes + " holes");
     R.ok("sound and picture still end together (within 0.6 s)", Math.abs(a[a.length - 1] - Math.max(...v)) < 0.6, a[a.length - 1] + " / " + Math.max(...v));
+    if (R.fail) R.note("the stream's log:\n" + log.split("\n").filter(l => !/Sound health/.test(l)).slice(-50).join("\n"));   // so a failure on the build server explains itself
   } finally { sig(copies(), "SIGCONT"); A.stop(); try { B.kill("SIGINT"); } catch {} await app.close(); try { fs.rmSync(dir, { recursive: true, force: true }); } catch {} }
 };
