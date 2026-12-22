@@ -3,7 +3,8 @@
 exports.minutes = 4;
 exports.run = async (R, { startApp, wait, rtmpSink, freePort, hasFfmpeg }) => {
   const os = require("os"), fs = require("fs"), path = require("path"), dir = fs.mkdtempSync(path.join(os.tmpdir(), "trmwo-qplan-"));
-  const app = await startApp({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"], permissions: ["microphone", "camera"] });
+  const line = path.join(dir, "line.json"); fs.writeFileSync(line, JSON.stringify({ mbps: 50 }));   // the internet speed is given, not measured: the build server's own line reads anything from 1.6 to 330 Mbps, and a low reading lowers the quality at the start
+  const app = await startApp({ env: { TRMWO_AQ_TEST_FILE: line }, args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"], permissions: ["microphone", "camera"] });
   try {
     const D = (fn, a) => app.D(fn, a);
     const st = () => D(() => ({ yt: document.getElementById("dYtQ").value, fb: document.getElementById("dFbQ").value, res: document.getElementById("streamRes").value,

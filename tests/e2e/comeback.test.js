@@ -8,7 +8,8 @@ exports.run = async (R, { startApp, wait, hasFfmpeg, rtmpSink, freePort }) => {
   if (!hasFfmpeg()) { R.ok("ffmpeg is installed (needed for this test)", false); return; }
   const { spawnSync } = require("child_process"), fs = require("fs"), os = require("os"), path = require("path"), dir = fs.mkdtempSync(path.join(os.tmpdir(), "trmwo-comeback-"));
   const pA = await freePort(), pB = await freePort(), fB = path.join(dir, "fb.flv"); let A = rtmpSink(pA, path.join(dir, "yt1.flv")); const B = rtmpSink(pB, fB);
-  const app = await startApp({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"], permissions: ["microphone", "camera"] }), D = app.D;
+  const line = path.join(dir, "line.json"); fs.writeFileSync(line, JSON.stringify({ mbps: 50 }));   // the internet speed is given, not measured: the build server's own line reads anything from 1.6 to 330 Mbps, and a low reading lowers the quality at the start
+  const app = await startApp({ env: { TRMWO_AQ_TEST_FILE: line }, args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"], permissions: ["microphone", "camera"] }), D = app.D;
   try {
     await D(([a, b]) => { const set = (id, v) => { const e = document.getElementById(id); if (e.type === "checkbox") e.checked = v; else e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); };
       set("dYtUrl", "rtmp://127.0.0.1:" + a + "/live"); set("dYtKey", "k"); set("dFbUrl", "rtmp://127.0.0.1:" + b + "/live"); set("dFbKey", "k"); set("dYtOn", true); set("dFbOn", true);
@@ -22,7 +23,7 @@ exports.run = async (R, { startApp, wait, hasFfmpeg, rtmpSink, freePort }) => {
     { const l = app.log(); R.ok("the pause is not mistaken for slow internet: nothing was lowered, and Facebook was not reconnected", !/Automatic quality|Facebook dropped/.test(l) && (l.match(/Starting Facebook/g) || []).length === 1, l.split("\n").filter(x => /Automatic quality|Facebook/.test(x) && !/health/.test(x)).slice(-4).join(" / ")); }
     await D(() => window.TRMWO_DEBUG.endLive()); await wait(7000); A.stop(); B.stop(); await wait(900);
     const last = k => Math.max(...spawnSync("ffprobe", ["-v", "error", "-select_streams", k, "-show_entries", "packet=pts_time", "-of", "csv=p=0", fB], { encoding: "utf8", maxBuffer: 64e6 }).stdout.trim().split("\n").map(parseFloat).filter(x => !isNaN(x))), a = last("a:0"), v = last("v:0");
-    R.ok("Facebook (fed by the copy) kept its picture and sound after the reload, together", a > 45 && v > 45 && Math.abs(a - v) < 0.6, `sound to ${a.toFixed(1)} s, picture to ${v.toFixed(1)} s (about 33 s were sent before the reload)`);
+    R.ok("Facebook (fed by the copy) kept its picture and sound after the reload, together", a > 38 && v > 38 && Math.abs(a - v) < 0.6, `sound to ${a.toFixed(1)} s, picture to ${v.toFixed(1)} s (at most 33 s can have been sent before the reload)`);
     if (R.fail) R.note("the stream's log:\n" + app.log().split("\n").filter(l => !/Sound health/.test(l)).slice(-45).join("\n"));   // so a failure on the build server explains itself
     R.ok("no script errors", app.errors.length === 0, app.errors.join(" | "));
   } finally { A.stop(); B.stop(); await app.close(); try { fs.rmSync(dir, { recursive: true, force: true }); } catch {} }

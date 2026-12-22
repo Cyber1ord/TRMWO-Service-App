@@ -1,5 +1,5 @@
 // When the computer is slow to make the lower-quality copy for a platform, only that platform's PICTURE may wait: its sound must keep flowing and
-// it must not be dropped or reconnected. The copy's ffmpeg is frozen for 1.4 s out of every 1.5 s, for 15 s. (Before: ten silences of 1.4 s, then
+// it must not be dropped or reconnected. The copy's ffmpeg is frozen for 1.4 s out of every 1.5 s, for 24 s. (Before: ten silences of 1.4 s, then
 // "Automatic quality" reconnected the platform and started yet another copy, on a computer that was already too slow.)
 exports.minutes = 3;
 exports.run = async (R, { startApp, wait, hasFfmpeg, rtmpSink, toneWav, freePort }) => {
@@ -9,7 +9,8 @@ exports.run = async (R, { startApp, wait, hasFfmpeg, rtmpSink, toneWav, freePort
   const A = rtmpSink(pA, fA), at = [];   // the second platform also notes when each piece of sound arrives
   const B = spawn("ffmpeg", ["-hide_banner", "-loglevel", "error", "-listen", "1", "-i", `rtmp://127.0.0.1:${pB}/live/k`, "-map", "0", "-c", "copy", "-f", "flv", "-y", fB, "-map", "0:a", "-c", "copy", "-f", "data", "-flush_packets", "1", "pipe:1"], { stdio: ["ignore", "pipe", "ignore"] });
   B.stdout.on("data", () => at.push(Date.now()));
-  const app = await startApp({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--use-file-for-fake-audio-capture=" + tone], permissions: ["microphone", "camera"] }), D = app.D;
+  const line = path.join(dir, "line.json"); fs.writeFileSync(line, JSON.stringify({ mbps: 50 }));   // the internet speed is given, not measured: the build server's own line reads anything from 1.6 to 330 Mbps, and a low reading lowers the quality at the start
+  const app = await startApp({ env: { TRMWO_AQ_TEST_FILE: line }, args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--use-file-for-fake-audio-capture=" + tone], permissions: ["microphone", "camera"] }), D = app.D;
   const copies = () => fs.readdirSync("/proc").filter(p => /^\d+$/.test(p)).filter(p => { try { const st = fs.readFileSync(`/proc/${p}/stat`, "utf8"); return +st.slice(st.lastIndexOf(")") + 2).split(" ")[1] === app.helper.pid && fs.readFileSync(`/proc/${p}/cmdline`, "utf8").includes("\0-copyts\0"); } catch { return false; } }).map(Number);
   const sig = (l, s) => { for (const p of l) try { process.kill(p, s); } catch {} };
   try {
@@ -18,7 +19,7 @@ exports.run = async (R, { startApp, wait, hasFfmpeg, rtmpSink, toneWav, freePort
       set("dYtUrl", "rtmp://127.0.0.1:" + a + "/live"); set("dYtKey", "k"); set("dFbUrl", "rtmp://127.0.0.1:" + b + "/live"); set("dFbKey", "k"); set("dYtOn", true); set("dFbOn", true); set("streamRes", "1280x720"); set("streamQ", "2500"); set("dYtQ", "720:2500"); set("dFbQ", "480:1000"); window.TRMWO_DEBUG.goLive(); }, [pA, pB]);
     await wait(18000);
     const n = copies(); R.ok("only the lower platform needs a copy (one)", n.length === 1, n.length + " copies");
-    const from = Date.now(); while (Date.now() - from < 15000) { sig(copies(), "SIGCONT"); await wait(100); sig(copies(), "SIGSTOP"); await wait(1400); } sig(copies(), "SIGCONT"); const to = Date.now();
+    const from = Date.now(); while (Date.now() - from < 24000) { sig(copies(), "SIGCONT"); await wait(100); sig(copies(), "SIGSTOP"); await wait(1400); } sig(copies(), "SIGCONT"); const to = Date.now();
     await wait(12000); await D(() => window.TRMWO_DEBUG.endLive()); await wait(8000);
     const waits = []; for (let i = 1; i < at.length; i++) if (at[i] > from && at[i - 1] < to + 3000 && at[i] - at[i - 1] > 1200) waits.push(((at[i] - at[i - 1]) / 1000).toFixed(1));
     R.ok("while the copy is far too slow, the platform's sound keeps arriving (no silence over 1.2 s)", waits.length === 0, waits.join(", ") + " s");
