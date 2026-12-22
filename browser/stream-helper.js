@@ -1113,7 +1113,11 @@ const maskUrl = u => u.replace(/\/[^/]*$/, "/****");
  *  - if the encoder itself stops, it is started again. */
 const sjson = (s, o) => { if (s.ws && !s.ws.closed) s.ws.json(o); };
 const TS_DUMP = !SEAL && process.env.TRMWO_TS_DUMP || "";   // tests only: the stream as the encoder hands it out, before the platforms
+/* Nothing came from the encoder for more than a second (the app window was reloaded, the encoder started again, the computer froze): a platform that then falls
+ * behind real time is not on a slow line. Its speed is measured afresh, with a new warm-up; without this, a reload while live lowered the quality and reconnected. */
+const srcPause = (s, d) => { if (s.outAt && Date.now() - s.outAt > 1000) d.pauses = -1; if (d.pauses === (s.pauses || 0)) return; if (d.pauses !== undefined) { d.spA = null; d.slowCount = 0; } d.pauses = s.pauses || 0; };
 function fan(s, pk) {
+  { const t = Date.now(); if (s.outAt && t - s.outAt > 1000) s.pauses = (s.pauses || 0) + 1; s.outAt = t; }
   if (TS_DUMP) try { fs.appendFileSync(TS_DUMP, pk); } catch {}
   // count picture and sound separately for the sound monitor (ffmpeg's MPEG-TS gives the 1st stream PID 0x100, the 2nd 0x101: the picture, then the sound)
   { const c = s.cnt || (s.cnt = { a: 0, v: 0, in: 0 }); for (let i = 0; i + 188 <= pk.length; i += 188) { const pid = ((pk[i + 1] & 0x1f) << 8) | pk[i + 2]; if (pid !== 0x101 && pid !== 0x100) continue;
@@ -2051,7 +2055,7 @@ function startDest(s, out) {
       if (m) { const t = Date.now(); if (!d.live && /^\d/.test(m[1])) { d.live = true; d.state = "live"; d.tries = 0; d.since = t; destHealth(s, d); }
         if (t - last > 900) { { const z = line.match(/size=\s*(\d+)\s*[kK]i?B/); if (z) { const kB = +z[1]; if (d.szAt && kB >= d.sz) d.out = Math.round((kB - d.sz) * 8.192 / ((t - d.szAt) / 1000)); d.sz = kB; d.szAt = t; } }
           last = t; d.meas = parseFloat(m[2]) || 0;   /* what it really sends. Kept apart from d.kbps, the setting: they used to share one name, so a platform that dropped and reconnected took the measured figure as its new setting (a 4.5 Mbps stream came back as a "copy at 3.6 Mbps", made again by this computer) */
-          const sp = line.match(/speed=\s*([\d.]+)/); if (sp) { const v = liveSpeed(d, line); if (v != null) d.slowCount = v < 0.9 ? d.slowCount + 1 : 0; } destHealth(s, d, { time: m[1], kbps: d.meas, snd: d.so ? { holes: d.so.holes, stalls: d.so.stalls, last: d.so.last } : null }); } continue; }
+          srcPause(s, d); const sp = line.match(/speed=\s*([\d.]+)/); if (sp) { const v = liveSpeed(d, line); if (v != null) d.slowCount = v < 0.9 ? d.slowCount + 1 : 0; } destHealth(s, d, { time: m[1], kbps: d.meas, snd: d.so ? { holes: d.so.holes, stalls: d.so.stalls, last: d.so.last } : null }); } continue; }
       if (/^\s*(frame=|size=)/.test(line)) continue;
       d.tail.push(line); if (d.tail.length > 20) d.tail.shift();
     }
