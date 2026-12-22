@@ -19,7 +19,8 @@ exports.run = async (R, { startApp, wait, hasFfmpeg, rtmpSink, toneWav, freePort
       set("dYtUrl", "rtmp://127.0.0.1:" + a + "/live"); set("dYtKey", "k"); set("dFbUrl", "rtmp://127.0.0.1:" + b + "/live"); set("dFbKey", "k"); set("dYtOn", true); set("dFbOn", true); set("streamRes", "1280x720"); set("streamQ", "2500"); set("dYtQ", "720:2500"); set("dFbQ", "480:1000"); window.TRMWO_DEBUG.goLive(); }, [pA, pB]);
     await wait(18000);
     const n = copies(); R.ok("only the lower platform needs a copy (one)", n.length === 1, n.length + " copies");
-    const from = Date.now(); while (Date.now() - from < 24000) { sig(copies(), "SIGCONT"); await wait(20); sig(copies(), "SIGSTOP"); await wait(1480); }   // (100 ms was enough for the build server to make 1.5 s of picture: it kept up) sig(copies(), "SIGCONT"); const to = Date.now();
+    // (only 20 ms at a time: 100 ms was enough for the build server to make 1.5 s of picture, so it kept up)
+    const from = Date.now(); while (Date.now() - from < 24000) { sig(copies(), "SIGCONT"); await wait(20); sig(copies(), "SIGSTOP"); await wait(1480); } sig(copies(), "SIGCONT"); const to = Date.now();
     await wait(12000); await D(() => window.TRMWO_DEBUG.endLive()); await wait(8000);
     const waits = []; for (let i = 1; i < at.length; i++) if (at[i] > from && at[i - 1] < to + 3000 && at[i] - at[i - 1] > 1200) waits.push(((at[i] - at[i - 1]) / 1000).toFixed(1));
     R.ok("while the copy is far too slow, the platform's sound keeps arriving (no silence over 1.2 s)", waits.length === 0, waits.join(", ") + " s");
