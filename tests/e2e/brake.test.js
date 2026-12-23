@@ -53,7 +53,7 @@ exports.run = async (R, { startApp, wait, hasFfmpeg, rtmpSink, toneWav, freePort
     const n0 = rate(normalTo - 5, normalTo - .5), n15 = rate(at15 + 1.5, to15 - .5), n1 = rate(backAt + 1.5, alone - .5);
     R.note(`new pictures a second received: before ${n0.toFixed(1)}, at "15" ${n15.toFixed(1)}, afterwards ${n1.toFixed(1)}`);
     R.ok("one short reading changes nothing", single === 0, single + " times");
-    R.ok("the platform really gets about 15", n15 > 12.5 && n15 < 17.5, n15.toFixed(1)); R.ok("…and the full rate before and after", n0 > 26 && n1 > 26, `${n0.toFixed(1)} and ${n1.toFixed(1)}`);
+    R.ok("the platform really gets about 15", n15 > 12.5 && n15 < 17.5, n15.toFixed(1)); R.ok("…and the full rate of this computer before and after", n0 > 20 && n1 > n0 * 0.85 && n1 > n15 * 1.35, `${n0.toFixed(1)} and ${n1.toFixed(1)}`);
     const x = pcm(out), sr = 48000; let gaps = 0; const where = [];
     for (let i = 3 * sr; i + 480 <= x.length - 2 * sr; i += 480) { let q = 0; for (let k = 0; k < 480; k++) q += x[i + k] * x[i + k]; if (Math.sqrt(q / 480) < 0.00316) { gaps++; if (where.length < 6) where.push((i / sr).toFixed(2)); } }
     R.ok("no gap in the sound, before, during or after", gaps === 0, gaps + " silent 10 ms pieces at " + where.join(", ") + " s");

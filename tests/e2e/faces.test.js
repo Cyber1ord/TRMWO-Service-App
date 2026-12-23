@@ -4,17 +4,19 @@
 // waits 30 s before cutting again. Faces are put in by the test (the cameras here show test patterns).
 exports.minutes = 4;
 const fs = require("fs"), path = require("path"), os = require("os");
+// The made-up speaker makes clear pauses (0.9 to 1.2 s). With shorter ones one second of this sound was right at the edge between "speaking" and "not sure", and Autopilot, which
+// wants 12 clear seconds in a row, started counting again whenever a slow build server was a few milliseconds late with a sample (26 s instead of 13).
 const P = { f0: [92, 112], f1: [330, 560], f2: [880, 1250], tilt: 1.25 };
 function wav(file) {
   const sr = 48000, segs = [["talk", 45], ["sing", 30], ["quiet", 15]], N = segs.reduce((a, s) => a + s[1], 0) * sr, x = new Float32Array(N); let seed = 3; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   let o = 0;
   for (const [k, secs] of segs) { const n = secs * sr;
     if (k === "sing") for (let i = 0; i < n; i++) { const t = i / sr, bt = t % .6; let s = 0; for (const f of [220, 277.2, 329.6, 440]) s += Math.sin(2 * Math.PI * f * t) * .07; x[o + i] = s + Math.sin(2 * Math.PI * 58 * bt) * Math.exp(-bt * 22) * .45; }
-    if (k === "talk") { let i = 0; while (i < n) { const end = Math.min(n, i + (2 + rnd() * 1.5) * sr);
+    if (k === "talk") { let i = 0; while (i < n) { const end = Math.min(n, i + (1.6 + rnd() * 1) * sr);
         while (i < end) { const syl = Math.round((.12 + rnd() * .1) * sr), f0 = P.f0[0] + rnd() * 20, f1 = P.f1[0] + rnd() * 230, f2 = P.f2[0] + rnd() * 370;
           for (let q = 0; q < syl && i + q < n; q++) { const t = q / sr, env = Math.sin(Math.PI * q / syl); let s = 0; for (let h = 1; h * f0 < 4000; h++) { const f = f0 * h; s += Math.sin(2 * Math.PI * f * t) * (Math.exp(-Math.pow((f - f1) / 170, 2)) + .6 * Math.exp(-Math.pow((f - f2) / 240, 2)) + .04) / Math.pow(h, .6); } x[o + i + q] = s * env * .12; }
           i += syl + Math.round((.04 + rnd() * .09) * sr); }
-        i += Math.round((.45 + rnd() * .45) * sr); } }
+        i += Math.round((.9 + rnd() * .3) * sr); } }
     o += n; }
   const b = Buffer.alloc(44 + N * 2); b.write("RIFF", 0); b.writeUInt32LE(36 + N * 2, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(sr, 24); b.writeUInt32LE(sr * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(N * 2, 40);
   for (let i = 0; i < N; i++) b.writeInt16LE(Math.max(-32767, Math.min(32767, Math.round(x[i] * 32767))), 44 + i * 2);

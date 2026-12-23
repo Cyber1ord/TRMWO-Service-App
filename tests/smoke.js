@@ -123,7 +123,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
       const send = t => { document.getElementById("simText").value = t; document.getElementById("btnSim").click(); };
       d.cutTo(a.id); await w(100); send("Control, switch to camera two."); await w(200); const pn = d.inputs.find(i => i.id === d.programId); const cam2 = !!pn && pn.name === "Camera 2";
       d.cutTo(a.id); await w(100); send("Self control is important"); await w(100); const ignored = d.programId === a.id;
-      send("Control, go live"); await w(200); const bar = document.getElementById("vcBar"); const asked = !!bar && !bar.hidden; send("no"); await w(200);
+      const until = async f => { for (let i = 0; i < 30 && !f(); i++) await w(100); return !!f(); };   // up to 3 s: a slow build server needs longer than a fixed moment
+      send("Control, go live"); const bar = document.getElementById("vcBar"); const asked = await until(() => bar && !bar.hidden); send("no"); await until(() => bar && bar.hidden);
       return { cam2, ignored, asked, cancelled: !!bar && bar.hidden, prog: pn && pn.name, names: d.inputs.map(i => i.name).join("|"), vc: !!(document.getElementById("vcOn") && document.getElementById("vcOn").checked) }; });
     ok("voice command Control, switch to camera two switches the camera", r.cam2, JSON.stringify(r));
     ok("ordinary speech with the word control is left alone", r.ignored);
