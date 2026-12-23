@@ -36,6 +36,10 @@
    Do instead: before any commit, run `git status` and confirm no `*.pem` or `keys/` entries are staged (.gitignore covers them; the activation private key must never reach the public repo).
 3. **[2026-12-07] Waiting on CI in one tool call is cut at 10 min**
    Do instead: poll with `gh run view <id> --json status,conclusion` in loops under 9 min and post a status line between them.
+4. **[2026-12-23] A test run left going in the background makes every timing test lie**
+   Do instead: stop runs by process number, then look at `ps aux --sort=-%cpu` before measuring; `pkill -f` with a pattern that is also in the command itself can miss.
+5. **[2026-12-23] Figures averaged since the start hide a change (the log said 30 fps while 1 a second came)**
+   Do instead: log what happened in the last half minute, counted by RS itself, and compare it with what RS asked for.
 
 ## Domain Behavior Guardrails
 1. **[2026-12-07] Any restart loop of a child process needs back-off**
@@ -48,13 +52,12 @@
    Do instead: a 9th tile overlaps the sound meters; put new readouts in the header strip or a meter row, and check with `TRMWO_DEBUG.drawStatus` rendered to a canvas.
 5. **[2026-11-28] Blurry screens come from the page's 480x270 proxy tiles**
    Do instead: feed screen outputs from the engine's full-size program picture, falling back to the page picture only when the engine is off (`engScreens` is off by default; the engine's JPEG copy made projectors stutter).
-6. **[2026-11-28] Mark pre-roll is silently skipped when recording audio bitrate differs from the stream's**
-   Do instead: match recording audio bitrate to the stream, or show a warning when pre-roll cannot start.
-7. **[2026-11-28] Mark must not silently change the recording format**
-   Do instead: when pre-roll forces mkv/H.264, show a message saying so.
-8. **[2026-11-28] Pre-roll encoder should run only while live**
-   Do instead: default pre-roll to "only while live" with an explicit switch to keep it always on.
-
+6. **[2026-11-28] Mark's pre-roll: same sound bitrate as the stream, never a silent change of format, encoder only while live**
+   Do instead: match the recording's audio bitrate to the stream or show a warning; when pre-roll forces mkv/H.264 say so; keep "only while live" as the default.
+7. **[2026-12-23] `document.hidden` is never true in the desktop app (backgroundThrottling is off), and a minimised window on Windows gets about one refresh a second**
+   Do instead: anything that must keep moving on air uses `window.TRMWO_refreshGone()` (js/meters.js) and the background timer, never requestAnimationFrame alone; run `outofsight`.
+8. **[2026-12-23] The browser's H.264 is a variable rate: the setting is an average, peaks go up to double**
+   Do instead: never treat the set Mbps as a ceiling when planning for a line; a copy made by the helper (NVENC cbr) is strict. The brake (`brakeTick`) works only with one platform on air.
 9. **[2026-12-22] BtbN's `releases/latest` is a dated build with other file names**
    Do instead: use `releases/download/latest/` in build scripts; "No Windows FFmpeg build found" means the address, not our code.
 10. **[2026-12-22] Sound must never travel behind a picture that can be slow**

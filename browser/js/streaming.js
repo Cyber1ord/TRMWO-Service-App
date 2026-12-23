@@ -6,7 +6,7 @@ const store=X.store,pgm=X.pgm,PERF=X.PERF,audio=X.audio;
 const $=X.$,toast=(...a)=>X.toast(...a),$$=(...a)=>X.$$(...a),streamOpen=(...a)=>X.streamOpen(...a),openStreamDlg=(...a)=>X.openStreamDlg(...a),fmtTime=(...a)=>X.fmtTime(...a),now=(...a)=>X.now(...a),setCls=(...a)=>X.setCls(...a),ensureAudio=(...a)=>X.ensureAudio(...a),resHeight=(...a)=>X.resHeight(...a),fillRates=(...a)=>X.fillRates(...a),applyProgramRes=(...a)=>X.applyProgramRes(...a),streamKbps=(...a)=>X.streamKbps(...a),byId=(...a)=>X.byId(...a),drawInput=(...a)=>X.drawInput(...a);
 /* ---------- live streaming through the stream helper ---------- */
 const live={ws:null,mr:null,state:"off",start:0,stats:null,warn:"",dests:[],ds:{},resuming:false,rcTimer:null};
-window.TRMWO_streamPress=()=>!!live.press;   // other parts (Autopilot's face looks) hold back while the stream is short of power
+window.TRMWO_streamPress=()=>!!live.press&&live.press.cause!=="line";   // other parts (Autopilot's face looks) hold back while the stream is short of power
 const DESTS=[["Yt","YouTube"],["Fb","Facebook"],["Cu","your RTMP server"],["Nw","the network output"]];   // extra servers added by the operator are pushed here (X1, X2…)
 const SHORT={yt:"YouTube",fb:"Facebook",cu:"RTMP",nw:"Network"};
 // small plain icons for the stream lights (not the services' own logos)
@@ -135,7 +135,8 @@ function renderStats(){
   const lk=live.native||live.mixer?mx:live.direct&&live.lock&&live.lock.t0?`\nSound lock: ${Math.abs(live.lock.ms)<40?"holding":"correcting"} (${live.lock.ms>0?"+":""}${live.lock.ms} ms, correcting ${live.lock.ppm>0?"+":""}${live.lock.ppm} ppm${live.lock.fixes?", "+live.lock.fixes+" jump"+(live.lock.fixes>1?"s":"")+" repaired":""}${live.covers?", "+live.covers+" short dropout"+(live.covers>1?"s":"")+" covered":""})`:"";
   const mfl=live.mixFail?`\n⚠ The mixer sound is not available (${live.mixFail}). The app\'s own sound is on the stream and may distort. RS keeps trying the mixer.`:"";
   const aql=Object.entries(live.aq||{}).map(([id,a])=>`\nAutomatic quality: ${destName(id)} lowered to ${a.h}p · ${aqRate(a.kbps)} (your setting ${a.fullH}p · ${aqRate(a.fullKbps)} returns by itself)`).join("");
-  const pr=live.press?`\nPictures: ${live.press.fps} a second for now, so the sound stays clean (the computer is behind; full rate returns by itself)`:"";
+  const pr=!live.press?"":live.press.cause==="line"?`\nPictures: ${live.press.fps} a second for now, so the sound stays on time (the internet line to ${live.press.name} is full; full rate returns by itself)`
+    :`\nPictures: ${live.press.fps} a second for now, so the sound stays clean (the computer is behind; full rate returns by itself)`;
   if(live.warn&&live.warnAt&&now()-live.warnAt>120000&&!live.press)live.warn="";   // an old warning goes away after 2 calm minutes
   $("#streamStats").textContent=txt+(live.info?"\nVideo: "+live.info:"")+aql+pr+lk+mfl+(live.warn?"\n⚠ "+live.warn:"");$("#livePill").title=txt;
 }
@@ -226,7 +227,7 @@ function liveMsg(m){
   }
   else if(m.type==="quality"){aqMsg(m);}
   else if(m.type==="log"){if(m.level==="warn"){live.warn=m.message;live.warnAt=now();}else{if(m.cause&&live.warn)live.warn="";if(m.cause)toast(m.message,4000);}renderStats();}
-  else if(m.type==="pressure"){live.press=m.level?m:null;SF.cap=m.level?m.fps:0;renderStats();}   // the computer is behind: fewer pictures a second, the sound untouched
+  else if(m.type==="pressure"){live.press=m.level?m:null;SF.cap=m.level?m.fps:0;SF.even=m.cause==="line";renderStats();}   // the computer is behind, or a platform's line is full: fewer pictures a second, the sound untouched
   else if(m.type==="mixer"){live.mixStat=m;}
   else if(m.type==="mixer-failed"){live.mixer=false;live.mixStat=null;live.mixFail=String(m.message||"").slice(0,160);renderStats();
     toast("The mixer sound could not be opened ("+m.message+"). The app's own sound is on the stream instead, and it may sound distorted. RS keeps trying the mixer and switches back by itself. Close any other program that uses the mixer (a control panel, a recorder, OBS).",20000,"warn");X.logEv&&X.logEv("Mixer sound failed: "+m.message);
@@ -288,10 +289,12 @@ function streamVideo(){
 }
 function drawStreamFeed(t){
   if(!SF.st||live.state==="off")return;
-  // fewer pictures a second while the computer is behind (the helper says how many): no picture is made in between; each picture that
+  // fewer pictures a second while the computer or a line is behind (the helper says how many): no picture is made in between; each picture that
   // is made keeps its real time, so sound and picture stay together. The fed track also keeps to the chosen pictures a second.
+  // For a full line the count is exact (20 of 30: two drawn, one left out). For a slow computer it is counted from the last picture drawn, which gives every
+  // second picture at each of its steps (15 of 30), so the computer is relieved at once.
   const lim=SF.cap||(SF_GEN?SF.fps:0);
-  if(lim){if(t-(SF.lastT||0)<1000/lim-4)return;SF.lastT=t;}
+  if(lim){const step=1000/lim;if(t-(SF.lastT||0)<step-4)return;SF.lastT=SF.even?Math.max((SF.lastT||0)+step,t-step):t;}
   const v=$("#streamSrc").value,inp=v!=="program"&&byId(+v);
   if(SF_GEN){
     let src=pgm;if(inp){sfCanvas();drawInput(SF.x,inp,SF.c.width,SF.c.height,t);src=SF.c;}

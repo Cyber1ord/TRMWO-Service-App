@@ -1439,7 +1439,7 @@ function startEncoder(s) {
     const gap = s.lastData ? (Date.now() - s.lastData) / 1000 : 0, cpu = cpuNow(), h = hs.half, c = picNow(), secs = h ? (c.at - h.at) / 1000 : 0;   // since the last of these lines
     const pics = secs ? (c.n - h.n) / secs : null, mbps = secs ? (c.b - h.b) * 8 / secs / 1e6 : null, want = picWant(hs.cap);   // (hs.cap: the lowest rate RS itself asked for in this time)
     if (h) hs.half = c; hs.cap = capReal(s);
-    log(`Stream health: ${P.h}p${P.fps} ${P.copy ? "(passed through)" : "(" + (HW_NAMES[P.encoder] || P.encoder) + ")"} | sending ${mbps == null ? "" : mbps.toFixed(1) + " Mbps in this half minute, "}${(hs.kbps / 1000).toFixed(1)} Mbps on average (set ${(P.vb / 1000).toFixed(1)}) | encoder ${hs.fps} fps, speed ${hs.speed}x, dropped ${hs.drop} | picture from the app: ${gap >= 2 ? "STOPPED for " + gap.toFixed(0) + " s" : pics == null ? "just started" : pics < want * 0.7 ? `ONLY ${picSay(pics)} a second (${want} expected)` : picSay(pics) + " a second"} | computer CPU ${cpu == null ? "?" : cpu + "%"}${s.mixer && !s.mixer.dead ? ` | mixer sound: ${s.mixer.ok ? `lock ${s.mixer.ms > 0 ? "+" : ""}${s.mixer.ms} ms, ${s.mixer.ppm > 0 ? "+" : ""}${s.mixer.ppm} ppm` : "not started yet"}` : s.mixer ? " | mixer sound: NOT in use (the app's own sound is on the stream)" : ""}${destQueues(s)}`);
+    log(`Stream health: ${P.h}p${P.fps} ${P.copy ? "(passed through)" : "(" + (HW_NAMES[P.encoder] || P.encoder) + ")"} | sending ${mbps == null ? "" : mbps.toFixed(1) + " Mbps in this half minute, "}${(hs.kbps / 1000).toFixed(1)} Mbps on average (set ${(P.vb / 1000).toFixed(1)}) | encoder ${hs.fps} fps, speed ${hs.speed}x, dropped ${hs.drop} | picture from the app: ${gap >= 2 ? "STOPPED for " + gap.toFixed(0) + " s" : pics == null ? "just started" : pics < want * 0.7 ? `ONLY ${picSay(pics)} a second (${want} expected)` : picSay(pics) + " a second"} | computer CPU ${cpu == null ? "?" : cpu + "%"}${s.mixer && !s.mixer.dead ? ` | mixer sound: ${s.mixer.ok ? `lock ${s.mixer.ms > 0 ? "+" : ""}${s.mixer.ms} ms, ${s.mixer.ppm > 0 ? "+" : ""}${s.mixer.ppm} ppm` : "not started yet"}` : s.mixer ? " | mixer sound: NOT in use (the app's own sound is on the stream)" : ""}${s.brake && s.brake.n ? ` | fewer pictures for a full line: ${s.brake.n} times, ${Math.round((s.brake.ms + (s.brake.level ? Date.now() - s.brake.t0 : 0)) / 1000)} s in all` : ""}${destQueues(s)}`);
   }, 30000);
   const gapTimer = setInterval(() => { const gap = s.lastData ? (Date.now() - s.lastData) / 1000 : 0; if (gap > 2 && !gapNoted) { gapNoted = true; log(`Stream health: the app stopped sending its picture ${gap.toFixed(0)} s ago (CPU ${cpuNow() ?? "?"}%, encoder speed ${hs.speed}x). This is the freeze: the app's window or computer was too busy to draw and encode.`); } else if (gap < 1) gapNoted = false; }, 1000);
   /* The picture has become slow (under half of what it should be, over the last 5 s) without stopping: said at once, in the log and in the app. The sound
@@ -1455,7 +1455,7 @@ function startEncoder(s) {
       if (!line.trim()) continue;
       const m = line.match(/time=\s*(-?[\d:.]+).*?speed=\s*([\d.]+)/);
       if (m) { const t = Date.now(); if (t - lastStats > 900) { lastStats = t; const f = line.match(/frame=\s*(\d+).*?fps=\s*([\d.]+)/), b = line.match(/bitrate=\s*([\d.]+)/);
-          slow = +m[2] < 0.93 ? slow + 1 : 0; if (s.enc === ff) { pressTick(s, +m[2]); picSlow(); }
+          slow = +m[2] < 0.93 ? slow + 1 : 0; if (s.enc === ff) { pressTick(s, +m[2]); brakeTick(s); picSlow(); }
           { const d = line.match(/drop=\s*(\d+)/); hs.fps = f ? +f[2] : hs.fps; hs.frame = f ? +f[1] : hs.frame; hs.kbps = b ? +b[1] : hs.kbps; hs.speed = m[2]; if (d) hs.drop = +d[1]; const u = line.match(/dup=\s*(\d+)/); if (u) hs.dup = +u[1]; }
           { const z = line.match(/size=\s*(\d+)\s*[kK]i?B/); if (z) { const kB = +z[1]; if (hs.szAt && t > hs.szAt && kB >= hs.sz) hs.out = Math.round((kB - hs.sz) * 8.192 / ((t - hs.szAt) / 1000)); hs.sz = kB; hs.szAt = t; } }   // what actually goes out (picture + sound), over the last second
           sjson(s, { type: "stats", frame: f ? +f[1] : null, fps: f ? +f[2] : null, time: m[1], kbps: b ? +b[1] : 0, out: hs.out || 0, speed: m[2] }); } continue; }
@@ -1912,16 +1912,53 @@ function pressTick(s, speed) {
 }
 function pressSet(s, level) {
   const p = s.press, fps = (s.P && s.P.fps) || 30, n = Math.round(fps * PRESS[level]), down = level > p.level; p.level = level; p.at = Date.now(); p.bad = p.good = 0;
-  sjson(s, { type: "pressure", level, fps: n });
+  capSend(s);
   const why = `the encoder is at ${(+p.speed || 0).toFixed(2)}× real time${p.vBack > 0.5 ? ", " + p.vBack.toFixed(1) + " s of picture waiting" : ""}${p.aBack > 0.5 ? ", " + p.aBack.toFixed(1) + " s of sound waiting" : ""}`;
   const msg = down ? `The computer is falling behind with the stream (${why}). To keep the sound clean, RS is sending ${n} pictures a second instead of ${fps}. Close other programs, or lower the stream quality.`
     : level ? `The computer is catching up: ${n} pictures a second.` : `The computer has caught up: back to ${fps} pictures a second.`;
   log(msg); sjson(s, { type: "log", level: down ? "warn" : "info", message: msg, cause: "computer" });
 }
-const capReal = s => s.press && s.press.level ? 0.5 : 1;   // what the app really draws while the computer is behind: every second picture (see drawStreamFeed)
+/* The brake: a platform's internet line that is full for a moment.
+ * The app's picture goes out as the browser makes it, and the browser keeps the chosen rate only on average: its peaks go up to double. On a line with little to spare the
+ * queue then grows, the sound waits in it behind the picture, and without spare speed the queue doesn't get shorter by itself. So when more than half a second is waiting,
+ * the app draws fewer pictures a second (two of three, then half, then a third) until the line has caught up. No reconnect, no frozen picture, and the sound is on time
+ * again within seconds.
+ * There is only one picture for everything that is passed on, so this is done only while the slow platform is the only one on air and nothing is recorded from the stream:
+ * a platform (or a recording) that keeps up must never lose pictures because of another one. */
+const BRAKE = [1, 2 / 3, 1 / 2, 1 / 3];   // the steps: 30, 20, 15, 10 pictures of 30
+function brakeTick(s) {   // once a second, with the encoder's figures
+  const b = s.brake || (s.brake = { level: 0, at: 0, q: 0, seen: 0, calm: 0, hold: 5, freed: 0, n: 0, ms: 0 }), now = Date.now(), T = aqTest(), fps = (s.P && s.P.fps) || 30;
+  const step = (n, q) => { b.level = n; b.at = now; b.q = q; b.calm = 0; capSend(s); };
+  const free = why => { b.freed = now; b.ms += now - b.t0; log(`${b.who}: ${why} after ${Math.round((now - b.t0) / 1000)} s, back to ${fps} pictures a second.`); step(0, 0); };
+  const on = [...s.dests.values()].filter(d => !d.stopping && d.state !== "stopped"), d = on[0];
+  if (on.length !== 1 || [...(s.tees || [])].some(r => !r.ended && !r.stopping)) { b.seen = 0; if (b.level) free("no longer the only one"); return; }
+  // seconds waiting for it. Nothing is counted while it isn't being sent the app's own picture (connecting, skipping to the next full picture, or fed by a copy, which keeps a strict rate)
+  const own = d.live && !d.rend && !d.sp && !d.skip && !d.swapping && !d.closed && d.proc, q = !own ? 0 : T && T.lineWait != null ? +T.lineWait : d.proc.stdin.writableLength / (Math.max(500, d.expected || 0) * 125);
+  if (q > 0.6) {
+    b.calm = 0; b.seen++;
+    if (!b.level) {
+      if (b.seen < 2 && q < 2) return;   // one big picture can fill the line for a moment: only two readings in a row count
+      b.n++; b.t0 = now; b.who = d.name || d.id; b.hold = now - b.freed < 30000 ? Math.min(60, b.hold * 2) : now - b.freed > 180000 ? 5 : b.hold;   // needed again soon after: stay careful longer before the full rate comes back
+      log(`${b.who}: the internet line is full (${q.toFixed(1)} s waiting). Fewer pictures a second until it has caught up, so the sound stays on time.`); step(q > 2 ? 2 : 1, q);
+    } else if (b.level < 3 && (q > 4 || (now - b.at > 2500 && q > b.q - 0.4))) step(b.level + 1, q);   // this step doesn't help enough: the next one
+    else if (now - b.at > 2500) { b.at = now; b.q = q; }   // it helps: look again in a moment
+    return;
+  }
+  b.seen = 0; if (!b.level) return;
+  b.calm = q < 0.2 ? b.calm + 1 : 0;
+  if (b.calm < (b.level > 1 ? 2 : b.hold)) return;
+  if (b.level === 1) free("caught up"); else step(b.level - 1, q);
+}
+/* tells the app how many pictures a second to draw: the lower of what the computer (pressTick) and the lines (brakeTick) allow */
+const capNow = s => Math.min(PRESS[(s.press && s.press.level) || 0], BRAKE[(s.brake && s.brake.level) || 0]);
+const capReal = s => Math.min(s.press && s.press.level ? 0.5 : 1, BRAKE[(s.brake && s.brake.level) || 0]);   // what the app then really draws (for a slow computer: every second picture, see drawStreamFeed)
+function capSend(s) {
+  const k = capNow(s), line = k < PRESS[(s.press && s.press.level) || 0];
+  sjson(s, { type: "pressure", level: k < 1 ? 1 : 0, fps: Math.round(((s.P && s.P.fps) || 30) * k), cause: line ? "line" : "computer", name: line ? s.brake.who : "" });
+}
 // the app window came back (reloaded, or a new window): it takes the session over with a fresh video stream
 function resumeSession(s, ws) {
-  s.ws = ws; s.needHeader = true; s.header = null; s.press = null; s.vr = null;
+  s.ws = ws; s.needHeader = true; s.header = null; s.press = null; s.brake = null; s.vr = null;
   const old = s.enc; if (old) { s.encGen++; s.enc = null; try { old.stdin.end(); } catch {} setTimeout(() => { try { old.kill(); } catch {} }, 3000); }
   ws.json({ type: "resumed", direct: !!s.o.direct, mixer: !!(s.mixer && !s.mixer.dead), started: s.started, dests: [...s.dests.values()].map(d => ({ id: d.id, name: d.name, state: d.state, health: d.health || "good", since: d.since || 0, aq: aqInfo(s, d) })) });
   log("The app reconnected to the running stream");
