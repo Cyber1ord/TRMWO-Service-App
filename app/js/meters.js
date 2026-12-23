@@ -120,8 +120,12 @@ function drawVU(cv,big){
 /* Who draws the picture? While the screen refresh comes regularly, the drawing goes in step with it (smoothest, least work). When the refresh stops
    or slows down, a timer in the background draws instead, so the stream, the recording and the output windows keep their full rate.
    The refresh itself is watched, not only document.hidden: the installed app is told never to slow down, so its window calls itself visible even
-   when it is minimised, and Windows then gives it about one refresh a second. */
-const RF_LATE=250;                          // ms without a refresh before the timer steps in
+   when it is minimised, and Windows then gives it about one refresh a second.
+   A busy computer with the window in front also gets its refreshes late, and must not be given more to draw then. So the timer waits until a refresh has
+   stayed away for longer than that (0.8 s; a window out of sight gets one a second). The desktop program says when its window is minimised or hidden
+   (electron/main.js calls TRMWO_unseen): then there is nothing to wait for. */
+let rfLate=800;                             // ms without a refresh before the timer steps in
+window.TRMWO_unseen=on=>{rfLate=on?120:800;};
 const RF={id:0,ts:0,at:performance.now(),ok:true};   // the refresh: its booking, its last time stamp, when it came, and whether it comes regularly
 const drawDue=t=>t-X.lastFrameAt()>=1000/X.targetFps()-4;
 function drawNow(t){X.set_lastFrameAt(t);try{render();}catch(e){try{console.error("render",e);}catch{}}}
@@ -129,10 +133,10 @@ function bookRefresh(){cancelAnimationFrame(RF.id);RF.id=requestAnimationFrame(r
 function rafTick(ts){
   if(document.hidden)return;
   bookRefresh();   // booked first: whatever happens while drawing, the next frame still comes
-  if(ts!==RF.ts){const n=performance.now();RF.ok=n-RF.at<RF_LATE;RF.at=n;RF.ts=ts;}   // two close together before the timer hands back
+  if(ts!==RF.ts){const n=performance.now();RF.ok=n-RF.at<rfLate;RF.at=n;RF.ts=ts;}   // two close together before the timer hands back
   if(drawDue(ts))drawNow(ts);
 }
-window.TRMWO_refreshGone=()=>document.hidden||!RF.ok||performance.now()-RF.at>=RF_LATE;   // for other moving parts of the program (js/beat.js)
+window.TRMWO_refreshGone=()=>document.hidden||!RF.ok||performance.now()-RF.at>=rfLate;   // for other moving parts of the program (js/beat.js)
 function standIn(sent){   // the timer calls this at the chosen pictures a second
   const n=performance.now();
   if(!window.TRMWO_refreshGone())return;               // the screen refresh is doing it

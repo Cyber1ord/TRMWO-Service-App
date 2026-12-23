@@ -57,6 +57,10 @@ function openWindow(url) {
   win.once("ready-to-show", () => { win.maximize(); win.show(); });
   win.loadURL(url || URL0);
   wireContents(win.webContents);
+  // the page is told when its window goes out of sight and when it is back: then its timer takes over the drawing at once (app/js/meters.js), without waiting for missing refreshes
+  const seen = on => { try { win.webContents.executeJavaScript(`window.TRMWO_unseen&&window.TRMWO_unseen(${!on})`).catch(() => {}); } catch {} };
+  for (const e of ["minimize", "hide"]) win.on(e, () => seen(false));
+  for (const e of ["restore", "show", "maximize", "focus"]) win.on(e, () => seen(true));
   win.on("close", e => {
     const H = global.TRMWO_HELPER;
     // closed with the window's own button: show the closing credits for a moment first
