@@ -53,10 +53,11 @@ function tick(){
   D.gate+=(target-D.gate)*Math.min(1,dt*(target?8:5));if(D.gate<.003)D.gate=0;
   const e=Math.exp(-(t-D.pulseT)*6.5)*D.gate;D.env=e;D.slow=Math.max(e,D.slow-dt*1.2);
   if(dlg.open)drawLed();
-  if(C.on||dlg.open)raf=requestAnimationFrame(tick);
+  if(C.on||dlg.open)raf=next();
 }
 let raf=0;
-function run(){if(!raf)raf=requestAnimationFrame(tick);}
+const next=()=>window.TRMWO_refreshGone&&window.TRMWO_refreshGone()?setTimeout(tick,33):requestAnimationFrame(tick);   // out of sight there is hardly any screen refresh (see js/meters.js)
+function run(){if(!raf)raf=next();}
 
 /* ---------- what the drawing code uses ---------- */
 const amp=()=>.3+C.str*1.4;

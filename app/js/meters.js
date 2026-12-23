@@ -117,20 +117,34 @@ function drawVU(cv,big){
   c.fillText(audio.anL?"CLIP":"OFF",W-clipW/2-(big?3:1),(rows[0][0]+rows[1][0]+rows[1][1])/2+1);
 }
 
-// While the window is visible, draw in step with the screen refresh (smoothest, least work).
-// When it is hidden or minimised, a background timer keeps the outputs and stream running.
-
+/* Who draws the picture? While the screen refresh comes regularly, the drawing goes in step with it (smoothest, least work). When the refresh stops
+   or slows down, a timer in the background draws instead, so the stream, the recording and the output windows keep their full rate.
+   The refresh itself is watched, not only document.hidden: the installed app is told never to slow down, so its window calls itself visible even
+   when it is minimised, and Windows then gives it about one refresh a second. */
+const RF_LATE=250;                          // ms without a refresh before the timer steps in
+const RF={id:0,ts:0,at:performance.now(),ok:true};   // the refresh: its booking, its last time stamp, when it came, and whether it comes regularly
+const drawDue=t=>t-X.lastFrameAt()>=1000/X.targetFps()-4;
+function drawNow(t){X.set_lastFrameAt(t);try{render();}catch(e){try{console.error("render",e);}catch{}}}
+function bookRefresh(){cancelAnimationFrame(RF.id);RF.id=requestAnimationFrame(rafTick);}   // only ever one booking, however often the window is hidden and shown
 function rafTick(ts){
   if(document.hidden)return;
-  requestAnimationFrame(rafTick);   // booked first: whatever happens while drawing, the next frame still comes
-  if(ts-X.lastFrameAt()>=1000/X.targetFps()-4){X.set_lastFrameAt(ts);try{render();}catch(e){try{console.error("render",e);}catch{}}}
+  bookRefresh();   // booked first: whatever happens while drawing, the next frame still comes
+  if(ts!==RF.ts){const n=performance.now();RF.ok=n-RF.at<RF_LATE;RF.at=n;RF.ts=ts;}   // two close together before the timer hands back
+  if(drawDue(ts))drawNow(ts);
 }
-try{X.set_ticker(new Worker(URL.createObjectURL(new Blob(["let id=setInterval(()=>postMessage(0),1000/30),pid=0;onmessage=e=>{if(e.data&&e.data.ping){clearInterval(pid);const u=e.data.ping;const f=()=>fetch(u,{cache:'no-store'}).catch(()=>{});f();pid=setInterval(f,5000);return;}clearInterval(id);id=setInterval(()=>postMessage(0),1000/e.data);};"],{type:"text/javascript"}))));
-  X.ticker().onmessage=()=>{if(document.hidden)try{render();}catch(e){}};}
-catch{X.set_fallbackTick(setInterval(()=>{if(document.hidden)render();},1000/30));}
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)requestAnimationFrame(rafTick);});
-requestAnimationFrame(rafTick);
-function setFrameRate(fps){X.set_targetFps(fps);if(X.ticker())X.ticker().postMessage(fps);else{clearInterval(X.fallbackTick());X.set_fallbackTick(setInterval(()=>{if(document.hidden)render();},1000/fps));}}
+window.TRMWO_refreshGone=()=>document.hidden||!RF.ok||performance.now()-RF.at>=RF_LATE;   // for other moving parts of the program (js/beat.js)
+function standIn(sent){   // the timer calls this at the chosen pictures a second
+  const n=performance.now();
+  if(!window.TRMWO_refreshGone())return;               // the screen refresh is doing it
+  if(sent&&Date.now()-sent>1000/X.targetFps())return;   // this call waited behind a busy moment, and a newer one is already waiting behind it
+  if(n-X.lastFrameAt()>=600/X.targetFps())drawNow(n);   // the calls already come at the right pace: only a burst after a busy moment is thinned out
+}
+try{X.set_ticker(new Worker(URL.createObjectURL(new Blob(["let id=setInterval(()=>postMessage(Date.now()),1000/30),pid=0;onmessage=e=>{if(e.data&&e.data.ping){clearInterval(pid);const u=e.data.ping;const f=()=>fetch(u,{cache:'no-store'}).catch(()=>{});f();pid=setInterval(f,5000);return;}clearInterval(id);id=setInterval(()=>postMessage(Date.now()),1000/e.data);};"],{type:"text/javascript"}))));
+  X.ticker().onmessage=e=>standIn(e.data);}
+catch{X.set_fallbackTick(setInterval(()=>standIn(),1000/30));}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)bookRefresh();});
+bookRefresh();
+function setFrameRate(fps){X.set_targetFps(fps);if(X.ticker())X.ticker().postMessage(fps);else{clearInterval(X.fallbackTick());X.set_fallbackTick(setInterval(()=>standIn(),1000/fps));}}
 setInterval(()=>{{const on=!!X.rec().mr,bd=document.body;if(bd.classList.contains("is-rec")!==on){bd.classList.toggle("is-rec",on);$("#btnRec").classList.toggle("recing",on);}}{const ck=$("#clock"),tx=new Date().toLocaleTimeString([], {hour12:false});if(ck.textContent!==tx)ck.textContent=tx;}if(X.rec().mr)$("#recPill").textContent="REC "+fmtTime((now()-X.rec().start)/1000)+(X.rec().bytes>1e6?" · "+(X.rec().bytes>1e9?(X.rec().bytes/1e9).toFixed(2)+" GB":Math.round(X.rec().bytes/1e6)+" MB"):"");},250);
 return {VU,readDb,updateMeters,setFrameRate,soundCheck,soundCheckText};
 };

@@ -174,6 +174,23 @@ jobs:
           done
           ls -la dist
 
+      # On a real Windows desktop: the program's own main.js and window settings, minimised and hidden, with the drawing code of 1.62.0 (to see the fault) and with this one.
+      # It only reports (a warning on the run); it can't stop the installer.
+      - name: Minimised on Windows, the picture must keep its full rate
+        if: steps.want.outputs.go == '1' && runner.os == 'Windows'
+        continue-on-error: true
+        timeout-minutes: 8
+        shell: bash
+        env:
+          TRMWO_NO_LICENSE: "1"
+        run: |
+          D="$RUNNER_TEMP/rsmin"; mkdir -p "$D"; cp -r app "$D/app"; git show HEAD:electron/main.js > "$D/main.js"; cp electron/perf.js "$D/"
+          git fetch --quiet --depth 1 origin tag v1.62.0 && git show v1.62.0:app/js/meters.js > "$RUNNER_TEMP/old-meters.js" || echo "(1.62.0 not found: only the new code is checked)"
+          try() { export CHECK_OUT="$RUNNER_TEMP/$1.txt"; rm -f "$CHECK_OUT"; timeout 200 node electron/node_modules/electron/cli.js scripts/check-minimised.js "$(cygpath -w "$D")" > /dev/null 2>&1 || true; echo "== $2"; cat "$CHECK_OUT" 2>/dev/null || echo "FAIL  the program did not start"; }
+          if [ -s "$RUNNER_TEMP/old-meters.js" ]; then cp "$RUNNER_TEMP/old-meters.js" "$D/app/js/meters.js"; try old "with the drawing code of 1.62.0"; cp app/js/meters.js "$D/app/js/meters.js"; fi
+          try new "this version"
+          grep -q "^ok" "$RUNNER_TEMP/new.txt" || { echo "::warning title=Minimised check::$(tail -1 "$RUNNER_TEMP/new.txt" 2>/dev/null || echo 'did not run')"; exit 1; }
+
       - name: Keep the download (from this run's Artifacts)
         if: steps.want.outputs.go == '1' && inputs.upload_to == ''
         uses: actions/upload-artifact@v4

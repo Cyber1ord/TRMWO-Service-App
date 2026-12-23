@@ -1120,10 +1120,11 @@ const srcPause = (s, d) => { if (s.outAt && Date.now() - s.outAt > 1000) d.pause
 const copyPause = (s, d) => { if (d.rend && s.rends && rendBehind(s, s.rends.get(d.rend)) > 3) { d.spA = null; d.slowCount = 0; } };
 function fan(s, pk) {
   { const t = Date.now(); if (s.outAt && t - s.outAt > 1000) s.pauses = (s.pauses || 0) + 1; s.outAt = t; }
+  s.outB = (s.outB || 0) + pk.length;   // how much the stream has made (see the health lines)
   if (TS_DUMP) try { fs.appendFileSync(TS_DUMP, pk); } catch {}
   // count picture and sound separately for the sound monitor (ffmpeg's MPEG-TS gives the 1st stream PID 0x100, the 2nd 0x101: the picture, then the sound)
   { const c = s.cnt || (s.cnt = { a: 0, v: 0, in: 0 }); for (let i = 0; i + 188 <= pk.length; i += 188) { const pid = ((pk[i + 1] & 0x1f) << 8) | pk[i + 2]; if (pid !== 0x101 && pid !== 0x100) continue;
-    if (pid === 0x100 && pk[i + 1] & 0x40) { const v = pesTime(pk, i); if (v != null) s.srcV = v; }   // how far the stream's own picture has got (see rendBehind)
+    if (pid === 0x100 && pk[i + 1] & 0x40) { s.picN = (s.picN || 0) + 1; const v = pesTime(pk, i); if (v != null) s.srcV = v; }   // one more picture; how far the stream's own picture has got (see rendBehind)
     let o = 4; if (pk[i + 3] & 0x20) o += 1 + pk[i + 4]; if ((pk[i + 1] & 0x40) && o + 9 <= 188 && pk[i + o] === 0 && pk[i + o + 1] === 0 && pk[i + o + 2] === 1) o += 9 + pk[i + o + 8];   // only what the codec made: no packet or timing headers
     const n = Math.max(0, 188 - o); if (pid === 0x101) c.a += n; else c.v += n; } }
   if (s.tees) for (const r of s.tees) if (!r.ended && !r.stopping) feed(r, r.ff.stdin, pk, 16e6);   // recordings made from the stream
@@ -1429,14 +1430,24 @@ function startEncoder(s) {
   });
   let lastStats = 0, slow = 0;
   // a plain-words health line in helper.log every 30 s while streaming, so a freeze explains itself afterwards
-  const P = streamPlan(s.o), hs = { fps: 0, speed: 0, kbps: 0, drop: 0, frame: 0 }; let cpuPrev = null, gapNoted = false;
+  const P = streamPlan(s.o), hs = { fps: 0, speed: 0, kbps: 0, drop: 0, frame: 0, dup: 0, ring: [], half: null, cap: 1 }; let cpuPrev = null, gapNoted = false;
+  // how many NEW pictures a second the app really gives (an encoder with a fixed rate repeats the last picture to fill in; repeats don't count)
+  const picNow = () => ({ at: Date.now(), n: (s.picN || 0) - hs.dup, b: s.outB || 0 }), picWant = k => Math.round(P.fps * k), picSay = r => r.toFixed(r < 10 ? 1 : 0);
   const cpuNow = () => { const c = os.cpus() || [], t = c.reduce((a, x) => a + Object.values(x.times).reduce((m, v) => m + v, 0), 0), i = c.reduce((a, x) => a + x.times.idle, 0); const r = cpuPrev && t > cpuPrev.t ? Math.round(100 * (1 - (i - cpuPrev.i) / (t - cpuPrev.t))) : null; cpuPrev = { t, i }; return r; };
   cpuNow();
   const healthTimer = setInterval(() => {
-    const gap = s.lastData ? (Date.now() - s.lastData) / 1000 : 0, cpu = cpuNow();
-    log(`Stream health: ${P.h}p${P.fps} ${P.copy ? "(passed through)" : "(" + (HW_NAMES[P.encoder] || P.encoder) + ")"} | sending ${(hs.kbps / 1000).toFixed(1)} Mbps (set ${(P.vb / 1000).toFixed(1)}) | encoder ${hs.fps} fps, speed ${hs.speed}x, dropped ${hs.drop} | picture from the app: ${gap < 2 ? "steady" : "STOPPED for " + gap.toFixed(0) + " s"} | computer CPU ${cpu == null ? "?" : cpu + "%"}${s.mixer && !s.mixer.dead ? ` | mixer sound: ${s.mixer.ok ? `lock ${s.mixer.ms > 0 ? "+" : ""}${s.mixer.ms} ms, ${s.mixer.ppm > 0 ? "+" : ""}${s.mixer.ppm} ppm` : "not started yet"}` : s.mixer ? " | mixer sound: NOT in use (the app's own sound is on the stream)" : ""}${destQueues(s)}`);
+    const gap = s.lastData ? (Date.now() - s.lastData) / 1000 : 0, cpu = cpuNow(), h = hs.half, c = picNow(), secs = h ? (c.at - h.at) / 1000 : 0;   // since the last of these lines
+    const pics = secs ? (c.n - h.n) / secs : null, mbps = secs ? (c.b - h.b) * 8 / secs / 1e6 : null, want = picWant(hs.cap);   // (hs.cap: the lowest rate RS itself asked for in this time)
+    if (h) hs.half = c; hs.cap = capReal(s);
+    log(`Stream health: ${P.h}p${P.fps} ${P.copy ? "(passed through)" : "(" + (HW_NAMES[P.encoder] || P.encoder) + ")"} | sending ${mbps == null ? "" : mbps.toFixed(1) + " Mbps in this half minute, "}${(hs.kbps / 1000).toFixed(1)} Mbps on average (set ${(P.vb / 1000).toFixed(1)}) | encoder ${hs.fps} fps, speed ${hs.speed}x, dropped ${hs.drop} | picture from the app: ${gap >= 2 ? "STOPPED for " + gap.toFixed(0) + " s" : pics == null ? "just started" : pics < want * 0.7 ? `ONLY ${picSay(pics)} a second (${want} expected)` : picSay(pics) + " a second"} | computer CPU ${cpu == null ? "?" : cpu + "%"}${s.mixer && !s.mixer.dead ? ` | mixer sound: ${s.mixer.ok ? `lock ${s.mixer.ms > 0 ? "+" : ""}${s.mixer.ms} ms, ${s.mixer.ppm > 0 ? "+" : ""}${s.mixer.ppm} ppm` : "not started yet"}` : s.mixer ? " | mixer sound: NOT in use (the app's own sound is on the stream)" : ""}${destQueues(s)}`);
   }, 30000);
   const gapTimer = setInterval(() => { const gap = s.lastData ? (Date.now() - s.lastData) / 1000 : 0; if (gap > 2 && !gapNoted) { gapNoted = true; log(`Stream health: the app stopped sending its picture ${gap.toFixed(0)} s ago (CPU ${cpuNow() ?? "?"}%, encoder speed ${hs.speed}x). This is the freeze: the app's window or computer was too busy to draw and encode.`); } else if (gap < 1) gapNoted = false; }, 1000);
+  /* The picture has become slow (under half of what it should be, over the last 5 s) without stopping: said at once, in the log and in the app. The sound
+     goes out in step with the picture, so a slow picture also makes the sound leave in lumps. */
+  const picSlow = () => { const q = hs.ring, c = picNow(); if (!c.n) return; if (!hs.half) hs.half = c; c.cap = capReal(s); hs.cap = Math.min(hs.cap, c.cap); q.push(c); if (q.length > 7) q.shift();
+    const secs = (c.at - q[0].at) / 1000, r = secs > 4 ? (c.n - q[0].n) / secs : null, want = picWant(Math.min(...q.map(x => x.cap))); if (r == null || c.at - s.encT0 < 12000 || s.stopping) return;
+    if (!hs.low && r < want * 0.5 && Date.now() - (s.lastData || 0) < 2000) { hs.low = true; const message = `The app is giving only ${picSay(r)} pictures a second instead of ${want}, and the sound waits for the picture. Keep the Revival Studio window open in front, and close other heavy programs.`; log("Stream health: " + message); sjson(s, { type: "log", level: "warn", message, cause: "picture" }); }
+    else if (hs.low && r > want * 0.8) { hs.low = false; const message = `The app's picture is back to ${picSay(r)} a second.`; log("Stream health: " + message); sjson(s, { type: "log", level: "info", message, cause: "picture" }); } };
   ff.on("close", () => { clearInterval(healthTimer); clearInterval(gapTimer); });
   ff.stderr.setEncoding("utf8");
   ff.stderr.on("data", chunk => {
@@ -1444,8 +1455,8 @@ function startEncoder(s) {
       if (!line.trim()) continue;
       const m = line.match(/time=\s*(-?[\d:.]+).*?speed=\s*([\d.]+)/);
       if (m) { const t = Date.now(); if (t - lastStats > 900) { lastStats = t; const f = line.match(/frame=\s*(\d+).*?fps=\s*([\d.]+)/), b = line.match(/bitrate=\s*([\d.]+)/);
-          slow = +m[2] < 0.93 ? slow + 1 : 0; if (s.enc === ff) pressTick(s, +m[2]);
-          { const d = line.match(/drop=\s*(\d+)/); hs.fps = f ? +f[2] : hs.fps; hs.frame = f ? +f[1] : hs.frame; hs.kbps = b ? +b[1] : hs.kbps; hs.speed = m[2]; if (d) hs.drop = +d[1]; }
+          slow = +m[2] < 0.93 ? slow + 1 : 0; if (s.enc === ff) { pressTick(s, +m[2]); picSlow(); }
+          { const d = line.match(/drop=\s*(\d+)/); hs.fps = f ? +f[2] : hs.fps; hs.frame = f ? +f[1] : hs.frame; hs.kbps = b ? +b[1] : hs.kbps; hs.speed = m[2]; if (d) hs.drop = +d[1]; const u = line.match(/dup=\s*(\d+)/); if (u) hs.dup = +u[1]; }
           { const z = line.match(/size=\s*(\d+)\s*[kK]i?B/); if (z) { const kB = +z[1]; if (hs.szAt && t > hs.szAt && kB >= hs.sz) hs.out = Math.round((kB - hs.sz) * 8.192 / ((t - hs.szAt) / 1000)); hs.sz = kB; hs.szAt = t; } }   // what actually goes out (picture + sound), over the last second
           sjson(s, { type: "stats", frame: f ? +f[1] : null, fps: f ? +f[2] : null, time: m[1], kbps: b ? +b[1] : 0, out: hs.out || 0, speed: m[2] }); } continue; }
       if (/^\s*(frame=|size=)/.test(line)) continue;
@@ -1907,6 +1918,7 @@ function pressSet(s, level) {
     : level ? `The computer is catching up: ${n} pictures a second.` : `The computer has caught up: back to ${fps} pictures a second.`;
   log(msg); sjson(s, { type: "log", level: down ? "warn" : "info", message: msg, cause: "computer" });
 }
+const capReal = s => s.press && s.press.level ? 0.5 : 1;   // what the app really draws while the computer is behind: every second picture (see drawStreamFeed)
 // the app window came back (reloaded, or a new window): it takes the session over with a fresh video stream
 function resumeSession(s, ws) {
   s.ws = ws; s.needHeader = true; s.header = null; s.press = null; s.vr = null;
